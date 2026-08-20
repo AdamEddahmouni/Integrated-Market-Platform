@@ -159,7 +159,7 @@ class TestMC8CatalystPipeline(unittest.TestCase):
             prediction_cutoff=CUTOFF_NS,
         )
         self.assertTrue(payload["available"])
-        self.assertEqual(payload.get("source"), "mc8_fixture_pipeline")
+        self.assertEqual(payload.get("source"), "mc9_fixture_pipeline")
         self.assertEqual(payload.get("provider_id"), "market_context.catalyst")
         self.assertTrue(payload.get("catalysts"))
         self.assertIsNotNone(payload.get("thesis_invalidation_evidence"))
