@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-08-25T19:32:34.152902+00:00",
-  "repository_root": "C:\\Users\\imp-user\\Desktop\\market-trading-platform\\integrated-market-platform",
+  "generated_at": "2026-08-25T20:01:40.528792+00:00",
+  "repository_root": "/workspace",
   "algorithm": "sha256",
   "file_count": 2782,
   "files": [
@@ -106,13 +106,13 @@
     },
     {
       "path": "artifacts/cloud-handoff/CLOUD_FILE_HASHES.json",
-      "size": 548704,
-      "sha256": "435007d4003fa257f3ce8a6adba22cd56ca4186d0067764af441c172121efd42"
+      "size": 535163,
+      "sha256": "497d3387ce1c88e03fb2a1952c0ac6a38dd03332500855115d2d42b83277843e"
     },
     {
       "path": "artifacts/cloud-handoff/CLOUD_HANDOFF_MANIFEST.json",
-      "size": 4498,
-      "sha256": "dc50e6de0697b6d997e7a7cf37a77bfa4208b2e4b72d083098af4b9e8d2b7325"
+      "size": 5353,
+      "sha256": "4e570da3ead4220e4d21ce796d8e8e9ee4d4d61594f4a9211839db8a0bed8d39"
     },
     {
       "path": "artifacts/cloud-handoff/PRE_HANDOFF_BRANCH.txt",
@@ -5566,13 +5566,13 @@
     },
     {
       "path": "evidence/platform/broker-paper-gate-report.json",
-      "size": 583,
-      "sha256": "983c0b0f3ef17c03a26c9dcb568704e5a63f960fbe44f4fa8be494f5e9c63f11"
+      "size": 562,
+      "sha256": "1ccdd05ac881e397c1619b5573e0bec857ddf42cdd4b67b49ceacffcc891c29e"
     },
     {
       "path": "evidence/platform/clock-flake-guard-report.json",
-      "size": 1067,
-      "sha256": "6ccb08799cffa3572a59fefe0a39fb6372d69b3dd5d12e914c50185d162d17c9"
+      "size": 1035,
+      "sha256": "2d68dfd38c85ac82a765a5eab579b83ace4cd629c5804fd3ea9bcb23f2951aa2"
     },
     {
       "path": "evidence/platform/p0-bitemporal-gate-validation-report.json",
@@ -5581,8 +5581,8 @@
     },
     {
       "path": "evidence/platform/reconciliation-gate-report.json",
-      "size": 700,
-      "sha256": "f3da560c7ad3038a44a5998243af785ed956c1dea3eb9ef5e57cfd4df08cbd15"
+      "size": 677,
+      "sha256": "e468cd0f87b9073cc8a542c408a969a9bc6c122a279232d80964ac71d51b55ac"
     },
     {
       "path": "evidence/platform/simplification-acceptance-report.md",
@@ -7586,8 +7586,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/__init__.py",
-      "size": 4527,
-      "sha256": "52f271a953f25122bd37d826a2a1b94022984e0a73e35c6dd52ab4534c7eaadc"
+      "size": 4722,
+      "sha256": "2a80695b4dc62dcb4f55f0d49000d4c5bf430b28b273a2c8ca81a7f6502c13e7"
     },
     {
       "path": "src/market_platform_foundation/intelligence/baselines/__init__.py",
@@ -7666,8 +7666,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/__init__.py",
-      "size": 3335,
-      "sha256": "ca523305864f9d6925794aac98a65337c9f1e1dbacc1cf4b196d085dcfa63793"
+      "size": 3519,
+      "sha256": "bc8fb61d369ff4e0ae15cc5de346dd65b695902872ebed8856dd3dcef655f990"
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/adapters.py",
@@ -7676,8 +7676,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/common.py",
-      "size": 15533,
-      "sha256": "b2c94445de8ae00e7e05275b4506059b23a2497730c57e50862d060d3d76012c"
+      "size": 15569,
+      "sha256": "0f8fede3e10c8ef2d2fb3ccdfa8ef4dccc8d151771a720fb0ea5c25d217b5691"
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/detection.py",
@@ -7831,8 +7831,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/codec.py",
-      "size": 8323,
-      "sha256": "d06d9dc702d264fcdeefe084b01dea41398692bb97781189cfbdd5edabb92628"
+      "size": 8738,
+      "sha256": "d6c3d943a76d659c9d62f9513c861f3df9690b42b0b4175f837835454cf60599"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/errors.py",
@@ -7841,8 +7841,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/memory.py",
-      "size": 10722,
-      "sha256": "d184222967c6c6039fb08c156246ba348bbd0fa8cc57c9722e176f2f11f2bc47"
+      "size": 11022,
+      "sha256": "5b7cc621f7a1d0e8322be700b9139af1244ce08e5cab8dad379f4e5ea89daa80"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/mongo/__init__.py",
@@ -7856,13 +7856,13 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/mongo/repository.py",
-      "size": 16821,
-      "sha256": "8e1762b4e4953eb890db628db7c629cb39bae86c4b100f78537a3903d50dd9a6"
+      "size": 17122,
+      "sha256": "5e6ddfcc85b6de0e92b87828b8cdcf461719423c8bafb42f2bcbed57663a8314"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/mongo/schema.py",
-      "size": 15945,
-      "sha256": "27a2a4067b98ca470f38450c04d9e6cd2310515973bf5a21f80ef1e4c93f458e"
+      "size": 17850,
+      "sha256": "1a6fa16fa7b25a38975b14a0fdd9c16f8c5ee6d50d5d6cb8d144dd0f295b151f"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/queries.py",
@@ -7871,8 +7871,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/repository.py",
-      "size": 4666,
-      "sha256": "6e6c22cf213705f10a0191f818d28470b4684799b056f11752fd13a4e219125b"
+      "size": 4877,
+      "sha256": "18e55d93bb215fa315e6fb25fe32186720c03b123481d821ae4ba4e759ea7d8c"
     },
     {
       "path": "src/market_platform_foundation/intelligence/quality/__init__.py",
@@ -7976,8 +7976,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/replay/visibility.py",
-      "size": 11632,
-      "sha256": "c8e826c47a01cc70dba3e80c719da42dccc0f9554eec099f22ec9c716929646d"
+      "size": 11940,
+      "sha256": "9f10592058bbac9e2ae748675e090a4e5571260ee136ce780a0e604a2bed3467"
     },
     {
       "path": "src/market_platform_foundation/intelligence/routing/__init__.py",
@@ -11446,8 +11446,8 @@
     },
     {
       "path": "tests/intelligence/test_persistence_conformance.py",
-      "size": 6988,
-      "sha256": "d7255de4367976247038af1066a221b2eb741bc4b65bb993f76488477049eed3"
+      "size": 7156,
+      "sha256": "5e451f8061a605447ff8e6d3d3f1fd2117144b916ef2f71ec6ce4d935e10fa7a"
     },
     {
       "path": "tests/intelligence/test_persistence_fixtures.py",
@@ -11461,8 +11461,8 @@
     },
     {
       "path": "tests/intelligence/test_persistence_mongo_schema.py",
-      "size": 4427,
-      "sha256": "860021b8221de130e317b56f59e677a731ae91b1b63d2be1266c91442202a1e2"
+      "size": 4639,
+      "sha256": "a7b8ece45d0e002e0b68a6f8ecdcbe6babb19ecef9186e2b3c9840216e2482a2"
     },
     {
       "path": "tests/intelligence/test_quality_composition.py",
