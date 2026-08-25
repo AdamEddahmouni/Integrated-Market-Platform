@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-08-25T20:39:44.934262+00:00",
+  "generated_at": "2026-08-25T23:17:35.932875+00:00",
   "repository_root": "/workspace",
   "algorithm": "sha256",
-  "file_count": 2823,
+  "file_count": 2897,
   "files": [
     {
       "path": ".cursor/Dockerfile",
@@ -106,8 +106,8 @@
     },
     {
       "path": "artifacts/cloud-handoff/CLOUD_FILE_HASHES.json",
-      "size": 535095,
-      "sha256": "ccea9455cee52020a079a598a7b625324c6bfe68b46b1cdb1c747c0df77a0767"
+      "size": 543025,
+      "sha256": "43c0c5f45ae812e66f76eeb6ae74fb5d33ac92848effebb36ce92a472b64da8d"
     },
     {
       "path": "artifacts/cloud-handoff/CLOUD_HANDOFF_MANIFEST.json",
@@ -126,13 +126,43 @@
     },
     {
       "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD11_FILE_HASHES.json",
-      "size": 1993,
-      "sha256": "895eed434679c1ff781d75210ce3610bc9733b9c3c50f3fdbb95a9af4e2b64b3"
+      "size": 543025,
+      "sha256": "43c0c5f45ae812e66f76eeb6ae74fb5d33ac92848effebb36ce92a472b64da8d"
     },
     {
       "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD11_MANIFEST.json",
-      "size": 1004,
-      "sha256": "3994e3ce0106e7d3214e45e8db49b4d41d3c888d3cb6f53feb8b8429f4fe0dff"
+      "size": 1006,
+      "sha256": "a631511b993458e72def210a998062407c1b6073061da80bcc3ebb1b31128345"
+    },
+    {
+      "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD12_FILE_HASHES.json",
+      "size": 547591,
+      "sha256": "41c98f06d73586c98fcb07e87cb61d6384e272e450176caf636fb182ff9a15ad"
+    },
+    {
+      "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD12_MANIFEST.json",
+      "size": 944,
+      "sha256": "f6678b6be08e4a95d980db3ee01929966f9d8aa2ce8222469d6e909bcd28c5f8"
+    },
+    {
+      "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD13_FILE_HASHES.json",
+      "size": 551827,
+      "sha256": "56f86900967f8fefe304e6cc3fec89bcfe1a13b9f3732852b105c0593c3a9505"
+    },
+    {
+      "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD13_MANIFEST.json",
+      "size": 1284,
+      "sha256": "65840cd8405cb243b7be6bb399be384f61ccd8bac8a18938a1efa5e12bf263fc"
+    },
+    {
+      "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD14_FILE_HASHES.json",
+      "size": 557597,
+      "sha256": "839d587664d6ef4079e3fdd0cae8df5ec53b02f234d7a3e5d0f9ffe65f76598a"
+    },
+    {
+      "path": "artifacts/cloud-handoff/CLOUD_POST_BUILD14_MANIFEST.json",
+      "size": 1134,
+      "sha256": "8c3cf9977e44ca85fda4536ad4a071c968ba179897b483fc202da67e89c9d47a"
     },
     {
       "path": "artifacts/cloud-handoff/PRE_HANDOFF_BRANCH.txt",
@@ -275,6 +305,11 @@
       "sha256": "4be49ab27f6eb6e78b1b3b95a61da2de41bc547ce3fd6a34c102fc6d4f159e7a"
     },
     {
+      "path": "docs/engineering/COMPOSITE_HYPOTHESIS_ENGINE_V1.md",
+      "size": 5806,
+      "sha256": "fae65816f98f0e5b406d73f3bf014b82189a49780ebc5b26185784b13f17650a"
+    },
+    {
       "path": "docs/engineering/CURSOR_CLOUD_ENVIRONMENT.md",
       "size": 3286,
       "sha256": "09b72e9d3dba04c89515d885e0057b4463aaa7e037af3db9549d11fa20e602d5"
@@ -285,9 +320,19 @@
       "sha256": "91c3c87845a5539d64511f70593070d734ee52987d05d57956988472257eeef3"
     },
     {
+      "path": "docs/engineering/EXPERT_BLACKBOARD_BLIND_COUNCIL_V1.md",
+      "size": 5646,
+      "sha256": "4128d398c7179cab57e8ae319776c826a2adc4a0060fb5111838985410ac369e"
+    },
+    {
       "path": "docs/engineering/FEATURE_FAST_SIGNAL_LAYER_V1.md",
       "size": 6408,
       "sha256": "895f88b8b1a75986bdfc91035360162ae0a55ee1b754cef97af880344a06df0c"
+    },
+    {
+      "path": "docs/engineering/FUSION_CALIBRATION_UNCERTAINTY_V1.md",
+      "size": 4658,
+      "sha256": "3baf5a3709682c6de8be5a1ba05e34d5c3977c1740debb13f80d1b6e6af62351"
     },
     {
       "path": "docs/engineering/IMMUTABLE_SNAPSHOT_ENGINE_V1.md",
@@ -7671,8 +7716,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/baselines/forecast.py",
-      "size": 4400,
-      "sha256": "f1c02e7ef73741c80e0e199c1ad5f52829278db591fcf3b4ff0bb066a865c082"
+      "size": 4600,
+      "sha256": "11739a924bd275477a9a9b0b3325c59cb3aa779637f3e384cfe50bc0be957267"
     },
     {
       "path": "src/market_platform_foundation/intelligence/baselines/identity.py",
@@ -7696,8 +7741,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/__init__.py",
-      "size": 3519,
-      "sha256": "bc8fb61d369ff4e0ae15cc5de346dd65b695902872ebed8856dd3dcef655f990"
+      "size": 3782,
+      "sha256": "3f86a17041961c58b2ac1d9bac356a081d92d39d0b955964e837a52833969c91"
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/adapters.py",
@@ -7706,8 +7751,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/common.py",
-      "size": 15569,
-      "sha256": "0f8fede3e10c8ef2d2fb3ccdfa8ef4dccc8d151771a720fb0ea5c25d217b5691"
+      "size": 15625,
+      "sha256": "67f88d3fd2edaf6194c0a4a0a3e1dfeaf25fb77b48865a58c4624dfeb314a98d"
     },
     {
       "path": "src/market_platform_foundation/intelligence/contracts/detection.py",
@@ -7768,6 +7813,221 @@
       "path": "src/market_platform_foundation/intelligence/contracts/snapshot.py",
       "size": 4653,
       "sha256": "3b6f94e696319e018b6a74eb02331c80ba0b03ed6d46136e55d89c2b45f1c8fc"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/__init__.py",
+      "size": 2957,
+      "sha256": "810be33ffacc1959b42090c3070de323b366d3c2157a1c1e6f290e0be2b1108d"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/barrier.py",
+      "size": 2476,
+      "sha256": "5106a64263cd0fec9ddb4a247072c57dfcd40ad6f715342d5f0c446aac602923"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/blackboard.py",
+      "size": 4640,
+      "sha256": "760762bdd725b9e01b378ee478ee02e128786764cb242444f227ac5bb892f057"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/comparison.py",
+      "size": 8546,
+      "sha256": "48391bd5c8fc533c0a76378f02342d3d5a70ac43957c253b361f69ad33e3a53f"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/deliberation.py",
+      "size": 6176,
+      "sha256": "47d1601e8ecdbc54a59753bacbbdc998cb817154d2bf0ca89e4444afc2454b61"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/errors.py",
+      "size": 896,
+      "sha256": "a9eaed456245a2e8b6a2314608db15a04be42be7b954342ea9d67b1d4970e55c"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/identity.py",
+      "size": 4514,
+      "sha256": "672512fcf2095053cd58272183c5569f838c3cd426faa5520d8e46f313732395"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/models.py",
+      "size": 7546,
+      "sha256": "2b80be90f63aa6fbf8a111ab65582a8e95fef1d18578854ae02e05ca3afb0eb1"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/orchestrator.py",
+      "size": 10470,
+      "sha256": "f96cf6f615848e8e17480ceceb342187cea7b8660949aeea252effb9f5da88e2"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/plan.py",
+      "size": 2295,
+      "sha256": "8a26927bbcac66c459f2fb81f201d5de04904fe160371f89cef6d49a78cf072e"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/policy.py",
+      "size": 2072,
+      "sha256": "a98dc99a147bb98d4235dbb53c5848719525f3fc60d2a014791d73cafc21d5ba"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/provenance.py",
+      "size": 3237,
+      "sha256": "599779f47c616bf6d306203f30e70c9ac8456e7c68709ac8d8f40d43904a1baa"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/registry.py",
+      "size": 1437,
+      "sha256": "391dd5e13a920139e2fbe24480a2cb15b2951168290b292e33ae41a422b6dacc"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/council/relations.py",
+      "size": 9893,
+      "sha256": "66cb630d32bc86497db251a561a5b31e0629af9d87e6b06debca3837449dd400"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/__init__.py",
+      "size": 3321,
+      "sha256": "d5650b46b7bffcc019685af1c568e4b17cb2ab74d362eb33f31ec527fa15217a"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/calibration.py",
+      "size": 3326,
+      "sha256": "227bb986cd98961ac1fd7b08ccf316924618d3db227a8ce966e34c5ff2b89b07"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/calibration_data.py",
+      "size": 3751,
+      "sha256": "e6d14b736e2218433b31eeb93bfe208d227b7774834d20fcdc08433de0dc6cb9"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/calibrators.py",
+      "size": 5765,
+      "sha256": "f5026cbb963466b748fcf443740d4b637cf2c3ff870ebf560e640897dfd6074b"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/decision.py",
+      "size": 11931,
+      "sha256": "9519f3b12ef65228364770c00f514923ef3910d9af86fca6d1de396abb4a00f7"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/dependence.py",
+      "size": 3436,
+      "sha256": "04b6357fef9ea4c4585c0d999becbab4db4f7546c25556d16fc12d963f9df5f7"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/errors.py",
+      "size": 1325,
+      "sha256": "458a98a009fbf725ce7aae5e72169dd033d40d298b4840b410c3994af98f3003"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/fusion.py",
+      "size": 9186,
+      "sha256": "1789c74190b230cab115c72cf80ad9b7bb0d9958f0d49e4d4566b149048b0322"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/identity.py",
+      "size": 7352,
+      "sha256": "1e40b70bed87437332fea218f840d30813b9183c17c782df9b9c421ec3bd2d6a"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/manifest.py",
+      "size": 4404,
+      "sha256": "2bb85f87e63281e5d49f4f7565a7f45e215410c77b8132ad67fee2a059cbc59b"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/policy.py",
+      "size": 3836,
+      "sha256": "f109d8b5874b57b5c061b135c64aee3ea936ae29b39df13c4b6ab721c2e68822"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/pooling.py",
+      "size": 2301,
+      "sha256": "7b16e586a5113cb7111861d471f867e5b3c5e17dadd9238cf11f23c32e351e9a"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/provenance.py",
+      "size": 2824,
+      "sha256": "9444738997ae9d53838f8c55c84a273f4117e8861a089f65206de1a5a080e743"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/roles.py",
+      "size": 1431,
+      "sha256": "25fafd7f75118d35a69a9fd15a2aa2a4c3f4f37e84f5adbd111db47ff0402d37"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/service.py",
+      "size": 3858,
+      "sha256": "55afff5c55ea590f3b29b1785119083ff9f05b5e51b9531a813ab926b0d9c516"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/types.py",
+      "size": 6468,
+      "sha256": "54558620883ab5e4b4324babc7e78f9b7a18fc327bfd4ae6241ec68e705f35c0"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/fusion/uncertainty.py",
+      "size": 3438,
+      "sha256": "2d0dbd1377acc24ddc802035a49720b246318ac71c955dfe1039f6b8b49e8323"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/__init__.py",
+      "size": 2325,
+      "sha256": "61219384b3a6144a63092f6751c2f5c43e4ffdf1fdbd05e383db963aa154b54d"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/adapters.py",
+      "size": 5676,
+      "sha256": "97eb5718a3c5f364843241f7e7e307abf21d1252ab8ac903cfb0ccd907ace427"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/contributions.py",
+      "size": 747,
+      "sha256": "d9278f6d4af0d05e98236bca11de723f3a2a57a9c5e2e9f2ec70f8bd878ad09d"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/engine.py",
+      "size": 5064,
+      "sha256": "0aac3e90c27e226b1920f0a92d29518f065015eefdf9f0f98f2f7fb6c664b817"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/errors.py",
+      "size": 686,
+      "sha256": "e37d18a253d083cf825af6f5460b65716625322aefb5a043d4f92c9d3f3ef52b"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/factors.py",
+      "size": 4493,
+      "sha256": "8c9b7946273167f0da99e71c73f1904716c2415737e2e53a4e20e37634c0da29"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/identity.py",
+      "size": 1063,
+      "sha256": "75938368af1dea42a942c929bf39e09322e2a4f9ea5310946175941b3a648bc7"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/policy.py",
+      "size": 2263,
+      "sha256": "dc683b3a54e7fc9e8da59d74b51e3dc745bd1aff7f6aa4cbcb90698003e05166"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/registry.py",
+      "size": 782,
+      "sha256": "fb6a5d3b0e1f7911dfe51a0cfdd5ba551e6eb9d3f32def7d8c989c46b1310db6"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/service.py",
+      "size": 2973,
+      "sha256": "3a4fe2c370c0de4b0584111a74a867e113d9e592ae92fc15fde946b984dc7692"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/short_squeeze.py",
+      "size": 19506,
+      "sha256": "6486561e4dc0333072be947628064215315c79d3efdea97ae95c24dedc81472c"
+    },
+    {
+      "path": "src/market_platform_foundation/intelligence/hypotheses/types.py",
+      "size": 2844,
+      "sha256": "b2eacb377c49a376c2086d8e654d86b75d8ef7d95e5598798bfd7d0eeea8af1c"
     },
     {
       "path": "src/market_platform_foundation/intelligence/normalization/__init__.py",
@@ -7866,8 +8126,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/codec.py",
-      "size": 8738,
-      "sha256": "d6c3d943a76d659c9d62f9513c861f3df9690b42b0b4175f837835454cf60599"
+      "size": 9256,
+      "sha256": "52e4f219cd359705a09fd274d74e7e1212df801806f881bc40848b3fea547280"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/errors.py",
@@ -7876,8 +8136,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/memory.py",
-      "size": 11022,
-      "sha256": "5b7cc621f7a1d0e8322be700b9139af1244ce08e5cab8dad379f4e5ea89daa80"
+      "size": 11856,
+      "sha256": "1f291054d24451959f06fcc80bc4e41dd054a8006926794af8c43369f351fb54"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/mongo/__init__.py",
@@ -7891,23 +8151,23 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/mongo/repository.py",
-      "size": 17122,
-      "sha256": "5e6ddfcc85b6de0e92b87828b8cdcf461719423c8bafb42f2bcbed57663a8314"
+      "size": 17985,
+      "sha256": "1f239b8e2463f1d0dea9af53d12e045efaba9cdd450d77bbbe19cf6e6aee93c6"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/mongo/schema.py",
-      "size": 17850,
-      "sha256": "1a6fa16fa7b25a38975b14a0fdd9c16f8c5ee6d50d5d6cb8d144dd0f295b151f"
+      "size": 19897,
+      "sha256": "807990916023e2cd4d2ae533af6f1707673b7e1460361324886fba1b0e906b7e"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/queries.py",
-      "size": 8077,
-      "sha256": "5f8686c9b9b66406d331a1dcb0b49d9b3525ff372d646c209ccd71442db02344"
+      "size": 8531,
+      "sha256": "737815ca307afac076a56352ac768a2898c4c1561cd4d1a05572ec5f15c35487"
     },
     {
       "path": "src/market_platform_foundation/intelligence/persistence/repository.py",
-      "size": 4877,
-      "sha256": "18e55d93bb215fa315e6fb25fe32186720c03b123481d821ae4ba4e759ea7d8c"
+      "size": 5283,
+      "sha256": "5b85e5e2da5c90f05972154e4b9b0c0012d766b4e06b93918e47546eb5dccaf8"
     },
     {
       "path": "src/market_platform_foundation/intelligence/quality/__init__.py",
@@ -8011,8 +8271,8 @@
     },
     {
       "path": "src/market_platform_foundation/intelligence/replay/visibility.py",
-      "size": 11940,
-      "sha256": "9f10592058bbac9e2ae748675e090a4e5571260ee136ce780a0e604a2bed3467"
+      "size": 12781,
+      "sha256": "913bee83ba48a27db3760e7d56dd6a4fdfaf3093495507d591645b7bce43df59"
     },
     {
       "path": "src/market_platform_foundation/intelligence/routing/__init__.py",
@@ -11515,6 +11775,21 @@
       "sha256": "0e6aac7e8a97096551cb5d3ffec53e155255e1947bd5c4455f48bc0346558c83"
     },
     {
+      "path": "tests/intelligence/council_fixtures.py",
+      "size": 4101,
+      "sha256": "67c40283ad4936b70cb4ed2ecbb356e8e1237a368a7e41f9fa44ab52d8097176"
+    },
+    {
+      "path": "tests/intelligence/fusion_fixtures.py",
+      "size": 3878,
+      "sha256": "3bd1106e21a1e5413c6c1b3abf2af4c1c11d49ed758d45a1b4e7f212cb74b82f"
+    },
+    {
+      "path": "tests/intelligence/hypothesis_fixtures.py",
+      "size": 8988,
+      "sha256": "e66c43688c91ca96d59ca4dd6aad6f1d9ca81623973dfb57062b3f91c85208c8"
+    },
+    {
       "path": "tests/intelligence/routing_fixtures.py",
       "size": 3348,
       "sha256": "3244a737c4e93cd7e40b43110c35a3219c0a59113d8bc4ca9dcca526116edc11"
@@ -11575,14 +11850,89 @@
       "sha256": "2407fffa3193db930d10becc0aa7a5c2dcdfc14af1a862b10aca9fbe110ad5f0"
     },
     {
+      "path": "tests/intelligence/test_build01_12_lifecycle.py",
+      "size": 5521,
+      "sha256": "24006c9b407131bab40d6b318ee6fb084a78a03c0f210e30c3ffcd2e7a490f5a"
+    },
+    {
+      "path": "tests/intelligence/test_build01_13_lifecycle.py",
+      "size": 8169,
+      "sha256": "4a04480a1608c5f8dc84c4e65d0787b84612fb2ba02d0b6aaaeea81fd878113c"
+    },
+    {
+      "path": "tests/intelligence/test_build01_14_lifecycle.py",
+      "size": 2528,
+      "sha256": "6697110b497a81c3d00b8e513abea046b9e335d51eab924a048ae62fb369cd62"
+    },
+    {
+      "path": "tests/intelligence/test_build01_15_lifecycle.py",
+      "size": 5647,
+      "sha256": "41bc62a11ecb97f4155a9628b97a79ddcb465291378cc9b9a866512ddec4d1a2"
+    },
+    {
+      "path": "tests/intelligence/test_calibration_dataset.py",
+      "size": 4335,
+      "sha256": "5bd28aa193069a637d7784cb042df76a1175098d0069eb91ab27289ee1680dc8"
+    },
+    {
       "path": "tests/intelligence/test_capability_engine.py",
       "size": 13663,
       "sha256": "4c06419c1eeaa38188e58030b608596e13c139d906aa3f6af1b67749de6493e1"
     },
     {
+      "path": "tests/intelligence/test_council_blind_barrier.py",
+      "size": 7063,
+      "sha256": "8ca70010728ccaab8e31cbc5371db9e2b2eb190c1ffedf59552e1bb1e9f0b603"
+    },
+    {
+      "path": "tests/intelligence/test_council_deliberation.py",
+      "size": 7961,
+      "sha256": "03a6c79dcc79f895d4906b7619fa86232a74d1fe16956744d623e514de797f8c"
+    },
+    {
+      "path": "tests/intelligence/test_council_models.py",
+      "size": 4599,
+      "sha256": "e1911f0649e9b243415ac660e657797256c163596f8433a6710141ac0db202de"
+    },
+    {
+      "path": "tests/intelligence/test_council_provenance.py",
+      "size": 8662,
+      "sha256": "647e00295e9d628c2a55bb5a08e4fa3b990c8136bb738df355113e946bec5b5c"
+    },
+    {
+      "path": "tests/intelligence/test_council_replay.py",
+      "size": 3227,
+      "sha256": "d71189ca4ac2dc9b0ce51b525c3e100f1118fa34eed2eabc5a55d21a23b6f419"
+    },
+    {
       "path": "tests/intelligence/test_event_detector.py",
       "size": 16121,
       "sha256": "132e20e53106bc677cb6bd1943595e22651aed196f0f08bfded85bc370fc0fa3"
+    },
+    {
+      "path": "tests/intelligence/test_forecast_dependence.py",
+      "size": 5295,
+      "sha256": "80ba72eeb447274915ed706dcc643d6503714632c8bde11e7df40852007bd1dd"
+    },
+    {
+      "path": "tests/intelligence/test_fusion_manifest.py",
+      "size": 2811,
+      "sha256": "d00366b82af5a711d7ebc3561707cdce93b28e9440acb1e2495fce0efbe3eb68"
+    },
+    {
+      "path": "tests/intelligence/test_hypothesis_identity.py",
+      "size": 3645,
+      "sha256": "d8bae68deaf3f8f8f97aa3bdf7cdfc8f8abb6d0a6b10535b85266b4328af7d93"
+    },
+    {
+      "path": "tests/intelligence/test_hypothesis_persistence.py",
+      "size": 3341,
+      "sha256": "a9f5d6d5d323589d116ec1ba62e1bbf8456d2ec607deb3e3c519c628957f028e"
+    },
+    {
+      "path": "tests/intelligence/test_hypothesis_replay.py",
+      "size": 2367,
+      "sha256": "7a9de540a44e8558992b19006f94bf0b3be67f0acb438653bf9645c639148851"
     },
     {
       "path": "tests/intelligence/test_inference_scheduler.py",
@@ -11625,6 +11975,11 @@
       "sha256": "135d68f10b1ea91855e03b7a96420b6eb2cf78f60ee1009df0521c1a1b107938"
     },
     {
+      "path": "tests/intelligence/test_outcome_settlement.py",
+      "size": 17198,
+      "sha256": "a07bfc156738d875a14937c8c6d0873776e016b51ee5395ced91ebfd74374f66"
+    },
+    {
       "path": "tests/intelligence/test_persistence_codec.py",
       "size": 2557,
       "sha256": "cb6045b717af123a215e60f35789a6936041214d0f33a36d817ffbc78baa201f"
@@ -11648,6 +12003,11 @@
       "path": "tests/intelligence/test_persistence_mongo_schema.py",
       "size": 4639,
       "sha256": "a7b8ece45d0e002e0b68a6f8ecdcbe6babb19ecef9186e2b3c9840216e2482a2"
+    },
+    {
+      "path": "tests/intelligence/test_prediction_ledger.py",
+      "size": 6282,
+      "sha256": "f65b20dfa41cceb19c837c2bf83adee360599bd858a5ff943901d302d20875aa"
     },
     {
       "path": "tests/intelligence/test_quality_composition.py",
@@ -11703,6 +12063,11 @@
       "path": "tests/intelligence/test_scheduler_persistence.py",
       "size": 1350,
       "sha256": "8415f9455875efeb45743ee330a2ecc29fd0ecf1e25d12f49078d5794b542b4a"
+    },
+    {
+      "path": "tests/intelligence/test_short_squeeze_hypothesis.py",
+      "size": 10075,
+      "sha256": "681d5164e1c2682bb36a10e5ccafb902f87510040a28c6ccc9c1b06e0f110d2e"
     },
     {
       "path": "tests/intelligence/test_signal_calculators.py",
@@ -11768,6 +12133,11 @@
       "path": "tests/intelligence/test_temporal_integrity.py",
       "size": 15280,
       "sha256": "f1c87a938473c99ecae84ac101a5f458b34a9d0c1f90418723cc69e84fe0f41c"
+    },
+    {
+      "path": "tests/intelligence/test_uncertainty.py",
+      "size": 5928,
+      "sha256": "46d6f1d01a1bffce6c972ce46f9785aa0daa0cdb9847fef4d2b131533f1fcfcf"
     },
     {
       "path": "tests/live_cboe/test_live_cboe.py",
