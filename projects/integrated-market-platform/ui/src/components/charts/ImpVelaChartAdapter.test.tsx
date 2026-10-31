@@ -19,7 +19,11 @@ const velaMocks = vi.hoisted(() => {
     setTheme,
     drawings: { supported: true, add, remove },
   };
-  const Vela = vi.fn(() => instance);
+  // Vitest 5 rejects arrow implementations for `new`. The adapter constructs the
+  // engine with `new Vela(...)`, and this function still returns the same instance.
+  const Vela = vi.fn(function VelaMock() {
+    return instance;
+  });
   return { destroy, resize, ready, setMarket, Vela, instance, remove };
 });
 

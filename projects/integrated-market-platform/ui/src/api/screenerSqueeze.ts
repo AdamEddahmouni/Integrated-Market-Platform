@@ -11,7 +11,7 @@ const Clock = z.object({ kind: z.enum(["SNAPSHOT", "PUBLICATION", "DAILY_LIST", 
 const Metric = z.object({
   id: z.string().min(1), label: z.string(), value: z.union([NumberValue, z.boolean(), z.string()]).nullable(),
   unit: z.string(), source: z.string(), source_label: z.string(), quality: z.string(), clock: Clock,
-  reason: z.string().nullable(), note: z.string().nullable(), detail: z.record(z.unknown()),
+  reason: z.string().nullable(), note: z.string().nullable(), detail: z.record(z.string(), z.unknown()),
 }).strict();
 export type SqueezeMetric = z.infer<typeof Metric>;
 const Evidence = z.object({
@@ -48,7 +48,7 @@ export const SqueezeSchema = z.object({
   schema_version: z.literal("screener-squeeze/1.0.0"), generated_at: z.string(),
   instrument_id: z.string().min(1), universe: z.literal("US_EQUITIES"), symbol: z.string().min(1),
   company: z.string().nullable(), view: z.enum(["summary", "detail"]), market_session: z.string(),
-  capability: z.record(z.string()), assessment: Assessment,
+  capability: z.record(z.string(), z.string()), assessment: Assessment,
   source_state: z.enum(["INSUFFICIENT_EVIDENCE", "PARTIAL", "COMPLETE"]),
   sections: z.object({ structural_pressure: z.array(Metric), ignition: z.array(Metric), live_confirmation: z.array(Metric),
     exhaustion: z.object({ evidence: z.array(Evidence), temporal: z.literal("NOT_EVALUATED_NO_STATE_HISTORY"), note: z.string() }).strict() }).strict(),
@@ -59,7 +59,7 @@ export const SqueezeSchema = z.object({
   sources: z.array(z.object({ id: z.string(), label: z.string(), state: z.string(), clock_kind: Clock.shape.kind,
     as_of: NullableClock, reason: z.string().nullable() }).strict()),
   why_listed: WhyListed,
-  discovery_thresholds: z.record(z.object({ value: NumberValue, operator: z.enum(["gt", "gte", "lte"]), source: z.string() }).strict()),
+  discovery_thresholds: z.record(z.string(), z.object({ value: NumberValue, operator: z.enum(["gt", "gte", "lte"]), source: z.string() }).strict()),
   historical_context: z.null(), disclaimer: z.string(),
 }).strict();
 export type SqueezePayload = z.infer<typeof SqueezeSchema>;

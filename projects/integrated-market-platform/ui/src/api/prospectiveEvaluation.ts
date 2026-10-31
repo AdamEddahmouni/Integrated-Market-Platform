@@ -17,18 +17,18 @@ const DrawdownSchema=z.object({amount_minor:z.number(),fraction:Numeric,start:z.
   recovered_at:z.string().nullable(),duration_seconds:Numeric}).nullable();
 export const EvaluationRecordSchema=z.object({evaluation_id:z.string(),instrument_id:z.string(),action_state:z.string(),
   evidence_class:z.string(),decision_time:z.string().optional(),origin:z.string(),trade_episode_id:z.string().nullable().optional(),
-  model:z.record(z.unknown()).optional(),segments:z.record(z.string()).optional(),
+  model:z.record(z.string(), z.unknown()).optional(),segments:z.record(z.string(), z.string()).optional(),
   execution_outcome:z.object({state:z.string(),net_pnl_minor:Numeric,gross_pnl_minor:Numeric,costs_minor:Numeric,
     entry_time:z.string().nullable(),exit_time:z.string().nullable()}).passthrough().nullable().optional(),
-  excluded_reason:z.string().nullable().optional(),signal_outcomes:z.array(z.record(z.unknown())),limitations:z.array(z.string()),
+  excluded_reason:z.string().nullable().optional(),signal_outcomes:z.array(z.record(z.string(), z.unknown())),limitations:z.array(z.string()),
 }).passthrough();
 export const EvaluationSummarySchema=z.object({schema_version:z.literal("prospective-evaluation-run/1.0.0"),run_id:z.string(),
   cutoff:z.string(),git_sha:z.string(),metric_definition_version:z.string(),evaluation_policy_id:z.string(),input_fingerprint:z.string(),
   evidence_class:z.string(),currency:z.literal("USD"),metrics:MetricsSchema,
-  admission:z.object({total_considered:z.number(),admitted:z.number(),excluded:z.number(),reasons:z.record(z.number())}),
+  admission:z.object({total_considered:z.number(),admitted:z.number(),excluded:z.number(),reasons:z.record(z.string(), z.number())}),
   portfolio_metrics:z.object({snapshot_count:z.number(),resolution:z.string(),drawdown:DrawdownSchema,
     starting_equity_minor:Numeric,ending_equity_minor:Numeric,observed_equity_return:Numeric}).passthrough(),
-  segments:z.record(z.array(z.object({label:z.string(),metrics:MetricsSchema}))),
+  segments:z.record(z.string(), z.array(z.object({label:z.string(),metrics:MetricsSchema}))),
   weekly:z.array(z.object({week:z.string(),metrics:MetricsSchema,observed_start_equity_minor:Numeric,
     observed_end_equity_minor:Numeric,return_fraction:Numeric,drawdown:DrawdownSchema,coverage:z.string()})),
   review:z.array(z.string()),conclusion:z.string(),limitations:z.array(z.string()),finalized:z.boolean().optional(),
@@ -38,7 +38,7 @@ export type EvaluationSummary=z.infer<typeof EvaluationSummarySchema>;
 export type EvaluationRecord=z.infer<typeof EvaluationRecordSchema>;
 export type EvaluationMetrics=z.infer<typeof MetricsSchema>;
 const PageSchema=z.object({records:z.array(EvaluationRecordSchema),total_count:z.number(),next_offset:z.number().nullable(),cutoff:z.string(),run_id:z.string()});
-const DetailSchema=z.object({record:EvaluationRecordSchema,decision:z.record(z.unknown()).nullable(),source_reconstruction:z.string(),lifecycle_id:z.string().nullable(),cutoff:z.string()});
+const DetailSchema=z.object({record:EvaluationRecordSchema,decision:z.record(z.string(), z.unknown()).nullable(),source_reconstruction:z.string(),lifecycle_id:z.string().nullable(),cutoff:z.string()});
 const RunListSchema=z.object({runs:z.array(z.object({run_id:z.string(),cutoff:z.string(),evidence_class:z.string()}).passthrough())});
 const RerunSchema=z.object({status:z.enum(["MATCH","DIFFERENT","NOT_REPRODUCIBLE"]),source_reconstruction:z.string(),missing_or_changed_sources:z.array(z.string())}).passthrough();
 export const evaluationApi={

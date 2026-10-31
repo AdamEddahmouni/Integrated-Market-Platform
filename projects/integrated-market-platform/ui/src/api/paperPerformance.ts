@@ -10,7 +10,7 @@ const MilestoneSchema = z.object({
   clock: z.enum(["fixed", "covered"]), day: z.union([z.literal(10), z.literal(20)]),
   status: z.enum(["Not due", "Pass", "Fail", "Cannot determine"]),
   session_date: z.string().nullable(), equity_minor: z.number().nullable(),
-  completed_trades: z.number(), conditions: z.record(z.boolean().nullable()),
+  completed_trades: z.number(), conditions: z.record(z.string(), z.boolean().nullable()),
   reasons: z.array(z.string()), supplemental: z.boolean(),
 }).passthrough();
 const SessionSchema = z.object({
@@ -31,7 +31,7 @@ export const PerformanceReportSchema = z.object({
   covered_sessions: z.number(), complete: z.boolean(), sessions: z.array(SessionSchema),
   milestones: z.object({ fixed_10: MilestoneSchema, fixed_20: MilestoneSchema,
     covered_10: MilestoneSchema, covered_20: MilestoneSchema }),
-  assumptions: z.array(z.string()), calendar_version: z.string(), configuration: z.record(z.unknown()),
+  assumptions: z.array(z.string()), calendar_version: z.string(), configuration: z.record(z.string(), z.unknown()),
   authority: z.object({ trading_mutation: z.literal(false), live_capital: z.literal(false) }),
 });
 export type PerformanceReport = z.infer<typeof PerformanceReportSchema>;

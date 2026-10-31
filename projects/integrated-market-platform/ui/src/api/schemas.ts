@@ -68,7 +68,7 @@ export const OperatorReadinessSchema = z.object({
 export const OperatorLifecycleStatusSchema = z.object({
   schema_version: z.string().optional(),
   status: z.string(),
-  services: z.array(z.record(z.unknown())).optional(),
+  services: z.array(z.record(z.string(), z.unknown())).optional(),
   logs: z.array(z.string()).optional(),
   last_action: z.string().nullable().optional(),
   update: UpdateStatusSchema.optional(),
@@ -232,7 +232,7 @@ export const CanonicalSelectorResultSchema = z.object({
   execution_eligible: z.boolean(),
   selection_action: z.string(),
   provider_availability: z.string(),
-  metadata: z.record(z.string().nullable().optional()),
+  metadata: z.record(z.string(), z.string().nullable().optional()),
 });
 
 export const InstrumentSelectorSearchResponseSchema = z.object({
@@ -250,7 +250,7 @@ export const G14ProductRuntimeSchema = z.object({
   instrument_kind: z.string().optional(),
   asset_class: z.string().optional(),
   provider: z.string().optional(),
-  domain_payload: z.record(z.unknown()).optional(),
+  domain_payload: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const OptionsProductResponseSchema = z.object({
@@ -264,18 +264,18 @@ export const OptionsProductResponseSchema = z.object({
   reason: z.string().nullable().optional(),
   execution_available: z.boolean(),
   runtime: G14ProductRuntimeSchema,
-  identity: z.record(z.unknown()).optional(),
+  identity: z.record(z.string(), z.unknown()).optional(),
   analytics: z
     .object({
       iv: z.number().nullable().optional(),
       open_interest: z.number().nullable().optional(),
       volume: z.number().nullable().optional(),
-      greeks: z.record(z.number().nullable()).optional(),
+      greeks: z.record(z.string(), z.number().nullable()).optional(),
     })
     .optional(),
   chain_status: z.string().optional(),
-  position: z.record(z.unknown()).nullable().optional(),
-  orders: z.array(z.record(z.unknown())),
+  position: z.record(z.string(), z.unknown()).nullable().optional(),
+  orders: z.array(z.record(z.string(), z.unknown())),
   short_open_risk: z.string().nullable().optional(),
 });
 
@@ -290,17 +290,17 @@ export const FuturesProductResponseSchema = z.object({
   reason: z.string().nullable().optional(),
   execution_available: z.boolean(),
   runtime: G14ProductRuntimeSchema,
-  identity: z.record(z.unknown()).optional(),
+  identity: z.record(z.string(), z.unknown()).optional(),
   exposure: z
     .object({
       notional: z.string().nullable().optional(),
-      margin: z.record(z.unknown()),
+      margin: z.record(z.string(), z.unknown()),
       cash_debit_semantics: z.string().nullable().optional(),
     })
     .optional(),
-  position: z.record(z.unknown()).nullable().optional(),
-  orders: z.array(z.record(z.unknown())),
-  margin_binding_states: z.record(z.string()).optional(),
+  position: z.record(z.string(), z.unknown()).nullable().optional(),
+  orders: z.array(z.record(z.string(), z.unknown())),
+  margin_binding_states: z.record(z.string(), z.string()).optional(),
 });
 
 export type InstrumentSelectorSearchResponse = z.infer<typeof InstrumentSelectorSearchResponseSchema>;
@@ -483,8 +483,8 @@ export const ExploreSqueezeResponseSchema = z.object({
   rows: z.array(ExploreSqueezeRowSchema),
   outcome_summary: z.array(z.object({ label: z.string(), count: z.number() })).optional(),
   detection_summary: z.array(z.object({ label: z.string(), count: z.number() })).optional(),
-  manifest: z.record(z.unknown()).nullable().optional(),
-  header: z.record(z.unknown()).nullable().optional(),
+  manifest: z.record(z.string(), z.unknown()).nullable().optional(),
+  header: z.record(z.string(), z.unknown()).nullable().optional(),
   data_mode: z.enum(["frozen", "current"]).optional(),
   donor_deployment_mode: z.string().nullable().optional(),
   empty_reason: z.string().nullable().optional(),
@@ -582,8 +582,8 @@ export const StrategyCandidateSchema = z.object({
   template: z.string().optional(),
   edge_alignment: z.string().optional(),
   net_expected_pnl: z.number().nullable().optional(),
-  payoff: z.record(z.unknown()).optional(),
-  legs: z.array(z.record(z.unknown())).optional(),
+  payoff: z.record(z.string(), z.unknown()).optional(),
+  legs: z.array(z.record(z.string(), z.unknown())).optional(),
 }).passthrough();
 
 export const StrategySnapshotSchema = z.object({
@@ -595,7 +595,7 @@ export const StrategySnapshotSchema = z.object({
   reason: z.string().nullable().optional(),
   ranked_candidates: z.array(StrategyCandidateSchema).optional(),
   best_candidate: StrategyCandidateSchema.nullable().optional(),
-  edge_summary: z.record(z.unknown()).optional(),
+  edge_summary: z.record(z.string(), z.unknown()).optional(),
   method: z.string().optional(),
   model_version: z.string().optional(),
   quality_flags: z.array(z.string()).optional(),
@@ -624,17 +624,17 @@ export const ExecutionSnapshotSchema = z.object({
   as_of_time: z.string().optional(),
   reason: z.string().nullable().optional(),
   entry_fills: z.array(ExecutionFillSchema).optional(),
-  lifecycle_events: z.array(z.record(z.unknown())).optional(),
+  lifecycle_events: z.array(z.record(z.string(), z.unknown())).optional(),
   realized_pnl: z.number().nullable().optional(),
   unrealized_pnl: z.number().nullable().optional(),
-  ledger_summary: z.record(z.unknown()).optional(),
+  ledger_summary: z.record(z.string(), z.unknown()).optional(),
   strategy_template: z.string().nullable().optional(),
   method: z.string().optional(),
   model_version: z.string().optional(),
   simulator_registry_id: z.string().optional(),
   quality_flags: z.array(z.string()).optional(),
   execution_replay_hash: z.string().optional(),
-  squeeze_context: z.record(z.unknown()).optional(),
+  squeeze_context: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const DealerSnapshotSchema = z.object({
@@ -692,13 +692,13 @@ export const WorkspaceSqueezeResponseSchema = z.object({
   epistemic_class: z.string().optional(),
   explanation_ref: z.string().optional(),
   capability_state: z.string().optional(),
-  provenance: z.record(z.unknown()).nullable().optional(),
+  provenance: z.record(z.string(), z.unknown()).nullable().optional(),
   readiness: z
     .object({
       freshness_state: z.string(),
       provenance_admissible: z.boolean(),
       provenance_reason_codes: z.array(z.string()).optional(),
-      rule_outcome_totals: z.record(z.number()).optional(),
+      rule_outcome_totals: z.record(z.string(), z.number()).optional(),
     })
     .optional(),
   state_machine: z
@@ -739,8 +739,8 @@ export const WorkspaceSqueezeResponseSchema = z.object({
           reason: z.string(),
         }),
       ).optional(),
-      transitions: z.array(z.record(z.string())).optional(),
-      state_transitions: z.array(z.record(z.string())).optional(),
+      transitions: z.array(z.record(z.string(), z.string())).optional(),
+      state_transitions: z.array(z.record(z.string(), z.string())).optional(),
       transition_count: z.number().optional(),
       latest_transition_at: z.string().optional(),
       causal_model_version: z.string().optional(),
@@ -766,7 +766,7 @@ export const WorkspaceSqueezeResponseSchema = z.object({
       explanation: z
         .object({
           summary: z.string(),
-          graph: z.record(z.unknown()).optional(),
+          graph: z.record(z.string(), z.unknown()).optional(),
         })
         .optional(),
       horizon_probabilities: z
@@ -997,7 +997,7 @@ export const AssistantMessagesResponseSchema = z.object({
 
 export const AssistantPromptResponseSchema = z.object({
   conversation_id: z.string(),
-  citations: z.array(z.record(z.string())),
+  citations: z.array(z.record(z.string(), z.string())),
   user_message: AssistantMessageSchema,
   assistant_message: AssistantMessageSchema,
 });
@@ -1020,7 +1020,7 @@ export const ResearchAnalyticsPanelSchema = z.object({
     .passthrough(),
   series: z.array(ChartCountPointSchema),
   reason: z.string().optional(),
-  cohort_metadata: z.record(z.unknown()).optional(),
+  cohort_metadata: z.record(z.string(), z.unknown()).optional(),
   signal_timeline: z
     .array(
       z.object({
@@ -1230,7 +1230,7 @@ export const TrendBaselineSnapshotSchema = z.object({
   trend_6m: z.number().optional(),
   trend_12m: z.number().optional(),
   vol_estimate: z.number().optional(),
-  lookback_bars_used: z.record(z.number()).optional(),
+  lookback_bars_used: z.record(z.string(), z.number()).optional(),
   observation_time: z.string().optional(),
   baselines_version: z.string().optional(),
   quality_flags: z.array(z.string()).optional(),
@@ -1624,7 +1624,7 @@ export const WorkspaceFuturesResponseSchema = z.object({
   legacy_whale_family: z.string().optional(),
   provenance: z.string().optional(),
   synthetic: z.boolean().optional(),
-  snapshot: z.record(z.unknown()).optional(),
+  snapshot: z.record(z.string(), z.unknown()).optional(),
   snapshots: z.array(WorkspaceFuturesSnapshotSchema).optional(),
   provider_id: z.string().optional(),
   ledger_id: z.string().optional(),
@@ -1718,16 +1718,16 @@ export const ResearchModelsResponseSchema = z.object({
   epistemic_class: z.string().optional(),
   walk_forward_fold_count: z.number(),
   preregistration_status: z.string().optional(),
-  model_summary: z.record(z.unknown()),
-  strategy_spec: z.record(z.unknown()),
-  dataset_manifest: z.record(z.unknown()),
-  preregistration: z.record(z.unknown()),
+  model_summary: z.record(z.string(), z.unknown()),
+  strategy_spec: z.record(z.string(), z.unknown()),
+  dataset_manifest: z.record(z.string(), z.unknown()),
+  preregistration: z.record(z.string(), z.unknown()),
   interpretation_summary: z.object({
     abstention_count: z.number(),
     signal_count: z.number(),
     total_at_cutoff: z.number(),
   }),
-  interpretations: z.array(z.record(z.unknown())),
+  interpretations: z.array(z.record(z.string(), z.unknown())),
   as_of_context: AsOfContextSchema.optional(),
   capability_states: z.array(CapabilityStateSchema).optional(),
 });
@@ -1746,13 +1746,13 @@ export const ResearchSimulationResponseSchema = z.object({
       entry_count: z.number(),
     })
     .passthrough(),
-  risk_decisions: z.array(z.record(z.unknown())),
-  fills: z.array(z.record(z.unknown())),
-  orders: z.array(z.record(z.unknown())),
-  intents: z.array(z.record(z.unknown())),
-  attributions: z.array(z.record(z.unknown())),
-  reconciliation: z.record(z.unknown()),
-  fill_audit: z.record(z.unknown()).optional(),
+  risk_decisions: z.array(z.record(z.string(), z.unknown())),
+  fills: z.array(z.record(z.string(), z.unknown())),
+  orders: z.array(z.record(z.string(), z.unknown())),
+  intents: z.array(z.record(z.string(), z.unknown())),
+  attributions: z.array(z.record(z.string(), z.unknown())),
+  reconciliation: z.record(z.string(), z.unknown()),
+  fill_audit: z.record(z.string(), z.unknown()).optional(),
   as_of_context: AsOfContextSchema.optional(),
   capability_states: z.array(CapabilityStateSchema).optional(),
 });
@@ -1812,7 +1812,7 @@ export const PaperExperimentSchema = z.object({
   execution_provider: z.string(),
   evidence_class: z.string(),
   bound_to_running_account: z.boolean().optional(),
-  closing: z.record(z.unknown()).nullable().optional(),
+  closing: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export const PaperValuationSchema = z.object({
@@ -1994,8 +1994,8 @@ export const PaperPortfolioResponseSchema = z.object({
   valuation: PaperValuationSchema.optional(),
   assumptions: PaperAssumptionsSchema.optional(),
   boundary: PaperBoundarySchema.optional(),
-  orders: z.array(z.record(z.unknown())),
-  fills: z.array(z.record(z.unknown())),
+  orders: z.array(z.record(z.string(), z.unknown())),
+  fills: z.array(z.record(z.string(), z.unknown())),
   risk: z.object({
     kill_switch_active: z.boolean(),
     open_order_count: z.number(),
@@ -2005,7 +2005,7 @@ export const PaperPortfolioResponseSchema = z.object({
       max_order_shares: z.number(),
       max_position_shares: z.number(),
     }),
-    last_decision: z.record(z.unknown()).nullable().optional(),
+    last_decision: z.record(z.string(), z.unknown()).nullable().optional(),
   }),
   data_health: z.object({
     state: z.string(),
@@ -2044,8 +2044,8 @@ export type PaperPortfolioResponse = z.infer<typeof PaperPortfolioResponseSchema
 export const PaperOrderHistoryPageSchema = z.object({
   as_of_context: AsOfContextSchema,
   capability_states: z.array(CapabilityStateSchema).optional(),
-  orders: z.array(z.record(z.unknown())),
-  fills: z.array(z.record(z.unknown())),
+  orders: z.array(z.record(z.string(), z.unknown())),
+  fills: z.array(z.record(z.string(), z.unknown())),
   next_cursor: z.string().nullable(),
   total_count: z.number(),
   page_size: z.number(),
@@ -2079,8 +2079,8 @@ export const PaperOrderPreviewResponseSchema = z.object({
     execution_authority: z.string().optional(),
     quality_state: z.string().optional(),
     fill_preview_available: z.boolean().optional(),
-    fill_preview: z.record(z.unknown()).nullable().optional(),
-    order_preview: z.record(z.unknown()).optional(),
+    fill_preview: z.record(z.string(), z.unknown()).nullable().optional(),
+    order_preview: z.record(z.string(), z.unknown()).optional(),
     risk_limits: z
       .object({
         max_order_shares: z.number(),
@@ -2088,7 +2088,7 @@ export const PaperOrderPreviewResponseSchema = z.object({
         max_open_orders: z.number(),
       })
       .optional(),
-    risk_utilization: z.record(z.unknown()).optional(),
+    risk_utilization: z.record(z.string(), z.unknown()).optional(),
     client_order_id: z.string().optional(),
     idempotency_key: z.string().optional(),
     instrument: z
@@ -2120,8 +2120,8 @@ export const PaperOrderSubmitResponseSchema = z.object({
     decision: z.string().optional(),
     intent_id: z.string().optional(),
     order_id: z.string().optional(),
-    order: z.record(z.unknown()).optional(),
-    fill: z.record(z.unknown()).nullable().optional(),
+    order: z.record(z.string(), z.unknown()).optional(),
+    fill: z.record(z.string(), z.unknown()).nullable().optional(),
     idempotency_key: z.string().optional(),
   }),
 });
@@ -2149,7 +2149,7 @@ export const PaperOrderCancelResponseSchema = z.object({
     duplicate: z.boolean().optional(),
     order_id: z.string().optional(),
     state: z.string().optional(),
-    order: z.record(z.unknown()).optional(),
+    order: z.record(z.string(), z.unknown()).optional(),
     filled_quantity: z.number().optional(),
     working_remaining: z.number().optional(),
   }),
@@ -2179,7 +2179,7 @@ export const PaperTraceResponseSchema = z.object({
         stage: z.string(),
         sequence: z.number(),
         summary: z.string(),
-        metadata: z.record(z.unknown()).optional(),
+        metadata: z.record(z.string(), z.unknown()).optional(),
         event_id: z.string().optional(),
       }),
     ).optional(),
@@ -2187,11 +2187,11 @@ export const PaperTraceResponseSchema = z.object({
       z.object({
         stage: z.string(),
         status: z.string(),
-        ids: z.record(z.string()).optional(),
-        metadata: z.record(z.unknown()).optional(),
+        ids: z.record(z.string(), z.string()).optional(),
+        metadata: z.record(z.string(), z.unknown()).optional(),
       }),
     ).optional(),
-    quantities: z.record(z.number()).optional(),
+    quantities: z.record(z.string(), z.number()).optional(),
     completeness: z.object({
       state: z.string(),
       missing_stages: z.array(z.string()),
@@ -2256,7 +2256,7 @@ export const WorkspaceEvidenceLaneSchema = z.object({
   freshness_label: z.string(),
   reason_codes: z.array(z.string()).optional(),
   sources: z.array(z.string()).optional(),
-  details: z.record(z.unknown()).optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
   explain_ref: z.string().nullable().optional(),
   missing_evidence: z.array(z.string()).optional(),
   research_only: z.boolean().optional(),
@@ -2297,7 +2297,7 @@ const PaperStrategyProfitabilityAttributionSchema = z
     attribution_id: z.string(),
     materialization_semantics: z.literal("CUMULATIVE"),
     allocation_quantity: z.number(),
-    fill_refs: z.array(z.record(z.unknown())),
+    fill_refs: z.array(z.record(z.string(), z.unknown())),
     trading_outcome: z.object({
       realized_pnl_minor: z.number(),
       ending_position_quantity: z.number(),
@@ -2310,18 +2310,18 @@ const PaperStrategyProfitabilityAttributionSchema = z
 
 export const PaperStrategyProfitabilityItemSchema = z.object({
   allocation: PaperStrategyProfitabilityAllocationSchema,
-  strategy_match: z.record(z.unknown()).nullable(),
-  forecast: z.record(z.unknown()).nullable(),
-  economic_assessment: z.record(z.unknown()).nullable(),
-  opportunity: z.record(z.unknown()).nullable(),
-  portfolio_snapshot: z.record(z.unknown()).nullable(),
-  proposal: z.record(z.unknown()).nullable(),
-  risk_decision: z.record(z.unknown()).nullable(),
-  orders: z.array(z.record(z.unknown())),
-  fills: z.array(z.record(z.unknown())),
+  strategy_match: z.record(z.string(), z.unknown()).nullable(),
+  forecast: z.record(z.string(), z.unknown()).nullable(),
+  economic_assessment: z.record(z.string(), z.unknown()).nullable(),
+  opportunity: z.record(z.string(), z.unknown()).nullable(),
+  portfolio_snapshot: z.record(z.string(), z.unknown()).nullable(),
+  proposal: z.record(z.string(), z.unknown()).nullable(),
+  risk_decision: z.record(z.string(), z.unknown()).nullable(),
+  orders: z.array(z.record(z.string(), z.unknown())),
+  fills: z.array(z.record(z.string(), z.unknown())),
   attribution: PaperStrategyProfitabilityAttributionSchema.nullable(),
-  prediction_ledger_entry: z.record(z.unknown()).nullable(),
-  prediction_outcome: z.record(z.unknown()).nullable(),
+  prediction_ledger_entry: z.record(z.string(), z.unknown()).nullable(),
+  prediction_outcome: z.record(z.string(), z.unknown()).nullable(),
   settlement: z.object({
     state: z.enum(["SETTLED", "PENDING", "UNAVAILABLE"]),
     inspection_only: z.literal(true),

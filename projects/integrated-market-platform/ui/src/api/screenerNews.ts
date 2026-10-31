@@ -294,7 +294,7 @@ export const NewsActivitySchema = z.object({
   schema_version: z.literal("screener-news-activity/1.0.0"), generated_at: Iso, universe: z.string(),
   window: Window, state: FeedState, reason: z.string().nullable(), sentiment_state: z.string(),
   /** Only instruments with at least one story in the window are present. */
-  instruments: z.record(ActivityRow),
+  instruments: z.record(z.string(), ActivityRow),
 });
 export type NewsActivity = z.infer<typeof NewsActivitySchema>;
 /** The server caps one badge request at a grid page. */

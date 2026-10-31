@@ -64,7 +64,7 @@ export const CongressViewSchema = z.object({
       member: z.string().nullable() }).passthrough(),
   }).passthrough(),
   rows: z.array(CongressRow), result_count: z.number(), offset: z.number(), limit: z.number(), has_more: z.boolean(),
-  coverage: z.record(z.unknown()), boundaries: z.array(z.string()), time_note: z.string(), neutrality_note: z.string(),
+  coverage: z.record(z.string(), z.unknown()), boundaries: z.array(z.string()), time_note: z.string(), neutrality_note: z.string(),
 }).passthrough();
 export type CongressView = z.infer<typeof CongressViewSchema>;
 
@@ -74,7 +74,7 @@ export const OwnershipViewSchema = z.object({
   window: z.object({ id: z.enum(OWNERSHIP_WINDOWS), business_days: z.number() }).passthrough(),
   state: State, reason: z.string().nullable(), providers: z.array(Provider),
   families: z.array(z.object({ id: z.string(), label: z.string() }).passthrough()),
-  family_counts: z.record(z.number()).optional(),
+  family_counts: z.record(z.string(), z.number()).optional(),
   applied: z.object({ family: z.string().nullable() }).passthrough(),
   sorts: z.array(z.object({ id: z.string(), label: z.string() }).passthrough()), sort: z.string(),
   rows: z.array(z.object({
@@ -85,7 +85,7 @@ export const OwnershipViewSchema = z.object({
     source_url: z.string(),
   }).passthrough()),
   result_count: z.number(), offset: z.number(), limit: z.number(), has_more: z.boolean(),
-  coverage: z.record(z.unknown()).nullable(), boundaries: z.array(z.string()), time_note: z.string(),
+  coverage: z.record(z.string(), z.unknown()).nullable(), boundaries: z.array(z.string()), time_note: z.string(),
 }).passthrough();
 export type OwnershipView = z.infer<typeof OwnershipViewSchema>;
 
@@ -127,7 +127,7 @@ export const PositioningViewSchema = z.object({
   state: State, reason: z.string().nullable(), providers: z.array(Provider),
   groups: z.array(z.object({ report: z.string(), label: z.string(), rows: z.array(PositioningReport) }).passthrough()),
   coverage: z.object({ universe_roots: z.number(), mapped_roots: z.number(), unmapped_roots: z.array(z.string()),
-    by_status: z.record(z.number()).optional(),
+    by_status: z.record(z.string(), z.number()).optional(),
     breakdown: z.array(z.object({ id: z.string(), label: z.string(), count: z.number() })).optional(),
     mapped_without_report: z.array(z.string()).optional(), reported_roots: z.number().optional(),
     mapped_without_report_detail: z.array(z.object({ root: z.string(), last_report: LastReport }).passthrough()).optional(),
@@ -146,7 +146,7 @@ export type ParticipantLens = (typeof PARTICIPANT_LENSES)[number];
 export const ParticipantInstrumentSchema = z.object({
   schema_version: SCHEMA, generated_at: Iso, universe: Universe, lens: z.enum(PARTICIPANT_LENSES), compact: z.boolean(),
   instrument: z.object({ instrument_id: z.string(), symbol: z.string(), label: z.string() }).passthrough(),
-  state: State, providers: z.array(Provider), sections: z.record(Section),
+  state: State, providers: z.array(Provider), sections: z.record(z.string(), Section),
   identity: z.object({ ticker: z.string().nullable(), cik: z.string().nullable(), cusips: z.array(z.string()) }).passthrough().optional(),
   boundaries: z.array(z.string()), neutrality_note: z.string().optional(),
 }).passthrough();

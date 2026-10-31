@@ -3,7 +3,7 @@ import { fetchJson, postJson } from "./fetchJson";
 const Position = z.object({ state: z.enum(["FLAT", "LONG", "SHORT"]), quantity: z.number(), snapshot_at: z.string().nullable(), account_id: z.string(), session_id: z.string() }).passthrough();
 const Condition = z.object({ condition_id: z.string(), status: z.enum(["MET", "NOT_MET"]), source: z.string(), source_value: z.union([z.number(), z.string()]).nullable().optional(), as_of: z.string().nullable().optional(),
   policy_id: z.string().nullable().optional(), trigger_price: z.string().nullable().optional(), evidence_refs: z.array(z.string()), valid_until: z.string().nullable() }).passthrough();
-const Evidence = z.object({ evidence_id: z.string(), capability: z.string(), source: z.string().nullable().optional(), as_of: z.string().nullable(), valid_until: z.string().nullable(), facts: z.record(z.unknown()) }).passthrough();
+const Evidence = z.object({ evidence_id: z.string(), capability: z.string(), source: z.string().nullable().optional(), as_of: z.string().nullable(), valid_until: z.string().nullable(), facts: z.record(z.string(), z.unknown()) }).passthrough();
 export const ActionDecisionSchema = z.object({ schema_version: z.literal("action-decision/1.0.0"), decision_id: z.string(), instrument_id: z.string(),
   action_state: z.enum(["NO_ACTION", "CONSIDER_ENTRY", "ENTER", "HOLD", "EXIT", "REVALIDATION_REQUIRED"]), direction: z.enum(["LONG", "SHORT"]).nullable(),
   decision_time: z.string(), valid_until: z.string(), previous_state: z.string().nullable(), previous_decision_id: z.string().nullable(),

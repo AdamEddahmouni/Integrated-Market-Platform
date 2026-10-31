@@ -8,7 +8,7 @@ const Node = z.object({
   node_id: z.string(), canonical_instrument_id: z.string().nullable(), label: z.string(),
   domain: z.string(), asset_class: z.string(), instrument_kind: z.string(), state: z.string(),
   source: z.string().nullable(), as_of: z.string().nullable(), received_at: z.string().nullable(),
-  facts: z.record(z.unknown()), executable: z.literal(false), role: z.string(),
+  facts: z.record(z.string(), z.unknown()), executable: z.literal(false), role: z.string(),
 });
 export const ConnectivitySchema = z.object({
   decision_inputs: DecisionInputs,
@@ -18,8 +18,8 @@ export const ConnectivitySchema = z.object({
     relationship_type: z.string(), relationship_class: z.enum(["STRUCTURAL", "REFERENCE", "CONTEXTUAL_MAPPING", "DERIVED_COMPARISON"]),
     basis: z.string(), definition_version: z.string().nullable(),
     evidence_state: z.enum(["CONFIRMING", "CONFLICTING", "CONTEXT_ONLY", "UNKNOWN", "UNAVAILABLE"]),
-    explanation: z.string(), provenance: z.record(z.unknown()) })).max(24),
-  completeness: z.object({ requested_domains: z.array(z.string()), domains: z.record(z.object({
+    explanation: z.string(), provenance: z.record(z.string(), z.unknown()) })).max(24),
+  completeness: z.object({ requested_domains: z.array(z.string()), domains: z.record(z.string(), z.object({
     state: z.string(), reason: z.string().nullable(), missing_references: z.array(z.string()).optional(),
     catalog_unavailable: z.boolean().optional() })) }),
   generated_at: z.string(), causal_note: z.string(),

@@ -508,32 +508,45 @@ export function ScreenerPage() {
     window.clearTimeout(layoutTimer.current);
     layoutTimer.current = window.setTimeout(() => { void persistScreenerPreviewLayout({ open, width }).catch(() => undefined); }, 400);
   };
+  // React Router 7 commits navigate in startTransition. A second update in the same
+  // turn must merge into the pending search, not the still-stale location.
+  const pendingSearch = useRef<string | null>(null);
   const urlUpdate = (updates: Record<string, string | null>, replace = false) => {
-    const params = new URLSearchParams(location.search);
+    const params = new URLSearchParams(pendingSearch.current ?? location.search);
     for (const [key, value] of Object.entries(updates)) value ? params.set(key, value) : params.delete(key);
-    navigate({ pathname: "/screener", search: params.toString() }, { replace });
+    const search = params.toString();
+    pendingSearch.current = search;
+    navigate({ pathname: "/screener", search }, { replace });
   };
   useEffect(() => {
+    const committedSearch = location.search.startsWith("?") ? location.search.slice(1) : location.search;
+    if (pendingSearch.current === committedSearch) pendingSearch.current = null;
     const params = new URLSearchParams(location.search);
     const nextUniverse = universeFromUrl(params.get("universe"));
+    const screenInUrl = params.get("screen");
     // Columns, view, and sort come back as this universe last had them; filters never carry across.
-    const remembered = nextUniverse !== universe && !params.get("screen") ? lastScreenFor(config.data, nextUniverse) : null;
+    // A screen id owns its own filters and view. React Router 7 applies that URL update in
+    // startTransition, after the saved-screen effect has already loaded it, so resetting here
+    // would discard the screen.
+    const remembered = nextUniverse !== universe && !screenInUrl ? lastScreenFor(config.data, nextUniverse) : null;
     if (nextUniverse !== universe) {
       const spec = config.data?.universes?.find((item) => item.id === nextUniverse);
       setUniverse(nextUniverse); setSelected(null); setSelectedCache(null); setQuotes({}); setQuoteError(false);
-      if (filters.length) setFilterNotice("Filters were cleared when the universe changed.");
-      setFilters([]);
-      const rememberedView = remembered ? canonicalScreenerView(remembered.view, nextUniverse, spec?.view_aliases) : null;
-      if (remembered && rememberedView) {
-        setView(rememberedView); setSort(remembered.sort.field as SortKey);
-        setColumnVisibility(Object.fromEntries(allKeys.map((key) => [key, remembered.columns.visible.includes(key)])));
-        setColumnOrder([...remembered.columns.order, ...allKeys.filter((key) => !remembered.columns.order.includes(key))]);
-        setColumnSizing(remembered.columns.widths); setColumnPinning({ left: remembered.columns.pinned, right: [] });
-      } else {
-        setView("Overview"); setSort((spec?.default_sort ?? DEFAULT_SORT[nextUniverse]) as SortKey);
-        setColumnVisibility(viewVisibility("Overview", spec?.views ?? views));
-        setColumnOrder(spec ? [...spec.default_columns, ...allKeys.filter((key) => !spec.default_columns.includes(key))] : allKeys);
-        setColumnSizing({}); setColumnPinning({ left: ["symbol"], right: [] });
+      if (!screenInUrl) {
+        if (filters.length) setFilterNotice("Filters were cleared when the universe changed.");
+        setFilters([]);
+        const rememberedView = remembered ? canonicalScreenerView(remembered.view, nextUniverse, spec?.view_aliases) : null;
+        if (remembered && rememberedView) {
+          setView(rememberedView); setSort(remembered.sort.field as SortKey);
+          setColumnVisibility(Object.fromEntries(allKeys.map((key) => [key, remembered.columns.visible.includes(key)])));
+          setColumnOrder([...remembered.columns.order, ...allKeys.filter((key) => !remembered.columns.order.includes(key))]);
+          setColumnSizing(remembered.columns.widths); setColumnPinning({ left: remembered.columns.pinned, right: [] });
+        } else {
+          setView("Overview"); setSort((spec?.default_sort ?? DEFAULT_SORT[nextUniverse]) as SortKey);
+          setColumnVisibility(viewVisibility("Overview", spec?.views ?? views));
+          setColumnOrder(spec ? [...spec.default_columns, ...allKeys.filter((key) => !spec.default_columns.includes(key))] : allKeys);
+          setColumnSizing({}); setColumnPinning({ left: ["symbol"], right: [] });
+        }
       }
     }
     setSearch(params.get("q") ?? "");
@@ -542,7 +555,9 @@ export function ScreenerPage() {
     const urlSort = sortFromUrl(key);
     if (urlSort && (!config.data?.universes || (config.data.universes.find((item) => item.id === nextUniverse)?.views &&
       Object.values(config.data.universes.find((item) => item.id === nextUniverse)!.views).some((fields) => fields.includes(urlSort))))) setSort(urlSort);
-    setDescending(params.has("dir") ? params.get("dir") !== "asc" : remembered?.sort.descending ?? nextUniverse === "US_EQUITIES");
+    if (!screenInUrl || params.has("dir")) {
+      setDescending(params.has("dir") ? params.get("dir") !== "asc" : remembered?.sort.descending ?? nextUniverse === "US_EQUITIES");
+    }
     const nextSpec = config.data?.universes?.find((item) => item.id === nextUniverse);
     const nextView = canonicalScreenerView(params.get("view"), nextUniverse, nextSpec?.view_aliases);
     const nextViews = nextSpec?.views ?? views;

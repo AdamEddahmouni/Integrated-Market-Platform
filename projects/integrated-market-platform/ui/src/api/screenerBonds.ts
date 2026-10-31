@@ -80,8 +80,8 @@ const NyFedRate = z.object({ id: z.string(), label: z.string(), value: z.number(
   target_from: z.number().nullable().optional(), target_to: z.number().nullable().optional(), class: z.string(), source: z.string() }).strict();
 export type NyFedRate = z.infer<typeof NyFedRate>;
 const BreadthCategory = z.object({ state: z.string(), reason: z.string().nullable().optional(), trade_date: z.string().nullable().optional(),
-  rows: z.array(z.record(z.unknown())) }).passthrough();
-const Breadth = z.object({ state: z.string(), reason: z.string().nullable(), categories: z.record(BreadthCategory) }).passthrough();
+  rows: z.array(z.record(z.string(), z.unknown())) }).passthrough();
+const Breadth = z.object({ state: z.string(), reason: z.string().nullable(), categories: z.record(z.string(), BreadthCategory) }).passthrough();
 
 export const RatesCurveSchema = z.object({
   decision_inputs: DecisionInputs,
@@ -106,11 +106,11 @@ export const RatesCurveSchema = z.object({
     trace: z.object({ source: z.string(), state: z.string(), reason: z.string(), corporate_coverage: z.string(),
       agency_coverage: z.string() }).strict(),
     aggregates: z.object({ state: z.string(), reason: z.string().nullable(), trade_date: z.string().nullable().optional(),
-      rows: z.array(z.record(z.unknown())).optional() }).passthrough(),
+      rows: z.array(z.record(z.string(), z.unknown())).optional() }).passthrough(),
     breadth: Breadth.optional(),
   }).strict(),
   nyfed: z.object({ state: z.string().nullable(), reason: z.string().nullable(), items: z.array(NyFedRate) }).passthrough().optional(),
-  soma: z.object({ state: z.string(), as_of: z.string().nullable(), counts: z.record(z.number()) }).passthrough().optional(),
+  soma: z.object({ state: z.string(), as_of: z.string().nullable(), counts: z.record(z.string(), z.number()) }).passthrough().optional(),
   sources: z.array(Source),
 }).strict();
 export type RatesCurvePayload = z.infer<typeof RatesCurveSchema>;

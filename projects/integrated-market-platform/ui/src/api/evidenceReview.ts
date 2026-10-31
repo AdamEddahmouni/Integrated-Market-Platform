@@ -14,7 +14,7 @@ const Gate = z.object({ state: z.string().optional(), enabled: z.boolean().optio
 
 export const EvidenceStatusSchema = z.object({ schema_version: z.literal("evidence-review-status/1"), server_time: z.string(),
   session: Session, schedule: z.array(z.object({ window: z.string(), start: z.string(), end: z.string(), inference_allowed: z.boolean() })),
-  schedule_timezone: z.string(), schedule_applies_to: z.literal("TRADING_DAYS"), collection_independent_of_inference_pause: z.literal(true), collection: z.record(Gate),
+  schedule_timezone: z.string(), schedule_applies_to: z.literal("TRADING_DAYS"), collection_independent_of_inference_pause: z.literal(true), collection: z.record(z.string(), Gate),
   knowledge: Store, model: Model, authority: Authority });
 
 const KnowledgeRecord = z.object({ record_id: z.string(), article_id: z.string(), supersedes_record_id: z.string().nullable(),
@@ -48,11 +48,11 @@ export const EvidencePlanSchema = z.object({ schema_version: z.literal("evidence
 const LaterEvidence = z.object({ status: z.enum(["AVAILABLE", "UNAVAILABLE"]), reason: z.string().optional(),
   evaluation_id: z.string().optional(), trade_episode_id: z.string().nullable().optional(),
   execution_outcome: z.object({ state: z.string() }).passthrough().nullable().optional(),
-  signal_outcomes: z.array(z.record(z.unknown())).optional() }).passthrough();
+  signal_outcomes: z.array(z.record(z.string(), z.unknown())).optional() }).passthrough();
 const JournalItem = z.object({ decision_id: z.string(), decision_time: z.string(), instrument_id: z.string(), mode: z.string(),
   opportunity_id: z.string().nullable(), action: z.object({ action_state: z.string().nullable(),
     operator_action: z.string().nullable(), execution_readiness: z.string().nullable().optional(),
-    model_proposal: z.record(z.unknown()).nullable(), rationale: z.string().nullable().optional() }).passthrough(),
+    model_proposal: z.record(z.string(), z.unknown()).nullable(), rationale: z.string().nullable().optional() }).passthrough(),
   decision_snapshot_hash: z.string(), evidence_snapshot_id: z.string().nullable().optional(),
   candidate_run_id: z.string().nullable().optional(), evidence_count: z.number(), evidence_ids: z.array(z.string()),
   missing_information: z.array(z.string()), later_evidence: LaterEvidence }).passthrough();
@@ -63,7 +63,7 @@ export const EvidenceJournalSchema = z.object({ schema_version: z.literal("evide
   source: z.string(), later_evidence_source: z.string(), operator_action_source: z.string(),
   realized_pnl_source: z.string(), authority: Authority }).passthrough();
 export const EvidenceJournalEntrySchema = z.object({ schema_version: z.literal("evidence-review-journal-entry/1"),
-  day: z.string(), observation_as_of: z.string(), entry: z.record(z.unknown()), later_evidence: LaterEvidence, authority: Authority }).passthrough();
+  day: z.string(), observation_as_of: z.string(), entry: z.record(z.string(), z.unknown()), later_evidence: LaterEvidence, authority: Authority }).passthrough();
 
 const ReplayPolicy = z.object({ policy_id: z.string(), policy_version: z.string(), classification: z.string(),
   decision: z.string(), directional_units: z.number(), decision_id: z.string() }).passthrough();
@@ -82,16 +82,16 @@ export const EvidenceReplaySchema = z.object({ schema_version: z.literal("eviden
   simulation_only: z.literal(true), authority: Authority });
 
 const Sentiment = z.object({ state: z.string(), label: z.string().nullable().optional(),
-  probabilities: z.record(z.number()).nullable().optional(), reason: z.string().optional() }).passthrough();
+  probabilities: z.record(z.string(), z.number()).nullable().optional(), reason: z.string().optional() }).passthrough();
 const IntelligenceOutput = z.object({ revision_id: z.string(), provider_id: z.string().nullable(), source_id: z.string().nullable(),
   headline: z.string(), instrument_ids: z.array(z.string()), published_time: z.string().nullable(),
   input_available_time: z.string(), processed_at: z.string(), window: z.string().nullable(),
   event_categories: z.array(z.string()), sentiment: Sentiment, status: z.string(),
   sentiment_model: z.object({ model_id: z.string().nullable(), model_revision: z.string().nullable() }).passthrough().nullable() }).passthrough();
 export const EvidenceIntelligenceSchema = z.object({ schema_version: z.literal("evidence-review-intelligence/1"), as_of: z.string(),
-  state: z.string(), reason: z.string().nullable().optional(), status: z.record(z.unknown()).nullable().optional(),
+  state: z.string(), reason: z.string().nullable().optional(), status: z.record(z.string(), z.unknown()).nullable().optional(),
   heartbeat_age_seconds: z.number().nullable().optional(), evidence_class: z.string().optional(),
-  outputs: z.array(IntelligenceOutput), label_counts: z.record(z.number()).optional(), authority: Authority }).passthrough();
+  outputs: z.array(IntelligenceOutput), label_counts: z.record(z.string(), z.number()).optional(), authority: Authority }).passthrough();
 
 export type EvidenceStatus = z.infer<typeof EvidenceStatusSchema>;
 export type EvidenceIntelligence = z.infer<typeof EvidenceIntelligenceSchema>;

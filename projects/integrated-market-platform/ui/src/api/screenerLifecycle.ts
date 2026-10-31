@@ -79,7 +79,7 @@ const Experiment = z.object({ experiment_id: text, name: text.optional(), status
 const Reevaluation = z.object({ worker_state: text, worker_label: text, requested_cadence_seconds: z.number().nullable(), effective_cadence_seconds: z.number().nullable(), last_completed: text });
 const TimelineRow = z.object({
   kind: z.enum(["CANDIDATE_SELECTED", "DECISION", "STOP", "PAPER_ORDER", "PAPER_FILL"]), at: text, event: z.string(), source: z.string(), reason: text.optional(),
-  reason_codes: z.array(z.string()).optional(), ref: z.object({ type: z.string(), id: text }), clocks: z.record(z.unknown()),
+  reason_codes: z.array(z.string()).optional(), ref: z.object({ type: z.string(), id: text }), clocks: z.record(z.string(), z.unknown()),
 }).passthrough();
 export type LifecycleTimelineRow = z.infer<typeof TimelineRow>;
 

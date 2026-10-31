@@ -239,10 +239,7 @@ function renderControl(mode: Mode = "DEMO", route = "/control") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter
-        initialEntries={[route]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={[route]}>
         <OperatorControlCenterPage mode={mode} />
       </MemoryRouter>
     </QueryClientProvider>,

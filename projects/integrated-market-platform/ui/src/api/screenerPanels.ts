@@ -25,7 +25,7 @@ const OrderFlowSchema = Base.extend({
   summary: z.object({
     trade_count: z.number(), total_volume: z.number(), buy_volume: z.number(), sell_volume: z.number(), unknown_volume: z.number(),
     net_signed_volume: z.number(), classified_volume_pct: z.number().nullable(), native_count: z.number(), inferred_count: z.number(),
-    unknown_count: z.number(), methods: z.record(z.number()), trades_per_minute: z.number().nullable(),
+    unknown_count: z.number(), methods: z.record(z.string(), z.number()), trades_per_minute: z.number().nullable(),
     large_print_threshold: z.number().nullable(),
   }).nullable(),
   tape: z.array(z.object({ trade_id: z.string(), event_time: z.string().nullable(), received_time: z.string().nullable(), price: z.number(),
@@ -36,7 +36,7 @@ const CvdSchema = Base.extend({
   latest_event_at: z.string().nullable().optional(), latest_received_at: z.string().nullable().optional(),
   summary: z.object({ cvd: z.number(), recent_delta: z.number().nullable(), recent_delta_seconds: z.number(), trade_count: z.number(),
     classified_volume: z.number(), unknown_volume: z.number(), classified_volume_pct: z.number().nullable(),
-    aggressor_states: z.record(z.number()), methods: z.array(z.string()) }).nullable(),
+    aggressor_states: z.record(z.string(), z.number()), methods: z.array(z.string()) }).nullable(),
   points: z.array(z.object({ time_ms: z.number(), cvd: z.number(), delta: z.number() })),
 });
 const Level = z.object({ price: z.number(), size: z.number(), cumulative_size: z.number() });
@@ -64,7 +64,7 @@ const ChartSchema = z.object({
   decision_inputs: DecisionInputs,
   schema_version: z.literal("screener-chart/1.0.0"), generated_at: z.string(), market_session: z.string(),
   instrument: z.object({ instrument_id: z.string(), symbol: z.string(), company: z.string() }),
-  quote: z.object({ state: z.string(), age_ms: z.number().optional(), fields: z.record(QuoteField) }),
+  quote: z.object({ state: z.string(), age_ms: z.number().optional(), fields: z.record(z.string(), QuoteField) }),
   bars: z.object({ timeframe: z.string(), session_scope: z.string(), provider: z.string(), source_id: z.string(), state: z.string(),
     reason: z.string().nullable(), provider_reason: z.string().nullable(), received_at: z.string().nullable(),
     latest_complete_bar_end: z.string().nullable(), bar_count: z.number(), bars: z.array(ChartBar), forming: ChartBar.nullable() }),

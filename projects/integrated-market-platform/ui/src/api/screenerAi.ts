@@ -4,7 +4,7 @@ import { AiStatusSchema } from "./screenerNews";
 import type { ScreenerFilter, ScreenerUniverse } from "./screener";
 
 const MethodSchema = z.enum(['EXHAUSTIVE_EXISTING', 'STAGED_LOCAL_FIRST_EXPERIMENTAL']);
-const StagedSchema = z.object({ schema_version: z.literal('ai-screener-staged-accounting/1.0.0'), method_version: z.string(), approval_status: z.literal('UNAPPROVED'), status: z.string(), reason: z.string().nullable().optional(), counters: z.record(z.number()), primary_states: z.record(z.number()), reconciled: z.boolean(), local_coverage_complete: z.boolean(), selection_complete: z.boolean(), local_model: z.record(z.unknown()), premium_model: z.record(z.unknown()), premium_plan: z.record(z.unknown()).nullable() }).passthrough();
+const StagedSchema = z.object({ schema_version: z.literal('ai-screener-staged-accounting/1.0.0'), method_version: z.string(), approval_status: z.literal('UNAPPROVED'), status: z.string(), reason: z.string().nullable().optional(), counters: z.record(z.string(), z.number()), primary_states: z.record(z.string(), z.number()), reconciled: z.boolean(), local_coverage_complete: z.boolean(), selection_complete: z.boolean(), local_model: z.record(z.string(), z.unknown()), premium_model: z.record(z.string(), z.unknown()), premium_plan: z.record(z.string(), z.unknown()).nullable() }).passthrough();
 const ScopeSchema = z.object({
   method: MethodSchema.optional(),
   local_model_id: z.string().optional(),
@@ -31,29 +31,29 @@ const EstimateSchema = z.object({ intake_count: z.number(), sufficient_count: z.
   input_tokens: z.number(), tokens: z.number().nullable(), cached: z.boolean(), input_hash: z.string() }).passthrough();
 const EvidenceSchema = z.object({ evidence_id: z.string(), capability: z.string(), instrument_id: z.string(), role: z.string(),
   source: z.string().nullable(), as_of: z.string().nullable(), delivery_mode: z.string(), freshness_status: z.string(),
-  decision_admissibility: z.string(), valid_until: z.string().nullable(), weak_reasons: z.array(z.string()), facts: z.record(z.unknown()),
+  decision_admissibility: z.string(), valid_until: z.string().nullable(), weak_reasons: z.array(z.string()), facts: z.record(z.string(), z.unknown()),
 }).passthrough();
 const NewsCoverageSchema = z.object({ state: z.string(), window: z.string(), story_count: z.number(), snapshot_at: z.string(),
   providers: z.array(z.object({ id: z.string(), state: z.string(), reason: z.string().nullable(), fetched_at: z.string().nullable().optional() }).passthrough()),
   sentiment: z.object({ state: z.string(), reason: z.string().nullable(), dominant: z.string().nullable(), model_id: z.string().nullable(),
     model_revision: z.string().nullable(), sentiment_version: z.string(), basis: z.string(), method: z.string(),
-    counts: z.record(z.number()), scored: z.number(), unscored: z.number(), window: z.string() }).passthrough(),
+    counts: z.record(z.string(), z.number()), scored: z.number(), unscored: z.number(), window: z.string() }).passthrough(),
   limitations: z.array(z.string()),
 }).passthrough();
 const AlignmentSchema = z.object({ kind: z.string(), method: z.string(), result: z.enum(["CONFIRMING", "CONFLICTING", "MIXED", "CONTEXT_ONLY", "UNKNOWN"]),
   observed_direction: z.string().nullable(), sentiment_refs: z.array(z.string()), news_refs: z.array(z.string()),
   comparator_ref: z.string().nullable(), cutoff: z.string(), alignment_id: z.string(), limitations: z.array(z.string()),
 });
-const CandidateEvidenceSchema = z.object({ instrument: z.record(z.string()), current_market_evidence: z.array(EvidenceSchema),
-  reference_evidence: z.array(EvidenceSchema), blocked: z.array(z.record(z.unknown())), missing: z.array(z.object({ capability: z.string(), reason: z.string() }).passthrough()),
-  weak: z.array(z.record(z.unknown())), sufficient: z.boolean(), news: NewsCoverageSchema.optional(), alignments: z.array(AlignmentSchema).optional(),
+const CandidateEvidenceSchema = z.object({ instrument: z.record(z.string(), z.string()), current_market_evidence: z.array(EvidenceSchema),
+  reference_evidence: z.array(EvidenceSchema), blocked: z.array(z.record(z.string(), z.unknown())), missing: z.array(z.object({ capability: z.string(), reason: z.string() }).passthrough()),
+  weak: z.array(z.record(z.string(), z.unknown())), sufficient: z.boolean(), news: NewsCoverageSchema.optional(), alignments: z.array(AlignmentSchema).optional(),
 }).passthrough();
 const SelectionSchema = z.object({ instrument_id: z.string(), rank: z.number(), rationale: z.string(), supporting_refs: z.array(z.string()),
   conflicting_refs: z.array(z.string()), weak_refs: z.array(z.string()), missing_capabilities: z.array(z.string()), uncertainties: z.array(z.string()),
 }).passthrough();
 const EvidenceSummarySchema = z.object({ sufficient: z.number(), blocked: z.number(), missing: z.number(), weak: z.number() }).passthrough();
 export const AiScreenerPreviewSchema = z.object({ schema_version: z.literal("screener-ai-screener-preview/1.0.0"), ai: AiStatusSchema,
-  staged: z.object({ method_version: z.string(), approval_status: z.literal('UNAPPROVED'), local_model: z.record(z.unknown()), local_models: z.array(z.record(z.unknown())).optional() }).optional(),
+  staged: z.object({ method_version: z.string(), approval_status: z.literal('UNAPPROVED'), local_model: z.record(z.string(), z.unknown()), local_models: z.array(z.record(z.string(), z.unknown())).optional() }).optional(),
   scope: ScopeSchema, matched_count: z.number(), intake_count: z.number(), max_intake: z.number(), estimate: EstimateSchema.nullable(),
   evidence_summary: EvidenceSummarySchema, news_coverage: z.array(NewsCoverageSchema.extend({ instrument_id: z.string() })).optional(), decision_cutoff: z.string(), result_set: z.string().nullable().optional(),
   engine_fit: z.array(z.object({ engine: z.string(), fits: z.boolean().nullable(), packet_size: z.number().nullable(), context_window: z.number().nullable() })).optional(),
@@ -61,7 +61,7 @@ export const AiScreenerPreviewSchema = z.object({ schema_version: z.literal("scr
 export type AiScreenerPreview = z.infer<typeof AiScreenerPreviewSchema>;
 
 const CoverageCountsSchema = z.object({ evaluated: z.number(), ineligible: z.number(), evidence_blocked: z.number(), unprocessed: z.number(),
-  by_class: z.record(z.number()), reasons: z.record(z.number()) }).passthrough();
+  by_class: z.record(z.string(), z.number()), reasons: z.record(z.string(), z.number()) }).passthrough();
 /** Full-universe accounting of one run. Every enumerated row is in exactly one of the four counts. */
 export const AiScreenerCoverageSchema = z.object({ method_version: z.string(), status: z.string(), reason: z.string().nullable(),
   universe_count: z.number().nullable(), assessed_count: z.number(), eligible_count: z.number(), ai_evaluated_count: z.number(),
@@ -89,7 +89,7 @@ export const AiScreenerResultSchema = z.object({ schema_version: z.enum(["screen
   run_id: z.string(), decision_cutoff: z.string(), generated_at: z.string(), valid_until: z.string(), input_hash: z.string(),
   provider_id: z.string().nullable(), model_id: z.string().nullable(), runtime: z.string().nullable(), prompt_id: z.string(), prompt_version: z.string(), prompt_hash: z.string(),
   packet_bytes: z.number(), cache: z.enum(["HIT", "MISS"]), simulated: z.boolean(), tokens_input: z.number().nullable().optional(), tokens_output: z.number().nullable().optional(), latency_ms: z.number().nullable().optional(),
-  evidence: z.array(CandidateEvidenceSchema), candidates: z.array(SelectionSchema), limitations: z.array(z.string()), coverage: z.record(z.number()),
+  evidence: z.array(CandidateEvidenceSchema), candidates: z.array(SelectionSchema), limitations: z.array(z.string()), coverage: z.record(z.string(), z.number()),
 }).passthrough();
 export type AiScreenerResult = z.infer<typeof AiScreenerResultSchema>;
 
@@ -109,7 +109,7 @@ export function fetchAiScreenerPreview(scope: AiScreenerScope, signal?: AbortSig
   return fetchJson(`/screener/ai-screener/preview?${queryFor(scope)}`, AiScreenerPreviewSchema, signal ? { signal } : undefined);
 }
 
-const RunStageSchema = z.object({ stage: z.string(), started_at: z.string(), elapsed_ms: z.number(), detail: z.record(z.unknown()) });
+const RunStageSchema = z.object({ stage: z.string(), started_at: z.string(), elapsed_ms: z.number(), detail: z.record(z.string(), z.unknown()) });
 const ReasonSchema = z.object({ kind: z.enum(["BLOCKED", "NO_NEWS", "INSUFFICIENT"]), capability: z.string().nullable(), reason: z.string().nullable(),
   count: z.number(), of: z.number(), symbols: z.array(z.string()) });
 /** Why a pass had little to select from, read by the server from the evidence packet (never from model prose). */
@@ -128,7 +128,7 @@ const RunSummarySchema = z.object({ staged: StagedSchema.nullable().optional(), 
 /** One tracked run. `run_id` identifies the run being watched; the stored candidate run is `summary.candidate_run_id`.
  *  `progress` holds counts the run has actually produced so far; nothing in it is projected. */
 export const AiScreenerRunSchema = z.object({ schema_version: z.literal("screener-ai-screener-run/2.0.0"), run_id: z.string(), account_id: z.string(),
-  progress: z.record(z.number()).optional(), stop_requested: z.boolean().optional(), stop_requested_at: z.string().nullable().optional(),
+  progress: z.record(z.string(), z.number()).optional(), stop_requested: z.boolean().optional(), stop_requested_at: z.string().nullable().optional(),
   state: z.enum(["RUNNING", "COMPLETED", "FAILED"]), joined: z.boolean(), scope: ScopeSchema, stage: z.string().nullable(), stage_order: z.array(z.string()),
   stages: z.array(RunStageSchema), started_at: z.string(), finished_at: z.string().nullable(), elapsed_ms: z.number(),
   engine: z.object({ provider_id: z.string().nullable(), model_id: z.string().nullable(), runtime: z.string().nullable() }),

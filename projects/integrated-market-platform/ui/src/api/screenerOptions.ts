@@ -45,11 +45,11 @@ export type OptionsAnalytics = z.infer<typeof Analytics>;
 const Fields = z.object({ bid: z.boolean(), ask: z.boolean(), last: z.boolean(), volume: z.boolean(), open_interest: z.boolean(),
   iv: z.boolean(), delta: z.boolean(), gamma: z.boolean(), theta: z.boolean(), vega: z.boolean(), rho: z.boolean() });
 export type OptionsFields = z.infer<typeof Fields>;
-const OptionsSchema = z.object({
+export const OptionsSchema = z.object({
   decision_inputs: DecisionInputs,
   schema_version: z.literal("screener-options/1.0.0"), generated_at: z.string().nullable(),
   instrument_id: z.string(), universe: z.enum(["US_EQUITIES", "US_ETFS"]), symbol: z.string(), view: z.enum(["chain", "summary"]),
-  market_session: z.string(), capability: z.record(z.string()),
+  market_session: z.string(), capability: z.record(z.string(), z.string()),
   provider: z.object({ id: z.string(), label: z.string(), delivery: z.string() }).nullable(),
   state: OptionsState, reason: z.string().nullable(),
   clock: z.object({ fetched_at: z.string().nullable(), age_ms: z.number().nonnegative(), provider_as_of: z.string().nullable(),
@@ -57,7 +57,7 @@ const OptionsSchema = z.object({
     provider_latency_ms: Num.nullable(), provider_cache_hit: z.boolean() }).nullable(),
   underlying: z.object({ price: Num.positive(), source: z.string(), state: z.string(), as_of: z.string().nullable() }).nullable(),
   completeness: z.object({ provider_rows: z.number().int(), usable: z.number().int(), dropped: z.number().int(),
-    dropped_reasons: z.record(z.number().int()), expired_excluded: z.number().int(), unmapped_columns: z.array(z.string()) }).nullable(),
+    dropped_reasons: z.record(z.string(), z.number().int()), expired_excluded: z.number().int(), unmapped_columns: z.array(z.string()) }).nullable(),
   quality_flags: z.array(z.string()), fields_supplied: Fields.nullable(),
   expirations: z.array(z.object({ expiration: IsoDate, dte: z.number().int().nonnegative(), contracts: z.number().int(), strikes: z.number().int(),
     call_volume: z.number().int().nullable(), put_volume: z.number().int().nullable() })),

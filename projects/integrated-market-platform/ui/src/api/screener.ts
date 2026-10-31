@@ -73,7 +73,7 @@ const RowSchema = z.object({
   status: z.string().optional(),
   price_increment: z.string().nullable().optional(),
   min_order_size: z.string().nullable().optional(),
-  fields: z.record(FieldSchema),
+  fields: z.record(z.string(), FieldSchema),
 });
 export const ScreenerUniverseSchema = z.enum(["US_EQUITIES", "FUTURES", "US_ETFS", "BONDS", "CRYPTO"]);
 export type ScreenerUniverse = z.infer<typeof ScreenerUniverseSchema>;
@@ -99,9 +99,9 @@ const ScreenerSchema = z.object({
     returned: z.number(), priced: z.number(), refused: z.number(), refused_reason: z.string().nullable() }).passthrough().nullable().optional(),
   provider_health: z.array(z.object({ provider: z.string(), role: z.string().optional(), state: z.string(), reason: z.string().nullable() })),
   /** S9: per-category coverage; an unavailable category has no count and is never folded into a total. */
-  coverage: z.record(z.object({ state: z.string(), count: z.number().nullable() })).optional(),
+  coverage: z.record(z.string(), z.object({ state: z.string(), count: z.number().nullable() })).optional(),
   /** S16: each category's own source and clock (a fund-held category's clock is its N-PORT report date). */
-  coverage_sources: z.record(z.object({ source: z.string(), as_of: z.string().nullable(), reason: z.string().nullable(),
+  coverage_sources: z.record(z.string(), z.object({ source: z.string(), as_of: z.string().nullable(), reason: z.string().nullable(),
     basis: z.string().nullable() }).passthrough()).optional(),
   source_error: z.string().nullable(),
   rows: z.array(RowSchema),
@@ -112,7 +112,7 @@ const QuoteSchema = z.object({
   session_state: z.string().optional(),
   reason: z.string().nullable().optional(),
   age_ms: z.number().optional(),
-  fields: z.record(FieldSchema),
+  fields: z.record(z.string(), FieldSchema),
 });
 const WindowSchema = z.object({
   schema_version: z.literal("screener/1.0.0"),
@@ -120,7 +120,7 @@ const WindowSchema = z.object({
   market_session: ScreenerSchema.shape.market_session,
   active: z.number(),
   cap: z.number(),
-  quotes: z.record(QuoteSchema),
+  quotes: z.record(z.string(), QuoteSchema),
 });
 
 export type ScreenerRow = z.infer<typeof RowSchema>;
@@ -138,20 +138,20 @@ export const ScreenerScreenSchema = z.object({
   filters: z.array(ScreenerFilterSchema), view: z.string(),
   sort: z.object({ field: z.string(), descending: z.boolean() }),
   columns: z.object({ visible: z.array(z.string()), order: z.array(z.string()),
-    widths: z.record(z.number()), pinned: z.array(z.string()) }),
+    widths: z.record(z.string(), z.number()), pinned: z.array(z.string()) }),
 });
 export type ScreenerScreen = z.infer<typeof ScreenerScreenSchema>;
 const ScreenerConfigSchema = z.object({
   schema_version: z.number(), persistence_available: z.boolean(),
   universes: z.array(z.object({ id: ScreenerUniverseSchema, label: z.string(), asset_class: z.string(),
     instrument_kind: z.string(), source: z.string(), session_model: z.string(), default_sort: z.string(),
-    default_columns: z.array(z.string()), views: z.record(z.array(z.string())), view_order: z.array(z.string()).optional(),
-    view_aliases: z.record(z.string()).optional(),
+    default_columns: z.array(z.string()), views: z.record(z.string(), z.array(z.string())), view_order: z.array(z.string()).optional(),
+    view_aliases: z.record(z.string(), z.string()).optional(),
     quote_capability: z.string(), bars_capability: z.string(), panels: z.array(z.string()),
     admitted_asset_classes: z.array(z.string()).optional(), admitted_instrument_kinds: z.array(z.string()).optional(),
     identity_fields: z.array(z.string()).optional(), data_sources: z.array(z.string()).optional(),
     tradability: z.string().optional(), intelligence_views: z.array(z.string()).optional(),
-    fields: z.record(z.object({ execution: z.string(), sortable: z.boolean(), filterable: z.boolean(),
+    fields: z.record(z.string(), z.object({ execution: z.string(), sortable: z.boolean(), filterable: z.boolean(),
       label: z.string().optional(), unit: z.string().optional() })).optional() })),
   query: z.object({ default_limit: z.number(), max_limit: z.number() }).optional(),
   catalog: z.array(z.object({ field: z.string(), label: z.string(), category: z.string(),
@@ -164,11 +164,11 @@ const ScreenerConfigSchema = z.object({
   saved: z.array(ScreenerScreenSchema),
   last: ScreenerScreenSchema.nullable(),
   /** Last screen per universe; the single `last` is the most recent in any universe. */
-  last_by_universe: z.record(ScreenerScreenSchema).optional(),
+  last_by_universe: z.record(z.string(), ScreenerScreenSchema).optional(),
   preview_layout: z.object({ version: z.number(), open: z.boolean(), width: z.number() }).optional(),
   panel_layout: z.lazy(() => PanelLayoutSchema).optional(),
   /** Dock layout per universe (the server fills gaps from the legacy global layout). */
-  panel_layouts: z.record(z.lazy(() => PanelLayoutSchema)).optional(),
+  panel_layouts: z.record(z.string(), z.lazy(() => PanelLayoutSchema)).optional(),
 });
 export type ScreenerConfig = z.infer<typeof ScreenerConfigSchema>;
 export const PANEL_IDS = ["order_flow", "cvd", "level2", "charts", "futures", "options", "short_squeeze", "rates_curve", "news",
@@ -181,7 +181,7 @@ const PanelLayoutSchema = z.object({
   open_panels: z.array(z.enum(PANEL_IDS)),
   active_panel: z.enum(PANEL_IDS).nullable(),
   dock_height: z.number(),
-  dockview_layout: z.record(z.unknown()).nullable(),
+  dockview_layout: z.record(z.string(), z.unknown()).nullable(),
 });
 export type PanelLayout = z.infer<typeof PanelLayoutSchema>;
 

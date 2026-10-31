@@ -760,7 +760,7 @@ describe("ScreenerPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quarterly contracts · Futures" }));
     await waitFor(() => expect(screen.getByText("ESZ26")).toBeInTheDocument());
     expect(screen.getByRole("combobox", { name: "Screener universe" })).toHaveValue("FUTURES");
-    expect(screen.getByRole("tab", { name: "Contract" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Contract" })).toHaveAttribute("aria-selected", "true"));
     expect(screen.getByRole("button", { name: /Edit Days to Expiry/ })).toBeInTheDocument();
     expect(mocks.fetch).toHaveBeenCalledWith(...called({ universe: "FUTURES", sort: "root", descending: false,
       filters: [expect.objectContaining({ field: "dte", value: 90 })] }));
