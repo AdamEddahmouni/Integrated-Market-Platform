@@ -265,11 +265,13 @@ export function PaperPortfolioObservability({
             </dd>
           </div>
         </dl>
-        <p className="portfolio-workspace-bridge">
-          Construct and submit Paper orders in{" "}
-          <Link to={workspaceHref}>{activeInstrument ? `${activeInstrument} Workspace` : "Workspace"}</Link>
-          .
-        </p>
+        {viewMode === "PAPER" ? (
+          <p className="portfolio-workspace-bridge">
+            Construct and submit Paper orders in{" "}
+            <Link to={workspaceHref}>{activeInstrument ? `${activeInstrument} Workspace` : "Workspace"}</Link>
+            .
+          </p>
+        ) : null}
         <details className="portfolio-technical">
           <summary>Technical account detail</summary>
           <dl className="portfolio-fact-grid">

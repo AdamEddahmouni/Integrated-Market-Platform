@@ -35,6 +35,7 @@ describe("DemoPortfolioPage", () => {
     expect(screen.getByRole("heading", { name: "Positions" })).toBeInTheDocument();
     expect(screen.getAllByText("BIYA").length).toBeGreaterThan(0);
     expect(screen.getByText(/simulated Demo account — not live capital/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Construct and submit Paper orders/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Open BIYA Workspace" })[0]).toHaveAttribute(
       "href",
       "/workspace/BIYA",

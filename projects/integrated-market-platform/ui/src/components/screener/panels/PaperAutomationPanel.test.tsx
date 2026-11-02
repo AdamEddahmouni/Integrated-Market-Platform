@@ -292,6 +292,20 @@ describe("Paper automation controls", () => {
     expect(api.configure.mock.calls[0][1].risk).toMatchObject({ max_overnight_positions: 5,
       max_overnight_exposure_minor: 2500000, max_hold_sessions: 5 });
   });
+  it("does not present a saved RUNNING cycle as a live worker when the worker is dead", async () => {
+    api.status.mockResolvedValue({ ...stopped, status: "PAUSED", status_label: "Paused", desired_state: "PAUSED",
+      last_cycle: { ...cycle, status: "RUNNING", reevaluation: null, actions: [] },
+      universe: { active_run_id: null, adopted_run_id: null, last_result: {
+        run_id: "interrupted", status: "INTERRUPTED", reason: "SERVER_RESTARTED_DURING_RUN",
+        coverage_complete: false, adopted: false } } });
+    api.history.mockResolvedValue({ events: [] }); api.report.mockResolvedValue(report);
+    render(<PaperAutomationPanel scope={scope} />); open();
+    expect(await screen.findByRole("status")).toHaveTextContent("Automation: PAUSED");
+    expect(screen.getByText(/RUNNING \(saved record; the worker is not alive\)/)).toBeInTheDocument();
+    expect(screen.getByText(/AI evaluated — of — \(—%\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeInTheDocument();
+    expect(api.start).not.toHaveBeenCalled();
+  });
   it("shows the last cycle carry snapshot apart from current ledger holdings", async () => {
     api.status.mockResolvedValue({ ...running, carry: { approved: { AAPL: {} }, pending: { NVDA: {}, BTGO: {} } },
       carry_ledger: { semantics: "LAST_CYCLE_CARRY_SNAPSHOT", current_holdings: "LEDGER_POSITIONS",

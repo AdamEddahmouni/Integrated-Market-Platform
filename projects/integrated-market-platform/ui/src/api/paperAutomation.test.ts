@@ -20,6 +20,15 @@ describe("automation close-out status contract", () => {
       expect(result.last_cycle?.actions[0].quantity).toBe("6");
     });
   }
+  it("accepts an interrupted universe run that omitted coverage counts", () => {
+    const result = PaperAutomationStatusSchema.parse({ ...status, universe: { active_run_id: null, last_result: {
+      run_id: "interrupted", status: "INTERRUPTED", reason: "SERVER_RESTARTED_DURING_RUN",
+      coverage_complete: false, adopted: false } } });
+    expect(result.universe?.last_result?.status).toBe("INTERRUPTED");
+    expect(result.universe?.last_result?.universe_count).toBeUndefined();
+    expect(result.universe?.last_result?.ai_evaluated_count).toBeUndefined();
+    expect(result.universe?.last_result?.ai_coverage_pct).toBeUndefined();
+  });
   it("preserves approved and unplanned carry status", () => {
     const result = PaperAutomationStatusSchema.parse({ ...status,
       carry: { session_date: "2026-10-05", approved: { AAPL: { quantity: 6 } }, pending: { NVDA: { quantity: -2 } } } });

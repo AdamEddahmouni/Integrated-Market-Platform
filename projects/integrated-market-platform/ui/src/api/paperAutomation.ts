@@ -35,8 +35,10 @@ const Policy = z.object({ policy_id: z.string(), account_id: z.string(), experim
 const Action = z.object({ decision_id: z.string().nullish(), instrument_id: z.string(), action: z.string(), outcome: z.string(), reason_codes: z.array(z.string()),
   quantity: z.union([z.number(), z.string()]).optional(), side: z.string().optional(), order_state: z.string().nullable().optional(), filled_quantity: z.number().optional(),
   fill_price_minor: z.number().nullable().optional() }).passthrough();
-const UniverseResult = z.object({ run_id: z.string(), status: z.string(), reason: z.string().nullable(), universe_count: z.number().nullable(),
-  ai_evaluated_count: z.number().nullable(), ai_coverage_pct: z.number().nullable(), coverage_complete: z.boolean(), adopted: z.boolean(),
+const UniverseResult = z.object({ run_id: z.string(), status: z.string(), reason: z.string().nullable(),
+  // An interrupted run can omit these. Null and absence both mean the count was not recorded.
+  universe_count: z.number().nullish(), ai_evaluated_count: z.number().nullish(), ai_coverage_pct: z.number().nullish(),
+  coverage_complete: z.boolean(), adopted: z.boolean(),
   selected: z.array(z.string()).optional() }).passthrough();
 const Cycle = z.object({ cycle_id: z.string(), status: z.string().optional(), scheduled_for: z.string(), error: z.string().nullable(), blockers: z.array(Blocker),
   actions: z.array(Action), missed_cycles_before: z.number(),
