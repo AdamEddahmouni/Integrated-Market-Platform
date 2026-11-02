@@ -79,8 +79,9 @@ def urllib_get(
 ) -> HttpResponse:
     """Perform a GET with query parameters and return an HttpResponse.
 
-    Raises :class:`urllib.error.URLError`, :class:`http.client.HTTPException`,
-    or :class:`OSError` (timeouts) on failure.
+    HTTP error statuses are returned on the response. Transport failures still
+    raise :class:`urllib.error.URLError`, :class:`http.client.HTTPException`,
+    or :class:`OSError` (timeouts).
     """
     refuse_disabled_network()
     target = url
@@ -92,18 +93,30 @@ def urllib_get(
         target,
         headers={**_DEFAULT_HEADERS, **(headers or {})},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        status = int(getattr(response, "status", 200))
-        body = response.read().decode("utf-8", errors="replace")
-        response_headers = {
-            str(key).lower(): str(value) for key, value in response.headers.items()
-        }
-        return HttpResponse(
-            status_code=status,
-            text=body,
-            headers=response_headers,
-            url=target,
-        )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = int(getattr(response, "status", 200))
+            body = response.read().decode("utf-8", errors="replace")
+            response_headers = {
+                str(key).lower(): str(value) for key, value in response.headers.items()
+            }
+            final_url = target
+    except urllib.error.HTTPError as exc:
+        # urllib raises for every non-2xx. Those are provider responses (401, 403,
+        # 429, 5xx), not transport failures, and the request manager classifies them.
+        status = int(exc.code)
+        raw = exc.read() if exc.fp is not None else b""
+        body = raw.decode("utf-8", errors="replace") if isinstance(raw, (bytes, bytearray)) else str(raw or "")
+        header_items = exc.headers.items() if exc.headers is not None else ()
+        response_headers = {str(key).lower(): str(value) for key, value in header_items}
+        # Keep the caller-supplied URL. exc.geturl() can include the auth query.
+        final_url = url
+    return HttpResponse(
+        status_code=status,
+        text=body,
+        headers=response_headers,
+        url=final_url,
+    )
 
 
 def is_network_error(exc: BaseException) -> bool:

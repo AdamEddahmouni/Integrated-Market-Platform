@@ -390,6 +390,19 @@ describe("ScreenerPage", () => {
     expect(within(screen.getByRole("alert")).getByRole("button", { name: /Enter Finviz token/ })).toBeInTheDocument();
   });
 
+  it("shows a Finviz access denial as unavailable rather than an empty universe", async () => {
+    mocks.fetch.mockResolvedValueOnce({
+      ...payload, rows: [], result_count: 0, unfiltered_count: 0, result_set_id: null, source_error: "HTTP_401",
+      provider_health: [{ provider: "FINVIZ_ELITE", state: "UNAVAILABLE", reason: "HTTP_401" }],
+    });
+    mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Screener source unavailable");
+    expect(screen.getByRole("alert")).toHaveTextContent("Finviz denied the stored access token");
+    expect(screen.queryByText(/No instruments match/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry source" })).toBeNull();
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: /Enter Finviz token/ })).toBeInTheDocument();
+  });
+
   it("lists built-in screens that cannot run in their own group, each with its reason inline", async () => {
     const reason = "Needs the pre-market gap and a catalyst flag, which the universe snapshot does not carry.";
     mocks.config.mockResolvedValue({ ...(await mocks.config()), presets: [

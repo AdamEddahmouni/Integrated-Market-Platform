@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import io
 import os
 import sys
 import unittest
 import urllib.request
+from email.message import Message
 from pathlib import Path
 from unittest import mock
+from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -139,6 +142,46 @@ class FinvizDiagnosticsGateTests(unittest.TestCase):
         self.assertEqual(on["feeds"], {"screener": "ENABLED", "news": "ENABLED", "options": "LIVE_DISABLED"})
         self.assertEqual(on["options"], "LIVE_DISABLED")
         self.assertNotEqual(on["connection"], "LIVE_DISABLED")
+
+
+def _unauthorized() -> HTTPError:
+    headers = Message()
+    headers["Content-Type"] = "text/plain"
+    return HTTPError(
+        "https://elite.finviz.com/export/screener",
+        401,
+        "Unauthorized",
+        headers,
+        io.BytesIO(b"Unauthorized"),
+    )
+
+
+class FinvizHttpStatusTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._env = mock.patch.dict(os.environ, {"IMP_FINVIZ_LIVE": "1", "IMP_CONTROLLED_REPLAY": "0"})
+        self._env.start()
+        self.addCleanup(self._env.stop)
+
+    def test_unauthorized_is_an_http_response(self) -> None:
+        with mock.patch.object(urllib.request, "urlopen", side_effect=_unauthorized()):
+            response = urllib_get("https://elite.finviz.com/export/screener", params={"v": "152"})
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.text, "Unauthorized")
+        self.assertEqual(response.headers.get("content-type"), "text/plain")
+        self.assertNotIn("auth", response.url)
+
+    def test_screener_reports_http_401_instead_of_a_network_exception(self) -> None:
+        manager = FinvizRequestManager(min_interval_s=0)
+        with mock.patch.object(urllib.request, "urlopen", side_effect=_unauthorized()), \
+                mock.patch.object(manager._credential_manager, "get_token", return_value=FAKE), \
+                mock.patch.object(manager._credential_manager, "attempt_recovery", return_value=False) as recovery:
+            result = FinvizScreenerClient(api_key=FAKE, request_manager=manager).fetch_export(
+                filter_expr="geo_usa", columns="1", force=True)
+        self.assertFalse(result["success"])
+        self.assertEqual(result["error"], "HTTP_401")
+        self.assertEqual(result["rows"], [])
+        self.assertNotIn(FAKE, str(result))
+        recovery.assert_called()
 
 
 if __name__ == "__main__":

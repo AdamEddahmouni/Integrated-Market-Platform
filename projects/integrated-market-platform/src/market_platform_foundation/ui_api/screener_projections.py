@@ -35,6 +35,27 @@ FILTER = "geo_usa"
 # Verified export IDs: ticker, company, sector, industry, country, cap, float,
 # short float, short ratio, RSI, RVOL, price, change, and volume.
 SCREENER_COLUMNS = ",".join(dict.fromkeys(("1,2,3,4,5,6,25,30,31,59,64,65,66,67," + DEFAULT_SCREENER_COLUMNS).split(",")))
+
+
+def source_error_from_failure(exc: BaseException) -> str:
+    """Stable screener source code for a transport failure.
+
+    Provider HTTP statuses are responses, not exceptions. This is only the
+    path that still raises: DNS, TLS, timeout, and connection failure.
+    The cause name is kept when it is a single identifier and nothing else.
+    """
+
+    status_code = getattr(exc, "status_code", None)
+    if isinstance(status_code, int):
+        return f"HTTP_{status_code}"
+    message = str(exc)
+    prefix = "network_error:"
+    if message.startswith(prefix):
+        cause = message[len(prefix):].strip()
+        if cause.isidentifier():
+            return f"NETWORK_ERROR:{cause}"
+        return "NETWORK_ERROR"
+    return type(exc).__name__
 MAX_WINDOW = 32
 # Finviz carries no bid/ask; these filter and sort through one OpenD snapshot of the universe.
 QUOTE_SNAPSHOT_FIELDS = ("bid", "ask", "spread_pct")
@@ -268,7 +289,7 @@ class ScreenerService:
             self._ordered.clear()
             self._error = None
         except Exception as exc:
-            self._error = type(exc).__name__
+            self._error = source_error_from_failure(exc)
 
     def read(
         self, *, universe: str = UNIVERSE, search: str = "",

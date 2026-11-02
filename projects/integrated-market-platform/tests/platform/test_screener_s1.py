@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
+from market_platform_foundation.finviz.redaction import FinvizHTTPError
 from market_platform_foundation.finviz.screener import FinvizScreenerRow
 from market_platform_foundation.ui_api.screener_projections import MAX_WINDOW, SCREENER_COLUMNS, ScreenerService
 
@@ -130,6 +131,30 @@ class ScreenerS1Tests(unittest.TestCase):
         # Volume descending would put SPY last; the exact match goes first, the rest keep the sort.
         self.assertEqual([row["symbol"] for row in service.read(search="spy")["rows"]], ["SPY", "SPYG", "ASPY", "SPYV"])
         self.assertEqual([row["symbol"] for row in service.read(search="SP")["rows"]], ["SPYG", "ASPY", "SPYV", "SPY"])
+
+    def test_transport_failure_names_the_cause_and_returns_no_rows(self):
+        class Raising:
+            def fetch_export(self, *, filter_expr: str, columns: str):
+                raise FinvizHTTPError("network_error: TimeoutError")
+
+        service = ScreenerService(source_factory=Raising, runtime_getter=lambda **_: None)
+        result = service.read()
+        self.assertEqual(result["rows"], [])
+        self.assertEqual(result["result_count"], 0)
+        self.assertEqual(result["source_error"], "NETWORK_ERROR:TimeoutError")
+        self.assertEqual(result["provider_health"][0]["state"], "UNAVAILABLE")
+        self.assertEqual(result["provider_health"][0]["reason"], "NETWORK_ERROR:TimeoutError")
+
+    def test_provider_denial_is_not_an_empty_universe(self):
+        class Denied:
+            def fetch_export(self, *, filter_expr: str, columns: str):
+                return {"success": False, "error": "HTTP_401", "rows": [], "received_at": "2026-11-02T00:00:00Z"}
+
+        result = ScreenerService(source_factory=Denied, runtime_getter=lambda **_: None).read()
+        self.assertEqual(result["rows"], [])
+        self.assertEqual(result["source_error"], "HTTP_401")
+        self.assertEqual(result["provider_health"][0]["state"], "UNAVAILABLE")
+        self.assertIsNone(result["universe_as_of"])
 
     def test_no_capture_or_fixture_fallback(self):
         service = ScreenerService(source_factory=lambda: Source(False), runtime_getter=lambda **_: None)

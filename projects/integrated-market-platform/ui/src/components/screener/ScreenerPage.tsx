@@ -44,6 +44,19 @@ const UNIVERSE_LABELS: Record<ScreenerUniverse, string> = { US_EQUITIES: "US Equ
 const SOURCE_LABELS: Record<string, string> = { FINVIZ_ELITE: "Finviz Elite", MOOMOO_OPEND_CONTRACT_CATALOG: "moomoo OpenD contract catalog",
   MOOMOO_OPEND_ETF_CATALOG: "moomoo OpenD ETF catalog", US_TREASURY_FISCAL_DATA: "U.S. Treasury Fiscal Data", KRAKEN_SPOT_PUBLIC: "Kraken public spot" };
 const sourceLabel = (id: string | undefined) => id ? SOURCE_LABELS[id] ?? id.replace(/_/g, " ").toLowerCase() : "Finviz Elite";
+
+function sourceFailureDetail(code: string | null | undefined, label: string, snapshotBlocked: boolean): string {
+  if (code === "NOT_CONFIGURED") return "Finviz access is not configured for this workstation.";
+  if (code === "TREASURY_NOT_CONFIGURED") return "U.S. Treasury Fiscal Data is switched off on this workstation.";
+  if (code === "CRYPTO_NOT_CONFIGURED") return "Kraken public market data is switched off on this workstation.";
+  if (code === "CLASSIFICATION_UNAVAILABLE") return "ETF membership cannot be verified: the Finviz classification that separates ETFs from REITs and closed-end funds is unavailable.";
+  if (code === "HTTP_401" || code === "HTTP_403") return "Finviz denied the stored access token, so this is not an empty universe.";
+  if (code === "HTTP_429") return "Finviz rate-limited the screener request. Retry after the provider allows another request.";
+  if (code?.startsWith("HTTP_5")) return `Finviz returned a provider error, so the current ${label} screen is unavailable.`;
+  if (code?.startsWith("NETWORK_ERROR")) return `The ${label} source could not be reached. No rows were substituted.`;
+  if (snapshotBlocked && code) return `A complete ${label} market snapshot could not be taken, so market filters and sorts cannot be evaluated across the universe. Remove them to browse the catalog.`;
+  return `The current ${label} source could not be refreshed.`;
+}
 const DOCK_TABLE_RESERVE = 420;
 const NOT_SORTABLE_HINT = "Not sortable";
 const LIVE_WINDOW_HINT = "Current quotes for visible rows only; not sortable across the universe";
@@ -1162,19 +1175,10 @@ export function ScreenerPage() {
         : `Loading current ${activeSpec?.label ?? "US equity"} universe…`}</div> :
         (query.isError && !query.data) || firstPage?.source_error ? <div className="screener-message screener-message-error" role="alert">
           <strong>{firstPage?.source_error?.startsWith("MARKET_SNAPSHOT") || (snapshotQuery && firstPage?.source_error) ? "Market snapshot unavailable" : "Screener source unavailable"}</strong>
-          <span>{firstPage?.source_error === "NOT_CONFIGURED"
-            ? "Finviz access is not configured for this workstation."
-            : firstPage?.source_error === "TREASURY_NOT_CONFIGURED"
-              ? "U.S. Treasury Fiscal Data is switched off on this workstation."
-            : firstPage?.source_error === "CRYPTO_NOT_CONFIGURED"
-              ? "Kraken public market data is switched off on this workstation."
-            : firstPage?.source_error === "CLASSIFICATION_UNAVAILABLE"
-              ? "ETF membership cannot be verified: the Finviz classification that separates ETFs from REITs and closed-end funds is unavailable."
-            : snapshotQuery && firstPage?.source_error
-              ? `A complete ${activeSpec?.label ?? "universe"} market snapshot could not be taken, so market filters and sorts cannot be evaluated across the universe. Remove them to browse the catalog.`
-              : `The current ${activeSpec?.label ?? "universe"} source could not be refreshed.`}</span>
-          {/* A switched-off or unconfigured source is fixed by a setting, never by retrying; Retry is for failures only. */}
-          {firstPage?.source_error === "NOT_CONFIGURED" ? <ConfigureButton provider="finviz" label="Enter Finviz token" />
+          <span>{sourceFailureDetail(firstPage?.source_error, activeSpec?.label ?? "universe", Boolean(snapshotQuery && firstPage?.source_error))}</span>
+          {/* A switched-off, unconfigured, or access-denied source is fixed by a setting, never by retrying. */}
+          {firstPage?.source_error === "NOT_CONFIGURED" || firstPage?.source_error === "HTTP_401" || firstPage?.source_error === "HTTP_403"
+            ? <ConfigureButton provider="finviz" label="Enter Finviz token" />
             // The page owns this dialog: switching the source on replaces this message, and the dialog (with its
             // result line) must stay open when it does.
             : firstPage?.source_error && SETUP_SWITCHES[firstPage.source_error]
