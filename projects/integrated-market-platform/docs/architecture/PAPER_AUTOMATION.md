@@ -79,6 +79,12 @@ The existing governed limits stay in force underneath and are not restated by
 the policy: the ledger's `max_order_shares`, `max_position_shares` and
 `max_open_orders`, and the BUILD 22 NAV, concentration and exposure fractions.
 
+An independent pre-trade opportunity-gate refusal is recorded as a `BLOCKED`
+intent with its original reason code. For example, if NAV sizing cannot fund
+one whole equity share, `ALLOCATION_QUANTITY_INVALID` blocks that intent; the
+adapter does not round up, change the risk fraction or abort other queued
+decisions in the scope. Unexpected errors still retain scope-failure handling.
+
 `CRYPTO` is permitted only as a USD-settled Paper scope: the CRYPTO Screener
 scope must carry a `quote_asset` filter of `eq USD`, and the account and
 experiment currency must be USD. The controller does not fund, convert or

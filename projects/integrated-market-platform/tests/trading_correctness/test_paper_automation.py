@@ -661,6 +661,26 @@ class RollingSliceControllerTests(AutoBase):
 
 
 class RiskTests(AutoBase):
+    def test_zero_pretrade_allocation_blocks_only_that_intent_and_continues_queue(self):
+        # The independent 1% NAV sizing cannot buy one 2,000-dollar share.
+        # The automation's larger desired allocation must never override it.
+        a = self.auto
+        for instrument, price in (('AAPL', 2000), ('NVDA', 120)):
+            a.quote(instrument, price, 2)
+            a.opportunity(instrument)
+        a.go()
+        a.cycle()
+        a.select('AAPL', 'NVDA')
+        cycles = [a.cycle() for _ in range(4)]
+        outcomes = [r for c in cycles for r in c['actions']]
+        rejected = [r for r in outcomes if r['instrument_id'] == 'AAPL' and 'ALLOCATION_QUANTITY_INVALID' in r['reason_codes']]
+        self.assertEqual([(r['outcome'], r['reason_codes']) for r in rejected],
+                         [('BLOCKED', ['ALLOCATION_QUANTITY_INVALID'])])
+        self.assertNotIn('BLOCKED_BY_DATA', [c['status'] for c in cycles])
+        self.assertIsNone(a.position('AAPL'))
+        self.assertTrue(any(r['instrument_id'] == 'NVDA' and r['outcome'] == 'SUBMITTED' for r in outcomes), outcomes)
+        self.assertFalse(any(o['instrument_id'] == 'AAPL' for o in a.orders()))
+
     def two_candidates(self, **sections):
         a = self.auto
         for instrument, price in (('AAPL', 150), ('NVDA', 120)):

@@ -1661,6 +1661,7 @@ class PaperAutomationService:
                         client_order_id=intent_id, idempotency_key=intent_id, correlation_id=correlation, decision_source_snapshot=snapshot)
 
         from ..intelligence.persistence.errors import RepositoryError
+        from ..intelligence.execution.errors import OpportunityGateError
         from . import paper_projections
         try:
             preview = paper_projections.preview_paper_order(self.store, body(quantity))['preview']
@@ -1690,6 +1691,10 @@ class PaperAutomationService:
                 if not self._still_permitted(work):
                     return finish(IntentState.BLOCKED, ['AUTOMATION_HALTED_BY_OPERATOR'], quantity=quantity, side=draft['side'])
                 submission = self._submit(dict(body(quantity), preview_id=preview['preview_id']))
+        except OpportunityGateError as exc:
+            # A legitimate independent pre-trade refusal belongs to this intent.
+            # Do not turn it into a scope failure that interrupts the rest of the queue.
+            return finish(IntentState.BLOCKED, [_code(exc)], quantity=quantity, side=draft['side'], sizing=sizing)
         except ValueError as exc:
             code = _code(exc)
             deferred = any(code.startswith(prefix) for prefix in _DEFER_CODES)
