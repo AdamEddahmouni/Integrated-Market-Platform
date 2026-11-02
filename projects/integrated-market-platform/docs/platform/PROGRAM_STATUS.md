@@ -41,6 +41,7 @@ and no order was submitted. The 00:28 ET read-only check remains the pre-release
 | Local `origin/main` | `b4743f68c4f213358dacb6207572a12079602b00` (ref checked, not fetched) |
 | Upstream of this branch | `origin/claude/audit-remediation-20261029` at `767cffd7`. The installed source `39bfcb36` is local and was not pushed. A documentation commit after this release is not installed |
 | US equity screener | At `2026-11-02T06:26:08Z`, refresh returned 1 row from 4,622 admitted listings, provider `HEALTHY`, no source error |
+| AUD-041 | Initiating lock holder still unproven. Action, coverage, and staged writes no longer hold the shared connection lock for the whole foreign busy wait |
 | API | `http://127.0.0.1:8766/context` 200 |
 | UI | `http://127.0.0.1:5173/` 200 |
 | Control | `http://127.0.0.1:8767/control/status` 200, `READY` |
