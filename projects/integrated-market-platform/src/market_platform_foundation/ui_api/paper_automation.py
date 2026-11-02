@@ -2205,7 +2205,8 @@ class PaperAutomationService:
         alive = bool(self.worker and self.worker.alive())
         last = controller.get('last_cycle') or {}
         blockers = [dict(category='AUTHORITY', code=code) for code in self.paper_identity(policy)]
-        eligible = session['label'] in policy['schedule']['sessions']
+        eligible = any(self._scope_session(item['scope'], now)['label'] in item['sessions']
+                       for item in universe_scopes(policy))
         cadence = policy['schedule']['cadence_seconds']
         error = False
         if controller['desired_state'] == 'RUNNING' and controller.get('arming') and not controller.get('emergency'):

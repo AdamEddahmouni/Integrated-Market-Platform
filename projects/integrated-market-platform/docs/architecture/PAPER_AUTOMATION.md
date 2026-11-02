@@ -171,6 +171,12 @@ is eligible, the last cycle completed without error and no blocker is open. A
 controller that should be running but has no live worker here is `ERROR`
 (`CONTROLLER_NOT_ALIVE` or `RUNNING_ELSEWHERE`), never `RUNNING`.
 
+For a policy with multiple scopes, status eligibility is true when any scope is
+inside its own configured session. A continuous crypto scope therefore remains
+eligible while US equities are closed; data or risk blockers remain visible in
+the aggregate state. The legacy `session` field describes the primary equity
+calendar; each scope's session is recorded under `last_cycle.universes`.
+
 The primary state is one label; the same read also returns `blockers`, a list of
 independently open `{category, code}` entries. They can be open while the
 primary state says something else: outside the configured session the state is

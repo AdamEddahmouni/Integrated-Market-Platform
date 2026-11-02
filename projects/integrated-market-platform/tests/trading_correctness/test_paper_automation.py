@@ -247,6 +247,36 @@ class PolicyAndArmingTests(AutoBase):
 
 
 class SessionAndProviderTests(AutoBase):
+    def _start_equities_and_crypto_while_equities_are_closed(self):
+        from market_platform_foundation.ui_api.screener_ai import ScreenerAiService
+        a = self.auto
+        a.ai._query = ScreenerAiService._query
+        a.session_label = 'CLOSED'
+        body = policy_body(risk=dict(allowed_universes=['US_EQUITIES', 'CRYPTO']))
+        body['scopes'] = [dict(scope=dict(universe='US_EQUITIES'), sessions=['REGULAR']),
+                          dict(scope=dict(universe='CRYPTO'), sessions=['CONTINUOUS'])]
+        a.service.configure(body)
+        a.arm()
+        return a.service.start(threaded=False)
+
+    def test_status_reports_the_eligible_crypto_scope_while_equities_are_closed(self):
+        status = self._start_equities_and_crypto_while_equities_are_closed()
+        self.assertTrue(status['session_eligible'])
+        self.assertEqual(status['status'], 'RUNNING')
+        self.assertTrue(status['liveness']['worker_alive'])
+        self.assertEqual(self.automation_orders(), [])
+
+    def test_an_eligible_scope_does_not_hide_a_data_blocker_behind_equity_hours(self):
+        self._start_equities_and_crypto_while_equities_are_closed()
+        a = self.auto
+        work = a.service._controller()
+        work['last_cycle'] = dict(blockers=[dict(category='DATA', code='CRYPTO_BOOK_UNAVAILABLE')])
+        a.service._save(work)
+        status = a.service.status()
+        self.assertEqual(status['status'], 'BLOCKED_BY_DATA')
+        self.assertIn(dict(category='DATA', code='CRYPTO_BOOK_UNAVAILABLE'), status['blockers'])
+        self.assertEqual(self.automation_orders(), [])
+
     def test_closed_market_waits_then_activates_at_the_open(self):
         a = self.auto
         a.session_label = 'CLOSED'
