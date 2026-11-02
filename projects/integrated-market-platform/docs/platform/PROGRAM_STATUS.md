@@ -7,8 +7,8 @@
 | Primary Truth Class | `CURRENT_CANONICAL_TRUTH` |
 | Canonical Subject | Mutable current program state and material limitations |
 | Establishing Milestone | `IMP-REBASE-01` |
-| Version | `1.90` |
-| Last Verified | `2026-11-02` (Finviz release check at 01:26 ET; see [Current operating state (2026-11-02)](#current-operating-state-2026-11-02)). The 2026-10-29 and 2026-10-26 sections below are historical. Earlier campaign rows were not re-verified. |
+| Version | `1.91` |
+| Last Verified | `2026-11-02` (09:00 ET intraday operational checkpoint; see [Current operating state (2026-11-02)](#current-operating-state-2026-11-02)). Equity RTH and EOD remain pending; earlier campaign rows were not re-verified. |
 | **CURRENT_MAIN** (`origin/main` mutable tip; alias **CURRENT_GIT_MAIN**) | Verified 2026-10-23: `origin/main` = `b4743f68` ([#498](https://github.com/AdamEddahmouni/market-trading-platform/pull/498), 2026-10-12). The workstation's running release is **not** on main; see [Current operating state](#current-operating-state-2026-10-26). Earlier record: `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` — verified 2026-10-11 source base, portable live-startup merge [#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493) (after [#490](https://github.com/AdamEddahmouni/market-trading-platform/pull/490)–[#492](https://github.com/AdamEddahmouni/market-trading-platform/pull/492)). The earlier OCT1-10 source base `42088bcbb3fbebc98af7d317df03dc5ea565d7cf` ([#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) is a historical checkpoint. Later integration tips/checks are recorded in their PR/task ledgers; verify with `git rev-parse origin/main`. Frozen campaign runtimes below are unchanged. |
 | **CURRENT_SOFTWARE_IMPLEMENTATION** | Accepted source base `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` ([#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493)); it contains the OCT1-10 lifecycle view (base `42088bcb…`, [#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) and later accepted increments whose integration receipts are linked below. Software does not establish empirical evidence. Live execution remains **OFF**; calibration **not** executed. |
 | **RTH_OBS_NEWS_20260923_FROZEN_RUNTIME** / frozen observational SHA | `bf405f468bee4e70f8a40e97eaaf6c2d46c75e64` — campaign `RTH-OBS-NEWS-20260923` armed `2026-09-23 13:03:32.789458 -04:00`; status **`PARTIAL_LATE_ARM`** (pre-arm window **`NOT_OBSERVED`**, no backfill). Closed `RTH_CLOSE_SHUTDOWN` `2026-09-23 17:40:52 -04:00` (`LATE_GOVERNED_CLOSE`). **Not** **CURRENT_MAIN**; do **not** retarget; do **not** re-arm this freeze. |
@@ -23,6 +23,42 @@ This is the current program-state authority. It summarizes accepted state and
 links to evidence; it does not redefine architecture or executable behavior.
 
 ## Current operating state (2026-11-02)
+
+Market-day activation is **RUNNING** at the latest intraday checkpoint after a
+controlled status-projection release. This supersedes the earlier November 2
+premarket release checkpoint retained below. Equity open and end-of-day results
+remain pending. See [market-day operational record](../operations/MARKET_DAY_20261102.md).
+
+| Field | Verified value |
+|---|---|
+| Development implementation | `2ab3003ec529777d9b2308e0717af556096e6ac9`; documentation-only follow-up is local, not installed |
+| Branch/worktree | `claude/audit-remediation-20261029`, `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\w-remediation-20261029`; no push |
+| Production source/build | `2ab3003ec529777d9b2308e0717af556096e6ac9` / `BUILD-5a82af4b69d81889f0038f99` |
+| Release | `market-day-status-20261102-2ab3003e`, four files, rehearsal apply/rollback passed |
+| First activation / post-release restart | `2026-11-02T13:39:02.527945Z` / `2026-11-02T13:53:06.805774Z` |
+| Controller | `RUNNING`, desired RUNNING, live worker, THIS_PROCESS lease, progressing distinct cycles |
+| Policy | Existing `PAP-5f5ab573bd7e15eabef35495609689b1`, unchanged; US_EQUITIES REGULAR and CRYPTO CONTINUOUS |
+| Acknowledgement | `PAA-b11f6e3d9dc503be29d0e41982af3e80`, ARM_PAPER_ONLY_AUTOMATION |
+| Current run | `PAR-c4cfa61c428646cebc160d5d` |
+| Provider/screener | Finviz healthy, 4,623 admitted equity listings; Kraken USD scope enumerated 622 pairs; stale/missing inputs remain blocked |
+| AI | Pinned local Qwen, actual ordinary inference and grounded selection/NO_ACTION observed; no paid calls |
+| Cash/equity | $100,007.70; 0 positions/working orders; historical 12 fill rows reconcile, no new fill/order observed at checkpoint |
+| Services | API/UI/control healthy; collector supervisor/child active, seven streams COLLECTING; keeper resumed |
+| Collection gap | Controlled maintenance 13:49:39Z onward; processes back 13:50:21Z; committed write verified 13:50:57Z; not continuous coverage |
+| Tests | 96 + 163 pre-activation passing; 98 targeted status/control/keeper passing; canonical two new regressions passing; 314-file docs link check passing |
+| Safety | INTERNAL simulation only, Live/external broker gates off; existing risk, AI, fee and experiment semantics preserved |
+| Remaining | RTH/EOD verification pending; AUD-041 historical holder unproven; intermittent borrow-fee attribution, 56 optional skips and eight founder decisions remain open; AUD-047 disabled |
+
+Notion synchronization was rejected by automatic approval review; local records are
+complete and a redacted destination-specific draft awaits user approval. The
+external documentation block does not block Paper operation.
+
+The display correction uses each configured scope's actual session for aggregate
+eligibility; it changes no trading decision, execution, accounting or risk limit.
+No empirical campaign was enrolled or backfilled. A five-minute date-specific
+heartbeat follows the open and EOD; it is not evidence of uninterrupted observation.
+
+## Earlier November 2 premarket release checkpoint (historical)
 
 Production was updated at `2026-11-02T06:20:12Z` to the Finviz access-denial fix.
 The post-start check is `2026-11-02T06:26:08Z`. Paper automation was not started
