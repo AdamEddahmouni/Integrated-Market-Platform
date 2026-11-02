@@ -8,7 +8,7 @@
 | Canonical Subject | Mutable current program state and material limitations |
 | Establishing Milestone | `IMP-REBASE-01` |
 | Version | `1.90` |
-| Last Verified | `2026-11-02` (read-only workstation check at 00:28 ET; see [Current operating state (2026-11-02)](#current-operating-state-2026-11-02)). The 2026-10-29 and 2026-10-26 sections below are historical. Earlier campaign rows were not re-verified. |
+| Last Verified | `2026-11-02` (Finviz release check at 01:26 ET; see [Current operating state (2026-11-02)](#current-operating-state-2026-11-02)). The 2026-10-29 and 2026-10-26 sections below are historical. Earlier campaign rows were not re-verified. |
 | **CURRENT_MAIN** (`origin/main` mutable tip; alias **CURRENT_GIT_MAIN**) | Verified 2026-10-23: `origin/main` = `b4743f68` ([#498](https://github.com/AdamEddahmouni/market-trading-platform/pull/498), 2026-10-12). The workstation's running release is **not** on main; see [Current operating state](#current-operating-state-2026-10-26). Earlier record: `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` — verified 2026-10-11 source base, portable live-startup merge [#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493) (after [#490](https://github.com/AdamEddahmouni/market-trading-platform/pull/490)–[#492](https://github.com/AdamEddahmouni/market-trading-platform/pull/492)). The earlier OCT1-10 source base `42088bcbb3fbebc98af7d317df03dc5ea565d7cf` ([#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) is a historical checkpoint. Later integration tips/checks are recorded in their PR/task ledgers; verify with `git rev-parse origin/main`. Frozen campaign runtimes below are unchanged. |
 | **CURRENT_SOFTWARE_IMPLEMENTATION** | Accepted source base `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` ([#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493)); it contains the OCT1-10 lifecycle view (base `42088bcb…`, [#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) and later accepted increments whose integration receipts are linked below. Software does not establish empirical evidence. Live execution remains **OFF**; calibration **not** executed. |
 | **RTH_OBS_NEWS_20260923_FROZEN_RUNTIME** / frozen observational SHA | `bf405f468bee4e70f8a40e97eaaf6c2d46c75e64` — campaign `RTH-OBS-NEWS-20260923` armed `2026-09-23 13:03:32.789458 -04:00`; status **`PARTIAL_LATE_ARM`** (pre-arm window **`NOT_OBSERVED`**, no backfill). Closed `RTH_CLOSE_SHUTDOWN` `2026-09-23 17:40:52 -04:00` (`LATE_GOVERNED_CLOSE`). **Not** **CURRENT_MAIN**; do **not** retarget; do **not** re-arm this freeze. |
@@ -24,20 +24,23 @@ links to evidence; it does not redefine architecture or executable behavior.
 
 ## Current operating state (2026-11-02)
 
-Read-only check at `2026-11-02T05:28:54Z` (00:28 America/New_York). No service
-was restarted, Paper automation was not started, and no order was submitted.
+Production was updated at `2026-11-02T06:20:12Z` to the Finviz access-denial fix.
+The post-start check is `2026-11-02T06:26:08Z`. Paper automation was not started
+and no order was submitted. The 00:28 ET read-only check remains the pre-release baseline.
 
 | Field | Verified value |
 |---|---|
 | Development branch | `claude/audit-remediation-20261029` |
 | Development worktree | `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\w-remediation-20261029` |
-| Development and production source | `27a6126733940a02504778e0ddf8ed0a965d8dd9` |
-| Production build | `BUILD-64b1eea18cbb4482a6dd2887` |
-| Production release label | `audit-remediation-20261101-27a61267` |
+| Production source | `39bfcb36d7b8e22d24396882ce4686b35e2344e9` |
+| Production build | `BUILD-b3a01f2d45760879dca0a6ff` |
+| Production release label | `audit-remediation-20261102-39bfcb36` |
+| Previous production source | `27a6126733940a02504778e0ddf8ed0a965d8dd9` / `BUILD-64b1eea18cbb4482a6dd2887` |
 | Production tree | `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform` |
-| Python manifest | 2,299 files, SHA-256 `29e53a59ef01ce83715684903627d92a6c8d3aa1320a182b726409ccd35c96fa` |
+| Python manifest | 2,299 files, SHA-256 `410bc514b4482ef476f27ba2d80cf040f215d1ea1d5af63c4b9b1840d57c11af` |
 | Local `origin/main` | `b4743f68c4f213358dacb6207572a12079602b00` (ref checked, not fetched) |
-| Upstream of this branch | `origin/claude/audit-remediation-20261029` at `767cffd7`. At the check, `27a61267` was 5 commits ahead and unpushed. This status commit is a further local commit and is not installed in production |
+| Upstream of this branch | `origin/claude/audit-remediation-20261029` at `767cffd7`. The installed source `39bfcb36` is local and was not pushed. A documentation commit after this release is not installed |
+| US equity screener | At `2026-11-02T06:26:08Z`, refresh returned 1 row from 4,622 admitted listings, provider `HEALTHY`, no source error |
 | API | `http://127.0.0.1:8766/context` 200 |
 | UI | `http://127.0.0.1:5173/` 200 |
 | Control | `http://127.0.0.1:8767/control/status` 200, `READY` |
