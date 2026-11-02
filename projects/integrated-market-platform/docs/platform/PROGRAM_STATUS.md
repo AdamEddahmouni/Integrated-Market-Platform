@@ -49,9 +49,9 @@ remain pending. See [market-day operational record](../operations/MARKET_DAY_202
 | Safety | INTERNAL simulation only, Live/external broker gates off; existing risk, AI, fee and experiment semantics preserved |
 | Remaining | RTH/EOD verification pending; AUD-041 historical holder unproven; intermittent borrow-fee attribution, 56 optional skips and eight founder decisions remain open; AUD-047 disabled |
 
-Notion synchronization was rejected by automatic approval review; local records are
-complete and a redacted destination-specific draft awaits user approval. The
-external documentation block does not block Paper operation.
+The user approved the redacted operational summary for the existing Notion
+Current Status & Roadmap page, and it was published successfully. The earlier
+sensitive payload remains rejected and was not published. Monitoring is unchanged.
 
 The display correction uses each configured scope's actual session for aggregate
 eligibility; it changes no trading decision, execution, accounting or risk limit.

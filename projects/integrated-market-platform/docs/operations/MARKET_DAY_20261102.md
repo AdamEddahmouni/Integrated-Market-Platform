@@ -250,3 +250,14 @@ the data/AI review, tests, deployment and verification directly; no unreturned a
 finding is counted as evidence. Optional integration dependencies were not provisioned
 while collection and local inference were active. Future market-open/EOD results remain
 pending; this checkpoint does not certify those future observations.
+
+## Notion synchronization resolved after user approval
+
+The user explicitly approved the redacted `NOTION-UPDATE-DRAFT.md` for the
+existing [Current Status & Roadmap](https://app.notion.com/p/3d62085cc43c81fc9cc0ffd675484a4d)
+page. The approved text was successfully prepended. **NOTION_SYNC_RESOLVED**
+applies to this redacted publication; the original sensitive write remains
+rejected and was not published. The earlier block above is retained as history.
+Local publication evidence is `evidence/notion-approved-publication.json`.
+The monitor was updated to record the resolution and the bounded approval scope.
+No new financial, service or execution observation is asserted by this docs-only update.
