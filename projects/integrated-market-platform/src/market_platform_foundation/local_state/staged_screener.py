@@ -20,7 +20,7 @@ class StagedRepository:
             with connection.transaction(retry_seconds=CRITICAL_WRITE_RETRY_SECONDS):
                 connection.execute("CREATE TABLE IF NOT EXISTS ai_screener_experimental_results (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
     def get(self,identifier):
-        with self.connection._lock if self.connection else nullcontext(),self.lock:
+        with self.lock:
             row=self.connection.execute("SELECT payload FROM ai_screener_experimental_results WHERE id=?",(identifier,)).fetchone() if self.connection else None
             encoded=row[0] if row else self._memory.get(identifier)
             return json.loads(encoded) if encoded else None
@@ -31,7 +31,7 @@ class StagedRepository:
         if len(encoded.encode())>512000:
             raise ValueError("EXPERIMENTAL_RESULT_BOUND_EXCEEDED")
         identifier=result["run_id"]
-        with self.connection._lock if self.connection else nullcontext(),self.lock:
+        with self.lock:
             old=self.get(identifier)
             if old is not None:
                 if old!=result: raise ValueError("IMMUTABLE_EXPERIMENTAL_RESULT_COLLISION")
@@ -43,7 +43,7 @@ class StagedRepository:
     def finalize(self,ledger,run_id,result,terminal):
         if self.connection is not ledger.connection:
             raise ValueError("EXPERIMENTAL_FINALIZATION_STORE_MISMATCH")
-        with self.connection._lock if self.connection else nullcontext(),self.lock,ledger.lock:
+        with self.lock,ledger.lock:
             memory,records=dict(self._memory),list(ledger._memory)
             try:
                 with self.connection.transaction(retry_seconds=CRITICAL_WRITE_RETRY_SECONDS) if self.connection else nullcontext():

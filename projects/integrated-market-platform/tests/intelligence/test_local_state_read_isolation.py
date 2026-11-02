@@ -141,6 +141,77 @@ class ReadIsolationTests(ForeignWriteLockCase):
         self.assertTrue(self.state.execute("SELECT 1 FROM t WHERE x=77").fetchone())
 
 
+class RepositoryLockOrderTests(ForeignWriteLockCase):
+    """Action, coverage, and staged writes must not hold the shared connection lock while SQLite is busy.
+
+    Those repositories used to take ``connection._lock`` before ``transaction()`` or ``execute()``.
+    The begin then saw the lock as already owned and waited out the full busy timeout without
+    logging, so lease renewal and every other writer queued behind it.
+    """
+
+    def _while_blocked(self, call):
+        outcome: list = []
+
+        def run() -> None:
+            try:
+                call()
+                outcome.append("COMMITTED")
+            except sqlite3.OperationalError as exc:
+                outcome.append(str(exc))
+
+        worker = threading.Thread(target=run, daemon=True)
+        before = self.state.lock_waits["count"]
+        worker.start()
+        time.sleep(0.3)
+        started = time.monotonic()
+        with self.state._lock:
+            acquired = time.monotonic() - started
+        read_elapsed, _ = self.timed_read()
+        return worker, outcome, acquired, read_elapsed, before
+
+    def test_repository_writes_do_not_hold_the_connection_lock_during_a_foreign_wait(self):
+        from market_platform_foundation.local_state.action_decisions import ActionDecisionRepository
+        from market_platform_foundation.local_state.ai_screener_coverage import CoverageLedger
+        from market_platform_foundation.local_state.staged_screener import StagedRepository
+
+        decisions = ActionDecisionRepository(self.state)
+        coverage = CoverageLedger(self.state)
+        staged = StagedRepository(self.state)
+        blocker = self.hold_foreign_write_lock()
+        worker, outcome, acquired, read_elapsed, before = self._while_blocked(
+            lambda: decisions.put("decision", "d1", {
+                "instrument_id": "EQ:T", "decision_time": "2026-10-07T13:00:00Z"}))
+        self.assertLess(acquired, 0.5)
+        self.assertLess(read_elapsed, 0.5)
+        worker.join(12)
+        self.assertFalse(worker.is_alive())
+        self.assertIn("locked", outcome[0])
+        self.assertGreater(self.state.lock_waits["count"], before)
+        blocker.execute("ROLLBACK")
+
+        blocker = self.hold_foreign_write_lock()
+        worker, outcome, acquired, read_elapsed, _ = self._while_blocked(
+            lambda: coverage.append("run-1", "run", {"account_id": "a"}))
+        self.assertLess(acquired, 0.5)
+        self.assertLess(read_elapsed, 0.5)
+        blocker.execute("ROLLBACK")
+        worker.join(12)
+        self.assertEqual(outcome, ["COMMITTED"])
+
+        blocker = self.hold_foreign_write_lock()
+        worker, outcome, acquired, read_elapsed, _ = self._while_blocked(
+            lambda: staged.put({
+                "method": "STAGED_LOCAL_FIRST_EXPERIMENTAL",
+                "operationally_approved": False,
+                "run_id": "run-1",
+            }))
+        self.assertLess(acquired, 0.5)
+        self.assertLess(read_elapsed, 0.5)
+        blocker.execute("ROLLBACK")
+        worker.join(12)
+        self.assertEqual(outcome, ["COMMITTED"])
+
+
 class LegacyBehaviourTests(ForeignWriteLockCase):
     """The rollback switch restores the old shared-lock path, and with it the audit's stall (R1)."""
 

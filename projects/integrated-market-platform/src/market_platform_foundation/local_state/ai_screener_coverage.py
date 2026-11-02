@@ -106,7 +106,7 @@ class CoverageLedger:
         encoded = json.dumps(payload, sort_keys=True, separators=(',', ':'), allow_nan=False)
         if len(encoded.encode('utf-8')) > MAX_RECORD_BYTES:
             raise ValueError('COVERAGE_RECORD_BOUND_EXCEEDED')
-        with self.connection._lock if self.connection else nullcontext(), self.lock:
+        with self.lock:
             def insert():
                 if self.connection:
                     if self.table == "ai_screener_staged_records":
@@ -140,7 +140,7 @@ class CoverageLedger:
                 insert()
 
     def records(self, run_id: str, kind: str | None = None) -> list[dict[str, Any]]:
-        with self.connection._lock if self.connection else nullcontext(), self.lock:
+        with self.lock:
             return [{'seq': seq, 'kind': name, **json.loads(payload)} for _, seq, name, payload in self._rows(run_id, kind)]
 
     def finalize(self, run_id: str, payload: dict[str, Any], *, repository=None, candidate=None) -> None:
@@ -154,7 +154,7 @@ class CoverageLedger:
             return
         if repository.connection is not self.connection:
             raise ValueError('COVERAGE_FINALIZATION_STORE_MISMATCH')
-        with self.connection._lock if self.connection else nullcontext(), self.lock, repository.lock:
+        with self.lock, repository.lock:
             memory = dict(repository._memory) if self.connection is None else None
             records = list(self._memory) if self.connection is None else None
             try:
@@ -173,7 +173,7 @@ class CoverageLedger:
 
     def open_runs(self) -> list[str]:
         """Runs that began and never reached a terminal record."""
-        with self.connection._lock if self.connection else nullcontext(), self.lock:
+        with self.lock:
             started = [row[0] for row in self._rows(kind='run')]
             ended = {row[0] for row in self._rows(kind='terminal')}
             return [run_id for run_id in started if run_id not in ended]
@@ -184,7 +184,7 @@ class CoverageLedger:
         return [item for item in self.records(run_id, 'batch_started') if item['call_id'] not in finished]
 
     def latest_terminal(self, account_id: str) -> dict[str, Any] | None:
-        with self.connection._lock if self.connection else nullcontext(), self.lock:
+        with self.lock:
             for run_id, _, _, payload in reversed(self._rows(kind='terminal')):
                 value = json.loads(payload)
                 if value.get('account_id') == account_id:
