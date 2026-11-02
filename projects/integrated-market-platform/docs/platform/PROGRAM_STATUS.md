@@ -7,8 +7,8 @@
 | Primary Truth Class | `CURRENT_CANONICAL_TRUTH` |
 | Canonical Subject | Mutable current program state and material limitations |
 | Establishing Milestone | `IMP-REBASE-01` |
-| Version | `1.89` |
-| Last Verified | `2026-10-29` (bounded read-only runtime check at 21:02 ET and audit source integration; see the dated continuation below). Earlier historical campaign rows were not re-verified. |
+| Version | `1.90` |
+| Last Verified | `2026-11-02` (read-only workstation check at 00:28 ET; see [Current operating state (2026-11-02)](#current-operating-state-2026-11-02)). The 2026-10-29 and 2026-10-26 sections below are historical. Earlier campaign rows were not re-verified. |
 | **CURRENT_MAIN** (`origin/main` mutable tip; alias **CURRENT_GIT_MAIN**) | Verified 2026-10-23: `origin/main` = `b4743f68` ([#498](https://github.com/AdamEddahmouni/market-trading-platform/pull/498), 2026-10-12). The workstation's running release is **not** on main; see [Current operating state](#current-operating-state-2026-10-26). Earlier record: `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` — verified 2026-10-11 source base, portable live-startup merge [#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493) (after [#490](https://github.com/AdamEddahmouni/market-trading-platform/pull/490)–[#492](https://github.com/AdamEddahmouni/market-trading-platform/pull/492)). The earlier OCT1-10 source base `42088bcbb3fbebc98af7d317df03dc5ea565d7cf` ([#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) is a historical checkpoint. Later integration tips/checks are recorded in their PR/task ledgers; verify with `git rev-parse origin/main`. Frozen campaign runtimes below are unchanged. |
 | **CURRENT_SOFTWARE_IMPLEMENTATION** | Accepted source base `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` ([#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493)); it contains the OCT1-10 lifecycle view (base `42088bcb…`, [#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) and later accepted increments whose integration receipts are linked below. Software does not establish empirical evidence. Live execution remains **OFF**; calibration **not** executed. |
 | **RTH_OBS_NEWS_20260923_FROZEN_RUNTIME** / frozen observational SHA | `bf405f468bee4e70f8a40e97eaaf6c2d46c75e64` — campaign `RTH-OBS-NEWS-20260923` armed `2026-09-23 13:03:32.789458 -04:00`; status **`PARTIAL_LATE_ARM`** (pre-arm window **`NOT_OBSERVED`**, no backfill). Closed `RTH_CLOSE_SHUTDOWN` `2026-09-23 17:40:52 -04:00` (`LATE_GOVERNED_CLOSE`). **Not** **CURRENT_MAIN**; do **not** retarget; do **not** re-arm this freeze. |
@@ -22,7 +22,64 @@
 This is the current program-state authority. It summarizes accepted state and
 links to evidence; it does not redefine architecture or executable behavior.
 
+## Current operating state (2026-11-02)
+
+Read-only check at `2026-11-02T05:28:54Z` (00:28 America/New_York). No service
+was restarted, Paper automation was not started, and no order was submitted.
+
+| Field | Verified value |
+|---|---|
+| Development branch | `claude/audit-remediation-20261029` |
+| Development worktree | `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\w-remediation-20261029` |
+| Development and production source | `27a6126733940a02504778e0ddf8ed0a965d8dd9` |
+| Production build | `BUILD-64b1eea18cbb4482a6dd2887` |
+| Production release label | `audit-remediation-20261101-27a61267` |
+| Production tree | `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform` |
+| Python manifest | 2,299 files, SHA-256 `29e53a59ef01ce83715684903627d92a6c8d3aa1320a182b726409ccd35c96fa` |
+| Local `origin/main` | `b4743f68c4f213358dacb6207572a12079602b00` (ref checked, not fetched) |
+| Upstream of this branch | `origin/claude/audit-remediation-20261029` at `767cffd7`. At the check, `27a61267` was 5 commits ahead and unpushed. This status commit is a further local commit and is not installed in production |
+| API | `http://127.0.0.1:8766/context` 200 |
+| UI | `http://127.0.0.1:5173/` 200 |
+| Control | `http://127.0.0.1:8767/control/status` 200, `READY` |
+| Collector supervisor | process alive (`RUN_COLLECTOR.py run`) |
+| Collect-only child | process alive |
+| Market supply | `COLLECTING`; both configured Kraken targets `COLLECTING`; `execution_authority` `NONE` |
+| Keeper | heartbeat about 16 seconds old; scheduled task `IMP-Keeper` `Running`; `PAUSED` and `STOP` files absent |
+| Store verifier | `verify_state_store.py` was not running |
+| Paper automation | `PAUSED` / desired `PAUSED`; worker not alive |
+| Last saved cycle | `RUNNING` (historical record; worker not alive) |
+| Policy | `PAP-5f5ab573bd7e15eabef35495609689b1` |
+| Open positions | 0 |
+| Working orders | 0 |
+| Historical order rows | 18: `FILLED` 6, `CANCELLED` 6, `REJECTED` 6 |
+| Cash and equity | `$100,007.70` (`10000770` minor units) |
+| Carry pending | `BTGO`, `CRGY`, `HBAN`, `SSRM`, `WGS` |
+| AUD-047 marker | `.local/keeper/close-window-guard.enabled` absent |
+| Live broker execution | not enabled |
+
+Option A is closed. The milestone record is
+`C:\IMP-work\report\OPTION-A-CLOSURE-20261102.md`. Its acceptance ran against
+ancestor `ac6f9b20`, not as a second full-matrix run of `27a61267`: 71 suites,
+10,260 tests, 0 product assertion failures, 1 unittest failure and 71 unittest
+errors (all 72 classified `GUARD_DENIED_`), 56 skips, 221 guard denials, runner
+exit 0. The installed UI correction had a separate 46-test Vitest run. Neither
+suite was repeated for this status check.
+
+The US equity screener read `GET /screener?universe=US_EQUITIES&sort=volume&descending=1&limit=1`
+returned HTTP 200 with `source_error` `FinvizHTTPError` and zero rows. Finviz
+health remains `DEGRADED` for connection, news, and screener, with execution
+role `NONE`. That residual stays open. It is not a selected implementation.
+
+No further authorized implementation lane is active. Unreproduced borrow-fee
+behavior, partial AUD-041, the disabled AUD-047 marker, environmental skips,
+and approval-required findings remain recorded limitations. They were not
+reopened. Disk free space at the check was 5.46 GB on C: and 132.17 GB on D:.
+
 ## Audit continuation snapshot (2026-10-29)
+
+Historical snapshot. Its serving-tree deployment statements were superseded by
+[Current operating state (2026-11-02)](#current-operating-state-2026-11-02).
+The observations below are unchanged.
 
 The 21:02 ET read-only automation status reported an armed policy requesting
 RUNNING, but `CONTROLLER_NOT_ALIVE`, five carried equity positions and degraded
