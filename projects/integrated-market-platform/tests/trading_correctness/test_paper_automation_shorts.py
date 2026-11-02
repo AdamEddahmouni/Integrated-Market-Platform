@@ -97,17 +97,67 @@ class ShortAutomationTests(AutoBase):
         self.assertEqual([(o['outcome'], o['side'], o['quantity']) for o in flattened], [('SUBMITTED', 'BUY', held)])
         self.assertIsNone(a.position('AAPL'))
 
+    def _controller_day(self, auto):
+        controller = auto.service.repository.get_controller(auto.service._account()) or {}
+        return (controller.get('day') or {}).get('session_date')
+
+    def _require_open_short(self, auto, when):
+        """Distinguish a missing fee from a short that never opened or did not stay open."""
+        position = auto.position('AAPL')
+        self.assertIsNotNone(position, f'short never opened ({when})')
+        self.assertEqual(position['side'], 'SHORT', f'short side was not open ({when})')
+        self.assertLess(position['quantity'], 0, f'short quantity was not open ({when})')
+        return position
+
+    def _borrow_fee_gap(self, auto, summary, history_fees, kind_fees, ledger_fees):
+        position = auto.position('AAPL')
+        if position is None:
+            reason = 'short closed unexpectedly before the fee was counted'
+        elif ledger_fees and not history_fees and kind_fees:
+            reason = 'fee persisted and the kind-filtered history returned it, but the newest 200 controller events did not include it'
+        elif ledger_fees and not history_fees:
+            reason = 'fee persisted on the ledger but controller history did not return it'
+        elif history_fees and not ledger_fees:
+            reason = 'controller reported a fee that the ledger did not persist'
+        elif not ledger_fees and not history_fees:
+            reason = 'short open but fee missing'
+        else:
+            reason = 'fee count did not match the one-fee contract'
+        return (
+            f'{reason}; position={position!r}; recorded_day={self._controller_day(auto)!r}; '
+            f'history={len(history_fees)}; kind_query={len(kind_fees)}; ledger={len(ledger_fees)}; '
+            f'cycle_error={summary.get("error")!r}; skipped={summary.get("skipped")!r}; '
+            f'blockers={summary.get("blockers")!r}'
+        )
+
     def test_a_short_held_into_the_next_session_pays_one_borrow_fee(self):
         a = self.auto
-        self.short()
+        outcomes = self.short()
+        submitted = [(o['action'], o['side']) for o in outcomes if o['outcome'] == 'SUBMITTED']
+        self.assertEqual(submitted, [('ENTER', 'SELL')], 'short order was not submitted as an opening sale')
+        self._require_open_short(a, 'after the opening cycles')
+        self.assertEqual(self._controller_day(a), '2026-10-05',
+                         'session day was not recorded before the date change, so accrual cannot see the held session')
+        self._require_open_short(a, 'immediately before the session-date transition')
+        cash_before = a.store.paper_ledger.project_valuation()['cash_minor']
         a.session_date = '2026-10-06'
         a.quote('AAPL', 149, -2)
-        a.cycle(400)
+        summary = a.cycle(400)
         fees = [e for e in a.events() if e['kind'] == 'SHORT_BORROW_FEE_ACCRUED']
-        self.assertEqual(len(fees), 1)
+        kind_fees = a.events('SHORT_BORROW_FEE_ACCRUED')
+        ledger_fees = [e for e in a.store.paper_ledger.events if e['event_type'] == 'ShortBorrowFeeAccrued']
+        # The original financial assertion. A zero here still fails; the message says which boundary was empty.
+        self.assertEqual(len(fees), 1, self._borrow_fee_gap(a, summary, fees, kind_fees, ledger_fees))
+        self.assertEqual(len(kind_fees), 1, 'kind-filtered history did not return the same one fee')
+        self.assertEqual(len(ledger_fees), 1, 'ledger did not persist the same one fee')
         self.assertEqual((fees[0]['accrual_date'], fees[0]['borrow_basis']), ('2026-10-05', 'SIMULATED_EASY_TO_BORROW'))
         self.assertGreater(fees[0]['fee_minor'], 0)
-        self.assertEqual(a.store.paper_ledger.project_valuation()['total_borrow_fees_minor'], fees[0]['fee_minor'])
+        valuation = a.store.paper_ledger.project_valuation()
+        self.assertEqual(valuation['total_borrow_fees_minor'], fees[0]['fee_minor'])
+        self.assertEqual(cash_before - valuation['cash_minor'], fees[0]['fee_minor'])
+        held = a.position('AAPL')
+        self.assertIsNotNone(held, 'short closed unexpectedly on the accrual cycle')
+        self.assertLess(held['quantity'], 0)
         a.cycle(60)
         self.assertEqual(len([e for e in a.events() if e['kind'] == 'SHORT_BORROW_FEE_ACCRUED']), 1)
 
