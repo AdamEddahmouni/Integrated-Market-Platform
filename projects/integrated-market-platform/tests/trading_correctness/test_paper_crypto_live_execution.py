@@ -375,10 +375,11 @@ class CryptoAutonomousExecutionTests(AutoBase):
             persist_ledger(store.paper_ledger)
         self.feed.mark = mark
 
-    def start_crypto(self):
+    def start_crypto(self, *, governed_opportunity=True):
         a = self.auto
         a.quote(self.iid, 800, 2)
-        a.opportunity(self.iid)
+        if governed_opportunity:
+            a.opportunity(self.iid)
         body = policy_body(risk=dict(allowed_universes=['US_EQUITIES', 'CRYPTO'], max_position_notional_minor=90000))
         body['scopes'] = [dict(scope=dict(body['scope']), sessions=['REGULAR']), dict(scope=dict(universe='CRYPTO'), sessions=['CONTINUOUS'])]
         a.session_label = 'CLOSED'
@@ -391,6 +392,37 @@ class CryptoAutonomousExecutionTests(AutoBase):
 
     def outcomes(self, receipt):
         return [(r['outcome'], r['reason_codes']) for r in receipt['actions']]
+
+    def test_ai_direct_fractional_risk_quantity_reaches_governed_preview_and_submit(self):
+        # Live crypto ENTER exposed a string/int comparison in the serialized action-risk boundary.
+        a = self.auto
+        self.tape.market(self.iid, 800.0, 200.0)
+        with patch.dict(os.environ, {'IMP_PAPER_AI_DIRECT': '1'}):
+            receipt = self.start_crypto(governed_opportunity=False)
+            cycles = [receipt, a.cycle(), a.cycle()]
+        self.assertNotIn('TypeError', json.dumps(cycles))
+        submitted = [r for c in cycles for r in c['actions'] if r['outcome'] == 'SUBMITTED']
+        self.assertEqual(len(submitted), 1, cycles)
+        self.assertEqual(submitted[0]['quantity'], '1.125')
+        self.assertEqual(a.position(self.iid)['quantity'], '1.125')
+
+    def test_fractional_action_risk_compares_decimal_text_numerically(self):
+        a = self.auto
+        self.tape.market(self.iid, 800.0, 200.0)
+        before = list(a.store.paper_ledger.events)
+        for approved, requested, reduced in [('10', '9', False), ('9', '10', True)]:
+            with self.subTest(approved=approved, requested=requested):
+                risk = dict(decision='APPROVE', approved_quantity=approved, reason_codes=[])
+                body = dict(instrument_id=self.iid, side='BUY', quantity=requested, client_order_id='wire-' + requested)
+                with patch.object(a.actions, 'validate_order_source', return_value=None), \
+                        patch.object(a.actions, 'assess_entry_risk', return_value=risk):
+                    preview = paper_projections.preview_paper_order(a.store, body)['preview']
+                    self.assertEqual('ACTION_SIZING_REDUCED_REPREVIEW_REQUIRED' in preview['reason_codes'], reduced)
+                    if reduced:
+                        self.assertEqual(preview['risk_status'], 'BLOCKED')
+                        with self.assertRaisesRegex(ValueError, 'ACTION_PRETRADE_RISK_BLOCKED'):
+                            paper_projections.submit_paper_order(a.store, body)
+        self.assertEqual(a.store.paper_ledger.events, before)
 
     def test_entry_partial_fill_remainder_cancel_exit_pnl_restart_and_duplicate(self):
         a = self.auto

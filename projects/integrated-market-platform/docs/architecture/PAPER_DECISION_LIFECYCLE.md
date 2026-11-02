@@ -14,6 +14,12 @@ entry additionally reuses BUILD 22 PreTradeRiskEngine and the existing Paper
 risk path. A reduced approved quantity requires a new preview. No state triggers
 submission. See [Screener action decisions](SCREENER_ACTION_DECISION.md).
 
+Action-risk quantities use integer or exact decimal-text wire values. Preview
+and submit decode both approved and requested quantities through the canonical
+quantity parser before comparison. Zero approvals remain blocked; fractional
+reductions require a fresh preview. Wire receipts are preserved unchanged, and
+invalid or non-finite quantities fail closed without an order.
+
 ```mermaid
 flowchart LR
   A[Paper Command / Lane / Watched Radar opportunity] --> B[Draft + provenance]

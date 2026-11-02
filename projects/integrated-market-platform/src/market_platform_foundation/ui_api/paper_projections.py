@@ -12,7 +12,7 @@ from ..paper.broker_paper import (
     preview_broker_paper_order,
     submit_broker_paper_order,
 )
-from ..paper.contracts import build_instrument_ref, build_semantic_intent_digest
+from ..paper.contracts import build_instrument_ref, build_semantic_intent_digest, quantity_number
 from ..paper.eligibility import InstrumentAdmissionError, admit_order_instrument
 from ..paper.execution import (
     cancel_interactive_order,
@@ -720,12 +720,14 @@ def _preview_paper_order(store: ReplayStore, body: dict[str, Any]) -> dict[str, 
         envelope = _paper_envelope(store, {"preview": preview})
     action_risk = action_service(store).assess_entry_risk(action_record, parsed)
     if action_risk:
+        approved_quantity = quantity_number(action_risk["approved_quantity"])
+        requested_quantity = quantity_number(parsed["quantity"])
         envelope["preview"]["action_risk_decision"] = action_risk
         envelope["preview"]["reason_codes"] += action_risk["reason_codes"]
-        if action_risk["decision"] not in ("APPROVE", "REDUCE") or action_risk["approved_quantity"] < parsed["quantity"]:
+        if action_risk["decision"] not in ("APPROVE", "REDUCE") or approved_quantity < requested_quantity:
             envelope["preview"]["risk_status"] = "BLOCKED"
             envelope["preview"]["decision"] = action_risk["decision"]
-            if action_risk["approved_quantity"] > 0 and action_risk["approved_quantity"] < parsed["quantity"]:
+            if approved_quantity > 0 and approved_quantity < requested_quantity:
                 envelope["preview"]["decision"] = "REDUCE"
                 envelope["preview"]["reason_codes"].append("ACTION_SIZING_REDUCED_REPREVIEW_REQUIRED")
     claims = _preview_binding_context(
@@ -883,7 +885,7 @@ def _submit_paper_order(store: ReplayStore, body: dict[str, Any]) -> dict[str, A
             )
     action_record = action_service(store).validate_order_source(parsed, focus)
     action_risk = action_service(store).assess_entry_risk(action_record, parsed)
-    if action_risk and (action_risk["decision"] not in ("APPROVE", "REDUCE") or action_risk["approved_quantity"] < parsed["quantity"]):
+    if action_risk and (action_risk["decision"] not in ("APPROVE", "REDUCE") or quantity_number(action_risk["approved_quantity"]) < quantity_number(parsed["quantity"])):
         raise ValueError("ACTION_PRETRADE_RISK_BLOCKED")
     intent_time = _paper_observation_time(store, instrument_id=focus)
     margin_facts = _resolve_order_margin_facts(

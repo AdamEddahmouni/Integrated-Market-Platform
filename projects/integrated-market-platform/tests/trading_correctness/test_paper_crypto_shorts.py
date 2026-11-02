@@ -1,5 +1,7 @@
 """SOFTWARE_CONTROLLED: draft B, exact fractional crypto shorts; no live stores or providers."""
 import unittest
+import os
+import json
 from decimal import Decimal
 from types import SimpleNamespace
 from market_platform_foundation.paper.execution import submit_interactive_order
@@ -137,6 +139,29 @@ class CryptoShortAutomationTests(_CryptoFixture):
         provider=ShortProvider()
         ai=type(self.auto.ai)(self.clock,provider); ai.rows={};ai.selected=[]
         self.auto=Automation(self.store,clock=self.clock,feed=self.feed,ai=ai,provider=provider)
+
+    def test_ai_direct_crypto_short_risk_refusal_is_recorded_without_type_error(self):
+        a = self.auto
+        self.tape.market(self.iid, 8000.0, 1000.0)
+        a.quote(self.iid, 8000, -2)
+        body = policy_body(risk=dict(allow_short=True, allowed_universes=['US_EQUITIES', 'CRYPTO'], max_position_notional_minor=90000))
+        body['scopes'] = [dict(scope=body['scope'], sessions=['REGULAR']), dict(scope=dict(universe='CRYPTO'), sessions=['CONTINUOUS'])]
+        a.session_label = 'CLOSED'
+        # Isolate the risk DTO boundary with its valid serialized rejection shape.
+        # Other tests exercise the real engine; this is the production failure's zero-text branch.
+        refusal = dict(decision='REJECT', approved_quantity='0', reason_codes=['CONTROLLED_RISK_REFUSAL'])
+        with patch.dict(os.environ, {'IMP_PAPER_AI_DIRECT': '1'}), patch.object(a.actions, 'assess_entry_risk', return_value=refusal):
+            a.service.configure(body)
+            a.arm()
+            a.service.start(threaded=False)
+            a.cycle()
+            a.runs.finish(a.service._controller()['universes']['CRYPTO']['universe']['active_run_id'], [self.iid])
+            cycles = [a.cycle() for _ in range(3)]
+        self.assertNotIn('TypeError', json.dumps(cycles))
+        self.assertEqual(a.orders(), [])
+        self.assertIsNone(a.position(self.iid))
+        blocked = [r for c in cycles for r in c['actions'] if r['outcome'] == 'BLOCKED']
+        self.assertTrue(blocked, cycles)
 
     def test_automated_crypto_short_opens_then_covers_with_fixture_prints(self):
         a=self.auto; self.tape.market(self.iid,8000.0,1000.0)
