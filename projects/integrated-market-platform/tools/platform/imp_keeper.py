@@ -1018,9 +1018,12 @@ class WindowsOperations:
         return [store, stream] if stream.is_file() else [store]
 
     def store_verifying(self) -> bool:
+        stores = self._stores()  # Resolve configuration and initialize app/src before importing the receipt reader.
+        if not stores:
+            return False
         from market_platform_foundation.local_state.integrity_receipt import verification_in_progress
 
-        return any(verification_in_progress(store) is not None for store in self._stores())
+        return any(verification_in_progress(store) is not None for store in stores)
 
     def store_receipt_age(self) -> float | None:
         """Seconds since the oldest store last checked ok, while every receipt still stands; None otherwise."""
