@@ -1,10 +1,14 @@
 """The keeper (owner decision 3, 2026-10-23): OpenD, the collector and the platform come back on their own,
-bounded, in order, and every restart is logged. Fakes only: no process, port, store or provider is touched."""
+bounded, in order, and every restart is logged. Fakes/disposable receipts only: no live service or store is touched."""
 import io
+import json
+import sys
 import tempfile
+import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from tools.platform import imp_keeper
 from tools.platform.imp_keeper import (ALLOWANCES, BACKOFF_SECONDS, COOL_OFF_SECONDS, OPEND_CHECK_SECONDS,
@@ -746,6 +750,61 @@ class StoreVerifyTests(KeeperCase):
         from tools.platform.local_launcher import VERIFY_WAIT_CAP_SECONDS
 
         self.assertGreaterEqual(imp_keeper.PLATFORM_START_TIMEOUT_SECONDS, VERIFY_WAIT_CAP_SECONDS + 300)
+
+
+class StoreVerificationReadTests(unittest.TestCase):
+    """Real receipt reads in disposable directories, with the script's cold import state."""
+
+    @contextmanager
+    def cold_foundation_imports(self):
+        # A direct keeper script has its project root, but not app/src, on sys.path.
+        paths = [entry for entry in sys.path if not (Path(entry) / 'market_platform_foundation').is_dir()]
+        with mock.patch.dict(sys.modules), mock.patch.object(sys, 'path', paths):
+            for name in list(sys.modules):
+                if name == 'market_platform_foundation' or name.startswith('market_platform_foundation.'):
+                    del sys.modules[name]
+            yield
+
+    def read_without_prior_foundation_import(self, paths):
+        with self.cold_foundation_imports():
+            try:
+                return imp_keeper.WindowsOperations(paths).store_verifying()
+            except ModuleNotFoundError as exc:
+                self.fail(f'Cold keeper receipt read failed before resolving its store: {exc}')
+
+    def test_cold_start_recognizes_a_fresh_verification_for_either_store(self):
+        for name in ('imp-state.sqlite3', 'imp-market-stream.sqlite3'):
+            with self.subTest(store=name), tempfile.TemporaryDirectory() as folder:
+                portable = Path(folder)
+                state = portable / 'state'
+                state.mkdir()
+                (portable / 'NORMAL-CONFIG.json').write_text(json.dumps({'state_directory': 'state'}))
+                (state / name).touch()
+                (state / (name + '.verify-status.json')).write_text(
+                    json.dumps({'state': 'VERIFYING', 'heartbeat_epoch': time.time()}))
+                paths = KeeperPaths(app=imp_keeper.ROOT, portable=portable)
+                self.assertTrue(self.read_without_prior_foundation_import(paths))
+
+    def test_cold_start_without_usable_configuration_needs_no_foundation_package(self):
+        for config in (None, '{invalid', '{}'):
+            with self.subTest(config=config), tempfile.TemporaryDirectory() as folder:
+                portable = Path(folder)
+                if config is not None:
+                    (portable / 'NORMAL-CONFIG.json').write_text(config)
+                paths = KeeperPaths(app=portable / 'unavailable-app', portable=portable)
+                self.assertFalse(self.read_without_prior_foundation_import(paths))
+
+    def test_cold_start_does_not_report_a_missing_or_stale_verification(self):
+        for status in (None, {'state': 'VERIFYING', 'heartbeat_epoch': 0}):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as folder:
+                portable = Path(folder)
+                state = portable / 'state'
+                state.mkdir()
+                (portable / 'NORMAL-CONFIG.json').write_text(json.dumps({'state_directory': 'state'}))
+                if status is not None:
+                    (state / 'imp-state.sqlite3.verify-status.json').write_text(json.dumps(status))
+                paths = KeeperPaths(app=imp_keeper.ROOT, portable=portable)
+                self.assertFalse(self.read_without_prior_foundation_import(paths))
 
 
 if __name__ == '__main__':
