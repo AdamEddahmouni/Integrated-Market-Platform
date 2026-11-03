@@ -27,7 +27,7 @@ from ..local_state.connection import (LocalStateConnection, lock_contention_erro
                                       transient_storage_error)
 from ..local_state.payload_codec import MIN_SAMPLE_ROWS, SAMPLE_ROWS, PayloadCodec, stream_scope
 from .capacity import configured_max_database_bytes
-from .stream_store import footprint_bytes, open_stream_store, stream_store_path
+from .stream_store import StreamCheckpointWorker, footprint_bytes, open_stream_store, stream_store_path
 
 MAX_RECORD_BYTES = 128 * 1024
 MAX_BATCH_BYTES = 2 * 1024 * 1024
@@ -193,6 +193,7 @@ class MarketStreamWriter:
             encode_payloads = os.environ.get('IMP_MARKET_PAYLOAD_CODEC', '1') != '0'
         self._codec = PayloadCodec(self.connection) if self.split and encode_payloads else None
         self._dictionary_attempts: dict[str, int] = {}  # scope -> max(rowid) at its last attempt
+        self._checkpoint_worker: StreamCheckpointWorker | None = None
         try:
             # synchronous stays NORMAL, as for every other connection. FULL flushed the disk inside each commit,
             # while this connection held the store's only write lock. On the D: hard drive under load that took
@@ -203,6 +204,17 @@ class MarketStreamWriter:
             self.connection.execute(f'PRAGMA journal_size_limit={WAL_SIZE_LIMIT_BYTES}')
             stat = self.connection.path.stat()
             self._identity = (stat.st_dev, stat.st_ino)
+            if self.split:
+                # The default 1000-page auto-checkpoint runs inside COMMIT. On
+                # the collector drive it stalled queue draining for 10-17 s.
+                # A separate connection performs coalesced PASSIVE checkpoints;
+                # retain foreground automatic checkpoint attempts near the existing
+                # WAL size limit. PASSIVE can be blocked by readers; the existing
+                # whole-store footprint check remains the hard storage safeguard.
+                page_bytes = self.connection.execute('PRAGMA page_size').fetchone()[0]
+                fallback_pages = max(1, (WAL_SIZE_LIMIT_BYTES - 32) // (page_bytes + 24))
+                self.connection.execute(f'PRAGMA wal_autocheckpoint={fallback_pages}')
+                self._checkpoint_worker = StreamCheckpointWorker(self.connection.path, self._identity)
             if acquire:
                 self._acquire()
                 self._state = 'READY'
@@ -550,6 +562,8 @@ class MarketStreamWriter:
                     drained = not self._queue and not self._gaps
                 if batch or gaps:
                     self._active_at = time.monotonic()
+                    if self._checkpoint_worker is not None:
+                        self._checkpoint_worker.request()
                 elif (drained and self._idle_release is not None
                         and time.monotonic() - self._active_at >= self._idle_release):
                     self._release()
@@ -620,7 +634,9 @@ class MarketStreamWriter:
                     'lock_retry_window_seconds': self.lock_retry_window,
                     'last_flush_seconds': self._last_flush_seconds,
                     'coverage': 'OBSERVED_ONLY_NOT_COMPLETE', 'recovery': 'NO_PROVIDER_REPLAY',
-                    'checkpoint_semantics': 'COMMITTED_WATERMARK_NOT_REPLAY_CURSOR'}
+                    'checkpoint_semantics': 'COMMITTED_WATERMARK_NOT_REPLAY_CURSOR',
+                    'checkpoint': (self._checkpoint_worker.status() if self._checkpoint_worker is not None
+                                   else {'mode': 'SQLITE_AUTOMATIC'})}
 
     def start(self) -> None:
         def run() -> None:
@@ -668,13 +684,22 @@ class MarketStreamWriter:
             self._accepting = False
         self._stop.set()
         self._wake.set()
+        join_deadline = time.monotonic() + WORKER_JOIN_SECONDS
+        if self._checkpoint_worker is not None:
+            self._checkpoint_worker.request_stop()
         if self._thread is not None:
-            self._thread.join(timeout=WORKER_JOIN_SECONDS)
+            self._thread.join(timeout=max(0.0, join_deadline - time.monotonic()))
             if self._thread.is_alive():
                 self.gap('SHUTDOWN_INCOMPLETE')
                 with self._lock:
                     self._state, self._error = 'FAILED', 'SHUTDOWN_INCOMPLETE'
                 return  # Never close a connection still owned by a running writer.
+        if (self._checkpoint_worker is not None
+                and not self._checkpoint_worker.join(join_deadline - time.monotonic())):
+            self.gap('SHUTDOWN_INCOMPLETE')
+            with self._lock:
+                self._state, self._error = 'FAILED', 'SHUTDOWN_INCOMPLETE'
+            return  # Keep writer ownership and connection while a checkpoint is active.
         deadline = time.monotonic()+FINAL_DRAIN_SECONDS
         while self._queue and time.monotonic() < deadline:
             self.flush()

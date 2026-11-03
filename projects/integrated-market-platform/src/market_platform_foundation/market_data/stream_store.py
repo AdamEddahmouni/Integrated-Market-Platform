@@ -16,6 +16,8 @@ whole-store integrity scan read them too, and the store grew 2.2 GB a trading da
 from __future__ import annotations
 
 import sqlite3
+import threading
+import time
 from pathlib import Path
 
 from ..local_state.connection import LocalStateConnection
@@ -28,6 +30,102 @@ META_DDL = 'CREATE TABLE stream_store_meta (key TEXT PRIMARY KEY, value TEXT NOT
 # Checked on every open that trusts a receipt; the records table is covered by the per-boot full scan.
 CRITICAL_TABLES = ('stream_store_meta', 'payload_dictionaries', 'market_stream_runs', 'market_stream_checkpoints')
 STREAM_TABLES = ('market_stream_records', 'market_stream_checkpoints', 'market_stream_runs', 'market_stream_gaps')
+
+
+class StreamCheckpointWorker:
+    """Coalesced PASSIVE checkpoints on a separate connection, never the row writer's lock.
+
+    The writer retains a foreground automatic-checkpoint fallback and its existing
+    storage ceiling. This worker owns no rows, lease, queue acknowledgements or
+    migrations. WAL/NORMAL durability semantics remain unchanged.
+    """
+
+    def __init__(self, path: Path, identity: tuple[int, int]) -> None:
+        self.path, self.identity = Path(path), identity
+        self._wake, self._stop = threading.Event(), threading.Event()
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._attempts = self._failures = 0
+        self._last_seconds = self._max_seconds = 0.0
+        self._error: str | None = None
+        self._frames: tuple[int, int, int] | None = None
+
+    def request(self) -> None:
+        with self._lock:
+            if self._stop.is_set():
+                return
+            if self._thread is None:
+                thread = threading.Thread(target=self._run, name='imp-market-checkpoint', daemon=True)
+                try:
+                    thread.start()
+                except RuntimeError:
+                    self._failures += 1
+                    self._error = 'CHECKPOINT_WORKER_START_FAILED'
+                    return  # Row COMMIT already succeeded; never change its acknowledgement.
+                self._thread = thread
+            self._wake.set()
+
+    def _check_identity(self) -> None:
+        stat = self.path.stat()  # A missing file is never created by this worker.
+        if (stat.st_dev, stat.st_ino) != self.identity:
+            raise ValueError('MARKET_STORAGE_REPLACED')
+
+    def _checkpoint(self, db: sqlite3.Connection) -> tuple[int, int, int]:
+        return tuple(db.execute('PRAGMA wal_checkpoint(PASSIVE)').fetchone())
+
+    def _run(self) -> None:
+        db = None
+        try:
+            while not self._stop.is_set():
+                self._wake.wait()
+                self._wake.clear()
+                if self._stop.is_set():
+                    break
+                started = time.perf_counter()
+                try:
+                    self._check_identity()
+                    if db is None:
+                        db = sqlite3.connect(self.path.resolve().as_uri() + '?mode=rw', uri=True,
+                                             timeout=0, isolation_level=None)
+                        self._check_identity()
+                        db.execute('PRAGMA synchronous=NORMAL')
+                    frames = self._checkpoint(db)
+                    with self._lock:
+                        self._frames, self._error = frames, None
+                except Exception as exc:  # noqa: BLE001 - foreground fallback remains enabled
+                    with self._lock:
+                        self._failures += 1
+                        self._error = str(exc) if str(exc).startswith('MARKET_') else type(exc).__name__
+                finally:
+                    with self._lock:
+                        self._attempts += 1
+                        self._last_seconds = time.perf_counter() - started
+                        self._max_seconds = max(self._max_seconds, self._last_seconds)
+                # Commit notifications during a checkpoint coalesce into one next
+                # attempt. Never turn one tiny receipt into one synchronous fsync.
+                self._stop.wait(1.0)
+        finally:
+            if db is not None:
+                db.close()  # The writer connection stays open until this thread joins.
+
+    def request_stop(self) -> None:
+        self._stop.set()
+        self._wake.set()
+
+    def join(self, timeout: float) -> bool:
+        with self._lock:
+            thread = self._thread
+        if thread is not None:
+            thread.join(timeout=max(0.0, timeout))
+        return thread is None or not thread.is_alive()
+
+    def status(self) -> dict:
+        with self._lock:
+            return {'mode': 'BACKGROUND_PASSIVE_WITH_FOREGROUND_FALLBACK',
+                    'worker_alive': bool(self._thread and self._thread.is_alive()),
+                    'attempts': self._attempts, 'failures': self._failures, 'error': self._error,
+                    'last_seconds': self._last_seconds, 'max_seconds': self._max_seconds,
+                    'last_result': self._frames}
 
 
 def stream_store_path(state_path: Path) -> Path:

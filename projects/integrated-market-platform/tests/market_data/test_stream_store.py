@@ -3,6 +3,8 @@ import json
 import os
 import sqlite3
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -88,6 +90,127 @@ class StreamStoreFileTests(StreamStoreTestBase):
 
 
 class SplitWriterTests(StreamStoreTestBase):
+    def test_slow_checkpoint_does_not_block_row_commits_or_change_identity(self):
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        entered, release = threading.Event(), threading.Event()
+        original = stream_store.StreamCheckpointWorker._checkpoint
+        def slow(worker, db):
+            entered.set()
+            if not release.wait(4):
+                raise RuntimeError('TEST_CHECKPOINT_BARRIER_TIMEOUT')
+            return original(worker, db)
+        with patch.object(stream_store.StreamCheckpointWorker, '_checkpoint', slow):
+            writer = self.open_writer(encode_payloads=False)
+            try:
+                self.assertTrue(writer.submit(quote(1)))
+                self.assertEqual(writer.flush(), 1)
+                self.assertTrue(entered.wait(2))
+                for i in range(2, 130):
+                    self.assertTrue(writer.submit(quote(i)))
+                self.assertEqual(writer.flush(), 128)
+                self.assertFalse(release.is_set())
+                rows = self.rows(writer.connection.path)
+                self.assertEqual(len(rows), 129)
+                self.assertEqual(len({r[1] for r in rows}), 129)
+                self.assertEqual(writer.status()['unreconciled'], 0)
+                self.assertEqual(writer.status()['backlog'], 0)
+                self.assertTrue(writer.submit(quote(1)))
+                self.assertEqual(writer.flush(), 0)
+                self.assertEqual(writer.status()['duplicates'], 1)
+            finally:
+                release.set()
+                writer.stop()
+            self.assertFalse(writer.status()['checkpoint']['worker_alive'])
+
+    def test_checkpoint_failure_is_visible_without_rejecting_committed_rows(self):
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        failed, recovered = threading.Event(), threading.Event()
+        original = stream_store.StreamCheckpointWorker._checkpoint
+        def fail_once(worker, db):
+            if not failed.is_set():
+                failed.set()
+                raise sqlite3.OperationalError('injected checkpoint failure')
+            result = original(worker, db)
+            recovered.set()
+            return result
+        with patch.object(stream_store.StreamCheckpointWorker, '_checkpoint', fail_once):
+            writer = self.open_writer(encode_payloads=False)
+            writer.submit(quote(1)); self.assertEqual(writer.flush(), 1)
+            deadline = time.monotonic() + 2
+            while not writer.status()['checkpoint']['failures'] and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertEqual(writer.status()['checkpoint']['failures'], 1)
+            self.assertEqual(writer.status()['checkpoint']['error'], 'OperationalError')
+            self.assertEqual(writer.status()['committed'], 1)
+            self.assertEqual(writer.status()['rejected'], 0)
+            writer.submit(quote(2)); self.assertEqual(writer.flush(), 1)
+            self.assertTrue(recovered.wait(3))
+            self.assertEqual(len(self.rows(writer.connection.path)), 2)
+            writer.stop()
+
+    def test_checkpoint_inflight_shutdown_retains_owner_until_joined(self):
+        from market_platform_foundation.market_data import persistence
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        entered, release = threading.Event(), threading.Event()
+        original = stream_store.StreamCheckpointWorker._checkpoint
+        def slow(worker, db):
+            entered.set()
+            if not release.wait(4):
+                raise RuntimeError('TEST_CHECKPOINT_BARRIER_TIMEOUT')
+            return original(worker, db)
+        with patch.object(stream_store.StreamCheckpointWorker, '_checkpoint', slow):
+            writer = self.open_writer(encode_payloads=False)
+            try:
+                writer.submit(quote(1)); self.assertEqual(writer.flush(), 1)
+                self.assertTrue(entered.wait(2))
+                with patch.object(persistence, 'WORKER_JOIN_SECONDS', .02):
+                    writer.stop()
+                self.assertEqual(writer.status()['error'], 'SHUTDOWN_INCOMPLETE')
+                self.assertFalse(writer._closed)
+                with self.assertRaisesRegex(ValueError, 'MARKET_CAPTURE_OWNER_ACTIVE'):
+                    persistence.MarketStreamWriter(self.state, sources=('moomoo',), symbols=('AAPL',))
+            finally:
+                release.set()
+                self.assertTrue(writer._checkpoint_worker.join(3))
+                writer.stop()
+            self.assertTrue(writer._closed)
+
+    def test_checkpoint_worker_never_creates_missing_or_opens_replaced_store(self):
+        path = stream_store.stream_store_path(self.state)
+        stream_store.create_stream_store(path)
+        for candidate, identity in [(path, (-1, -1)), (self.dir / 'missing.sqlite3', (-1, -1))]:
+            worker = stream_store.StreamCheckpointWorker(candidate, identity)
+            try:
+                with patch.object(worker, '_checkpoint') as checkpoint:
+                    worker.request()
+                    deadline = time.monotonic() + 2
+                    while not worker.status()['attempts'] and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    self.assertEqual(worker.status()['failures'], 1)
+                    checkpoint.assert_not_called()
+                    if candidate == path:
+                        self.assertEqual(worker.status()['error'], 'MARKET_STORAGE_REPLACED')
+                    else:
+                        self.assertFalse(candidate.exists())
+            finally:
+                worker.request_stop()
+                self.assertTrue(worker.join(2))
+
+    def test_split_checkpoint_fallback_is_bounded_and_off_the_normal_commit_path(self):
+        from market_platform_foundation.market_data.persistence import WAL_SIZE_LIMIT_BYTES
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer()
+        pages = writer.connection.execute('PRAGMA wal_autocheckpoint').fetchone()[0]
+        page_bytes = writer.connection.execute('PRAGMA page_size').fetchone()[0]
+        self.assertGreater(pages, 1000, 'ordinary commits still perform the slow automatic checkpoint')
+        self.assertLessEqual(32 + pages * (page_bytes + 24), WAL_SIZE_LIMIT_BYTES)
+        self.assertEqual(writer.connection.execute('PRAGMA synchronous').fetchone()[0], 1)
+        self.assertEqual(writer.connection.execute('PRAGMA journal_mode').fetchone()[0], 'wal')
+
+    def test_unsplit_writer_keeps_its_existing_checkpoint_policy(self):
+        writer = self.open_writer()
+        self.assertEqual(writer.connection.execute('PRAGMA wal_autocheckpoint').fetchone()[0], 1000)
+
     def test_dictionary_sample_work_is_bounded_by_recent_rowid_window(self):
         """A missing rare scope must not walk the provider's entire history index."""
         from market_platform_foundation.market_data.persistence import DICTIONARY_SAMPLE_WINDOW_ROWS
