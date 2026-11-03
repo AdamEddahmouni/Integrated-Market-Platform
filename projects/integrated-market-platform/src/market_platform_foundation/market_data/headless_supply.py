@@ -475,7 +475,7 @@ class HeadlessMarketSupply:
                     'writer': {key: writer.get(key) for key in ('state', 'error', 'ownership', 'collecting', 'backlog',
                                'rejected', 'committed', 'duplicates', 'known_gaps', 'received_ns', 'last_commit_ns',
                                'selected_received', 'accepted', 'normalizing', 'unreconciled', 'peak_backlog',
-                               'last_flush_seconds', 'max_flush_seconds', 'checkpoint', 'batch_wait_seconds')},
+                               'last_flush_seconds', 'max_flush_seconds', 'checkpoint', 'batch_wait_seconds', 'flush_timing')},
                     'writer_degraded': degraded, 'checkpoints_readable': checkpoints is not None,
                     'reconcile_errors': self._errors, 'stale_after_seconds': STALE_SECONDS, 'updated_at': now,
                     'health_basis': 'COMMITTED_CHECKPOINTS_NOT_PROCESS_LIVENESS', 'coverage': 'OBSERVED_ONLY_NOT_COMPLETE',
