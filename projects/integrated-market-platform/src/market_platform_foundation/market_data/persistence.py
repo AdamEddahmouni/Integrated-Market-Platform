@@ -31,6 +31,7 @@ from .stream_store import StreamCheckpointWorker, footprint_bytes, open_stream_s
 
 MAX_RECORD_BYTES = 128 * 1024
 MAX_BATCH_BYTES = 2 * 1024 * 1024
+BATCH_WAIT_SECONDS = .25  # Maximum formation delay after idle; queued backlog drains immediately.
 LEASE_NS = 120 * 1_000_000_000
 IDLE_RELEASE_SECONDS = 120.0  # one lease interval without supply returns ownership
 RETRY_LIMIT = 6  # consecutive recoverable failures before the writer stops
@@ -625,6 +626,7 @@ class MarketStreamWriter:
                     'backlog': len(self._queue), 'peak_backlog': self._peak_backlog,
                     'pending_gap_classes': len(self._gaps), 'known_gaps': self._known_gaps,
                     'queue_limit': self.queue_limit, 'batch_limit': self.batch_limit,
+                    'batch_wait_seconds': BATCH_WAIT_SECONDS if self.split else 0.0,
                     'max_database_bytes': self.max_database_bytes, 'max_flush_seconds': self._max_flush_seconds,
                     'capacity': capacity,
                     'consecutive_failures': self._consecutive_failures, 'retry_limit': RETRY_LIMIT,
@@ -640,9 +642,26 @@ class MarketStreamWriter:
 
     def start(self) -> None:
         def run() -> None:
+            draining = False
             while not self._stop.is_set():
                 self._wake.wait(1)
                 self._wake.clear()
+                if self.split and not draining:
+                    # Immediate wake/COMMIT for each isolated receipt repeatedly
+                    # rewrites the same WAL metadata pages. Form a bounded batch
+                    # after idle, retaining every observation and its clocks.
+                    deadline = time.monotonic() + BATCH_WAIT_SECONDS
+                    while not self._stop.is_set():
+                        with self._lock:
+                            full_bytes = sum(row['bytes'] for row in self._queue) >= MAX_BATCH_BYTES
+                            if (not self._queue or self._gaps or len(self._queue) >= self.batch_limit
+                                    or full_bytes):
+                                break
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        self._wake.wait(remaining)
+                        self._wake.clear()
                 self.flush()
                 with self._lock:
                     state, failures, waits = self._state, self._consecutive_failures, self._ownership_waits
@@ -661,13 +680,16 @@ class MarketStreamWriter:
                     self._stop.set()
                     return
                 if state == 'RETRYING':
+                    draining = True
                     cap = CONTENTION_BACKOFF_CAP_SECONDS if contention else 30
                     self._stop.wait(min(cap, 2 ** min(failures-1, 5)))
                 elif state == 'WAITING_FOR_OWNERSHIP':
+                    draining = True
                     self._stop.wait(min(30, 2 ** min(waits, 5)))  # a live owner holds the lock
                 else:
                     with self._lock:
-                        if self._queue:
+                        draining = bool(self._queue)
+                        if draining:
                             self._wake.set()  # Drain bounded batches without an idle delay.
         with self._start_lock:
             if self._closed or self._stop.is_set():
