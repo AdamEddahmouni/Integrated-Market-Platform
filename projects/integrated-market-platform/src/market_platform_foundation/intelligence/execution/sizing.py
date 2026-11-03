@@ -49,7 +49,11 @@ def size_fixed_fraction_nav_with_caps(
     reducing_floor = abs(current_qty) if is_risk_reducing(side=side, current_quantity=current_qty) else 0
 
     equity = portfolio.equity_minor
-    base_notional = int(equity * policy.trade_fraction_nav)
+    if policy.trade_fraction_nav_bps is not None:
+        # Exact: floor(equity * bps / 10,000). At 100 bps this equals the legacy float product for every equity.
+        base_notional = equity * policy.trade_fraction_nav_bps // 10000
+    else:
+        base_notional = int(equity * policy.trade_fraction_nav)
     capped_by: list[str] = []
     target_notional = base_notional
 

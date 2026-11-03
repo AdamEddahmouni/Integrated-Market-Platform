@@ -13,6 +13,7 @@ import json
 import os
 import threading
 import time
+import unittest.mock
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -661,9 +662,7 @@ class RollingSliceControllerTests(AutoBase):
 
 
 class RiskTests(AutoBase):
-    def test_zero_pretrade_allocation_blocks_only_that_intent_and_continues_queue(self):
-        # The independent 1% NAV sizing cannot buy one 2,000-dollar share.
-        # The automation's larger desired allocation must never override it.
+    def zero_allocation_queue(self):
         a = self.auto
         for instrument, price in (('AAPL', 2000), ('NVDA', 120)):
             a.quote(instrument, price, 2)
@@ -671,15 +670,47 @@ class RiskTests(AutoBase):
         a.go()
         a.cycle()
         a.select('AAPL', 'NVDA')
-        cycles = [a.cycle() for _ in range(4)]
+        from market_platform_foundation.ui_api import paper_projections
+        previewed, preview = [], paper_projections.preview_paper_order
+
+        def counting(store, body):
+            previewed.append(body['instrument_id'])
+            return preview(store, body)
+        with unittest.mock.patch.object(paper_projections, 'preview_paper_order', counting):
+            cycles = [a.cycle() for _ in range(4)]
         outcomes = [r for c in cycles for r in c['actions']]
-        rejected = [r for r in outcomes if r['instrument_id'] == 'AAPL' and 'ALLOCATION_QUANTITY_INVALID' in r['reason_codes']]
-        self.assertEqual([(r['outcome'], r['reason_codes']) for r in rejected],
-                         [('BLOCKED', ['ALLOCATION_QUANTITY_INVALID'])])
         self.assertNotIn('BLOCKED_BY_DATA', [c['status'] for c in cycles])
         self.assertIsNone(a.position('AAPL'))
         self.assertTrue(any(r['instrument_id'] == 'NVDA' and r['outcome'] == 'SUBMITTED' for r in outcomes), outcomes)
         self.assertFalse(any(o['instrument_id'] == 'AAPL' for o in a.orders()))
+        return outcomes, previewed
+
+    def test_zero_pretrade_allocation_blocks_only_that_intent_and_continues_queue(self):
+        # The independent 1% NAV sizing cannot buy one 2,000-dollar share. The automation's larger desired allocation
+        # must never override it. Founder decision 4 (2026-11-03): that is established before any preview, with the
+        # binding threshold, recorded once however many cycles retry it.
+        outcomes, previewed = self.zero_allocation_queue()
+        rejected = [r for r in outcomes if r['instrument_id'] == 'AAPL' and 'ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION' in r['reason_codes']]
+        self.assertEqual([(r['outcome'], r['reason_codes']) for r in rejected],
+                         [('BLOCKED', ['ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION', 'TRADE_FRACTION_NAV'])])
+        evidence = rejected[0]['sizing']['eligibility']
+        self.assertEqual((evidence['minimum_lot'], evidence['minimum_lot_notional_ledger_minor'], evidence['entry_target_nav_bps']),
+                         ('1', 200_000, 100))
+        self.assertLess(evidence['target_notional_ledger_minor'], 200_000)
+        self.assertNotIn('AAPL', previewed)
+        self.assertIn('NVDA', previewed)
+        self.assertEqual(self.auto.actions.history('AAPL')[0]['action_state'], 'ENTER')  # the decision stays visible
+        refusals = [e for e in self.auto.events() if e['kind'] == 'PAPER_INTENT_BLOCKED' and e.get('instrument_id') == 'AAPL'
+                    and 'ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION' in e['reason_codes']]
+        self.assertEqual(len(refusals), 1)
+
+    def test_canonical_preview_still_refuses_when_the_lot_check_cannot_decide(self):
+        # Defence in depth: with no pre-preview answer, the pre-trade engine refuses the same entry, as before.
+        with unittest.mock.patch.object(type(self.auto.actions), 'entry_lot_refusal', return_value=None):
+            outcomes, previewed = self.zero_allocation_queue()
+        rejected = [r for r in outcomes if r['instrument_id'] == 'AAPL' and 'ALLOCATION_QUANTITY_INVALID' in r['reason_codes']]
+        self.assertEqual([(r['outcome'], r['reason_codes']) for r in rejected], [('BLOCKED', ['ALLOCATION_QUANTITY_INVALID'])])
+        self.assertIn('AAPL', previewed)
 
     def two_candidates(self, **sections):
         a = self.auto

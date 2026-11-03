@@ -45,11 +45,13 @@ EVIDENCE_REPLAY = "HISTORICAL_REPLAY"
 
 
 def build_experiment_policy(*, allow_short: bool = False, crypto_caps: dict[str, int] | None = None,
-                            allow_crypto_short: bool = False) -> dict[str, Any]:
+                            allow_crypto_short: bool = False, entry_target_nav_bps: int | None = None,
+                            crypto_native_price_sizing: bool = False) -> dict[str, Any]:
     """The experiment's frozen risk policy: canonical limits, $100,000 cash.
 
-    ``allow_short``, ``allow_crypto_short`` and the optional crypto notional caps are chosen once, at creation, and
-    never edited under a running account.
+    ``allow_short``, ``allow_crypto_short``, the optional crypto notional caps and the optional explicit entry-sizing
+    terms are chosen once, at creation, and never edited under a running account. Leaving the sizing terms out keeps
+    the legacy body, identity and 1% sizing exactly.
     """
 
     return build_risk_policy(
@@ -57,6 +59,8 @@ def build_experiment_policy(*, allow_short: bool = False, crypto_caps: dict[str,
         currency=EXPERIMENT_CURRENCY,
         allow_short=allow_short,
         allow_crypto_short=allow_crypto_short,
+        entry_target_nav_bps=entry_target_nav_bps,
+        crypto_native_price_sizing=crypto_native_price_sizing,
         **(crypto_caps or {}),
     )
 

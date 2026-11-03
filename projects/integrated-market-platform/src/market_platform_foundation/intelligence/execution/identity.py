@@ -22,6 +22,14 @@ def _sha256_prefix(prefix: str, payload: dict[str, Any]) -> str:
 
 
 def execution_policy_identity_payload(policy: ExecutionPolicyV1) -> dict[str, Any]:
+    payload = _legacy_execution_policy_identity_payload(policy)
+    if policy.trade_fraction_nav_bps is not None:
+        # Additive: a policy without the explicit target keeps its exact legacy identity.
+        payload["trade_fraction_nav_bps"] = policy.trade_fraction_nav_bps
+    return payload
+
+
+def _legacy_execution_policy_identity_payload(policy: ExecutionPolicyV1) -> dict[str, Any]:
     return {
         "mode": policy.mode.value,
         "sizing_policy": policy.sizing_policy.value,
