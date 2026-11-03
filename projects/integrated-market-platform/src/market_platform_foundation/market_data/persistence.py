@@ -31,6 +31,7 @@ from .stream_store import StreamCheckpointWorker, footprint_bytes, open_stream_s
 
 MAX_RECORD_BYTES = 128 * 1024
 MAX_BATCH_BYTES = 2 * 1024 * 1024
+BATCH_WAIT_SECONDS = .25  # Maximum formation delay after idle; queued backlog drains immediately.
 LEASE_NS = 120 * 1_000_000_000
 IDLE_RELEASE_SECONDS = 120.0  # one lease interval without supply returns ownership
 RETRY_LIMIT = 6  # consecutive recoverable failures before the writer stops
@@ -182,6 +183,14 @@ class MarketStreamWriter:
         self._retrying_since: float | None = None  # monotonic start of the current failure streak
         self._contention = False  # the latest failure was lock contention
         self._last_flush_seconds = 0.0
+        # Fixed stage names, one last/max value each: no per-record samples or logs.
+        self._flush_stage: str | None = None
+        self._flush_stage_started = 0.0
+        self._flush_stage_seconds: dict[str, float] = {}
+        self._last_stage_seconds: dict[str, float] = {}
+        self._max_stage_seconds: dict[str, float] = {}
+        self._last_flush_outcome: str | None = None
+        self._last_failure_stage: str | None = None
         self._ownership_waits = self._idle_releases = 0
         # ``path`` is the state store. Once split, the rows go to the stream store beside it (stream_store.py) with
         # compressed payloads; before that, to the state store, uncompressed, exactly as before.
@@ -487,6 +496,23 @@ class MarketStreamWriter:
             except Exception:  # noqa: BLE001 - compression is an optimisation; the rows are stored plain
                 self._codec.forget(scope)
 
+    def _set_flush_stage(self, stage: str | None, *, outcome: str | None = None) -> None:
+        """Monotonic wall time at bounded flush boundaries; includes waits in each stage."""
+        now = time.monotonic()
+        with self._lock:
+            previous = self._flush_stage
+            if previous is not None:
+                self._flush_stage_seconds[previous] = now - self._flush_stage_started
+            if outcome is not None:
+                self._last_stage_seconds = dict(self._flush_stage_seconds)
+                for name, seconds in self._flush_stage_seconds.items():
+                    self._max_stage_seconds[name] = max(self._max_stage_seconds.get(name, 0.0), seconds)
+                self._last_flush_outcome = outcome
+                if outcome == 'failed':
+                    self._last_failure_stage = previous
+                self._flush_stage_seconds = {}
+            self._flush_stage, self._flush_stage_started = stage, now
+
     def flush(self) -> int:
         with self._flush_lock:
             if self._closed:
@@ -501,6 +527,8 @@ class MarketStreamWriter:
                 gaps = {key: list(value) for key, value in self._gaps.items()}
             started = time.perf_counter()
             committed = duplicates = 0
+            outcome = 'failed'
+            self._set_flush_stage('storage')
             try:
                 if self.run_id is None and not batch and not gaps:
                     # Nothing owned and nothing to store: an outage costs this writer nothing,
@@ -509,14 +537,19 @@ class MarketStreamWriter:
                         if self._state != 'FAILED':
                             self._state, self._error = 'IDLE', None
                             self._consecutive_failures, self._retrying_since = 0, None
+                    outcome = 'idle'
                     return 0
                 if not self._storage_ok():
                     raise ValueError(self._storage_fault() or 'MARKET_STORAGE_UNAVAILABLE')
                 if self.run_id is None:
+                    self._set_flush_stage('ownership')
                     self._acquire()
+                self._set_flush_stage('dictionaries')
                 self._prepare_dictionaries(batch)
                 now = time.time_ns()
+                self._set_flush_stage('begin')
                 with self.connection.transaction():
+                    self._set_flush_stage('write')
                     lease = self.connection.execute('SELECT lease_until_ns,closed_ns FROM market_stream_runs WHERE run_id=?', (self.run_id,)).fetchone()
                     if lease is None or lease['closed_ns'] is not None or lease['lease_until_ns'] < now:
                         raise ValueError('MARKET_CAPTURE_LEASE_LOST')
@@ -539,6 +572,8 @@ class MarketStreamWriter:
                     self.connection.execute('UPDATE market_stream_runs SET heartbeat_ns=?,lease_until_ns=? WHERE run_id=?', (now, now+LEASE_NS, self.run_id))
                     known_gaps = self.connection.execute('SELECT COUNT(*) FROM market_stream_gaps').fetchone()[0]
                     checkpoint = self.connection.execute('SELECT * FROM market_stream_checkpoints ORDER BY commit_ns DESC LIMIT 1').fetchone()
+                    self._set_flush_stage('commit')
+                self._set_flush_stage('acknowledge')
                 with self._lock:
                     for _ in batch:
                         self._queue.popleft()
@@ -563,14 +598,19 @@ class MarketStreamWriter:
                 if batch or gaps:
                     self._active_at = time.monotonic()
                     if self._checkpoint_worker is not None:
+                        self._set_flush_stage('checkpoint_request')
                         self._checkpoint_worker.request()
                 elif (drained and self._idle_release is not None
                         and time.monotonic() - self._active_at >= self._idle_release):
+                    self._set_flush_stage('ownership_release')
                     self._release()
+                outcome = 'committed'
                 return committed
             except Exception as exc:
                 self._failed(exc)
                 return 0
+            finally:
+                self._set_flush_stage(None, outcome=outcome)
 
     def checkpoints(self) -> list[dict[str, Any]]:
         return [dict(row) for row in self.connection.fetchall('SELECT * FROM market_stream_checkpoints')]
@@ -625,6 +665,7 @@ class MarketStreamWriter:
                     'backlog': len(self._queue), 'peak_backlog': self._peak_backlog,
                     'pending_gap_classes': len(self._gaps), 'known_gaps': self._known_gaps,
                     'queue_limit': self.queue_limit, 'batch_limit': self.batch_limit,
+                    'batch_wait_seconds': BATCH_WAIT_SECONDS if self.split else 0.0,
                     'max_database_bytes': self.max_database_bytes, 'max_flush_seconds': self._max_flush_seconds,
                     'capacity': capacity,
                     'consecutive_failures': self._consecutive_failures, 'retry_limit': RETRY_LIMIT,
@@ -633,6 +674,15 @@ class MarketStreamWriter:
                                          if self._retrying_since is not None else None),
                     'lock_retry_window_seconds': self.lock_retry_window,
                     'last_flush_seconds': self._last_flush_seconds,
+                    'flush_timing': {
+                        'active_stage': self._flush_stage,
+                        'active_seconds': (max(0.0, time.monotonic()-self._flush_stage_started)
+                                           if self._flush_stage is not None else 0.0),
+                        'last_seconds': dict(self._last_stage_seconds),
+                        'max_seconds': dict(self._max_stage_seconds),
+                        'last_outcome': self._last_flush_outcome,
+                        'last_failure_stage': self._last_failure_stage,
+                        'basis': 'MONOTONIC_WALL_INCLUDES_WAITS_NOT_DEVICE_SERVICE_TIME'},
                     'coverage': 'OBSERVED_ONLY_NOT_COMPLETE', 'recovery': 'NO_PROVIDER_REPLAY',
                     'checkpoint_semantics': 'COMMITTED_WATERMARK_NOT_REPLAY_CURSOR',
                     'checkpoint': (self._checkpoint_worker.status() if self._checkpoint_worker is not None
@@ -640,9 +690,26 @@ class MarketStreamWriter:
 
     def start(self) -> None:
         def run() -> None:
+            draining = False
             while not self._stop.is_set():
                 self._wake.wait(1)
                 self._wake.clear()
+                if self.split and not draining:
+                    # Immediate wake/COMMIT for each isolated receipt repeatedly
+                    # rewrites the same WAL metadata pages. Form a bounded batch
+                    # after idle, retaining every observation and its clocks.
+                    deadline = time.monotonic() + BATCH_WAIT_SECONDS
+                    while not self._stop.is_set():
+                        with self._lock:
+                            full_bytes = sum(row['bytes'] for row in self._queue) >= MAX_BATCH_BYTES
+                            if (not self._queue or self._gaps or len(self._queue) >= self.batch_limit
+                                    or full_bytes):
+                                break
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        self._wake.wait(remaining)
+                        self._wake.clear()
                 self.flush()
                 with self._lock:
                     state, failures, waits = self._state, self._consecutive_failures, self._ownership_waits
@@ -661,13 +728,16 @@ class MarketStreamWriter:
                     self._stop.set()
                     return
                 if state == 'RETRYING':
+                    draining = True
                     cap = CONTENTION_BACKOFF_CAP_SECONDS if contention else 30
                     self._stop.wait(min(cap, 2 ** min(failures-1, 5)))
                 elif state == 'WAITING_FOR_OWNERSHIP':
+                    draining = True
                     self._stop.wait(min(30, 2 ** min(waits, 5)))  # a live owner holds the lock
                 else:
                     with self._lock:
-                        if self._queue:
+                        draining = bool(self._queue)
+                        if draining:
                             self._wake.set()  # Drain bounded batches without an idle delay.
         with self._start_lock:
             if self._closed or self._stop.is_set():

@@ -90,6 +90,193 @@ class StreamStoreFileTests(StreamStoreTestBase):
 
 
 class SplitWriterTests(StreamStoreTestBase):
+    def test_flush_stage_identifies_blocked_commit_without_acknowledging_rows(self):
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(encode_payloads=False)
+        self.assertTrue(writer.submit(quote(1)))
+        entered, release = threading.Event(), threading.Event()
+        raw = writer.connection._conn
+
+        class BlockCommit:
+            def __getattr__(self, name):
+                return getattr(raw, name)
+
+            def execute(self, sql, *args):
+                if sql == 'COMMIT':
+                    entered.set()
+                    if not release.wait(3):
+                        raise RuntimeError('FIXTURE_COMMIT_WAIT_EXCEEDED')
+                return raw.execute(sql, *args)
+
+        worker = threading.Thread(target=writer.flush)
+        with patch.object(writer.connection, '_conn', BlockCommit()):
+            worker.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                status = writer.status()
+                self.assertIn('flush_timing', status)
+                timing = status['flush_timing']
+                self.assertEqual(timing['active_stage'], 'commit')
+                self.assertGreaterEqual(timing['active_seconds'], 0)
+                self.assertEqual((status['committed'], status['backlog'], status['unreconciled']), (0, 1, 0))
+            finally:
+                release.set()
+                worker.join(3)
+            self.assertFalse(worker.is_alive())
+        status = writer.status()
+        self.assertEqual((status['committed'], status['backlog'], status['unreconciled']), (1, 0, 0))
+        timing = status['flush_timing']
+        self.assertIsNone(timing['active_stage'])
+        self.assertEqual(timing['active_seconds'], 0)
+        self.assertEqual(timing['last_outcome'], 'committed')
+        self.assertGreaterEqual(timing['last_seconds']['commit'], 0)
+        self.assertEqual(len(self.rows(writer.connection.path)), 1)
+        timing['last_seconds']['commit'] = -1
+        timing['max_seconds']['commit'] = -1
+        self.assertGreaterEqual(writer.status()['flush_timing']['last_seconds']['commit'], 0)
+        self.assertGreaterEqual(writer.status()['flush_timing']['max_seconds']['commit'], 0)
+
+    def test_failed_flush_finishes_stage_and_preserves_retry_accounting(self):
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(encode_payloads=False)
+        self.assertTrue(writer.submit(quote(2)))
+        writer.gap('FIXTURE_BEGIN_GAP')
+        with patch.object(writer.connection, 'transaction', side_effect=sqlite3.OperationalError('database is locked')):
+            self.assertEqual(writer.flush(), 0)
+        status = writer.status()
+        self.assertIn('flush_timing', status)
+        timing = status['flush_timing']
+        self.assertIsNone(timing['active_stage'])
+        self.assertEqual(timing['last_outcome'], 'failed')
+        self.assertEqual(timing['last_failure_stage'], 'begin')
+        self.assertGreaterEqual(timing['last_seconds']['begin'], 0)
+        self.assertEqual((status['committed'], status['backlog'], status['unreconciled']), (0, 1, 0))
+        self.assertEqual(status['pending_gap_classes'], 1)
+        self.assertEqual(writer.flush(), 1)
+        self.assertEqual(writer.status()['pending_gap_classes'], 0)
+        self.assertEqual(writer.connection.execute("SELECT observations FROM market_stream_gaps WHERE reason='FIXTURE_BEGIN_GAP'").fetchone()[0], 1)
+        timing = writer.status()['flush_timing']
+        self.assertEqual(timing['last_outcome'], 'committed')
+        self.assertEqual(timing['last_failure_stage'], 'begin')
+        self.assertGreaterEqual(timing['max_seconds']['begin'], timing['last_seconds']['begin'])
+
+    def test_commit_failure_records_stage_without_acknowledging_rows_or_gaps(self):
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(encode_payloads=False)
+        self.assertTrue(writer.submit(quote(3)))
+        writer.gap('FIXTURE_GAP')
+        raw = writer.connection._conn
+
+        class FailCommit:
+            def __getattr__(self, name):
+                return getattr(raw, name)
+
+            def execute(self, sql, *args):
+                if sql == 'COMMIT':
+                    raise sqlite3.OperationalError('database is locked')
+                return raw.execute(sql, *args)
+
+        with patch.object(writer.connection, '_conn', FailCommit()):
+            self.assertEqual(writer.flush(), 0)
+        status = writer.status()
+        self.assertEqual(status['flush_timing']['last_failure_stage'], 'commit')
+        self.assertEqual(status['flush_timing']['last_outcome'], 'failed')
+        self.assertIsNone(status['flush_timing']['active_stage'])
+        self.assertEqual((status['committed'], status['backlog'], status['pending_gap_classes'], status['unreconciled']), (0, 1, 1, 0))
+        self.assertEqual(self.rows(writer.connection.path), [])
+        self.assertEqual(writer.flush(), 1)
+        self.assertEqual(writer.status()['pending_gap_classes'], 0)
+        self.assertEqual(writer.connection.execute("SELECT observations FROM market_stream_gaps WHERE reason='FIXTURE_GAP'").fetchone()[0], 1)
+
+    def test_full_batch_ends_formation_wait_early(self):
+        from market_platform_foundation.market_data import persistence
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(batch_limit=4, encode_payloads=False)
+        with patch.object(persistence, 'BATCH_WAIT_SECONDS', 30):
+            writer.start()
+            for i in range(4): self.assertTrue(writer.submit(quote(i)))
+            deadline = time.monotonic() + 3
+            while writer.status()['committed'] < 4 and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertEqual(writer.status()['committed'], 4)
+
+    def test_stop_drains_partial_batch_without_waiting_for_formation_deadline(self):
+        from market_platform_foundation.market_data import persistence
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(encode_payloads=False)
+        entered = threading.Event()
+        original_wait = writer._wake.wait
+        def wait(timeout=None):
+            if timeout is not None and timeout > 1: entered.set()
+            return original_wait(timeout)
+        with patch.object(persistence, 'BATCH_WAIT_SECONDS', 30), patch.object(writer._wake, 'wait', wait):
+            writer.start()
+            self.assertTrue(writer.submit(quote(1)))
+            self.assertTrue(entered.wait(3))
+            writer.stop()
+            self.assertTrue(writer._closed)
+            self.assertEqual(len(self.rows(writer.connection.path)), 1)
+            self.assertEqual(writer.status()['unreconciled'], 0)
+
+    def test_gap_ends_partial_batch_formation_immediately(self):
+        from market_platform_foundation.market_data import persistence
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(encode_payloads=False)
+        entered = threading.Event()
+        original_wait = writer._wake.wait
+        def wait(timeout=None):
+            if timeout is not None and timeout > 1: entered.set()
+            return original_wait(timeout)
+        with patch.object(persistence, 'BATCH_WAIT_SECONDS', 30), patch.object(writer._wake, 'wait', wait):
+            writer.start(); self.assertTrue(writer.submit(quote(1)))
+            self.assertTrue(entered.wait(3))
+            writer.gap('FIXTURE_GAP')
+            deadline = time.monotonic() + 3
+            while writer.status()['committed'] < 1 and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertEqual(writer.status()['committed'], 1)
+            self.assertEqual(writer.connection.execute("SELECT observations FROM market_stream_gaps WHERE reason='FIXTURE_GAP'").fetchone()[0], 1)
+
+    def test_byte_budget_ends_formation_before_record_count_limit(self):
+        from market_platform_foundation.market_data import persistence
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(encode_payloads=False)
+        # A small fixture byte budget exercises the same early-exit condition
+        # without constructing multi-MiB records or changing production limits.
+        with patch.object(persistence, 'BATCH_WAIT_SECONDS', 30), patch.object(persistence, 'MAX_BATCH_BYTES', 4096):
+            writer.start()
+            for i in range(2):
+                row = quote(i); row['raw_payload']['padding'] = 'x' * 2200
+                self.assertTrue(writer.submit(row))
+            deadline = time.monotonic() + 3
+            while writer.status()['committed'] < 2 and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertEqual(writer.status()['committed'], 2)
+
+    def test_paced_receipts_share_transactions_without_coalescing_records(self):
+        stream_store.create_stream_store(stream_store.stream_store_path(self.state))
+        writer = self.open_writer(encode_payloads=False)
+        raw = writer.connection._conn
+        commits = []
+        class Proxy:
+            def __getattr__(self, name): return getattr(raw, name)
+            def execute(self, sql, *args):
+                result = raw.execute(sql, *args)
+                if sql == 'COMMIT': commits.append(1)
+                return result
+        writer.connection._conn = Proxy()
+        writer.start()
+        for i in range(20):
+            self.assertTrue(writer.submit(quote(i)))
+            time.sleep(.01)
+        deadline = time.monotonic() + 3
+        while writer.status()['backlog'] and time.monotonic() < deadline:
+            time.sleep(.01)
+        self.assertEqual(writer.status()['committed'], 20)
+        self.assertLessEqual(len(commits), 2, 'one-receipt transactions amplify WAL/checkpoint I/O')
+        self.assertEqual(len(self.rows(writer.connection.path)), 20)
+        self.assertEqual(writer.status()['unreconciled'], 0)
+
     def test_slow_checkpoint_does_not_block_row_commits_or_change_identity(self):
         stream_store.create_stream_store(stream_store.stream_store_path(self.state))
         entered, release = threading.Event(), threading.Event()
@@ -210,6 +397,7 @@ class SplitWriterTests(StreamStoreTestBase):
     def test_unsplit_writer_keeps_its_existing_checkpoint_policy(self):
         writer = self.open_writer()
         self.assertEqual(writer.connection.execute('PRAGMA wal_autocheckpoint').fetchone()[0], 1000)
+        self.assertEqual(writer.status()['batch_wait_seconds'], 0.0)
 
     def test_dictionary_sample_work_is_bounded_by_recent_rowid_window(self):
         """A missing rare scope must not walk the provider's entire history index."""

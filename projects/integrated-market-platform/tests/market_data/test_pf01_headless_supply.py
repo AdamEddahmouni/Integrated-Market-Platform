@@ -406,6 +406,8 @@ class LifecycleTests(SupplyCase):
         saved = supply_status(env, clock=lambda: self.now[0])
         self.assertEqual((saved['enabled'], saved['state'], saved['reported_by']), (True, 'SUBSCRIBED_NO_DATA', 'HEADLESS_CHILD_EVIDENCE'))
         self.assertEqual(saved['execution_authority'], 'NONE')
+        self.assertEqual(saved['writer']['flush_timing'], self.writer.status()['flush_timing'])
+        self.assertEqual(saved['writer']['flush_timing']['basis'], 'MONOTONIC_WALL_INCLUDES_WAITS_NOT_DEVICE_SERVICE_TIME')
         # A child that stopped reporting must not look subscribed for ever.
         expired = supply_status(env, clock=lambda: self.now[0] + headless_supply.STATUS_LEASE_SECONDS + 1)
         self.assertEqual((expired['state'], expired['reason']), ('STALE', 'SUPPLY_STATUS_EXPIRED'))
