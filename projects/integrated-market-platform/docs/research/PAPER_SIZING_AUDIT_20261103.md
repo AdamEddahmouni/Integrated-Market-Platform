@@ -234,8 +234,20 @@ profitable.
   - **Missing:** fill records omit the bar volume, the eligible capacity and the actual window span.
   - **Effect:** a buffered history shorter than 60 s silently shrinks the "60 s" volume. That is conservative, but
     it is mislabelled `VENUE_TRADED_VOLUME_60S`.
-  - **Proposed:** a narrow change to record `bar_volume`, `eligible_quantity` and `volume_window_ns` on the
-    order/fill, outside `fill_id`. Not implemented, because it changes the ledger payload and needs approval.
+  - **Implemented locally after founder approval (2026-11-03), NOT deployed.** The execution buffer now records the
+    span its volume actually covers (`bar_payload.volume_window_ns`; `None` when there is no earlier count). The
+    simulator records `participation_evidence` on every order that reaches a fill bar, including rejections with
+    `SIM_NO_ELIGIBLE_VOLUME`, and on the fill. The fields are `bar_available_time`, `bar_volume`,
+    `eligible_quantity`, `participation_cap`, `previously_allocated`, `volume_basis` and `volume_window_ns`.
+  - **Unchanged:** fill and order behaviour, prices, quantities, `order_id`, `fill_id` and preview ids. The fields are
+    additive, set after identity hashing, and the preview binds only intent claims.
+  - **Tool:** `capacity_bound` uses recorded capacity when it is present (kind `RECORDED`), so future orders are
+    evaluated exactly at any size. Historical orders carry no evidence, so their results are unchanged
+    (byte-identical rerun).
+  - **Tests:** 8 tests in `test_paper_fill_participation_evidence.py`, red on the old code (8/8) and green after.
+    Guarded neighbour suites: 176 + 252 + 43 pass. The one other error is the runner's by-design `socket.bind` denial
+    in `HttpRouteTests`.
+  - **Release:** it reaches production only through a separately approved release.
 - **Defects fixed in this lane:** none were needed in production code. Earlier sizing-adjacent defects
   (`993c202a`, `043c03aa`, `f8437905`) are confirmed in this evidence.
 - **Tests added:** 15 in `test_sizing_research_scenarios.py`.
@@ -294,7 +306,7 @@ profitable.
   - **O1:** keep 1%.
   - **O2:** set a different BUILD 22 fraction. This is a production policy change. Recording it in the stored owner
     policy rather than a code default would make it auditable.
-  - **O3:** approve EX-2 first, collect evidence, then decide.
+  - **O3:** release EX-2 (now built locally), collect evidence, then decide.
   - **O4:** revisit the single-bar fill contract.
   - **O5:** choose an SZ-1 fix (a, b or c).
   - **O6:** align the SZ-2 pre-model floor.

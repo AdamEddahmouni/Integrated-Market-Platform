@@ -159,24 +159,27 @@ class BaselineSizingTests(unittest.TestCase):
 class ExecutionBoundTests(unittest.TestCase):
     """The capacity rule is checked against the real simulator, which is the only fill authority."""
 
-    def simulate(self, approved, volume):
+    def simulate(self, approved, volume, *, recorded=False):
+        """A ledger-shaped order. By default as recorded before 2026-11-03 (no ``participation_evidence``)."""
         sim = BarConservativeSimulator(policy=DEFAULT_RISK_POLICY)
         intent = dict(created_time=500, direction='short', instrument_id='BFAM', intent_id='i', execution_mode='INTERNAL_SIMULATION')
         bars = [dict(available_time=1000, bar_payload=dict(high='54.77', low='54.70', volume=volume))]
         order, fill = sim.simulate(intent=intent, risk_decision=dict(approved_quantity=approved, decision='APPROVE'), bars=bars)
+        if not recorded:
+            order.pop('participation_evidence', None)
         filled = fill['fill_quantity'] if fill else 0
         fills = [dict(fill_quantity=filled, bar_construction=LIVE_L1_BAR_CONSTRUCTION)] if filled else []
         return dict(order, submitted_quantity=approved, fills=fills, intent=dict(instrument=dict(EQUITY))), int(filled)
 
     def test_credited_fill_never_exceeds_what_the_simulator_would_fill(self):
-        for volume in (0, 99, 100, 199, 450, 1800, 5000):
+        for volume, recorded in ((v, r) for v in (0, 99, 100, 199, 450, 1800, 5000) for r in (False, True)):
             for baseline, larger in ((18, 36), (18, 91), (3, 19), (100, 100)):
-                order, _ = self.simulate(baseline, volume)
+                order, _ = self.simulate(baseline, volume, recorded=recorded)
                 bound = sr.capacity_bound(order)
                 supported, extra = sr.credited_fill(bound, Decimal(larger))
                 _, actual = self.simulate(larger, volume)
                 self.assertLessEqual(supported, actual, (volume, baseline, larger))
-                if bound['kind'] in ('EXACT', 'NONE_AT_BASELINE'):
+                if bound['kind'] in ('EXACT', 'NONE_AT_BASELINE', 'RECORDED'):
                     self.assertEqual(supported, actual, (volume, baseline, larger))  # fully determined by the baseline
                     self.assertEqual(extra, 0)
                 self.assertEqual(supported + extra, Decimal(larger) if bound['kind'] == 'AT_LEAST' else supported)

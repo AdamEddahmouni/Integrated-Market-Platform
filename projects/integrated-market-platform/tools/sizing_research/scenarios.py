@@ -17,6 +17,8 @@ Method
    SIM_NO_ELIGIBLE_VOLUME -> capacity < approved; SIM_NO_POST_SIGNAL_BAR -> no bar at any size. A larger order is
    credited only what that bound supports. The rest is UNSUPPORTED and appears only in a separately labelled
    capacity-unverified upper bound, priced at the same fills with no market impact (which the model does not have).
+   Orders simulated after the simulator began recording ``participation_evidence`` carry the bar's eligible capacity
+   itself (kind RECORDED), so every size is evaluated exactly.
 4. Decisions are the baseline's. A larger ceiling is never assumed to change what the model proposed.
 """
 from __future__ import annotations
@@ -281,6 +283,15 @@ def capacity_bound(order):
     if order['fills'] and equity and order['fills'][0].get('bar_construction') != LIVE_L1_BAR_CONSTRUCTION:
         # Pre-993c202a equity fills used a synthetic 100-share volume (1% cap -> always 1 share): not liquidity evidence.
         return dict(kind='INADMISSIBLE_PRE_FILL_TRUTH', filled=_dec(order['fills'][0]['fill_quantity']))
+    evidence = order.get('participation_evidence')
+    if evidence is not None:
+        # Recorded by the simulator: this bar's eligible capacity, exactly, at any order size.
+        capacity = max(_dec(evidence['eligible_quantity']) - _dec(evidence['previously_allocated']), Decimal(0))
+        instrument = order['intent']['instrument']
+        if not equity and capacity < _dec(instrument.get('minimum_quantity', 0)):
+            capacity = Decimal(0)  # below the venue minimum no size can fill (residual trims may reduce it further)
+        return dict(kind='RECORDED', capacity=capacity, volume_window_ns=evidence.get('volume_window_ns'),
+                    bar_volume=evidence.get('bar_volume'))
     submitted = _dec(order['submitted_quantity'])
     filled = sum((_dec(f['fill_quantity']) for f in order['fills']), Decimal(0))
     reasons = order.get('reason_codes') or []
@@ -301,7 +312,7 @@ def credited_fill(bound, approved):
         return Decimal(0), Decimal(0)
     if kind == 'INADMISSIBLE_PRE_FILL_TRUTH':
         return Decimal(0), approved
-    if kind in ('NO_BAR', 'NONE_AT_BASELINE', 'EXACT'):
+    if kind in ('NO_BAR', 'NONE_AT_BASELINE', 'EXACT', 'RECORDED'):
         return min(approved, bound['capacity']), Decimal(0)
     supported = min(approved, bound['capacity'])  # AT_LEAST, or BELOW_BASELINE_UNRESOLVED (capacity 0 credited)
     return supported, approved - supported
