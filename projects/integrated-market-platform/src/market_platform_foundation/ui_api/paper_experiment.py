@@ -15,7 +15,7 @@ from ..local_state.paper_experiments import MAX_PAGE, paper_experiment_repositor
 from ..operating_modes import PAPER_EXECUTION_AUTHORITIES, resolve_execution_authority
 from ..paper import experiment as contract
 from ..paper.ledger import PaperExecutionLedger
-from ..risk.policy import CRYPTO_SHORT_POLICY_DEFAULTS, SHORT_POLICY_DEFAULTS
+from ..risk.policy import CRYPTO_SHORT_POLICY_DEFAULTS, SHORT_POLICY_DEFAULTS, entry_sizing_terms
 
 if TYPE_CHECKING:
     from .store import ReplayStore
@@ -156,6 +156,13 @@ def create_experiment(store: ReplayStore, body: dict[str, Any]) -> dict[str, Any
             type(value) is not int or value <= 0 for value in crypto_caps.values()
         ):
             raise ValueError("EXPERIMENT_CRYPTO_CAPS_INVALID: " + " and ".join(CRYPTO_CAP_TERMS) + " are positive integers")
+    # Explicit entry-sizing terms are optional. Omitting them keeps the legacy 1% BUILD 22 default and policy body.
+    entry_target_nav_bps = body.get("entry_target_nav_bps")
+    if entry_target_nav_bps is not None and type(entry_target_nav_bps) is not int:
+        raise ValueError("EXPERIMENT_ENTRY_TARGET_NAV_BPS_INVALID: entry_target_nav_bps must be a whole number of basis points")
+    crypto_native_price_sizing = body.get("crypto_native_price_sizing", False)
+    if type(crypto_native_price_sizing) is not bool:
+        raise ValueError("EXPERIMENT_CRYPTO_NATIVE_PRICE_SIZING_INVALID: crypto_native_price_sizing must be true or false")
 
     authority = resolve_execution_authority(requested_mode=contract.EXPERIMENT_EXECUTION_MODE)
     if authority not in PAPER_EXECUTION_AUTHORITIES:
@@ -170,7 +177,9 @@ def create_experiment(store: ReplayStore, body: dict[str, Any]) -> dict[str, Any
         persist_ledger(previous)
     created_at_ns = monotonic_wall_ns()
     experiment_id = contract.new_experiment_id(name=name, created_at_ns=created_at_ns)
-    policy = contract.build_experiment_policy(allow_short=allow_short, crypto_caps=crypto_caps, allow_crypto_short=allow_crypto_short)
+    policy = contract.build_experiment_policy(allow_short=allow_short, crypto_caps=crypto_caps, allow_crypto_short=allow_crypto_short,
+                                              entry_target_nav_bps=entry_target_nav_bps,
+                                              crypto_native_price_sizing=crypto_native_price_sizing)
     data_provider = "MOOMOO" if store.data_mode == "LIVE_OBSERVATIONAL" else store.data_provider
     ledger = PaperExecutionLedger.open_session(
         replay_session_id=store.session_id,
@@ -275,6 +284,9 @@ def experiment_view(store: ReplayStore, record: dict[str, Any] | None) -> dict[s
         view["risk_limits"]["crypto_notional_caps"] = {
             key: policy[key] for key in ("crypto_caps_version", "crypto_max_order_notional_minor", "crypto_max_position_notional_minor")
         }
+    # The BUILD 22 entry-sizing terms this account is sized under, with whether they are written down or the legacy
+    # code default. Read-only: a running account's terms are never edited.
+    view["risk_limits"]["entry_sizing"] = entry_sizing_terms(policy)
     view["bound_to_running_account"] = store.paper_ledger.experiment_id == record["experiment_id"]
     return view
 

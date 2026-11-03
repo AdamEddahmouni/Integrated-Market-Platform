@@ -10,6 +10,7 @@ from .types import ExecutionMode, ExecutionPolicyV1, SizingPolicyKind
 def build_execution_policy(
     *,
     trade_fraction_nav: float = 0.01,
+    trade_fraction_nav_bps: int | None = None,
     max_trade_notional_minor: int | None = None,
     max_trade_fraction_nav: float | None = None,
     max_position_notional_minor: int | None = None,
@@ -30,12 +31,16 @@ def build_execution_policy(
     price_scale: int = 100,
     currency: str = "USD",
 ) -> ExecutionPolicyV1:
+    if trade_fraction_nav_bps is not None:
+        # The explicit whole-bps target (risk/policy.py ENTRY_SIZING_VERSION) is the authority; the float mirrors it.
+        trade_fraction_nav = trade_fraction_nav_bps / 10000
     body = ExecutionPolicyV1(
         execution_policy_id="DERIVE",
         schema_version=INTELLIGENCE_SCHEMA_VERSION,
         mode=ExecutionMode.PAPER,
         sizing_policy=SizingPolicyKind.FIXED_FRACTION_NAV_WITH_CAPS,
         trade_fraction_nav=trade_fraction_nav,
+        trade_fraction_nav_bps=trade_fraction_nav_bps,
         max_trade_notional_minor=max_trade_notional_minor,
         max_trade_fraction_nav=max_trade_fraction_nav,
         max_position_notional_minor=max_position_notional_minor,
@@ -63,6 +68,7 @@ def build_execution_policy(
         mode=body.mode,
         sizing_policy=body.sizing_policy,
         trade_fraction_nav=body.trade_fraction_nav,
+        trade_fraction_nav_bps=body.trade_fraction_nav_bps,
         max_trade_notional_minor=body.max_trade_notional_minor,
         max_trade_fraction_nav=body.max_trade_fraction_nav,
         max_position_notional_minor=body.max_position_notional_minor,

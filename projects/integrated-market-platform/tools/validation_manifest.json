@@ -2452,6 +2452,7 @@
         "src/market_platform_foundation/ui_api/server.py",
         "src/market_platform_foundation/ui_api/evidence_review.py",
         "ui/src/components/evaluation/evidenceReviewFixture.json",
+        "tools/sizing_research/**",
         "tests/fixtures/providers/tradier/**",
         "tests/fixtures/providers/moomoo/**"
       ],

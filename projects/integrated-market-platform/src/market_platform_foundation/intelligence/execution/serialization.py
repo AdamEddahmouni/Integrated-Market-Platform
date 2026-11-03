@@ -44,6 +44,13 @@ def _exposure_from_dict(payload: dict[str, Any] | None) -> ExposureSnapshot | No
 
 
 def execution_policy_v1_to_dict(policy: ExecutionPolicyV1) -> dict[str, Any]:
+    payload = _legacy_execution_policy_v1_to_dict(policy)
+    if policy.trade_fraction_nav_bps is not None:
+        payload["trade_fraction_nav_bps"] = policy.trade_fraction_nav_bps
+    return payload
+
+
+def _legacy_execution_policy_v1_to_dict(policy: ExecutionPolicyV1) -> dict[str, Any]:
     return {
         "schema_version": policy.schema_version,
         "execution_policy_id": policy.execution_policy_id,
@@ -104,6 +111,7 @@ def execution_policy_v1_from_dict(payload: dict[str, Any]) -> ExecutionPolicyV1:
         currency=str(payload.get("currency", "USD")),
         implementation_version=str(payload.get("implementation_version", EXECUTION_IMPLEMENTATION_VERSION)),
         metadata=dict(payload.get("metadata") or {}),
+        trade_fraction_nav_bps=payload.get("trade_fraction_nav_bps"),
     )
 
 

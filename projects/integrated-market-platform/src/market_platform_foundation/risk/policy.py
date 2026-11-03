@@ -36,6 +36,58 @@ CRYPTO_SHORT_POLICY_DEFAULTS = dict(
     crypto_short_borrow_fee_bps_per_year=4380,   # illustrative simulated annual rate, accrued daily; not a venue quote
 )
 
+# Explicit BUILD 22 entry sizing (founder decision 1, 2026-11-03). The pre-trade engine sizes every governed entry to a
+# target initial notional of ``entry_target_nav_bps`` / 10,000 of account equity, floored to the instrument's lot. It
+# is NOT a loss limit, a stop distance or a margin requirement, and it is never re-applied to an open position. Until
+# now that fraction was the code default ``trade_fraction_nav=0.01`` of ``build_execution_policy``. A policy without
+# these keys keeps its exact body and identity hash and is sized at that legacy 100 bps; writing the target down (even
+# at 100 bps) is a content change and yields a new account, as for every other frozen account term.
+ENTRY_SIZING_VERSION = "paper-entry-sizing/1.0.0"
+ENTRY_SIZING_SEMANTICS = "TARGET_INITIAL_ENTRY_NOTIONAL_FRACTION_OF_EQUITY"
+LEGACY_ENTRY_TARGET_NAV_BPS = 100
+ENTRY_TARGET_NAV_BPS_BOUNDS = (1, 10000)
+
+# Native-precision crypto sizing price (founder decision 3, 2026-11-03; defect SZ-1). Without this key BUILD 22 prices
+# a spot pair at its quote rounded UP to a whole ledger cent, so a $0.0019 pair is sized as if it cost $0.01. With it,
+# BUILD 22 sizes in an exact integer frame at the pair's own price scale. The ledger, fills and accounting are
+# unchanged either way (they already use the exact price). Choosing it changes approved quantities, so it is a content
+# change and yields a new account.
+CRYPTO_SIZING_PRICE_VERSION = "paper-crypto-native-price-sizing/1.0.0"
+LEGACY_CRYPTO_SIZING_PRICE = "LEDGER_MINOR_UNIT_CEILING"
+NATIVE_CRYPTO_SIZING_PRICE = "INSTRUMENT_PRICE_SCALE_EXACT"
+
+
+def entry_sizing_terms(policy: dict[str, Any]) -> dict[str, Any]:
+    """The BUILD 22 entry-sizing terms an account is sized under, explicit or legacy, with their provenance.
+
+    Fails closed on a malformed explicit block rather than falling back to the legacy default.
+    """
+    explicit = policy.get("entry_sizing_version")
+    if explicit is None:
+        if "entry_target_nav_bps" in policy:
+            raise ValueError("ENTRY_SIZING_VERSION_REQUIRED")
+        bps, source = LEGACY_ENTRY_TARGET_NAV_BPS, "LEGACY_CODE_DEFAULT"
+    elif explicit != ENTRY_SIZING_VERSION:
+        raise ValueError("ENTRY_SIZING_VERSION_UNSUPPORTED")
+    else:
+        bps, source = policy.get("entry_target_nav_bps"), "ACCOUNT_RISK_POLICY"
+        low, high = ENTRY_TARGET_NAV_BPS_BOUNDS
+        if type(bps) is not int or not low <= bps <= high:
+            raise ValueError("ENTRY_TARGET_NAV_BPS_INVALID")
+    crypto = policy.get("crypto_sizing_price_version")
+    if crypto is not None and crypto != CRYPTO_SIZING_PRICE_VERSION:
+        raise ValueError("CRYPTO_SIZING_PRICE_VERSION_UNSUPPORTED")
+    return dict(
+        entry_sizing_version=explicit,
+        entry_target_nav_bps=bps,
+        explicit=explicit is not None,
+        source=source,
+        semantics=ENTRY_SIZING_SEMANTICS,
+        is_loss_limit=False,
+        crypto_sizing_price_version=crypto,
+        crypto_sizing_price=NATIVE_CRYPTO_SIZING_PRICE if crypto else LEGACY_CRYPTO_SIZING_PRICE,
+    )
+
 
 def build_risk_policy(
     *,
@@ -53,10 +105,14 @@ def build_risk_policy(
     crypto_max_order_notional_minor: int | None = None,
     crypto_max_position_notional_minor: int | None = None,
     allow_crypto_short: bool = False,
+    entry_target_nav_bps: int | None = None,
+    crypto_native_price_sizing: bool = False,
     **short_terms: int,
 ) -> dict[str, Any]:
     if type(allow_crypto_short) is not bool:
         raise ValueError("CRYPTO_SHORT_FLAG_INVALID")
+    if type(crypto_native_price_sizing) is not bool:
+        raise ValueError("CRYPTO_SIZING_PRICE_FLAG_INVALID")
     known = set(SHORT_POLICY_DEFAULTS) | set(CRYPTO_SHORT_POLICY_DEFAULTS)
     if set(short_terms) - known:
         raise TypeError("unknown short policy terms: " + ",".join(sorted(set(short_terms) - known)))
@@ -95,6 +151,11 @@ def build_risk_policy(
         if any(type(value) is not int or value < 0 for value in terms.values()):
             raise ValueError("SHORT_POLICY_TERM_INVALID")
         body.update(allow_crypto_short=True, crypto_short_policy_version=CRYPTO_SHORT_POLICY_VERSION, **terms)
+    if entry_target_nav_bps is not None:
+        body.update(entry_sizing_version=ENTRY_SIZING_VERSION, entry_target_nav_bps=entry_target_nav_bps)
+    if crypto_native_price_sizing:
+        body.update(crypto_sizing_price_version=CRYPTO_SIZING_PRICE_VERSION)
+    entry_sizing_terms(body)  # the same validation every reader applies
     return {
         **body,
         "risk_policy_identity_hash": sha256_bytes(canonical_bytes(body)),
