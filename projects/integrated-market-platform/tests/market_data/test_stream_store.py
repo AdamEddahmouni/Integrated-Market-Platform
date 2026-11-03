@@ -88,6 +88,67 @@ class StreamStoreFileTests(StreamStoreTestBase):
 
 
 class SplitWriterTests(StreamStoreTestBase):
+    def test_dictionary_sample_work_is_bounded_by_recent_rowid_window(self):
+        """A missing rare scope must not walk the provider's entire history index."""
+        from market_platform_foundation.market_data.persistence import DICTIONARY_SAMPLE_WINDOW_ROWS
+        path = stream_store.stream_store_path(self.state)
+        stream_store.create_stream_store(path)
+        writer = self.open_writer()
+        # A small payload keeps this scale regression below a few MiB. These older
+        # rows have the same provider but a different capability from the sample.
+        with writer.connection.transaction():
+            writer.connection.executemany(
+                'INSERT INTO market_stream_records VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                [(f'old-{i}', 'moomoo', 'AAPL', 'US_EQUITY_TICKS', i, None, i+1,
+                  None, i+1, str(i), '{}') for i in range(60000)])
+        # No plain L1 rows: the sampler must examine at most its rowid window.
+        row = {'provider': 'moomoo', 'capability': 'US_EQUITY_L1'}
+        vm_calls = 0
+        def progress():
+            nonlocal vm_calls
+            vm_calls += 1
+            return 0
+        writer.connection._conn.set_progress_handler(progress, 100)
+        try:
+            # Pin SELECTs to this instrumented connection instead of a pooled
+            # connection. Query text/planner and returned samples are unchanged.
+            with writer.connection._lock:
+                writer._prepare_dictionaries([row])
+        finally:
+            writer.connection._conn.set_progress_handler(None, 0)
+        # Seven VM instructions per recent row plus setup; old history must not
+        # affect this bound. A provider-index scan exceeds it on this fixture.
+        self.assertLess(vm_calls * 100, DICTIONARY_SAMPLE_WINDOW_ROWS * 8)
+        self.assertIsNone(writer._codec.for_scope('market_stream:moomoo:US_EQUITY_L1'))
+
+    def test_dictionary_samples_preserve_recent_scope_order_and_exact_payload(self):
+        from market_platform_foundation.market_data.persistence import DICTIONARY_SAMPLE_WINDOW_ROWS
+        path = stream_store.stream_store_path(self.state)
+        stream_store.create_stream_store(path)
+        writer = self.open_writer()
+        # Sparse rowids stand for aged-out history without a large fixture. Only
+        # the most recent same-provider/capability plain rows may train the codec.
+        rows = [(1, 'old', 'moomoo', 'AAPL', 'US_EQUITY_L1', '{}')]
+        rows += [(DICTIONARY_SAMPLE_WINDOW_ROWS+i, f'valid-{i}', 'moomoo', 'AAPL',
+                  'US_EQUITY_L1', json.dumps(quote(i))) for i in range(100, 170)]
+        rows += [(DICTIONARY_SAMPLE_WINDOW_ROWS+200, 'other', 'moomoo', 'MSFT',
+                  'US_EQUITY_TICKS', '{}')]
+        with writer.connection.transaction():
+            for rid, identity, provider, symbol, capability, payload in rows:
+                writer.connection.execute('INSERT INTO market_stream_records '
+                    '(rowid,record_id,provider,symbol,capability,event_ns,received_ns,persisted_ns,source_identity,payload_json) '
+                    'VALUES (?,?,?,?,?,1,1,1,?,?)',
+                    (rid, identity, provider, symbol, capability, identity, payload))
+        writer._prepare_dictionaries([{'provider':'moomoo', 'capability':'US_EQUITY_L1'}])
+        found = writer._codec.for_scope('market_stream:moomoo:US_EQUITY_L1')
+        expected = codec.build_dictionary([json.dumps(quote(i)) for i in range(106, 170)])
+        self.assertEqual(found[1], expected)
+        self.assertTrue(writer.submit(quote(1000)))
+        self.assertEqual(writer.flush(), 1)
+        value = self.rows(path)[-1][2]
+        self.assertTrue(codec.is_encoded(value))
+        self.assertEqual(json.loads(writer._codec.decode(value))['raw_payload'], quote(1000)['raw_payload'])
+
     def test_unsplit_store_keeps_plain_rows_in_state_store(self):
         writer = self.open_writer()
         self.assertFalse(writer.split)

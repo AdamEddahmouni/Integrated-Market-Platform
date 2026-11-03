@@ -461,8 +461,11 @@ class MarketStreamWriter:
                 if scope in self._dictionary_attempts and top - self._dictionary_attempts[scope] < SAMPLE_ROWS:
                     continue
                 self._dictionary_attempts[scope] = top
+                # The provider-first history index can scan all of a provider's
+                # old rows and sort them before applying LIMIT. Force the rowid
+                # range so the sampling work, as well as its result, is bounded.
                 samples = [str(row[0]) for row in self.connection.execute(
-                    "SELECT payload_json FROM market_stream_records WHERE rowid>? AND provider=? AND capability=? "
+                    "SELECT payload_json FROM market_stream_records NOT INDEXED WHERE rowid>? AND provider=? AND capability=? "
                     "AND typeof(payload_json)='text' ORDER BY rowid DESC LIMIT ?",
                     (top - DICTIONARY_SAMPLE_WINDOW_ROWS, provider, capability, SAMPLE_ROWS)).fetchall()]
                 if len(samples) < MIN_SAMPLE_ROWS:
