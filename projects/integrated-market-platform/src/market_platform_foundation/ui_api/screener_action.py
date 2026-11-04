@@ -19,7 +19,8 @@ from ..intelligence.inference.candidate_reduction import ScreenerEvidencePacket
 from ..intelligence.inference.config import IntelligenceInferenceConfig
 from ..intelligence.inference.contracts import IntelligenceTaskType
 from ..intelligence.inference.hashing import input_hash_from_dict
-from ..intelligence.inference.action_input import VERSION as ACTION_INPUT_ENCODING, encode as encode_action_input, provider_diagnostics
+from ..build_identity import record_provenance
+from ..intelligence.inference.action_input import VERSION as ACTION_INPUT_ENCODING, encode as encode_action_input, inference_configuration, provider_diagnostics
 from ..intelligence.inference.prompts import PromptRegistry
 from ..local_state.action_decisions import action_repository
 from ..local_state.connection import CRITICAL_WRITE_RETRY_SECONDS
@@ -87,6 +88,7 @@ class ScreenerActionService:
         self.clock = clock
         self.trace_repository = trace_repository
         self.lock = threading.RLock()
+        record_provenance()  # pin this process's build identity before its first decision
 
     def _provider(self):
         if self.ai is None:
@@ -348,6 +350,11 @@ class ScreenerActionService:
             quote=next((c for c in b['conditions'] if c['condition_id']=='CURRENT_QUOTE'),None)
             record['reference_quote']=quote
             record['risk_decision_ref']=None; record['paper_preview_ref']=None
+            # Sprint 02 (DUR-5, DUR-2): the build that wrote this record and the generation settings the provider
+            # actually sent. Both sit outside the evidence snapshot, so its id and the decision trace are unchanged.
+            record['build_provenance']=record_provenance()
+            if response:
+                record['inference_config']=inference_configuration(response,configured_max_tokens=config.max_tokens)
             record['performance']=dict(build_latency_ms=b['build_latency_ms'],packet_bytes=len(b['encoded'].encode('utf-8')),
                                        evidence_count=len(b['candidate']['current_market_evidence'])+len(b['candidate']['reference_evidence']))
             trace = materialize_execution_decision_trace(ExecutionDecisionTraceDraft(

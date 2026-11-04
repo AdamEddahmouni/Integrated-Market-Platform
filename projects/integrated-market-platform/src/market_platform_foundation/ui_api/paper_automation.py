@@ -30,6 +30,7 @@ from contextvars import ContextVar
 from decimal import Decimal
 from datetime import UTC, datetime
 
+from ..build_identity import record_provenance
 from ..intelligence.inference.hashing import input_hash_from_dict
 from ..intelligence.inference.paper_automation import (
     ARM_ACKNOWLEDGEMENT, AutomationStatus, entry_below_minimum, IntentState, build_policy, decision_permitted, derive_status,
@@ -559,7 +560,8 @@ class PaperAutomationService:
             controller.update(desired_state='RUNNING', clean_stop=False, heartbeat_at=now, last_error=None, last_cycle=None,
                               consecutive_failures=0,
                               run=dict(run_id='PAR-' + uuid.uuid4().hex[:24], started_at=_iso(now), policy_id=policy['policy_id'],
-                                       arming_id=controller['arming']['arming_id'], owner_id=self.owner_id))
+                                       arming_id=controller['arming']['arming_id'], owner_id=self.owner_id,
+                                       build_provenance=record_provenance()))
             self._save(controller, fenced=True)
             self._event('STARTED', run_id=controller['run']['run_id'], policy_id=policy['policy_id'])
             self.worker = AutomationWorker(self, controller['account_id'], cadence=policy['schedule']['cadence_seconds'], anchor=now, wait=wait)
@@ -1554,8 +1556,12 @@ class PaperAutomationService:
             if state == 'EXIT' and str((ledger.lookup_order(str(existing.get('order_id') or '')) or {}).get('state')) in _ENDED_UNFILLED:
                 self.reevaluation.request_redecision(decision['instrument_id'], 'EXIT_ORDER_ENDED_UNFILLED')
             return None
+        # Sprint 02 (DUR-5): created_build_provenance is the build that created the intent and never changes;
+        # build_provenance is the build of this walk, like run_id. An intent from before Sprint 02 gains only the latter.
+        build = record_provenance()
         intent = dict(existing or dict(intent_id=intent_id, account_id=account, decision_id=decision_id, created_at=_iso(self.clock()),
-                                       attempts=0), instrument_id=decision['instrument_id'], action=state,
+                                       attempts=0, created_build_provenance=build), instrument_id=decision['instrument_id'], action=state,
+                      build_provenance=build,
                       policy_id=policy['policy_id'], arming_id=work['arming']['arming_id'],
                       run_id=(work.get('run') or {}).get('run_id'), evidence_snapshot_id=decision.get('evidence_snapshot_id'),
                       decision_origin='DETERMINISTIC_RISK_CONTROL' if decision.get('server_exit') else 'MODEL_PROPOSAL_GATED',
