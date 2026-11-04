@@ -139,7 +139,18 @@ def build_paper_order_history_page(
 
 
 def build_paper_fills_payload(store: ReplayStore) -> dict[str, Any]:
-    return _paper_envelope(store, {"fills": store.paper_ledger.project_fills()})
+    # ``direction`` is the fill's execution side, kept as recorded; ``position_lifecycle`` says what the fill did to
+    # the position (Sprint 02, P8). A fill the replay does not classify says so instead of being given a label.
+    ledger = store.paper_ledger
+    try:
+        lifecycles, missing = ledger.project_fill_lifecycles(), "NOT_IN_TRADE_REPLAY"
+    except ValueError:
+        # The labels never cost the fills themselves: a replay refusal leaves every fill readable and unlabelled.
+        lifecycles, missing = {}, "TRADE_REPLAY_UNAVAILABLE"
+    fills = [dict(fill, position_lifecycle=lifecycles.get(str(fill.get("fill_id")),
+                                                          {"lifecycle": "UNRESOLVED", "ambiguity": missing}))
+             for fill in ledger.project_fills()]
+    return _paper_envelope(store, {"fills": fills})
 
 
 def build_paper_risk_payload(store: ReplayStore) -> dict[str, Any]:
