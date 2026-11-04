@@ -136,6 +136,19 @@ class InferenceConfigurationTests(unittest.TestCase):
             self.assertEqual((value['controls']['structured_output'], value['controls']['reasoning']), (structured, reasoning))
             self.assertNotIn('controlled-key', json.dumps(value))
 
+    def test_a_failed_request_is_attempted_not_sent(self):
+        provider = AnthropicSynthesisProvider(api_key='controlled-key', model='claude-haiku-4-5-20251001',
+                                              poster=lambda *a: (429, b'{"error":{"type":"rate_limit_error"}}'))
+        provider.request_body = lambda packet, rendered_prompt, config: build_request(
+            'claude-haiku-4-5-20251001', task_type=IntelligenceTaskType.SCREENER_ACTION_DECISION, input_schema={'type': 'object'},
+            rendered_prompt=rendered_prompt, max_tokens=config.max_tokens)
+        response = provider.infer(packet(IntelligenceTaskType.SCREENER_ACTION_DECISION), rendered_prompt='FULL',
+                                  config=IntelligenceInferenceConfig(max_tokens=2000))
+        value = inference_configuration(response)
+        self.assertIsNotNone(response.error_code)
+        self.assertEqual(value['outcome'], response.error_code.value)
+        self.assertEqual(value['parameters']['temperature'], dict(status='ATTEMPTED', value=0))
+
     def test_unsafe_or_unknown_values_are_dropped(self):
         response = ProviderInferenceResponse(raw_text='', provider_id='x', model_id='y', diagnostics={'request_settings': {
             'sent': {'temperature': float('nan'), 'max_tokens': 'all', 'prompt': 'SECRET'},
@@ -232,6 +245,12 @@ class DecisionAndIntentEvidenceTests(PinnedProvenance, AutoBase):
         # The recorded execution side stays as it was; the label now says what the SELL did.
         self.assertEqual([(f['direction'], f['position_lifecycle']['lifecycle']) for f in fills],
                          [('long', 'BUY_TO_OPEN_LONG'), ('short', 'SELL_TO_CLOSE_LONG')])
+        # A replay failure of any kind costs only the labels, never the fills.
+        from unittest import mock
+        with mock.patch.object(type(self.store.paper_ledger), 'project_fill_lifecycles', side_effect=KeyError('x')):
+            unlabelled = build_paper_fills_payload(self.store)['fills']
+        self.assertEqual([f['fill_id'] for f in unlabelled], [f['fill_id'] for f in fills])
+        self.assertEqual({f['position_lifecycle']['ambiguity'] for f in unlabelled}, {'TRADE_REPLAY_UNAVAILABLE'})
 
 
 class PositionLifecycleTests(unittest.TestCase):

@@ -144,8 +144,8 @@ def build_paper_fills_payload(store: ReplayStore) -> dict[str, Any]:
     ledger = store.paper_ledger
     try:
         lifecycles, missing = ledger.project_fill_lifecycles(), "NOT_IN_TRADE_REPLAY"
-    except ValueError:
-        # The labels never cost the fills themselves: a replay refusal leaves every fill readable and unlabelled.
+    except Exception:  # noqa: BLE001
+        # The labels never cost the fills themselves: any replay failure leaves every fill readable and unlabelled.
         lifecycles, missing = {}, "TRADE_REPLAY_UNAVAILABLE"
     fills = [dict(fill, position_lifecycle=lifecycles.get(str(fill.get("fill_id")),
                                                           {"lifecycle": "UNRESOLVED", "ambiguity": missing}))

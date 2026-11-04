@@ -292,6 +292,7 @@ class PaperAutomationService:
                  session=market_session, provider_health=None, submit_lock=None, sleep=time.sleep, lease_wait=None):
         self.store = store
         self.sleep = sleep
+        record_provenance()  # pin this process's build identity before its first run or intent
         self.repository = repository or paper_automation_repository()
         self._reevaluation, self._runs = reevaluation, runs
         self.clock = clock

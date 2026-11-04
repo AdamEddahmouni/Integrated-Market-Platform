@@ -88,7 +88,9 @@ def provider_diagnostics(response):
 
 # Sprint 02 (DUR-2): the generation settings a decision was produced under, from what the provider reports it sent
 # (``diagnostics['request_settings']``). Every parameter carries exactly one status:
-#   SENT                      the request carried this value
+#   SENT                      the request carried this value and the provider answered it
+#   ATTEMPTED                 the request carried this value but failed (unreachable, refused, timed out); it may
+#                             never have reached the model. ``outcome`` names the error.
 #   PROVIDER_DEFAULT_UNKNOWN  supported, not sent: the provider's own default applied and the application cannot see it
 #   UNSUPPORTED               the provider or model does not take this parameter
 #   UNAVAILABLE               the provider reported nothing about it
@@ -122,8 +124,9 @@ def inference_configuration(response,*,configured_max_tokens=None):
         listed=lambda key:{v for v in settings.get(key) or () if type(v) is str}
         supported,unsupported=listed('supported'),listed('unsupported')
         parameters={}
+        carried='ATTEMPTED' if response.error_code else 'SENT'
         for name in SAMPLING_PARAMETERS:
-            if name in sent and sent[name] is not None and _setting(sent[name]): parameters[name]=dict(status='SENT',value=sent[name])
+            if name in sent and sent[name] is not None and _setting(sent[name]): parameters[name]=dict(status=carried,value=sent[name])
             elif name in unsupported: parameters[name]=dict(status='UNSUPPORTED')
             elif name in supported: parameters[name]=dict(status='PROVIDER_DEFAULT_UNKNOWN')
             else: parameters[name]=dict(status='UNAVAILABLE')
@@ -131,7 +134,9 @@ def inference_configuration(response,*,configured_max_tokens=None):
         controls=pick(settings.get('controls'),_CONTROLS) or {}
         runtime=pick(settings.get('runtime'),_RUNTIME)
     if type(configured_max_tokens) is int:
-        # The task's configured ceiling; the SENT value may be smaller (the local context allowance).
+        # The task's configured ceiling. The value sent may be smaller (the local context allowance) or larger (a
+        # paid model's added thinking headroom).
         parameters['max_tokens']=dict(parameters['max_tokens'],configured=configured_max_tokens)
-    return dict(schema=INFERENCE_CONFIG_SCHEMA,source=source,provider_applied='NOT_REPORTED',
+    outcome=getattr(response.error_code,'value',None) or 'COMPLETED'
+    return dict(schema=INFERENCE_CONFIG_SCHEMA,source=source,outcome=outcome,provider_applied='NOT_REPORTED',
                 parameters=parameters,controls=controls,runtime=runtime)
