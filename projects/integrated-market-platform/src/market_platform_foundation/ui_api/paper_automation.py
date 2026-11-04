@@ -1573,7 +1573,12 @@ class PaperAutomationService:
             self._event('PAPER_INTENT_' + str(state_name), **outcome)
             return outcome
 
-        recorded = ledger.lookup_idempotent_order(intent_id)
+        from ..paper.recovery import IdempotencyRecoveryError
+
+        try:
+            recorded = ledger.lookup_idempotent_order(intent_id)
+        except IdempotencyRecoveryError as exc:
+            return finish(IntentState.BLOCKED, ["IDEMPOTENCY_RECOVERY_UNCERTAIN", str(exc)])
         if recorded:
             # A crash after the ledger wrote the order and before this record: adopt it, never submit again.
             order = ledger.lookup_order(recorded) or {}

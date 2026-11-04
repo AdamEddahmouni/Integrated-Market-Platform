@@ -30,6 +30,10 @@ CAPTURE_CORRUPT = "CORRUPT"
 CAPTURE_INCOMPATIBLE = "INCOMPATIBLE"
 
 
+class SupersededPaperSnapshot(ValueError):
+    """A newer committed event head makes this optional mark cache obsolete."""
+
+
 def _ns() -> int:
     return monotonic_wall_ns()
 
@@ -52,10 +56,40 @@ class LocalStateRepository:
         session: dict[str, Any],
         events: list[dict[str, Any]],
         idempotency_index: dict[str, str],
+        expected_event_sequence: int | None = None,
     ) -> None:
+        self.connection.claim_paper_writer(str(session["paper_account_id"]))
         with self.connection.transaction(retry_seconds=CRITICAL_WRITE_RETRY_SECONDS):
-            self._upsert_session(session)
+            stored = self.load_session(str(session["session_id"]))
+            if stored is not None and stored["paper_account_id"] != session["paper_account_id"]:
+                raise ValueError("PAPER_SESSION_ACCOUNT_CONFLICT:" + str(session["session_id"]))
+            if stored is not None and stored["status"] == SESSION_CLOSED and session["status"] != SESSION_CLOSED:
+                raise ValueError("PAPER_SESSION_CLOSED:" + str(session["session_id"]))
+            head = self.connection.execute(
+                "SELECT MAX(sequence) AS head FROM paper_events WHERE session_id=?", (session["session_id"],),
+            ).fetchone()["head"]
+            next_sequence = 0 if head is None else int(head) + 1
+            expected = expected_event_sequence
+            if expected is None and events:
+                expected = max(int(event["sequence"]) for event in events)
+            if head is not None and expected is not None and expected < int(head):
+                raise ValueError("PAPER_EVENT_HISTORY_CONFLICT:STALE_PROJECTION")
+            if stored is None:
+                self._upsert_session(session)
             for event in events:
+                if event["session_id"] != session["session_id"]:
+                    raise ValueError("PAPER_EVENT_SESSION_CONFLICT:" + str(event["event_id"]))
+                existing = self.connection.execute(
+                    "SELECT event_id FROM paper_events WHERE session_id=? AND sequence=?",
+                    (session["session_id"], int(event["sequence"])),
+                ).fetchall()
+                if existing:
+                    if len(existing) != 1 or existing[0]["event_id"] != event["event_id"]:
+                        raise ValueError("PAPER_EVENT_HISTORY_CONFLICT:" + str(event["sequence"]))
+                    continue
+                if int(event["sequence"]) != next_sequence:
+                    raise ValueError("PAPER_EVENT_HISTORY_CONFLICT:" + str(event["sequence"]))
+                next_sequence += 1
                 self.connection.execute(
                     """
                     INSERT OR IGNORE INTO paper_events(
@@ -75,7 +109,17 @@ class LocalStateRepository:
                         int(event["sequence"]),
                     ),
                 )
+            if expected is not None and next_sequence - 1 != expected:
+                raise ValueError("PAPER_EVENT_HISTORY_CONFLICT:EXPECTED_HEAD")
+            if stored is not None:
+                self._upsert_session(session)
             for key, order_id in idempotency_index.items():
+                existing = self.connection.execute(
+                    "SELECT order_id FROM paper_idempotency WHERE session_id=? AND idempotency_key=?",
+                    (session["session_id"], key),
+                ).fetchone()
+                if existing is not None and existing["order_id"] != order_id:
+                    raise ValueError("PAPER_IDEMPOTENCY_CONFLICT:" + key)
                 self.connection.execute(
                     """
                     INSERT OR IGNORE INTO paper_idempotency(session_id, idempotency_key, order_id)
@@ -171,6 +215,7 @@ class LocalStateRepository:
         return {str(row["idempotency_key"]): str(row["order_id"]) for row in rows}
 
     def close_session(self, session_id: str, *, closed_at: int | None = None) -> None:
+        self._claim_session_writer(session_id)
         self.connection.execute(
             "UPDATE paper_sessions SET status=?, closed_at=? WHERE session_id=?",
             (SESSION_CLOSED, closed_at or _ns(), session_id),
@@ -183,29 +228,44 @@ class LocalStateRepository:
         last_event_sequence: int,
         projection: dict[str, Any],
     ) -> None:
+        self._claim_session_writer(session_id)
         blob = json.dumps(projection, sort_keys=True, separators=(",", ":"))
-        self.connection.execute(
-            """
-            INSERT INTO paper_snapshots(
-                session_id, last_event_sequence, schema_version, projection_hash,
-                projection_json, captured_at
-            ) VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(session_id) DO UPDATE SET
-                last_event_sequence=excluded.last_event_sequence,
-                schema_version=excluded.schema_version,
-                projection_hash=excluded.projection_hash,
-                projection_json=excluded.projection_json,
-                captured_at=excluded.captured_at
-            """,
-            (
-                session_id,
-                last_event_sequence,
-                PAPER_EVENT_SCHEMA_VERSION,
-                sha256_bytes(blob.encode("utf-8")),
-                blob,
-                _ns(),
-            ),
-        )
+        with self.connection.transaction(retry_seconds=CRITICAL_WRITE_RETRY_SECONDS):
+            head = self.connection.execute(
+                "SELECT MAX(sequence) AS head FROM paper_events WHERE session_id=?", (session_id,),
+            ).fetchone()["head"]
+            if head is not None and int(head) > last_event_sequence:
+                raise SupersededPaperSnapshot("PAPER_SNAPSHOT_STALE:" + session_id)
+            if head is None or int(head) != last_event_sequence:
+                raise ValueError("PAPER_SNAPSHOT_STALE:" + session_id)
+            self.connection.execute(
+                """
+                INSERT INTO paper_snapshots(
+                    session_id, last_event_sequence, schema_version, projection_hash,
+                    projection_json, captured_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(session_id) DO UPDATE SET
+                    last_event_sequence=excluded.last_event_sequence,
+                    schema_version=excluded.schema_version,
+                    projection_hash=excluded.projection_hash,
+                    projection_json=excluded.projection_json,
+                    captured_at=excluded.captured_at
+                """,
+                (
+                    session_id,
+                    last_event_sequence,
+                    PAPER_EVENT_SCHEMA_VERSION,
+                    sha256_bytes(blob.encode("utf-8")),
+                    blob,
+                    _ns(),
+                ),
+            )
+
+    def _claim_session_writer(self, session_id: str) -> None:
+        session = self.load_session(session_id)
+        if session is None:
+            raise ValueError("PAPER_SESSION_MISSING:" + session_id)
+        self.connection.claim_paper_writer(str(session["paper_account_id"]))
 
     def load_snapshot(self, session_id: str) -> dict[str, Any] | None:
         row = self.connection.execute(
