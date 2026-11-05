@@ -504,6 +504,74 @@ class ControllerLivenessTests(KeeperCase):
         self.assertLessEqual(max(sum(1 for t in times if start <= t < start + 3600) for start in times), ALLOWANCES['PLATFORM'][0])
 
 
+class UnansweredStatusTests(KeeperCase):
+    """2026-11-05: a lock deadlock in the API stopped every Paper cycle and hung /paper/automation/status for hours
+    while /context answered. The keeper read no status, took the controller for alive and never restarted it."""
+
+    ALIVE = dict(status='RUNNING', armed=True, desired_state='RUNNING', emergency=None, blockers=[],
+                 liveness={'owner': 'THIS_PROCESS', 'worker_alive': True})
+
+    def test_a_hung_status_route_for_a_wanted_controller_restarts_the_platform_stopping_it_first(self):
+        keeper = self.keeper()
+        self.ops.paper = dict(self.ALIVE)
+        self.run_ticks(keeper, 4)
+        self.ops.paper = imp_keeper.STATUS_UNANSWERED
+        threshold = imp_keeper.CONTROLLER_DEAD_RESTART_SECONDS
+        self.run_ticks(keeper, int(threshold // TICK_SECONDS) - 1)
+        self.assertEqual(self.ops.actions('platform_start'), [])
+        observed = self.log('PAPER_CONTROLLER', 'LIVENESS')
+        self.assertEqual([(e['cause'], e['outcome']) for e in observed], [('CONTROLLER_STATUS_UNANSWERED', 'OBSERVED')])
+        self.run_ticks(keeper, 4)
+        self.assertEqual([call[1] for call in self.ops.actions('platform_start')], [True])
+        restart = self.log('PLATFORM', 'RESTART')[0]
+        self.assertEqual((restart['cause'], restart['outcome']), ('CONTROLLER_STATUS_UNANSWERED', 'READY'))
+        self.assertGreaterEqual(restart['down_seconds'], threshold)
+
+    def test_an_unanswered_status_is_no_cause_without_a_controller_last_seen_wanted(self):
+        for last_seen in (None, dict(self.ALIVE, desired_state='STOPPED'), dict(self.ALIVE, armed=False),
+                          dict(self.ALIVE, emergency={'at': 'x'})):
+            with self.subTest(last_seen=last_seen):
+                self.ops = FakeOps(self.clock)
+                keeper = self.keeper()
+                if last_seen is not None:
+                    self.ops.paper = last_seen
+                    self.run_ticks(keeper, 4)
+                self.ops.paper = imp_keeper.STATUS_UNANSWERED
+                self.run_ticks(keeper, 3 * imp_keeper.CONTROLLER_DEAD_RESTART_SECONDS // TICK_SECONDS)
+                self.assertEqual(self.ops.actions('platform_start'), [])
+
+    def test_an_error_answer_is_not_a_hung_route(self):
+        keeper = self.keeper()
+        self.ops.paper = dict(self.ALIVE)
+        self.run_ticks(keeper, 4)
+        self.ops.paper = None  # an HTTP error or an unreadable body: the route answered
+        self.run_ticks(keeper, 3 * imp_keeper.CONTROLLER_DEAD_RESTART_SECONDS // TICK_SECONDS)
+        self.assertEqual(self.ops.actions('platform_start'), [])
+
+    def test_a_route_that_answers_again_is_not_restarted(self):
+        keeper = self.keeper()
+        self.ops.paper = dict(self.ALIVE)
+        self.run_ticks(keeper, 4)
+        self.ops.paper = imp_keeper.STATUS_UNANSWERED
+        self.run_ticks(keeper, 10)
+        self.ops.paper = dict(self.ALIVE)
+        self.run_ticks(keeper, 60)
+        self.assertEqual(self.ops.actions('platform_start'), [])
+        self.assertEqual([(e['cause'], e['outcome']) for e in self.log('PAPER_CONTROLLER', 'LIVENESS')],
+                         [('CONTROLLER_STATUS_UNANSWERED', 'OBSERVED'), ('CONTROLLER_STATUS_UNANSWERED', 'ALIVE_AGAIN')])
+
+    def test_the_real_probe_tells_no_answer_from_an_error_answer(self):
+        from unittest import mock
+        ops = imp_keeper.WindowsOperations(self.paths)
+        with mock.patch.object(ops, '_get', return_value=None):
+            self.assertIs(ops.paper_status(), imp_keeper.STATUS_UNANSWERED)
+            self.assertIsNone(ops.platform_health())
+        with mock.patch.object(ops, '_get', return_value=(500, b'')):
+            self.assertIsNone(ops.paper_status())
+        with mock.patch.object(ops, '_get', return_value=(200, b'{"armed": true}')):
+            self.assertEqual(ops.paper_status(), {'armed': True})
+
+
 class CloseWindowGuardTests(KeeperCase):
     """AUD-047: the mandatory exits run only in a live controller cycle; the opt-in guard gets one running in time."""
 

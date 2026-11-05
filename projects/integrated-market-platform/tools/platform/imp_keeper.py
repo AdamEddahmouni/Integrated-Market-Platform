@@ -87,6 +87,8 @@ PAPER_OUTCOME_SECONDS = 600
 CONTROLLER_LIVENESS_CHECK_SECONDS = 60
 # Longer than the platform's own bounded boot-resume retry (900 s), so a process still retrying is not restarted.
 CONTROLLER_DEAD_RESTART_SECONDS = 960
+# Restart causes that mean "the API answers but its Paper controller does not run"; each stops the API first.
+CONTROLLER_CAUSES = ("CONTROLLER_NOT_ALIVE", "CONTROLLER_STATUS_UNANSWERED")
 # The launcher's output, kept for the restart log (it was discarded; START_FAILED reasons were lost on 2026-10-29).
 PLATFORM_START_LOG_MAX_BYTES = 2 * 1024 * 1024
 # AUD-047 close-window guard. Off unless the owner creates .local/keeper/close-window-guard.enabled. The mandatory
@@ -117,6 +119,16 @@ STORE_VERIFY_TIMEOUT_SECONDS = 3 * 3600
 STORE_VERIFY_OUTCOMES = {0: "OK", 2: "INVALIDATED", 3: "BUSY", 4: "STORE_MISSING"}
 NO_WINDOW = int(getattr(subprocess, "CREATE_NO_WINDOW", 0) or 0)
 _COLLECTOR_COMMAND = re.compile(r"RUN_COLLECTOR\.py\"?\s+run\b", re.IGNORECASE)
+
+
+class _Unanswered:
+    """The Paper status route gave no HTTP answer at all within its timeout (an error answer is None instead)."""
+
+    def __repr__(self) -> str:
+        return "STATUS_UNANSWERED"
+
+
+STATUS_UNANSWERED = _Unanswered()
 
 
 @dataclass(frozen=True)
@@ -506,7 +518,7 @@ class Keeper:
             if cause is None:
                 s["down_since"] = None
                 return "ANSWERING"
-            down_since = float(s.get("controller_dead_since") or now) if cause == "CONTROLLER_NOT_ALIVE" else now
+            down_since = float(s.get("controller_dead_since") or now) if cause in CONTROLLER_CAUSES else now
         else:
             if s.get("down_since") is None:
                 s["down_since"] = self._down_since(now)
@@ -529,8 +541,8 @@ class Keeper:
             attempt = self._close_window_reserve(now, restart_condition)
         if attempt is None:
             return "WAITING_FOR_ALLOWANCE"
-        # An answering API would make 'start' report "already running": both restart causes stop it first.
-        stop_first = restart_condition in ("FEED_UNRECOVERABLE", "CONTROLLER_NOT_ALIVE")
+        # An answering API would make 'start' report "already running": these restart causes stop it first.
+        stop_first = restart_condition in ("FEED_UNRECOVERABLE", *CONTROLLER_CAUSES)
         if self.dry_run:
             return self._platform_finished("DRY_RUN_NOT_STARTED", None, cause=cause, attempt=attempt,
                                            down_since=down_since, stop_first=stop_first)
@@ -553,30 +565,40 @@ class Keeper:
         return "STARTING"
 
     def _controller_liveness(self, now: float) -> str | None:
-        """``CONTROLLER_NOT_ALIVE`` once the Paper controller has been wanted running with no live worker anywhere for
-        ``CONTROLLER_DEAD_RESTART_SECONDS``; otherwise None. Read only (the status GET), at most once a minute, and
-        never while a restart's own resume outcome is still being awaited."""
+        """A ``CONTROLLER_CAUSES`` member once the Paper controller has been wanted running with no live worker
+        anywhere for ``CONTROLLER_DEAD_RESTART_SECONDS``; otherwise None. Read only (the status GET), at most once a
+        minute, and never while a restart's own resume outcome is still being awaited.
+
+        A status route that accepts no answer at all while /context answers counts the same, but only for a controller
+        last seen armed and wanted RUNNING: on 2026-11-05 a lock deadlock in the API stopped every Paper cycle and hung
+        that route for hours, and the keeper, reading no status, took the controller for alive."""
         s = self.state["platform"]
         if self.state.get("paper_watch") or now - float(s.get("last_controller_check") or 0) < CONTROLLER_LIVENESS_CHECK_SECONDS:
             return None
         s["last_controller_check"] = now
         status = self.ops.paper_status()
         self._remember_session(now, status)
-        if not controller_not_alive(status):
+        if isinstance(status, dict):
+            s["controller_wanted"] = controller_wanted(status)
+        if status is STATUS_UNANSWERED and s.get("controller_wanted"):
+            cause = "CONTROLLER_STATUS_UNANSWERED"
+        elif controller_not_alive(status):
+            cause = "CONTROLLER_NOT_ALIVE"
+        else:
             if s.get("controller_dead_since") is not None:
-                self.log.record("PAPER_CONTROLLER", "LIVENESS", cause="CONTROLLER_NOT_ALIVE", outcome="ALIVE_AGAIN",
-                                dead_seconds=round(now - float(s["controller_dead_since"]), 1))
-            s["controller_dead_since"] = None
+                self.log.record("PAPER_CONTROLLER", "LIVENESS", cause=s.get("controller_dead_cause") or "CONTROLLER_NOT_ALIVE",
+                                outcome="ALIVE_AGAIN", dead_seconds=round(now - float(s["controller_dead_since"]), 1))
+            s["controller_dead_since"] = s["controller_dead_cause"] = None
             return None
         if s.get("controller_dead_since") is None:
-            s["controller_dead_since"] = now
-            self.log.record("PAPER_CONTROLLER", "LIVENESS", cause="CONTROLLER_NOT_ALIVE", outcome="OBSERVED",
+            s["controller_dead_since"], s["controller_dead_cause"] = now, cause
+            self.log.record("PAPER_CONTROLLER", "LIVENESS", cause=cause, outcome="OBSERVED",
                             restart_after_seconds=CONTROLLER_DEAD_RESTART_SECONDS)
             return None
         threshold = CLOSE_WINDOW_DEAD_RESTART_SECONDS if self._close_window(now) else CONTROLLER_DEAD_RESTART_SECONDS
         if now - float(s["controller_dead_since"]) < threshold:
             return None
-        return "CONTROLLER_NOT_ALIVE"
+        return cause
 
     def _remember_session(self, now: float, status: dict[str, Any] | None) -> None:
         """The session close and carried positions as the platform last reported them (its calendar, early closes
@@ -619,7 +641,7 @@ class Keeper:
         """One restart per close-out window beyond the spent allowance, for a hung platform or a dead controller."""
         window = self._close_window(now)
         s = self.state["platform"]
-        if window is None or cause not in ("NOT_ANSWERING", "CONTROLLER_NOT_ALIVE") or s.get("reserve_window") == window:
+        if window is None or cause not in ("NOT_ANSWERING", *CONTROLLER_CAUSES) or s.get("reserve_window") == window:
             return None
         s["reserve_window"] = window
         allowance = self._allowance("PLATFORM")
@@ -673,7 +695,7 @@ class Keeper:
         if outcome is None and now - float(watch["since"]) < PAPER_OUTCOME_SECONDS:
             return
         if outcome is None:
-            outcome = "STATUS_UNREADABLE" if status is None else "NOT_RESUMED_IN_TIME"
+            outcome = "NOT_RESUMED_IN_TIME" if isinstance(status, dict) else "STATUS_UNREADABLE"
         self.log.record("PAPER_CONTROLLER", "RESUME", cause="PLATFORM_RESTART", outcome=outcome,
                         waited_seconds=round(now - float(watch["since"]), 1), **detail)
         self.state["paper_watch"] = None
@@ -782,6 +804,11 @@ def paper_outcome(status: dict[str, Any] | None, *, since: float) -> tuple[str |
     if error.get("code") and _after(error.get("at"), since):
         return "REFUSED", {"reason": error.get("code")}
     return None, {}
+
+
+def controller_wanted(status: dict[str, Any]) -> bool:
+    """Armed, wanted RUNNING and not emergency-stopped: a controller a platform restart would resume."""
+    return bool(status.get("armed")) and not status.get("emergency") and status.get("desired_state") == "RUNNING"
 
 
 def controller_not_alive(status: dict[str, Any] | None) -> bool:
@@ -932,9 +959,11 @@ class WindowsOperations:
         answer = self._get("/context", 10)
         return answer is not None and 200 <= answer[0] < 500
 
-    def _json(self, path: str, timeout: float) -> dict[str, Any] | None:
+    def _json(self, path: str, timeout: float, *, unanswered: Any = None) -> Any:
         answer = self._get(path, timeout)
-        if answer is None or answer[0] != 200:
+        if answer is None:
+            return unanswered
+        if answer[0] != 200:
             return None
         try:
             value = json.loads(answer[1].decode("utf-8"))
@@ -945,8 +974,9 @@ class WindowsOperations:
     def platform_health(self) -> dict[str, Any] | None:
         return self._json("/provider/health", 20)
 
-    def paper_status(self) -> dict[str, Any] | None:
-        return self._json("/paper/automation/status", 15)
+    def paper_status(self) -> Any:
+        """The status, None for an error answer, or ``STATUS_UNANSWERED`` when no answer came within the timeout."""
+        return self._json("/paper/automation/status", 15, unanswered=STATUS_UNANSWERED)
 
     def platform_start(self, *, stop_first: bool) -> int:
         # RUN_IMP.py strips inherited IMP_* settings and builds the platform's own; it keeps only this marker,
