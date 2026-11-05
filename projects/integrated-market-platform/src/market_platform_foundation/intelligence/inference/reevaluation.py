@@ -62,7 +62,9 @@ DEFAULT_POLICY = dict(
     max_model_calls_per_cycle=3,
     max_held_per_cycle=10,
     max_model_calls_per_hour=30,
-    max_model_calls_per_day=120,
+    # 24 x the hourly cap: with the local model the hourly and per-cycle caps bound the load; a lower daily cap only
+    # stopped re-evaluation for the rest of the day after a busy stretch (owner decision 2026-11-05, was 120).
+    max_model_calls_per_day=720,
     lease_seconds=180,
 )
 _BOUNDS = dict(
