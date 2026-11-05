@@ -95,3 +95,64 @@ Receipts: `D:\IMP\market-day-20261102\disposable\results\checkpoint-policy-red-2
 `disposable\scratch` directory. Subsequent canonical validation, release,
 financial reconciliation and current limitations are recorded in the November 3
 market-day report and timestamped receipts, without rewriting earlier evidence.
+
+## Longer production observation and transaction amplification
+
+The first correction was committed as 68a320ac and deployed through the controlled
+release process at 15:27:55Z. Paper resumed after readiness GO at 15:29:22Z, with
+the same account, experiment, policy and arming. Initial selected-writer receipts
+showed zero rejection; these remain valid only at their bounded cutoffs. A longer
+observation at 15:40Z recorded 384 rejections, queue peak 512 and a 24.9-second
+flush. At 15:49Z the process had 2,461 rejections and a 38.1-second maximum flush.
+**Moving checkpoints alone was insufficient; capture reliability stayed OPEN.**
+The established mechanism is not withdrawn, but it is not a complete throughput
+solution. These losses and all prior evidence remain preserved.
+
+An additional actual-writer/SQLite profile isolated excessive transaction/page
+write amplification. Both warmed-codec variants received 128 observations at 32/s,
+retaining all 275 total rows including the 147-row primer. With the actual
+68a320ac worker, the measured slice used 91 transactions / 541 WAL frames
+(2,228,952 bytes); the bounded-batch worker used 16 transactions / 202 frames
+(832,272 bytes), **62.7% fewer WAL bytes**. Background checkpoints were stopped
+only in the disposable fixture and its owned WAL was reset before measurement,
+so frame resets could not hide the count. This measures real transaction/page
+work, not physical production disk service time. The earlier explicit-groups
+spike is a separate retained receipt, not substituted as scheduler evidence.
+
+The follow-up adds a maximum 250 ms formation window after an idle wake, only
+for split stores. The fixed deadline cannot be extended by later notifications.
+Full record/byte batches, gap evidence and stop requests end it early. Existing
+backlog and retry recovery skip formation, and direct `flush()` remains immediate.
+All observations, admission/identity/clock/codec/transaction/acknowledgement/gap
+and queue limits remain unchanged. This adds bounded capture-formation latency;
+it does not change serving or execution freshness admission. In the paired
+fixture, queue-to-commit p50/p99/max were 127/252/252 ms for the follow-up, versus
+1.4/1134/1197 ms for 68a320ac under those specific sequential runs. Different
+device contention limits timing attribution; CPU values hit timer resolution
+and are not a CPU improvement claim.
+
+The new regression first failed with 19 commits for 20 paced receipts. Four
+focused checks then passed, covering shared transactions without row coalescing,
+early full batch, immediate shutdown and existing backlog drain. Additional
+tests cover byte-budget and gap early exit, with shutdown synchronized after
+formation begins. Independent read-only review found no critical/important defect.
+Canonical validation and release disposition are supplied by the later November 3
+receipts; no deployment or production-success claim for this follow-up is made
+by this implementation section alone.
+
+Evidence: `D:\IMP\market-day-20261102\disposable\scratch\transaction-compare-20261103-01\transaction-compare.json`,
+`disposable\results\batch-formation-red-20261103-01.json` and
+`batch-formation-green-20261103-01.json`; longer production checkpoints under
+`D:\IMP\market-day-20261103\evidence`. No historical receipt was replaced.
+
+Follow-up validation completed: 455 market-data, 156 order-flow, 519 provider,
+87 IBKR and 23 mandatory checks passed (**1,240**, zero failures/errors/skips).
+Isolation blocked the same 16 socket/subprocess attempts; no production provider
+or unrestricted subprocess coverage is claimed. The six-scenario real-writer
+pipeline comparison passed exact row/payload/identity/gap accounting and teardown.
+Its checkpoint-service wait retained all 640 candidate rows versus 512/640 for
+the original f8437905 baseline; queue peak was 41 versus 512. Pre-consumer bursts
+still rejected 88/600 and 288/800 in both variants, and an unrelated stalled
+COMMIT still rejected 128/640 in both. This preserves visible bounded overload,
+not a promise of arbitrary-rate lossless capture. Changed source compiles,
+whitespace and 316-document link checks passed. No full-platform closure claimed.

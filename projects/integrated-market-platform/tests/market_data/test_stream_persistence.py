@@ -6,6 +6,8 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -14,6 +16,150 @@ from market_platform_foundation.local_state.connection import LocalStateConnecti
 
 
 class StreamPersistenceTests(unittest.TestCase):
+    def hold_journal(self, writer):
+        """Holds the journal's SQLite side as a drain-side checkpoint fsync on a stalled disk would."""
+        held, release = threading.Event(), threading.Event()
+
+        def hold():
+            with writer._journal._lock:
+                held.set()
+                release.wait(10)
+        holder = threading.Thread(target=hold)
+        holder.start()
+        self.assertTrue(held.wait(2))
+        return release, holder
+
+    def test_producer_never_waits_on_journal_disk_work(self):
+        # Nov 5 isolated load: per-receipt journal commits blocked provider callbacks up to 20.5 s.
+        writer = self.open()
+        release, holder = self.hold_journal(writer)
+        try:
+            started = time.perf_counter()
+            for i in range(200):
+                self.assertTrue(writer.submit(self.record(raw_payload=dict(price=190, volume=5, sequence=i))))
+            self.assertLess(time.perf_counter() - started, 2)
+            self.assertEqual(len(writer._journal), 200)
+        finally:
+            release.set()
+            holder.join(5)
+        while writer.status()['backlog']:
+            writer.flush()
+        self.assertEqual(len(self.rows()), 200)
+        self.assertEqual(writer.status()['unreconciled'], 0)
+
+    def test_stalled_journal_disk_refuses_beyond_the_stage_bound_with_a_durable_gap(self):
+        from market_platform_foundation.market_data import ingress_journal
+        writer = self.open()
+        with patch.object(ingress_journal, 'STAGE_MAX_ROWS', 3):
+            release, holder = self.hold_journal(writer)
+            try:
+                accepted = [writer.submit(self.record(raw_payload=dict(price=190, volume=5, sequence=i))) for i in range(5)]
+            finally:
+                release.set()
+                holder.join(5)
+        self.assertEqual(accepted, [True, True, True, False, False])
+        while writer.status()['backlog']:
+            writer.flush()
+        writer.flush()
+        self.assertEqual(len(self.rows()), 3)
+        self.assertEqual((writer.status()['rejected'], writer.status()['unreconciled']), (2, 0))
+        with closing(sqlite3.connect(self.path)) as conn:
+            self.assertEqual(conn.execute("SELECT SUM(observations) FROM market_stream_gaps WHERE reason='MARKET_INGRESS_STALLED'").fetchone()[0], 2)
+
+    def test_stream_commit_before_ingress_ack_replays_without_duplicate_records(self):
+        writer = self.open()
+        writer.submit(self.record())
+        with patch.object(writer._journal, 'acknowledge', side_effect=sqlite3.OperationalError('locked')):
+            self.assertEqual(writer.flush(), 0)
+        self.assertEqual(len(self.rows()), 1)
+        self.assertEqual(writer.status()['backlog'], 1)
+        writer.flush()
+        self.assertEqual(len(self.rows()), 1)
+        self.assertEqual(writer.status()['backlog'], 0)
+        self.assertEqual(writer.status()['committed'], 1)
+        self.assertEqual(writer.status()['duplicates'], 0)
+        self.assertEqual(writer.status()['unreconciled'], 0)
+
+    def test_gap_replay_after_stream_commit_is_counted_once(self):
+        writer = self.open()
+        writer.gap('QUEUE_OVERFLOW', stream='test', rejected=True)
+        with patch.object(writer._journal, 'acknowledge_gaps', side_effect=sqlite3.OperationalError('locked')):
+            writer.flush()
+        writer.flush()
+        with closing(sqlite3.connect(self.path)) as conn:
+            self.assertEqual(conn.execute("SELECT SUM(observations) FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'").fetchone()[0], 1)
+
+    def test_duplicate_ingress_failure_is_an_accounted_refusal(self):
+        writer = self.open(suppress_unchanged_l1=True)
+        record = self.record(capability='US_EQUITY_L1', raw_payload=dict(last_price=190))
+        self.assertTrue(writer.submit(record))
+        writer.flush()
+        with patch.object(writer._journal, 'duplicate', side_effect=sqlite3.OperationalError('locked')):
+            self.assertFalse(writer.submit(record))
+        self.assertEqual(writer.status()['rejected'], 1)
+        self.assertEqual(writer.status()['unreconciled'], 0)
+
+    def test_invalid_ingress_byte_count_cannot_leave_a_ready_undrained_queue(self):
+        writer = self.open()
+        writer.submit(self.record())
+        writer._journal.sync()  # the receipt leaves the in-memory stage before it is damaged on disk
+        writer._journal.db.execute('UPDATE inbox SET bytes=999999999')
+        writer.flush()
+        self.assertEqual(writer.status()['state'], 'FAILED')
+        self.assertEqual(writer.status()['error'], 'MARKET_INGRESS_RECORD_CORRUPT')
+
+    def test_unsupported_ingress_schema_is_preserved_without_ddl(self):
+        from market_platform_foundation.market_data.ingress_journal import IngressJournal, journal_path
+        path = journal_path(self.path)
+        with closing(sqlite3.connect(path)) as conn:
+            conn.execute('CREATE TABLE future_evidence(payload TEXT)')
+            conn.execute('PRAGMA user_version=999')
+        before = path.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'MARKET_INGRESS_SCHEMA_UNSUPPORTED'):
+            IngressJournal(self.path, memory_rows=1, batch_bytes=2097152)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_ingress_corruption_is_preserved_and_reported(self):
+        writer = self.open()
+        writer.submit(self.record())
+        writer._journal.sync()
+        writer._journal.db.execute("UPDATE inbox SET payload='{}'")
+        self.assertEqual(writer.flush(), 0)
+        self.assertEqual(writer.status()['error'], 'MARKET_INGRESS_RECORD_CORRUPT')
+        self.assertEqual(writer.status()['backlog'], 1)
+        self.assertEqual(len(self.rows()), 0)
+
+    def test_rejected_observation_and_gap_survive_producer_interruption(self):
+        writer = self.open()
+        self.assertFalse(writer.submit(self.record(raw_payload={'price': -1, 'volume': 5})))
+        writer.connection.close()
+        writer._owner_lock.release()
+        writer._journal.close()
+        writer._closed = True
+        writer = self.open()
+        self.assertEqual(writer.status()['rejected'], 1)
+        writer.flush()
+        with closing(sqlite3.connect(self.path)) as conn:
+            self.assertEqual(conn.execute("SELECT SUM(observations) FROM market_stream_gaps WHERE reason='INVALID_OBSERVATION'").fetchone()[0], 1)
+
+    def test_burst_beyond_memory_target_is_durable_and_replays_after_interruption(self):
+        writer = self.open(queue_limit=1, batch_limit=1)
+        records = [self.record(raw_payload=dict(price=190, volume=5, sequence=i)) for i in range(20)]
+        for record in records:
+            self.assertTrue(writer.submit(record))
+        self.assertEqual(writer.status()['backlog'], 20)
+        # Simulate interruption without a normal drain. No authoritative trading store is used.
+        writer.connection.close()
+        writer._owner_lock.release()
+        writer._journal.close()
+        writer._closed = True
+        writer = self.open(queue_limit=1, batch_limit=1)
+        self.assertEqual(writer.status()['backlog'], 20)
+        while writer.status()['backlog']:
+            writer.flush()
+        self.assertEqual(len(self.rows()), 20)
+        self.assertEqual(writer.status()['unreconciled'], 0)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.path = Path(self.temp.name) / 'imp-state.sqlite3'
@@ -109,14 +255,19 @@ class StreamPersistenceTests(unittest.TestCase):
         self.assertGreater(writer.status()['known_gaps'], 0)
 
     def test_capacity_overflow_is_bounded_and_gap_is_durable(self):
-        writer = self.open(queue_limit=1, batch_limit=1)
-        self.assertTrue(writer.submit(self.record()))
-        self.assertFalse(writer.submit(self.record(sequence=42)))
-        self.assertEqual(writer.status()['backlog'], 1)
-        writer.flush()
+        writer = self.open(queue_limit=1, batch_limit=1, ingress_max_bytes=4096)
+        for i in range(20):
+            if not writer.submit(self.record(raw_payload=dict(price=190, volume=5, sequence=i))):
+                break
+        else:
+            self.fail('The bounded ingress must refuse exhaustion')
+        self.assertGreater(writer.status()['backlog'], 1)
+        self.assertLessEqual(writer.status()['ingress']['bytes'], 4096)
+        while writer.status()['backlog']:
+            writer.flush()
         self.assertGreater(writer.status()['known_gaps'], 0)
         with closing(sqlite3.connect(self.path)) as conn:
-            self.assertTrue(conn.execute("SELECT 1 FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'").fetchone())
+            self.assertTrue(conn.execute("SELECT 1 FROM market_stream_gaps WHERE reason='MARKET_INGRESS_FULL'").fetchone())
 
     def test_unknown_source_and_nonfinite_records_are_rejected(self):
         writer = self.open()
@@ -184,6 +335,7 @@ class StreamPersistenceTests(unittest.TestCase):
         writer.connection.execute('UPDATE market_stream_runs SET closed_ns=NULL, lease_until_ns=0')
         writer.connection.close()
         writer._owner_lock.release()  # the operating system does this when a process dies
+        writer._journal.close()
         writer._closed = True
         writer = self.open()
         self.assertGreater(writer.status()['known_gaps'], 0)

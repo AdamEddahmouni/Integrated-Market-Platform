@@ -35,6 +35,16 @@ describe("paperPortfolioPresentation", () => {
     });
   });
 
+  it("shows an unavailable total instead of realized P&L when a mark is missing", () => {
+    // Nov 5: the legacy total equalled realized (-$3.51) while valuation said -$1.59.
+    const data = paperPortfolio({ pnl: { realized_display: "-3.51", unrealized_display: null, total_display: null } });
+    for (const metrics of [buildPortfolioSummaryMetrics(data), buildPortfolioGlanceMetrics(data)]) {
+      expect(metrics.find((row) => row.id === "total-pnl")).toMatchObject({ value: "Unavailable", available: false });
+    }
+    const stated = paperPortfolio({ pnl: { realized_display: "-3.51", unrealized_display: "1.92", total_display: "-1.59" } });
+    expect(buildPortfolioSummaryMetrics(stated).find((row) => row.id === "total-pnl")?.value).toBe("-1.59");
+  });
+
   it("does not invent unrealized P&L when the contract omits it", () => {
     const data = paperPortfolio({ pnl: { realized_display: "1.00" } });
     const unrealized = buildPortfolioSummaryMetrics(data).find((row) => row.id === "unrealized");

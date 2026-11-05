@@ -18,6 +18,8 @@ class ActionDecisionRepository:
             with connection.transaction(retry_seconds=CRITICAL_WRITE_RETRY_SECONDS):
                 connection.execute('CREATE TABLE IF NOT EXISTS action_decision_records (kind TEXT NOT NULL, id TEXT NOT NULL, instrument_id TEXT, decision_time TEXT, payload TEXT NOT NULL, PRIMARY KEY(kind,id))')
                 connection.execute('CREATE INDEX IF NOT EXISTS action_decision_history ON action_decision_records(kind,instrument_id,decision_time)')
+                # Additive: whole-day totals read one day's range instead of every decision ever recorded.
+                connection.execute('CREATE INDEX IF NOT EXISTS action_decision_time ON action_decision_records(kind,decision_time)')
 
     def get(self, kind, identifier):
         with self.lock:
@@ -76,6 +78,39 @@ class ActionDecisionRepository:
                 raise ValueError('EVALUATION_ACCOUNT_SOURCE_BOUND_EXCEEDED')
             return sorted([r for r in values if instant(r['decision_time']) <= instant(cutoff)],
                           key=lambda r:(instant(r['decision_time']), r['decision_id']))
+
+    def day_activity(self, start, end, *, limit=20000):
+        """Decision totals in [start, end): states, blocker occurrences, model errors. Bounded indexed read.
+
+        The lexical index range is padded a day each side; membership is then decided by instant."""
+        from datetime import datetime, timedelta
+        instant = lambda value: datetime.fromisoformat(value.replace('Z', '+00:00'))
+        low, high = instant(start), instant(end)
+        with self.lock:
+            if self.connection:
+                rows = self.connection.execute(
+                    "SELECT decision_time,json_extract(payload,'$.action_state'),json_extract(payload,'$.blocker_codes'),"
+                    "json_extract(payload,'$.model.error_message') FROM action_decision_records INDEXED BY action_decision_time "
+                    "WHERE kind='decision' AND decision_time>=? AND decision_time<? LIMIT ?",
+                    ((low - timedelta(days=1)).date().isoformat(), (high + timedelta(days=2)).date().isoformat(), limit)).fetchall()
+            else:
+                values = [json.loads(v) for (k, _), v in self._memory.items() if k == 'decision']
+                rows = [(r['decision_time'], r['action_state'], json.dumps(r.get('blocker_codes') or []),
+                         (r.get('model') or {}).get('error_message')) for r in values]
+        if len(rows) >= limit:
+            raise ValueError('ACTION_DAY_ACTIVITY_BOUND_EXCEEDED')
+        states, blockers, errors, total = {}, {}, {}, 0
+        for decided, state, codes, error in rows:
+            if not decided or not low <= instant(decided) < high:
+                continue
+            total += 1
+            states[state] = states.get(state, 0) + 1
+            for code in json.loads(codes or '[]'):
+                blockers[code] = blockers.get(code, 0) + 1
+            if error:
+                errors[error] = errors.get(error, 0) + 1
+        return dict(decisions=total, by_state=states, blocker_occurrences=blockers, model_errors=errors,
+                    window=dict(start=start, end=end), basis='ACTION_DECISION_TIME_INDEX')
 
     def history(self, instrument_id):
         with self.lock:

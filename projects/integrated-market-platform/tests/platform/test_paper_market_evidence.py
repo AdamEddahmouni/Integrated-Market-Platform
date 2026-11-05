@@ -67,6 +67,20 @@ class CryptoSource:
 
 
 class PaperMarketEvidenceTests(unittest.TestCase):
+    def test_crypto_execution_evidence_classifies_missing_prints_without_substitutes(self):
+        fresh = self.adapter.crypto_trade_evidence(ID)
+        self.assertEqual(fresh['state'], 'AVAILABLE')
+        self.assertEqual(fresh['bars'], self.adapter.crypto_trade_bars(ID))
+        self.stream.lifecycle.connection_state = 'DISCONNECTED'
+        disconnected = self.adapter.crypto_trade_evidence(ID)
+        self.assertEqual(disconnected['reason_codes'], ['CRYPTO_STREAM_DISCONNECTED'])
+        self.assertEqual(disconnected['bars'], [])
+        self.stream.lifecycle.connection_state = 'CONNECTED'
+        stale = self.adapter.crypto_trade_evidence(ID, now_ns=(NOW + 60) * NS)
+        self.assertEqual(stale['bars'], [])
+        self.assertEqual(stale['omitted']['QUOTE_STALE'], 1)
+        self.assertIn('QUOTE_STALE', stale['reason_codes'])
+
     def setUp(self):
         self.assertIsNotNone(PaperMarketEvidence, 'asset-aware Paper market adapter is missing')
         self.stream, self.source = runtime(), CryptoSource()

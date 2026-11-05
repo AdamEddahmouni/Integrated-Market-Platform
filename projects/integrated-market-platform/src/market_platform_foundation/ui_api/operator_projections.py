@@ -41,6 +41,15 @@ def build_startup_payload(store: ReplayStore) -> dict[str, Any]:
     report["restore_details"] = getattr(store, "restore_details", {})
     report["execution_deferred"] = getattr(store, "execution_deferred", False)
     report["active_session_id"] = store.paper_ledger.session_id
+    details = report['restore_details']
+    if (details.get('same_session') is True and details.get('session_id') == store.paper_ledger.session_id
+            and report.get('crash_recovery') == 'OPEN_SESSION_DETECTED'):
+        positions = store.paper_ledger.project_positions()
+        pending = report['execution_deferred'] or any(row.get('mark_quality') != 'PASS' for row in positions)
+        report['recovery_pending'] = bool(pending)
+        report['restore'] = 'RESTORED_AWAITING_FRESH_DATA' if pending else 'RESTORED'
+        if not pending:
+            report['crash_recovery'] = 'RESTORED_SESSION'
     report["safety"] = {
         "IMP_LIVE_EXECUTION": live_execution_env_enabled(),
         "IMP_LIVE_INTERNAL_SIMULATION": live_internal_simulation_enabled(),

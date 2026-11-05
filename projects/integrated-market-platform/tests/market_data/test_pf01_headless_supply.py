@@ -196,6 +196,24 @@ class ConfigurationTests(unittest.TestCase):
 
 
 class LifecycleTests(SupplyCase):
+    def test_collector_keeps_durable_capture_loss_visible_after_writer_recovers(self):
+        supply = self.supply(self.TARGETS[1:], {'kraken': StubProvider()})
+        supply.step()
+        self.writer.gap('QUEUE_OVERFLOW', stream='kraken:test:CRYPTO_TRADES', rejected=True)
+        self.writer.flush()
+        status = supply.status()
+        self.assertEqual(status['writer']['state'], 'READY')
+        self.assertTrue(status['writer_degraded'])
+        self.assertTrue(status['capture_health']['loss_detected'])
+        self.assertFalse(status['capture_health']['current_backpressure'])
+        self.assertEqual(status['state'], 'DEGRADED')
+        # A durable lifetime count must not pin the collector DEGRADED for ever once loss stops.
+        self.now[0] += headless_supply.LOSS_DEGRADED_SECONDS + 1
+        later = supply.status()
+        self.assertTrue(later['capture_health']['loss_detected'])
+        self.assertFalse(later['capture_health']['recent_loss'])
+        self.assertFalse(later['writer_degraded'])
+
     TARGETS = (SupplyTarget('moomoo', 'AAPL', ('US_EQUITY_L1', 'US_EQUITY_TICKS')), SupplyTarget('kraken', BTC, ('CRYPTO_TRADES',)))
 
     def test_unconfirmed_entitlement_requests_nothing(self):
@@ -367,6 +385,7 @@ class LifecycleTests(SupplyCase):
         dead = MarketStreamWriter(self.path, sources=('kraken',), symbols=(BTC,))
         dead._owner_lock.release()  # what the operating system does when the owning process dies
         dead.connection.close()
+        dead._journal.close()  # process death closes every SQLite handle
         dead._closed = True
         (lease,), = self.rows('SELECT lease_until_ns FROM market_stream_runs WHERE closed_ns IS NULL')
         self.assertGreater(lease, time.time_ns())  # its lease is still running
@@ -406,6 +425,8 @@ class LifecycleTests(SupplyCase):
         saved = supply_status(env, clock=lambda: self.now[0])
         self.assertEqual((saved['enabled'], saved['state'], saved['reported_by']), (True, 'SUBSCRIBED_NO_DATA', 'HEADLESS_CHILD_EVIDENCE'))
         self.assertEqual(saved['execution_authority'], 'NONE')
+        self.assertEqual(saved['writer']['flush_timing'], self.writer.status()['flush_timing'])
+        self.assertEqual(saved['writer']['flush_timing']['basis'], 'MONOTONIC_WALL_INCLUDES_WAITS_NOT_DEVICE_SERVICE_TIME')
         # A child that stopped reporting must not look subscribed for ever.
         expired = supply_status(env, clock=lambda: self.now[0] + headless_supply.STATUS_LEASE_SECONDS + 1)
         self.assertEqual((expired['state'], expired['reason']), ('STALE', 'SUPPLY_STATUS_EXPIRED'))

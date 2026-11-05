@@ -38,6 +38,7 @@ RECONCILE_SECONDS = 5.0
 STATUS_SECONDS = 30.0
 STATUS_LEASE_SECONDS = 120.0
 STALE_SECONDS = 300.0
+LOSS_DEGRADED_SECONDS = 900.0  # a newly observed rejection degrades the state this long; the lifetime count stays visible
 PROBE_RELOAD_SECONDS = 1.0
 # Stop bounds, spent one after another by stop(). The supervisor waits for their sum
 # (news.supervision.child_stop_bound_seconds) so a slow drain is not cut short by its parent.
@@ -287,6 +288,8 @@ class HeadlessMarketSupply:
         self.shutdown_error: str | None = None
         self._standby = False
         self._errors = 0
+        self._rejected_seen: int | None = None
+        self._loss_at: float | None = None
         self._held: set[tuple[str, str, str]] = set()
         #: (source, symbol, capability) -> {'state', 'reason', 'active_since'}
         self._rows: dict[tuple[str, str, str], dict[str, Any]] = {
@@ -445,7 +448,17 @@ class HeadlessMarketSupply:
                                      'recovery_pending': connection in {'CONNECTING', 'RECONNECTING', 'DISCONNECTED'},
                                      'maintenance': connection == 'MAINTENANCE'}
             states = [target['state'] for target in targets]
-            degraded = writer['state'] in {'RETRYING', 'FAILED', 'WAITING_FOR_OWNERSHIP'}
+            rejected = int(writer.get('rejected') or 0)
+            loss_detected = bool(rejected)
+            # The durable count never resets, so only a newly observed increase degrades the state. The first
+            # observation after a restart cannot date earlier losses and counts as new.
+            if rejected and (self._rejected_seen is None or rejected > self._rejected_seen):
+                self._loss_at = now
+            self._rejected_seen = rejected
+            recent_loss = self._loss_at is not None and now - self._loss_at <= LOSS_DEGRADED_SECONDS
+            backpressure = bool(writer.get('backpressure', False))
+            degraded = (writer['state'] in {'RETRYING', 'FAILED', 'WAITING_FOR_OWNERSHIP'}
+                        or recent_loss or backpressure or bool((writer.get('ingress') or {}).get('error')))
             if self._stopped:
                 state = 'BLOCKED' if self.shutdown_error else 'STOPPED'
             elif self._standby:
@@ -475,7 +488,12 @@ class HeadlessMarketSupply:
                     'writer': {key: writer.get(key) for key in ('state', 'error', 'ownership', 'collecting', 'backlog',
                                'rejected', 'committed', 'duplicates', 'known_gaps', 'received_ns', 'last_commit_ns',
                                'selected_received', 'accepted', 'normalizing', 'unreconciled', 'peak_backlog',
-                               'last_flush_seconds', 'max_flush_seconds', 'checkpoint')},
+                               'last_flush_seconds', 'max_flush_seconds', 'checkpoint', 'batch_wait_seconds', 'flush_timing',
+                               'queue_limit', 'pending_gap_classes', 'interruption_tail', 'accounting_boundary', 'ingress', 'backpressure')},
+                    'capture_health': {'loss_detected': loss_detected, 'recent_loss': recent_loss,
+                                       'last_loss_observed_at': self._loss_at, 'current_backpressure': backpressure,
+                                       'rejected': rejected,
+                                       'scope': writer.get('accounting_boundary', 'WRITER_PROCESS')},
                     'writer_degraded': degraded, 'checkpoints_readable': checkpoints is not None,
                     'reconcile_errors': self._errors, 'stale_after_seconds': STALE_SECONDS, 'updated_at': now,
                     'health_basis': 'COMMITTED_CHECKPOINTS_NOT_PROCESS_LIVENESS', 'coverage': 'OBSERVED_ONLY_NOT_COMPLETE',

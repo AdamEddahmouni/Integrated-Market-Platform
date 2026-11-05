@@ -97,6 +97,15 @@ const HEALTHY_MARK = new Set([
   "NOT_APPLICABLE",
 ]);
 
+/**
+ * Total P&L as the backend states it. `null` means a position has no current mark, so no total exists:
+ * realized P&L is never shown in its place. Only a payload without the field (older demo shape) falls back.
+ */
+export function totalPnlDisplay(data: PaperPortfolioResponse, realized: string): string | null {
+  const stated = data.pnl?.total_display;
+  return stated === undefined ? realized : stated;
+}
+
 export function classifySignedDisplay(value: string | null | undefined): SignedAmountPresentation {
   if (value == null || value.trim() === "" || value === "—") {
     return { text: "Unavailable", direction: "unavailable", spoken: "Unavailable" };
@@ -141,7 +150,7 @@ export function buildPortfolioSummaryMetrics(data: PaperPortfolioResponse): Port
   const startingCash = formatMinorCurrency(data.account.initial_cash_minor, currency);
   const realized = data.pnl?.realized_display ?? data.account.realized_pnl_display;
   const unrealized = data.pnl?.unrealized_display ?? null;
-  const total = data.pnl?.total_display ?? realized;
+  const total = totalPnlDisplay(data, realized);
   return [
     { id: "cash", label: "Cash", value: data.account.cash_display, available: true },
     {
@@ -173,8 +182,8 @@ export function buildPortfolioSummaryMetrics(data: PaperPortfolioResponse): Port
     {
       id: "total-pnl",
       label: "Total P&L",
-      value: total,
-      available: true,
+      value: total ?? "Unavailable",
+      available: total !== null,
       signed: classifySignedDisplay(total),
     },
   ];
@@ -278,7 +287,7 @@ export function buildPortfolioGlanceMetrics(data: PaperPortfolioResponse): Portf
   const { account, risk, exposure } = data;
   const realized = data.pnl?.realized_display ?? account.realized_pnl_display;
   const unrealized = data.pnl?.unrealized_display ?? null;
-  const total = data.pnl?.total_display ?? realized;
+  const total = totalPnlDisplay(data, realized);
   const metrics: PortfolioGlanceMetric[] = [];
 
   metrics.push({
@@ -326,8 +335,8 @@ export function buildPortfolioGlanceMetrics(data: PaperPortfolioResponse): Portf
   metrics.push({
     id: "total-pnl",
     label: "Total P&L",
-    value: total,
-    available: true,
+    value: total ?? "Unavailable",
+    available: total !== null,
     signed: classifySignedDisplay(total),
   });
   return metrics;

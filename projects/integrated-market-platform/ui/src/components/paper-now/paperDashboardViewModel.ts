@@ -70,7 +70,7 @@ export function paperRiskMetrics(portfolio: PaperPortfolioResponse): PaperRiskMe
   const orderUse = utilization(portfolio.risk.open_order_count, portfolio.risk.limits.max_open_orders);
   const buyingPower = formatMinorCurrency(portfolio.account.buying_power_minor, portfolio.account.currency);
   return [
-    { id: "total-pnl", label: "Total P&L", value: portfolio.pnl?.total_display ?? portfolio.account.realized_pnl_display, available: true },
+    { id: "total-pnl", label: "Total P&L", value: portfolio.pnl?.total_display === null ? "Unavailable" : portfolio.pnl?.total_display ?? portfolio.account.realized_pnl_display, available: portfolio.pnl?.total_display !== null },
     { id: "buying-power", label: "Buying power", value: buyingPower ?? "Unavailable", available: buyingPower !== null },
     { id: "gross-exposure", label: "Gross exposure", value: `${portfolio.exposure?.gross_shares ?? 0} sh`, available: true },
     { id: "largest-position", label: "Largest position", value: positionUse.available ? `${positionUse.raw} / ${positionUse.limit} sh` : "Unavailable", detail: positionUse.available ? "Position share limit" : "Position limit unavailable", available: positionUse.available, percent: positionUse.available ? positionUse.percent : undefined },

@@ -148,6 +148,10 @@ def footprint_bytes(state_path: Path) -> int:
     """State store plus stream store, each with its WAL: what the owner-approved storage ceiling bounds."""
     state_path = Path(state_path)
     total = _file_bytes(state_path)
+    from .ingress_journal import journal_path
+    ingress = journal_path(state_path)
+    if ingress.is_file():
+        total += _file_bytes(ingress)
     split = stream_store_path(state_path)
     if split.is_file():
         total += _file_bytes(split)

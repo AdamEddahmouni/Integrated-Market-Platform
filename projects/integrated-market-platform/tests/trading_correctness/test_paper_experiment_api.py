@@ -248,6 +248,22 @@ class ExperimentLifecycleServiceTests(_Base):
 
 
 class ExperimentRouteAccountingTests(_Base):
+    def test_pnl_total_matches_valuation_and_preserves_missing_marks(self) -> None:
+        self.create()
+        self.order('AAPL', 'BUY', 10, '100.00')
+        unmarked = build_paper_portfolio_payload(self.store)
+        self.assertIsNone(unmarked['valuation']['total_pnl_minor'])
+        self.assertIsNone(unmarked['pnl']['total_minor'])
+        self.assertIsNone(unmarked['pnl']['total_display'])
+        self.feed.mark(self.store, 'AAPL', '102.00')
+        self.store.paper_ledger._live_mark_quality = 'RESTORED'
+        marked = build_paper_portfolio_payload(self.store)
+        self.assertEqual(marked['pnl']['total_minor'], 2000)
+        self.assertEqual(marked['pnl']['total_minor'], marked['valuation']['total_pnl_minor'])
+        self.assertEqual(marked['pnl']['total_display'], '20')
+        self.assertEqual(marked['pnl']['realized_minor'], 0)
+        self.assertEqual(marked['data_health']['state'], 'CURRENT')
+
     def test_one_account_two_instruments_independent_marks_through_the_route(self) -> None:
         experiment = self.create()
         first = self.order("AAPL", "BUY", 100, "150.00")

@@ -565,6 +565,9 @@ class ReevaluationService:
         except Exception as exc:
             return self._blind_cycle(loop, trigger, scheduled, started, held, exc)
         by_id = {c['instrument']['instrument_id']: c for c in candidates}
+        # A targeted read takes its own later evidence cutoff. Judging its quote at the intake cutoff
+        # made a fresh observation look like future data and forced QUOTE_STALE_OR_UNAVAILABLE (Nov 5: 80 of 113).
+        cutoffs = {}
         # Every held position is looked at, least recently seen first, up to the per-cycle bound.
         seen = loop.setdefault('held_seen', {})
         for iid in [i for i in seen if i not in held]:
@@ -575,10 +578,12 @@ class ReevaluationService:
             # A held instrument outside the bounded intake gets one targeted read, not a universe sweep.
             if position.get('symbol'):
                 try:
-                    _, extra, _, _ = self.ai._packet(dict(scope, search=str(position['symbol'])[:120], filters=[], result_set=None), refresh_news=bool(self.external_driver), include_flow=True)
+                    _, extra, extra_now, _ = self.ai._packet(dict(scope, search=str(position['symbol'])[:120], filters=[], result_set=None), refresh_news=bool(self.external_driver), include_flow=True)
                 except Exception:
                     continue  # recorded below as HELD_INSTRUMENT_EVIDENCE_UNAVAILABLE; the stop is still evaluated
-                by_id.update({c['instrument']['instrument_id']: c for c in extra if c['instrument']['instrument_id'] == position['instrument_id']})
+                for c in extra:
+                    if c['instrument']['instrument_id'] == position['instrument_id']:
+                        by_id[position['instrument_id']], cutoffs[position['instrument_id']] = c, extra_now
         external = loop.get('candidate_source') == 'FULL_UNIVERSE_SELECTION'
         pending_selection = loop.get('pending_selection') if external else None
         if external:
@@ -587,10 +592,12 @@ class ReevaluationService:
             targets = [*loop['selected'], *((pending_selection or {}).get('chosen') or [])]
             for iid in [i for i in dict.fromkeys(targets) if i not in by_id and wanted.get(i)][:10]:
                 try:
-                    _, extra, _, _ = self.ai._packet(dict(scope, search=str(wanted[iid])[:120], filters=[], result_set=None), refresh_news=bool(self.external_driver), include_flow=True)
+                    _, extra, extra_now, _ = self.ai._packet(dict(scope, search=str(wanted[iid])[:120], filters=[], result_set=None), refresh_news=bool(self.external_driver), include_flow=True)
                 except Exception:
                     continue  # no evidence: the candidate is simply not evaluated this cycle
-                by_id.update({c['instrument']['instrument_id']: c for c in extra if c['instrument']['instrument_id'] == iid})
+                for c in extra:
+                    if c['instrument']['instrument_id'] == iid:
+                        by_id[iid], cutoffs[iid] = c, extra_now
         engine = self.engine_state()
         if model_gate is not None and not model_gate.get('allowed'):
             # The driver's owner policy withholds model calls. Deterministic work, including stops, continues.
@@ -635,16 +642,17 @@ class ReevaluationService:
         def plan(iid):
             candidate = by_id.get(iid)
             history = actions.history(iid)
+            cutoff = cutoffs.get(iid, now)
             if iid in held:
                 # OCT1-08: position -> completed bars -> stop -> breach check, before any model is considered.
                 try:
-                    stops.evaluate(iid, quote=quote_from_candidate(candidate, now, scale) if candidate else None)
+                    stops.evaluate(iid, quote=quote_from_candidate(candidate, cutoff, scale) if candidate else None)
                 except ValueError as exc:
                     reasons.append('STOP_EVALUATION_FAILED_' + (str(exc) if _CODE.fullmatch(str(exc)) else 'ERROR')[:40])
             if candidate is None:
                 return dict(iid=iid, candidate=None, history=history, reasons=[], fingerprint=None)
-            context = self._context(candidate, now)
-            fingerprint = material_fingerprint(candidate, context, now)
+            context = self._context(candidate, cutoff)
+            fingerprint = material_fingerprint(candidate, context, cutoff)
             baseline = loop['tracked'].get(iid)
             changes = material_change(baseline if isinstance(baseline, dict) else None, fingerprint, policy)
             if not changes and history and (timestamp(now) - timestamp(history[0]['decision_time'])).total_seconds() >= policy['decision_max_age_seconds']:
@@ -652,7 +660,8 @@ class ReevaluationService:
             stale = bool(external and iid in redecide)
             if stale and 'DECISION_INPUT_CHANGED' not in changes:
                 changes = [*changes, 'DECISION_INPUT_CHANGED']
-            return dict(iid=iid, candidate=candidate, history=history, reasons=changes, fingerprint=fingerprint, context=context, stale=stale)
+            return dict(iid=iid, candidate=candidate, history=history, reasons=changes, fingerprint=fingerprint, context=context, stale=stale,
+                        cutoff=cutoff)
 
         def execute(item):
             iid, history, changes, fingerprint = item['iid'], item['history'], item['reasons'], item['fingerprint']
@@ -743,12 +752,12 @@ class ReevaluationService:
                     transitions.append(dict(instrument_id=iid, classification=str(TransitionClass.DEFERRED), reason_codes=[*changes, 'PER_CYCLE_CALL_CAP'],
                                             new_decision_id=None, new_state=None, model_call=False, safety=stability['safety'], **base))
                     return
-            candidate = item['candidate']
+            candidate, cutoff = item['candidate'], item.get('cutoff', now)
             deadlines = [timestamp(e['valid_until']).timestamp() for e in (*candidate['current_market_evidence'], *candidate['reference_evidence']) if timestamp(e.get('valid_until'))]
             digest = input_hash_from_dict(dict(candidate=candidate, loop=loop['loop_id'], scheduled=scheduled, started=started))
-            run = dict(schema_version=RUN_SCHEMA, run_id='RR-' + digest[:40], origin='REEVALUATION', state='CURRENT', decision_cutoff=now,
-                       generated_at=now, scope=scope, input_hash=digest, source_run_id=loop['last_reduction_run_id'],
-                       valid_until=_iso(min([timestamp(now).timestamp() + 1800, *deadlines])), evidence=[candidate],
+            run = dict(schema_version=RUN_SCHEMA, run_id='RR-' + digest[:40], origin='REEVALUATION', state='CURRENT', decision_cutoff=cutoff,
+                       generated_at=cutoff, scope=scope, input_hash=digest, source_run_id=loop['last_reduction_run_id'],
+                       valid_until=_iso(min([timestamp(cutoff).timestamp() + 1800, *deadlines])), evidence=[candidate],
                        candidates=[reevaluation_pick(candidate, int(loop['ranks'].get(iid, 0)))], limitations=[], simulated=False)
             actions.repository.put('candidate_run', run['run_id'], run)
             if forced is None and not server_exit:

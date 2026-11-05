@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 from market_platform_foundation.local_state.connection import LocalStateConnection, transient_storage_error
 from market_platform_foundation.market_data import persistence
+from market_platform_foundation.market_data.ingress_journal import journal_path
 from market_platform_foundation.market_data.persistence import LEASE_NS, OWNER_LOCK_SUFFIX, MarketStreamWriter
 from market_platform_foundation.local_state.integrity_receipt import SIDECAR_SUFFIXES
 
@@ -138,6 +139,8 @@ class FailureClassificationTests(WriterCase):
     def test_missing_storage_is_retried_then_stops_and_creates_no_alternate_database(self):
         writer = self.writer()
         writer.submit(record())
+        # The bounded ingress journal exists from construction, before any outage; the outage adds no file.
+        before = sorted(p.name for p in self.path.parent.iterdir() if not p.name.endswith(NOT_A_DATABASE))
         with patch.object(writer, '_storage_fault', return_value='MARKET_STORAGE_UNAVAILABLE'), \
              patch.object(writer._wake, 'wait', return_value=True), patch.object(writer._stop, 'wait', return_value=False):
             writer.start()
@@ -148,7 +151,9 @@ class FailureClassificationTests(WriterCase):
         self.assertFalse(status['accepting'])
         self.assertEqual(status['backlog'], 1)  # still held, still reported as not durable
         names = sorted(p.name for p in self.path.parent.iterdir() if not p.name.endswith(NOT_A_DATABASE))
-        self.assertEqual(names, ['imp-state.sqlite3', 'imp-state.sqlite3' + OWNER_LOCK_SUFFIX])
+        self.assertEqual(names, before)
+        self.assertEqual(names, sorted(['imp-state.sqlite3', 'imp-state.sqlite3' + OWNER_LOCK_SUFFIX,
+                                        journal_path(self.path).name]))
 
     def test_storage_returning_inside_the_retry_budget_recovers_without_restart(self):
         writer = self.writer()
@@ -165,13 +170,19 @@ class FailureClassificationTests(WriterCase):
             self.assertGreaterEqual(status['transient_failures'], 1)
 
     def test_backpressure_holds_during_retry_and_overflow_is_counted_not_hidden(self):
+        # The queue limit is now a backpressure signal, not a drop point: the bounded durable journal holds
+        # receipts through a retry (Nov 5: 133,287 QUEUE_OVERFLOW drops). Byte exhaustion is still an explicit,
+        # durable refusal (test_capacity_overflow_is_bounded_and_gap_is_durable).
         writer = self.writer(queue_limit=4, batch_limit=4)
         with patch.object(writer, '_storage_ok', return_value=False):
             accepted = sum(writer.submit(record(index)) for index in range(7))
             writer.flush()
-        self.assertEqual((accepted, writer.status()['backlog'], writer.status()['rejected']), (4, 4, 3))
+            status = writer.status()
+        self.assertEqual((accepted, status['backlog'], status['rejected'], status['backpressure']), (7, 7, 0, True))
         self.assertEqual(writer.flush(), 4)
-        self.assertEqual(self.gaps('QUEUE_OVERFLOW')[0][1], 3)
+        self.assertEqual(writer.flush(), 3)
+        self.assertEqual(self.gaps('QUEUE_OVERFLOW'), [])
+        self.assertEqual(writer.status()['unreconciled'], 0)
 
     def test_lost_lease_never_commits_on_the_old_run_and_reacquires_through_the_fence(self):
         writer = self.writer()
@@ -343,6 +354,8 @@ w.stop()
                 writer = persistence.start_persistence('LIVE_OBSERVATIONAL', env)
                 try:
                     self.assertIsNotNone(writer)
+                    # Counters are journal-wide (all producers): the holding child's own commits are in the baseline.
+                    base = persistence.persistence_status()['committed']
                     self.assertTrue(writer.submit(record()))
                     deadline = time.monotonic() + 5
                     while persistence.persistence_status()['state'] != 'WAITING_FOR_OWNERSHIP' and time.monotonic() < deadline:
@@ -350,14 +363,21 @@ w.stop()
                     status = persistence.persistence_status()
                     self.assertEqual((status['state'], status['error']), ('WAITING_FOR_OWNERSHIP', 'MARKET_CAPTURE_OWNER_ACTIVE'))
                     self.assertFalse(status['collecting'])
-                    self.assertEqual((status['committed'], status['backlog']), (0, 1))
+                    self.assertEqual((status['committed'], status['backlog']), (base, 1))
                     # Ownership becomes available: recovery is automatic, no restart.
                     process.stdin.write('stop\n'); process.stdin.flush(); process.wait(timeout=30)
                     deadline = time.monotonic() + 10
-                    while not persistence.persistence_status()['committed'] and time.monotonic() < deadline:
+                    while persistence.persistence_status()['committed'] <= base and time.monotonic() < deadline:
                         time.sleep(0.05)
                     status = persistence.persistence_status()
-                    self.assertEqual((status['state'], status['committed'], status['collecting']), ('READY', 1, True))
+                    # The departing owner's clean stop drained this receipt from the shared journal: nothing lost.
+                    self.assertEqual((status['committed'], status['backlog']), (base + 1, 0))
+                    # Recovery needs no restart: the next receipt makes this writer the owner.
+                    self.assertTrue(writer.submit(record(2)))
+                    self.assertEqual(writer.flush(), 1)
+                    status = persistence.persistence_status()
+                    self.assertEqual((status['state'], status['committed'], status['backlog'], status['collecting']),
+                                     ('READY', base + 2, 0, True))
                 finally:
                     persistence.stop_persistence()
         finally:
@@ -447,13 +467,17 @@ class IdleOwnershipTests(WriterCase):
     def test_two_lazy_writers_cannot_both_become_active(self):
         first, second = self.writer(acquire=False), self.writer(acquire=False)
         first.submit(record(1)); second.submit(record(2))
-        self.assertEqual(first.flush(), 1)
+        # The fenced owner drains every producer's durable receipts from the shared ingress journal.
+        self.assertEqual(first.flush(), 2)
+        second.submit(record(3))
         self.assertEqual(second.flush(), 0)
         self.assertEqual((second.status()['state'], second.status()['backlog']), ('WAITING_FOR_OWNERSHIP', 1))
         self.assertEqual(len(self.open_runs()), 1)
-        first.stop()
-        self.assertEqual(second.flush(), 1)
-        self.assertEqual(len(self.query('SELECT 1 FROM market_stream_records')), 2)
+        first.stop()  # a normal stop drains what is durable, including the other producer's receipt
+        second.flush()
+        self.assertEqual(len(self.query('SELECT 1 FROM market_stream_records')), 3)
+        self.assertEqual((second.status()['backlog'], second.status()['unreconciled']), (0, 0))
+        self.assertLessEqual(len(self.open_runs()), 1)
 
     def test_producer_disconnect_and_reconnect_across_an_idle_release(self):
         from unittest.mock import MagicMock

@@ -93,6 +93,7 @@ class EntryPriceWaitTests(_NoInherited):
         self.liquidity(5000)
         self.tape.acked.pop(self.iid)  # no TRADES acknowledgement: no print can arrive, so waiting is pointless
         self.assert_previewed_at_once()
+        self.assertEqual(self.intent()['execution_price_evidence']['reason_codes'], ['CRYPTO_TRADES_NOT_ACKNOWLEDGED'])
 
     def test_waiting_never_extends_the_decision(self):
         self.liquidity(5000)

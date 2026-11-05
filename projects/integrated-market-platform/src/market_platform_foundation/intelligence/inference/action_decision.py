@@ -28,6 +28,8 @@ PROPOSAL_SCHEMA = 'action-proposal/1.0.0'
 # What the model writes. ``decode_wire`` rebuilds the canonical proposal from it; ``parse_proposal`` still decides.
 WIRE_SCHEMA = 'action-proposal-wire/2.0.0'
 STANCES = ('SUPPORTING', 'CONFLICTING', 'CONTEXT')
+POSITION_ACTIONS = {'FLAT': ('NO_ACTION', 'CONSIDER_ENTRY', 'ENTER'),
+                    'LONG': ('HOLD', 'EXIT'), 'SHORT': ('HOLD', 'EXIT')}
 
 
 class ActionState(StrEnum):
@@ -242,7 +244,7 @@ def _uncertainty_options(candidate, conditions):
     return options
 
 
-def reasoned_wire_schema(candidate, conditions):
+def reasoned_wire_schema(candidate, conditions, *, context=None):
     """A model-authored assessment with explicit basis; no free-text factual claims.
 
     This changes representation, not the canonical proposal or its validator. The model
@@ -251,6 +253,11 @@ def reasoned_wire_schema(candidate, conditions):
     """
     schema = wire_schema(candidate, conditions)
     props = schema['properties']
+    if context is not None:
+        position = (context.get('position') or {}).get('state')
+        if position not in POSITION_ACTIONS:
+            raise ValueError('ACTION_POSITION_STATE_INVALID')
+        props['proposal_state']['enum'] = list(POSITION_ACTIONS[position])
     refs = list(_stance_options(candidate))
     props['schema_version'] = dict(type='string', enum=[REASONED_WIRE_SCHEMA])
     props['rationale'] = dict(type='object', properties=dict(
@@ -373,7 +380,7 @@ def gate_proposal(proposal, candidate, context, *, now):
     server_exit = server_exit_condition(conditions)
     state = 'EXIT' if server_exit else proposal['proposal_state'] if proposal else 'REVALIDATION_REQUIRED'
     position = context['position']
-    legal = {'FLAT':{'NO_ACTION','CONSIDER_ENTRY','ENTER'}, 'LONG':{'HOLD','EXIT'}, 'SHORT':{'HOLD','EXIT'}}
+    legal = POSITION_ACTIONS
     if proposal is None and not server_exit:
         blockers.append('MISSING_PROPOSAL')
     if (proposal is not None or server_exit) and state not in legal.get(position['state'],set()):

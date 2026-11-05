@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from types import SimpleNamespace
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -36,6 +37,36 @@ from market_platform_foundation.ui_api.server import LEDGER_ROUTE_LOCK, UiApiHan
 from market_platform_foundation.ui_api.store import ReplayStore
 
 COLLECTION_ROOT = ROOT.parent
+
+
+class StartupRecoveryProjectionTests(unittest.TestCase):
+    def test_restored_active_session_reports_current_recovery_without_operator_pending(self):
+        from market_platform_foundation.ui_api import operator_projections
+        store = SimpleNamespace(restore_details=dict(same_session=True, session_id='restored'),
+            execution_deferred=False, paper_ledger=SimpleNamespace(session_id='restored',
+                project_positions=lambda: [dict(mark_quality='PASS')]))
+        with mock.patch.object(operator_projections, 'startup_report', return_value=dict(
+                crash_recovery='OPEN_SESSION_DETECTED', restore='PENDING_OPERATOR',
+                previous_session=dict(session_id='restored'))), mock.patch(
+                'market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=None):
+            result = operator_projections.build_startup_payload(store)
+        self.assertEqual(result['restore'], 'RESTORED')
+        self.assertEqual(result['crash_recovery'], 'RESTORED_SESSION')
+        self.assertFalse(result['recovery_pending'])
+
+    def test_restored_deferred_session_keeps_fresh_data_wait_visible(self):
+        from market_platform_foundation.ui_api import operator_projections
+        store = SimpleNamespace(restore_details=dict(same_session=True, session_id='restored'),
+            execution_deferred=True, paper_ledger=SimpleNamespace(session_id='restored',
+                project_positions=lambda: [dict(mark_quality='RESTORED')]))
+        with mock.patch.object(operator_projections, 'startup_report', return_value=dict(
+                crash_recovery='OPEN_SESSION_DETECTED', restore='PENDING_OPERATOR',
+                previous_session=dict(session_id='restored'))), mock.patch(
+                'market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=None):
+            result = operator_projections.build_startup_payload(store)
+        self.assertEqual(result['restore'], 'RESTORED_AWAITING_FRESH_DATA')
+        self.assertEqual(result['crash_recovery'], 'OPEN_SESSION_DETECTED')
+        self.assertTrue(result['recovery_pending'])
 
 
 class IsolatedStateTest(unittest.TestCase):

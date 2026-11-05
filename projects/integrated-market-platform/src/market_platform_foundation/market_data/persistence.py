@@ -27,10 +27,12 @@ from ..local_state.connection import (LocalStateConnection, lock_contention_erro
                                       transient_storage_error)
 from ..local_state.payload_codec import MIN_SAMPLE_ROWS, SAMPLE_ROWS, PayloadCodec, stream_scope
 from .capacity import configured_max_database_bytes
+from .ingress_journal import DEFAULT_JOURNAL_BYTES, IngressJournal
 from .stream_store import StreamCheckpointWorker, footprint_bytes, open_stream_store, stream_store_path
 
 MAX_RECORD_BYTES = 128 * 1024
 MAX_BATCH_BYTES = 2 * 1024 * 1024
+BATCH_WAIT_SECONDS = .25  # Maximum formation delay after idle; queued backlog drains immediately.
 LEASE_NS = 120 * 1_000_000_000
 IDLE_RELEASE_SECONDS = 120.0  # one lease interval without supply returns ownership
 RETRY_LIMIT = 6  # consecutive recoverable failures before the writer stops
@@ -138,7 +140,8 @@ class MarketStreamWriter:
                  max_database_bytes: int | None = None, acquire: bool = True,
                  idle_release_seconds: float | None = IDLE_RELEASE_SECONDS,
                  suppress_unchanged_l1: bool | None = None, busy_timeout_ms: int = BUSY_TIMEOUT_MS,
-                 lock_retry_window: float | None = None, encode_payloads: bool | None = None) -> None:
+                 lock_retry_window: float | None = None, encode_payloads: bool | None = None,
+                 ingress_max_bytes: int = DEFAULT_JOURNAL_BYTES) -> None:
         validate_capture_selection(sources, symbols)
         if not 1 <= batch_limit <= 256 or not batch_limit <= queue_limit <= 4096:
             raise ValueError('MARKET_CAPTURE_LIMITS_INVALID')
@@ -153,6 +156,10 @@ class MarketStreamWriter:
         self.queue_limit, self.batch_limit = queue_limit, batch_limit
         self.max_database_bytes = max_database_bytes
         self._queue: deque[dict[str, Any]] = deque()
+        self._journal: IngressJournal | None = None
+        self._journal_error: str | None = None
+        self._ingress_fault: str | None = None  # set only by the flushing writer thread
+        self._unjournaled_rejections = 0
         self._lock, self._flush_lock = threading.Lock(), threading.Lock()
         self._start_lock = threading.Lock()
         self._stop, self._wake = threading.Event(), threading.Event()
@@ -182,6 +189,14 @@ class MarketStreamWriter:
         self._retrying_since: float | None = None  # monotonic start of the current failure streak
         self._contention = False  # the latest failure was lock contention
         self._last_flush_seconds = 0.0
+        # Fixed stage names, one last/max value each: no per-record samples or logs.
+        self._flush_stage: str | None = None
+        self._flush_stage_started = 0.0
+        self._flush_stage_seconds: dict[str, float] = {}
+        self._last_stage_seconds: dict[str, float] = {}
+        self._max_stage_seconds: dict[str, float] = {}
+        self._last_flush_outcome: str | None = None
+        self._last_failure_stage: str | None = None
         self._ownership_waits = self._idle_releases = 0
         # ``path`` is the state store. Once split, the rows go to the stream store beside it (stream_store.py) with
         # compressed payloads; before that, to the state store, uncompressed, exactly as before.
@@ -222,7 +237,15 @@ class MarketStreamWriter:
             checkpoint = self.connection.execute('SELECT * FROM market_stream_checkpoints ORDER BY commit_ns DESC LIMIT 1').fetchone()
             self._last_checkpoint = dict(checkpoint) if checkpoint else None
             self._last_commit = checkpoint['commit_ns'] if checkpoint else None
+            self._journal = IngressJournal(path, memory_rows=batch_limit, batch_bytes=MAX_BATCH_BYTES,
+                                           max_bytes=ingress_max_bytes)
+            self._queue = self._journal
+            with self.connection.transaction():
+                self.connection.execute('CREATE TABLE IF NOT EXISTS market_ingress_progress (journal_id TEXT PRIMARY KEY, sequence INTEGER NOT NULL, committed INTEGER NOT NULL, duplicates INTEGER NOT NULL)')
+                self.connection.execute('CREATE TABLE IF NOT EXISTS market_ingress_gap_progress (journal_id TEXT, stream TEXT, reason TEXT, total INTEGER NOT NULL, PRIMARY KEY(journal_id,stream,reason))')
         except Exception:
+            if self._journal is not None:
+                self._journal.close()
             self._owner_lock.release()
             self.connection.close()
             raise
@@ -269,8 +292,17 @@ class MarketStreamWriter:
             start_ns=MIN(start_ns,excluded.start_ns),end_ns=MAX(end_ns,excluded.end_ns),
             observations=observations+excluded.observations''', (run, stream, reason, start, end, count))
 
-    def gap(self, reason: str, *, stream: str = '*', received_ns: int | None = None) -> None:
+    def gap(self, reason: str, *, stream: str = '*', received_ns: int | None = None, rejected: bool = False) -> None:
         now = received_ns or time.time_ns()
+        if self._journal is not None:
+            try:
+                self._journal.gap(stream[:160], reason[:80], now, now, rejected=rejected)
+                self._wake.set()
+                return
+            except Exception as exc:
+                # Keep the bounded fallback visible if the disk cannot accept even a gap counter.
+                self._journal_error = type(exc).__name__
+                self._unjournaled_rejections += int(rejected)
         with self._lock:
             key = (stream[:160], reason[:80])
             # At most 20 targets x six capabilities plus bounded reason classes.
@@ -353,31 +385,50 @@ class MarketStreamWriter:
             with self._lock:
                 self._rejected += 1
                 self._normalizing -= 1
-            self.gap('INVALID_OBSERVATION', stream=stream)
+            self.gap('INVALID_OBSERVATION', stream=stream, rejected=True)
             return False
         with self._lock:
             self._last_received = received if self._last_received is None else max(received, self._last_received)
             accepting = self._accepting
+            duplicate_failure = None
             if (accepting and capability == 'US_EQUITY_L1' and self.suppress_unchanged_l1
                     and self._last_l1_revision.get(stream) == revision):
                 # Accounted as an accepted duplicate, exactly like an INSERT OR IGNORE of a stored record.
-                self._normalizing -= 1
-                self._accepted += 1
-                self._duplicates += 1
-                self._unchanged += 1
-                return True
-            accepted = accepting and len(self._queue) < self.queue_limit
+                try:
+                    self._journal.duplicate()
+                except Exception:
+                    duplicate_failure = 'MARKET_INGRESS_WRITE_FAILED'
+                    self._journal_error = duplicate_failure
+                else:
+                    self._normalizing -= 1
+                    self._accepted += 1
+                    self._duplicates += 1
+                    self._unchanged += 1
+                    return True
+            accepted = accepting and duplicate_failure is None
+            rejection_reason = duplicate_failure or 'WRITER_STOPPED'
+            if accepted:
+                try:
+                    # The writer thread's last storage verdict: a per-receipt stat of files the drain is
+                    # flushing blocked producers up to 15 s on Windows (Nov 5 isolated load test).
+                    # Only a ceiling or a replaced store refuses here; a transient outage is held by the journal.
+                    if self._ingress_fault in ('MARKET_STORAGE_FULL', 'MARKET_STORAGE_REPLACED'):
+                        raise ValueError(self._ingress_fault)
+                    self._queue.append(row)
+                except Exception as exc:
+                    accepted = False
+                    rejection_reason = str(exc) if str(exc).startswith('MARKET_') else 'MARKET_INGRESS_WRITE_FAILED'
+                    self._journal_error = rejection_reason
             self._normalizing -= 1
             if accepted:
                 if capability == 'US_EQUITY_L1':
                     self._last_l1_revision[stream] = revision
                 self._accepted += 1
-                self._queue.append(row)
                 self._peak_backlog = max(self._peak_backlog, len(self._queue))
             else:
                 self._rejected += 1
         if not accepted:
-            self.gap('QUEUE_OVERFLOW' if accepting else 'WRITER_STOPPED', stream=stream, received_ns=received)
+            self.gap(rejection_reason, stream=stream, received_ns=received, rejected=True)
         self._wake.set()
         return accepted
 
@@ -487,21 +538,41 @@ class MarketStreamWriter:
             except Exception:  # noqa: BLE001 - compression is an optimisation; the rows are stored plain
                 self._codec.forget(scope)
 
+    def _set_flush_stage(self, stage: str | None, *, outcome: str | None = None) -> None:
+        """Monotonic wall time at bounded flush boundaries; includes waits in each stage."""
+        now = time.monotonic()
+        with self._lock:
+            previous = self._flush_stage
+            if previous is not None:
+                self._flush_stage_seconds[previous] = now - self._flush_stage_started
+            if outcome is not None:
+                self._last_stage_seconds = dict(self._flush_stage_seconds)
+                for name, seconds in self._flush_stage_seconds.items():
+                    self._max_stage_seconds[name] = max(self._max_stage_seconds.get(name, 0.0), seconds)
+                self._last_flush_outcome = outcome
+                if outcome == 'failed':
+                    self._last_failure_stage = previous
+                self._flush_stage_seconds = {}
+            self._flush_stage, self._flush_stage_started = stage, now
+
     def flush(self) -> int:
         with self._flush_lock:
             if self._closed:
                 return 0
-            with self._lock:
-                batch, size = [], 0
-                for row in self._queue:
-                    if len(batch) >= self.batch_limit or size + row['bytes'] > MAX_BATCH_BYTES:
-                        break
-                    batch.append(row)
-                    size += row['bytes']
-                gaps = {key: list(value) for key, value in self._gaps.items()}
             started = time.perf_counter()
             committed = duplicates = 0
+            outcome = 'failed'
+            self._set_flush_stage('storage')
+            self._ingress_fault = self._storage_fault()
             try:
+                # Journal I/O stays outside the writer lock that every producer's submit takes.
+                self._journal.sync()
+                batch = list(self._queue)
+                journal_receipts = self._journal.gap_receipts()
+                journal_gaps = {key: value[:3] for key, value in journal_receipts.items()}
+                with self._lock:
+                    fallback_gaps = {key: list(value) for key, value in self._gaps.items()}
+                gaps = {**journal_gaps, **fallback_gaps}
                 if self.run_id is None and not batch and not gaps:
                     # Nothing owned and nothing to store: an outage costs this writer nothing,
                     # so it must not spend the retry budget and stop before supply arrives.
@@ -509,18 +580,28 @@ class MarketStreamWriter:
                         if self._state != 'FAILED':
                             self._state, self._error = 'IDLE', None
                             self._consecutive_failures, self._retrying_since = 0, None
+                    outcome = 'idle'
                     return 0
                 if not self._storage_ok():
                     raise ValueError(self._storage_fault() or 'MARKET_STORAGE_UNAVAILABLE')
                 if self.run_id is None:
+                    self._set_flush_stage('ownership')
                     self._acquire()
+                self._set_flush_stage('dictionaries')
                 self._prepare_dictionaries(batch)
                 now = time.time_ns()
+                self._set_flush_stage('begin')
                 with self.connection.transaction():
+                    self._set_flush_stage('write')
+                    progress = self.connection.execute('SELECT sequence,committed,duplicates FROM market_ingress_progress WHERE journal_id=?',
+                                                       (self._journal.identity,)).fetchone()
+                    previous_sequence, previous_committed, previous_duplicates = tuple(progress) if progress else (0, 0, 0)
                     lease = self.connection.execute('SELECT lease_until_ns,closed_ns FROM market_stream_runs WHERE run_id=?', (self.run_id,)).fetchone()
                     if lease is None or lease['closed_ns'] is not None or lease['lease_until_ns'] < now:
                         raise ValueError('MARKET_CAPTURE_LEASE_LOST')
                     for row in batch:
+                        if row['_ingress_sequence'] <= previous_sequence:
+                            continue  # the same stream transaction already recorded this inbox receipt
                         cursor = self.connection.execute('INSERT OR IGNORE INTO market_stream_records VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                             (row['id'], row['provider'], row['symbol'], row['capability'], row['event'], row['source_time'],
                              row['received'], row['normalized'], now, row['identity'], self._stored_payload(row)))
@@ -534,15 +615,31 @@ class MarketStreamWriter:
                                 WHEN excluded.event_ns IS NULL THEN event_ns ELSE MAX(event_ns,excluded.event_ns) END,
                             received_ns=MAX(received_ns,excluded.received_ns),commit_ns=excluded.commit_ns,
                             last_record_id=excluded.last_record_id''', (row['stream'], row['event'], row['received'], now, row['id']))
-                    for (stream, reason), (low, high, count) in gaps.items():
+                    progress_sequence = max(previous_sequence, batch[-1]['_ingress_sequence'] if batch else 0)
+                    progress_committed, progress_duplicates = previous_committed + committed, previous_duplicates + duplicates
+                    if batch:
+                        self.connection.execute('INSERT INTO market_ingress_progress VALUES (?,?,?,?) ON CONFLICT(journal_id) DO UPDATE SET sequence=excluded.sequence,committed=excluded.committed,duplicates=excluded.duplicates',
+                                                (self._journal.identity, progress_sequence, progress_committed, progress_duplicates))
+                    for (stream, reason), (low, high, count, total) in journal_receipts.items():
+                        old = self.connection.execute('SELECT total FROM market_ingress_gap_progress WHERE journal_id=? AND stream=? AND reason=?',
+                                                      (self._journal.identity, stream, reason)).fetchone()
+                        applied = int(old[0]) if old else 0
+                        if total > applied:
+                            self._write_gap(self.run_id, stream, reason, low, high, total - applied)
+                            self.connection.execute('INSERT INTO market_ingress_gap_progress VALUES (?,?,?,?) ON CONFLICT(journal_id,stream,reason) DO UPDATE SET total=excluded.total',
+                                                    (self._journal.identity, stream, reason, total))
+                    for (stream, reason), (low, high, count) in fallback_gaps.items():
                         self._write_gap(self.run_id, stream, reason, low, high, count)
                     self.connection.execute('UPDATE market_stream_runs SET heartbeat_ns=?,lease_until_ns=? WHERE run_id=?', (now, now+LEASE_NS, self.run_id))
                     known_gaps = self.connection.execute('SELECT COUNT(*) FROM market_stream_gaps').fetchone()[0]
                     checkpoint = self.connection.execute('SELECT * FROM market_stream_checkpoints ORDER BY commit_ns DESC LIMIT 1').fetchone()
+                    self._set_flush_stage('commit')
+                self._set_flush_stage('acknowledge')
+                self._journal.acknowledge(batch, committed=progress_committed, duplicates=progress_duplicates)
+                self._journal.acknowledge_gaps(journal_gaps)
+                journal_drained = not self._journal.gaps()
                 with self._lock:
-                    for _ in batch:
-                        self._queue.popleft()
-                    for key, value in gaps.items():
+                    for key, value in fallback_gaps.items():
                         current = self._gaps.get(key)
                         if current is not None:
                             current[2] -= value[2]
@@ -553,24 +650,30 @@ class MarketStreamWriter:
                     if committed:
                         self._last_commit = now
                     self._state, self._error = 'READY', None
+                    self._journal_error = None
                     self._consecutive_failures = self._ownership_waits = 0
                     self._retrying_since = None
                     self._last_flush_seconds = time.perf_counter()-started
                     self._max_flush_seconds = max(self._max_flush_seconds, self._last_flush_seconds)
                     self._known_gaps = known_gaps
                     self._last_checkpoint = dict(checkpoint) if checkpoint else None
-                    drained = not self._queue and not self._gaps
+                    drained = not self._queue and not self._gaps and journal_drained
                 if batch or gaps:
                     self._active_at = time.monotonic()
                     if self._checkpoint_worker is not None:
+                        self._set_flush_stage('checkpoint_request')
                         self._checkpoint_worker.request()
                 elif (drained and self._idle_release is not None
                         and time.monotonic() - self._active_at >= self._idle_release):
+                    self._set_flush_stage('ownership_release')
                     self._release()
+                outcome = 'committed'
                 return committed
             except Exception as exc:
                 self._failed(exc)
                 return 0
+            finally:
+                self._set_flush_stage(None, outcome=outcome)
 
     def checkpoints(self) -> list[dict[str, Any]]:
         return [dict(row) for row in self.connection.fetchall('SELECT * FROM market_stream_checkpoints')]
@@ -599,6 +702,7 @@ class MarketStreamWriter:
 
     def status(self) -> dict[str, Any]:
         capacity = self._capacity_status()
+        journal = self._journal.status()
         with self._lock:
             state = 'STOPPED' if self._closed and self._state != 'FAILED' else self._state
             if self._thread is not None and not self._thread.is_alive() and not self._closed and not self._stop.is_set():
@@ -614,17 +718,21 @@ class MarketStreamWriter:
                     'worker_alive': bool(self._thread and self._thread.is_alive()),
                     'last_checkpoint': dict(self._last_checkpoint) if self._last_checkpoint else None,
                     'received_age_seconds': (time.time_ns()-self._last_received)/1e9 if self._last_received else None,
-                    'selected_received': self._selected_received, 'accepted': self._accepted,
+                    'selected_received': journal['accepted'] + journal['refused'] + self._unjournaled_rejections + self._normalizing,
+                    'producer_selected_received': self._selected_received, 'accepted': journal['accepted'],
                     'normalizing': self._normalizing,
-                    'unreconciled': abs(self._selected_received-self._accepted-self._rejected-self._normalizing)
-                        + abs(self._accepted-self._committed-self._duplicates-len(self._queue)),
-                    'accounting_boundary': 'SELECTED_WRITER_SUBMIT_THIS_PROCESS',
-                    'interruption_tail': 'UNKNOWN_NO_DURABLE_INGRESS_JOURNAL',
-                    'committed': self._committed, 'duplicates': self._duplicates, 'rejected': self._rejected,
+                    'unreconciled': abs(journal['accepted']-journal['committed']-journal['duplicates']-journal['pending']),
+                    'accounting_boundary': 'DURABLE_INGRESS_ALL_PRODUCERS_UNJOURNALED_REJECTIONS_THIS_PROCESS',
+                    'interruption_tail': 'DURABLE_INGRESS_REPLAY',
+                    'ingress': dict(journal, error=self._journal_error or journal.get('error'),
+                                    unjournaled_rejections=self._unjournaled_rejections),
+                    'backpressure': journal['pending'] >= self.queue_limit,
+                    'committed': journal['committed'], 'duplicates': journal['duplicates'], 'rejected': journal['refused'] + self._unjournaled_rejections,
                     'unchanged_suppressed': self._unchanged, 'suppress_unchanged_l1': self.suppress_unchanged_l1,
-                    'backlog': len(self._queue), 'peak_backlog': self._peak_backlog,
-                    'pending_gap_classes': len(self._gaps), 'known_gaps': self._known_gaps,
+                    'backlog': journal['pending'], 'peak_backlog': self._peak_backlog,
+                    'pending_gap_classes': len(self._gaps) + journal['pending_gap_classes'], 'known_gaps': self._known_gaps,
                     'queue_limit': self.queue_limit, 'batch_limit': self.batch_limit,
+                    'batch_wait_seconds': BATCH_WAIT_SECONDS if self.split else 0.0,
                     'max_database_bytes': self.max_database_bytes, 'max_flush_seconds': self._max_flush_seconds,
                     'capacity': capacity,
                     'consecutive_failures': self._consecutive_failures, 'retry_limit': RETRY_LIMIT,
@@ -633,6 +741,15 @@ class MarketStreamWriter:
                                          if self._retrying_since is not None else None),
                     'lock_retry_window_seconds': self.lock_retry_window,
                     'last_flush_seconds': self._last_flush_seconds,
+                    'flush_timing': {
+                        'active_stage': self._flush_stage,
+                        'active_seconds': (max(0.0, time.monotonic()-self._flush_stage_started)
+                                           if self._flush_stage is not None else 0.0),
+                        'last_seconds': dict(self._last_stage_seconds),
+                        'max_seconds': dict(self._max_stage_seconds),
+                        'last_outcome': self._last_flush_outcome,
+                        'last_failure_stage': self._last_failure_stage,
+                        'basis': 'MONOTONIC_WALL_INCLUDES_WAITS_NOT_DEVICE_SERVICE_TIME'},
                     'coverage': 'OBSERVED_ONLY_NOT_COMPLETE', 'recovery': 'NO_PROVIDER_REPLAY',
                     'checkpoint_semantics': 'COMMITTED_WATERMARK_NOT_REPLAY_CURSOR',
                     'checkpoint': (self._checkpoint_worker.status() if self._checkpoint_worker is not None
@@ -640,9 +757,27 @@ class MarketStreamWriter:
 
     def start(self) -> None:
         def run() -> None:
+            draining = False
             while not self._stop.is_set():
                 self._wake.wait(1)
                 self._wake.clear()
+                if self.split and not draining:
+                    # Immediate wake/COMMIT for each isolated receipt repeatedly
+                    # rewrites the same WAL metadata pages. Form a bounded batch
+                    # after idle, retaining every observation and its clocks.
+                    deadline = time.monotonic() + BATCH_WAIT_SECONDS
+                    while not self._stop.is_set():
+                        with self._lock:
+                            # Encoded inbox bytes slightly exceed record bytes: a batch may form early, never late.
+                            pending, pending_bytes, gap_classes = self._journal.backlog()
+                            if (not pending or self._gaps or gap_classes or pending >= self.batch_limit
+                                    or pending_bytes >= MAX_BATCH_BYTES):
+                                break
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        self._wake.wait(remaining)
+                        self._wake.clear()
                 self.flush()
                 with self._lock:
                     state, failures, waits = self._state, self._consecutive_failures, self._ownership_waits
@@ -661,13 +796,16 @@ class MarketStreamWriter:
                     self._stop.set()
                     return
                 if state == 'RETRYING':
+                    draining = True
                     cap = CONTENTION_BACKOFF_CAP_SECONDS if contention else 30
                     self._stop.wait(min(cap, 2 ** min(failures-1, 5)))
                 elif state == 'WAITING_FOR_OWNERSHIP':
+                    draining = True
                     self._stop.wait(min(30, 2 ** min(waits, 5)))  # a live owner holds the lock
                 else:
                     with self._lock:
-                        if self._queue:
+                        draining = bool(self._queue)
+                        if draining:
                             self._wake.set()  # Drain bounded batches without an idle delay.
         with self._start_lock:
             if self._closed or self._stop.is_set():
@@ -727,6 +865,7 @@ class MarketStreamWriter:
                 pass  # An unclosed run will be diagnosed by the next valid owner.
         finally:
             self.connection.close()
+            self._journal.close()
             self._owner_lock.release()
             self._closed = True
 

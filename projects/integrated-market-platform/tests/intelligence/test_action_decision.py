@@ -46,6 +46,61 @@ def wire(p, c=None):
 
 
 class ActionDecisionTests(unittest.TestCase):
+    def test_local_response_translation_refuses_duplicates_collisions_and_oversize(self):
+        from market_platform_foundation.intelligence.inference.action_input import decode_response
+        packed = dict(reference_ids={'r0': 'EV:canonical'})
+        for raw in ['{"proposal_state":"ENTER","proposal_state":"NO_ACTION"}',
+                    '{"evidence_stance":{"r0":"SUPPORTING","r0":"CONTEXT"}}',
+                    '{"evidence_stance":{"r0":"SUPPORTING","EV:canonical":"CONTEXT"}}',
+                    '{"padding":"' + ' ' * 24000 + '"}']:
+            with self.subTest(raw=raw[:100]), self.assertRaises(ValueError):
+                decode_response(raw, packed)
+
+    def test_local_reference_transport_is_lossless_and_decodes_canonical_ids(self):
+        from market_platform_foundation.intelligence.inference.action_input import (
+            encode, reconstruct, wire_candidate, decode_response,
+        )
+        from market_platform_foundation.intelligence.inference.action_decision import wire_schema, decode_wire
+        c = candidate()
+        refs = ['EV:' + 'a' * 64, 'EV:' + 'b' * 64]
+        for evidence, ref in zip(c['current_market_evidence'], refs):
+            evidence['evidence_id'] = ref
+        context = self.context()
+        context['risk_policy'] = {'max_order_shares': 100, 'allow_short': False}
+        conditions = build_conditions(c, context, NOW)
+        data = dict(candidate=c, context=context, conditions=conditions,
+                    decision_cutoff=NOW, selection=dict(supporting_refs=refs))
+        saved = copy.deepcopy(data)
+        packed = encode(data)
+        translated = wire_candidate(c, packed)
+        aliases = [e['evidence_id'] for e in translated['current_market_evidence']]
+        self.assertTrue(all(len(ref) < 8 for ref in aliases))
+        self.assertEqual(reconstruct(packed), saved)
+        self.assertEqual(data, saved)
+        self.assertEqual(reconstruct(packed)['context']['risk_policy'], context['risk_policy'])
+        model = dict(proposal(), supporting_refs=aliases)
+        response = wire(model, translated)
+        canonical, error = decode_wire(decode_response(response, packed), c, conditions)
+        self.assertIsNone(error)
+        self.assertEqual(json.loads(canonical)['supporting_refs'], refs)
+        old_size = len(json.dumps(data)) + len(json.dumps(wire_schema(c, conditions)))
+        new_size = len(json.dumps(packed)) + len(json.dumps(wire_schema(translated, conditions)))
+        self.assertLess(new_size, old_size)
+
+    def test_local_reference_alias_does_not_rewrite_source_text_or_collide(self):
+        from market_platform_foundation.intelligence.inference.action_input import encode, reconstruct, wire_candidate
+        c = candidate()
+        ref = 'EV:' + 'a' * 64
+        c['current_market_evidence'][0]['evidence_id'] = ref
+        c['current_market_evidence'][0]['facts']['headline'] = 'r0 and quoted ' + ref
+        data = dict(candidate=c, context=dict(reserved='r0'), decision_cutoff=NOW)
+        packed = encode(data)
+        translated = wire_candidate(c, packed)
+        self.assertNotEqual(translated['current_market_evidence'][0]['evidence_id'], 'r0')
+        self.assertEqual(translated['current_market_evidence'][0]['facts']['headline'],
+                         c['current_market_evidence'][0]['facts']['headline'])
+        self.assertEqual(reconstruct(packed), data)
+
     def context(self, quantity=0):
         return dict(position=dict(state='LONG' if quantity > 0 else 'SHORT' if quantity < 0 else 'FLAT',
             quantity=quantity, snapshot_at=NOW, pending=False), candidate_valid_until=END,
@@ -266,6 +321,16 @@ class ActionDecisionTests(unittest.TestCase):
 
 
 class ActionServiceTests(unittest.TestCase):
+    def test_generation_schema_offers_only_position_legal_actions(self):
+        for state, quantity, expected in [('FLAT', 0, {'NO_ACTION', 'CONSIDER_ENTRY', 'ENTER'}),
+                                         ('LONG', 1, {'HOLD', 'EXIT'}), ('SHORT', -1, {'HOLD', 'EXIT'})]:
+            position = dict(state=state, quantity=quantity, snapshot_at=NOW, pending=False,
+                            account_id=self.ledger.paper_account_id, session_id=self.ledger.session_id)
+            with patch.object(self.service, '_position', return_value=position):
+                self.service.run(self.body)
+            schema = self.provider.infer.call_args.args[0].output_schema
+            self.assertEqual(set(schema['properties']['proposal_state']['enum']), expected)
+
     def setUp(self):
         from market_platform_foundation.paper.ledger import PaperExecutionLedger
         from market_platform_foundation.ui_api.screener_action import ScreenerActionService

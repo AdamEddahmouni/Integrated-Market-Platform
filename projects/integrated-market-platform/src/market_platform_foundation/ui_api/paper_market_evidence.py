@@ -356,6 +356,9 @@ class PaperMarketEvidence:
             return _empty_bars(str(exc))
 
     def crypto_trade_bars(self, instrument_id, *, now_ns=None):
+        return self.crypto_trade_evidence(instrument_id, now_ns=now_ns)['bars']
+
+    def crypto_trade_evidence(self, instrument_id, *, now_ns=None):
         """Fresh Kraken trade prints as one-print execution bars for the internal Paper simulator.
 
         Each print is one complete bar at its exact venue price and quantity; availability is its local
@@ -364,23 +367,40 @@ class PaperMarketEvidence:
         Observe only: no subscription is created here.
         """
         now = int(self.clock() * NS) if now_ns is None else now_ns
+        result = dict(instrument_id=str(instrument_id), observed_at_ns=now,
+                      source='KRAKEN_TRADE_PRINT', state='UNAVAILABLE', reason_codes=[],
+                      examined=0, eligible=0, omitted={}, bars=[])
+        def unavailable(reason):
+            result['reason_codes'] = [reason]
+            return result
         runtime = self._kraken()
         if runtime is None:
-            return []
+            return unavailable('CRYPTO_STREAM_UNAVAILABLE')
         from ..crypto_market.kraken_stream import TRADES
         key = str(instrument_id)
         with runtime._lock:
             connected = runtime.lifecycle.connected_ns
             activated = runtime.subscriptions.activated_at(instrument_id=key, capability=TRADES)
-            if runtime.lifecycle.connection_state != 'CONNECTED' or connected is None or activated is None:
-                return []
+            result.update(connection_state=str(runtime.lifecycle.connection_state),
+                          connected_ns=connected, subscription_activated_ns=activated)
+            if runtime.lifecycle.connection_state != 'CONNECTED' or connected is None:
+                return unavailable('CRYPTO_STREAM_DISCONNECTED')
+            if activated is None:
+                return unavailable('CRYPTO_TRADES_NOT_ACKNOWLEDGED')
             trades = runtime.state.trades_for(key)
         since = max(connected, activated)
         bars = []
+        result['examined'] = len(trades)
         for trade in trades:
             event, received = trade.get('event_time_ns'), trade.get('received_ns')
             price, quantity = _decimal(trade.get('price')), _decimal(trade.get('quantity'))
-            if self._clock_check(event, received, now) or received < since or price is None or quantity is None:
+            reason = self._clock_check(event, received, now)
+            if not reason and received < since:
+                reason = 'CRYPTO_PRINT_PREVIOUS_CONNECTION_OR_SUBSCRIPTION'
+            if not reason and (price is None or quantity is None):
+                reason = 'CRYPTO_PRINT_VALUE_INVALID'
+            if reason:
+                result['omitted'][reason] = result['omitted'].get(reason, 0) + 1
                 continue
             value, volume = format(price, 'f'), format(quantity, 'f')
             trade_id = str(trade.get('trade_id'))
@@ -391,7 +411,9 @@ class PaperMarketEvidence:
                                               volume_basis='VENUE_TRADE_QUANTITY', complete=True, event_time=event,
                                               provider='KRAKEN', source='KRAKEN_TRADE_PRINT', trade_id=trade_id)))
         bars.sort(key=lambda bar: (bar['available_time'], bar['event_time']))
-        return bars
+        result.update(bars=bars, eligible=len(bars), state='AVAILABLE' if bars else 'UNAVAILABLE',
+                      reason_codes=[] if bars else sorted(result['omitted']) or ['CRYPTO_NO_TRADE_PRINTS'])
+        return result
 
     def session(self, universe, instrument_id=None, *, instrument=None):
         """Provider/venue session facts; crypto/futures never use the equity close."""

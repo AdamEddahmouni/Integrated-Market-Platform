@@ -19,7 +19,10 @@ from ..intelligence.inference.candidate_reduction import ScreenerEvidencePacket
 from ..intelligence.inference.config import IntelligenceInferenceConfig
 from ..intelligence.inference.contracts import IntelligenceTaskType
 from ..intelligence.inference.hashing import input_hash_from_dict
-from ..intelligence.inference.action_input import VERSION as ACTION_INPUT_ENCODING, encode as encode_action_input, provider_diagnostics
+from ..intelligence.inference.action_input import (
+    VERSION as ACTION_INPUT_ENCODING, encode as encode_action_input, provider_diagnostics,
+    wire_candidate, decode_response,
+)
 from ..intelligence.inference.prompts import PromptRegistry
 from ..local_state.action_decisions import action_repository
 from ..local_state.connection import CRITICAL_WRITE_RETRY_SECONDS
@@ -227,7 +230,8 @@ class ScreenerActionService:
         material = dict(candidate=candidate, candidate_input_hash=run['input_hash'], candidate_rank=pick['rank'],
                         context=stable_context, policy_id=POLICY_ID, prompt_hash=prompt.content_hash,
                         provider_id=getattr(provider,'provider_id',None),model_id=getattr(provider,'model_id',None),
-                        input_encoding=ACTION_INPUT_ENCODING if getattr(provider,'runtime',None)=='LOCAL_MODEL' else 'canonical-json/1.0.0')
+                        input_encoding=ACTION_INPUT_ENCODING if getattr(provider,'runtime',None)=='LOCAL_MODEL' else 'canonical-json/1.0.0',
+                        schema_constraints='position-actions/1')
         digest = input_hash_from_dict(material)
         data = dict(decision_cutoff=now,candidate=candidate,selection=pick,context=context,conditions=conditions)
         encoded = json.dumps(data,sort_keys=True,allow_nan=False,separators=(',',':'))
@@ -273,21 +277,27 @@ class ScreenerActionService:
             elif revalidation_reason: error=str(revalidation_reason)[:64]
             elif provider is None: error='LOCAL_NOT_CONFIGURED'
             else:
-                schema = wire_schema(b['candidate'],b['conditions'])
                 local_input = getattr(provider,'runtime',None)=='LOCAL_MODEL'
-                encoded = json.dumps(encode_action_input(b['data']),sort_keys=True,allow_nan=False,separators=(',',':')) if local_input else b['encoded']
+                transport = encode_action_input(b['data']) if local_input else None
+                model_candidate = wire_candidate(b['candidate'], transport) if local_input else b['candidate']
+                schema = wire_schema(model_candidate,b['conditions'],context=b['context'])
+                encoded = json.dumps(transport,sort_keys=True,allow_nan=False,separators=(',',':')) if local_input else b['encoded']
                 rendered = b['prompt'].template.replace('{{evidence_json}}',encoded).replace('{{output_schema}}',json.dumps(schema,separators=(',',':')))
                 config = IntelligenceInferenceConfig(prompt_id=PROMPT_ID,default_task_type=IntelligenceTaskType.SCREENER_ACTION_DECISION,
                     max_tokens=2000, timeout_seconds=300 if getattr(provider,'runtime','')=='LOCAL_MODEL' else 45)
                 packet = ScreenerEvidencePacket(IntelligenceTaskType.SCREENER_ACTION_DECISION,identity,b['digest'],now,
-                    b['context'],[b['candidate']],schema)
+                    b['context'],[model_candidate],schema)
                 response = provider.infer(packet,rendered_prompt=rendered,config=config)
                 if response.error_code: error=response.error_code.value
                 else:
-                    canonical,error=decode_wire(response.raw_text,b['candidate'],b['conditions'])
+                    try:
+                        raw = decode_response(response.raw_text, transport) if local_input else response.raw_text
+                    except (ValueError, TypeError):
+                        raw = response.raw_text  # unchanged validator records malformed output
+                    canonical,error=decode_wire(raw,b['candidate'],b['conditions'])
                     if not error:
                         proposal,error=parse_proposal(canonical,b['candidate'],b['conditions'])
-                        if not error: reasoning_wire=json.loads(response.raw_text)
+                        if not error: reasoning_wire=json.loads(raw)
             finished = _iso(self.clock())
             if not error and self._build(body)['digest'] != b['digest']:
                 error = 'ACTION_INPUT_CHANGED_DURING_INFERENCE'

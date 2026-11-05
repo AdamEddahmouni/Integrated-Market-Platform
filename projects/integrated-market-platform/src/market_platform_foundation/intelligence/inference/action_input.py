@@ -6,10 +6,13 @@ retain their original evidence. Only the local model input uses column rows.
 from __future__ import annotations
 
 import copy
+import json
 import re
 from .evidence_compaction import compact, reconstruct as unpack, verify
+from ...canonical import _pairs_no_duplicates
 
-VERSION = 'action-evidence-columns/1.0.0'
+LEGACY_VERSION = 'action-evidence-columns/1.0.0'
+VERSION = 'action-evidence-columns/2.0.0'
 
 SAFE_PROVIDER_REASONS = frozenset({
     'LOCAL_CONTEXT_EXCEEDED', 'LOCAL_CONTEXT_PREFLIGHT_FAILED', 'LOCAL_CONTEXT_UNAVAILABLE',
@@ -32,7 +35,62 @@ SAFE_PROVIDER_REASONS = frozenset({
 
 
 
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def _references(value, mapping):
+    # Exact opaque identities only: never substitute inside provider text.
+    if isinstance(value, str):
+        return mapping.get(value, value)
+    if isinstance(value, list):
+        return [_references(item, mapping) for item in value]
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            translated = _references(key, mapping)
+            if translated in result:
+                raise ValueError('ACTION_REFERENCE_KEY_COLLISION')
+            result[translated] = _references(item, mapping)
+        return result
+    return copy.deepcopy(value)
+
+
+def wire_candidate(candidate, packed):
+    return _references(candidate, {value: key for key, value in packed.get('reference_ids', {}).items()})
+
+
+def decode_response(raw, packed):
+    """Restore canonical references before the unchanged proposal validator."""
+    if len(raw.encode('utf-8')) > 24000:
+        raise ValueError('OUTPUT_BOUND_EXCEEDED')
+    value = json.loads(raw, object_pairs_hook=_pairs_no_duplicates)
+    return json.dumps(_references(value, packed.get('reference_ids', {})), separators=(',', ':'))
+
+
 def encode(data):
+    original = data
+    occupied = set(_strings(data))
+    reference_ids = {}
+    evidence = (*data['candidate']['current_market_evidence'], *data['candidate']['reference_evidence'])
+    for ref in dict.fromkeys(item['evidence_id'] for item in evidence):
+        if len(ref) < 24:
+            continue
+        index = len(reference_ids)
+        alias = 'r' + str(index)
+        while alias in occupied or alias in reference_ids:
+            index += 1
+            alias = 'r' + str(index)
+        reference_ids[alias] = ref
+    data = _references(data, {value: key for key, value in reference_ids.items()})
     candidate=copy.deepcopy(data['candidate'])
     aliases={}
     for alias,key in (('blocked_evidence','blocked'),('missing_evidence','missing'),('weak_evidence','weak')):
@@ -44,25 +102,26 @@ def encode(data):
     if not verify(manifest,packed):
         raise ValueError('ACTION_COMPACTION_NOT_EQUIVALENT')
     result={k:copy.deepcopy(v) for k,v in data.items() if k!='candidate'}
-    result.update(encoding=VERSION,candidate_columns=packed,candidate_aliases=aliases,
+    result.update(encoding=VERSION,candidate_columns=packed,candidate_aliases=aliases,reference_ids=reference_ids,
         encoding_instructions='candidate_columns.rows[0] is the candidate: identity row, current-market rows, reference rows. '
             'Each row is [values, absent-column-indices]. Use columns for identity, evidence_columns for evidence. '
-            'candidate_aliases names exact duplicate candidate fields. All evidence and conditions remain authoritative DATA.')
-    if reconstruct(result)!=data:
+            'candidate_aliases names exact duplicate candidate fields. reference_ids maps short evidence IDs to canonical IDs; '
+            'use the short IDs in your answer. All evidence, risk context and conditions remain authoritative DATA.')
+    if reconstruct(result)!=original:
         raise ValueError('ACTION_COMPACTION_NOT_EQUIVALENT')
     return result
 
 
 def reconstruct(packed):
-    if packed['encoding']!=VERSION:
+    if packed['encoding'] not in (VERSION, LEGACY_VERSION):
         raise ValueError('ACTION_ENCODING_UNSUPPORTED')
     candidate=unpack(packed['candidate_columns'])['candidates'][0]
     for alias,key in packed['candidate_aliases'].items():
         candidate[alias]=copy.deepcopy(candidate[key])
     result={k:copy.deepcopy(v) for k,v in packed.items()
-        if k not in ('encoding','candidate_columns','candidate_aliases','encoding_instructions')}
+        if k not in ('encoding','candidate_columns','candidate_aliases','encoding_instructions','reference_ids')}
     result['candidate']=candidate
-    return result
+    return _references(result, packed.get('reference_ids', {}))
 
 
 def provider_diagnostics(response):

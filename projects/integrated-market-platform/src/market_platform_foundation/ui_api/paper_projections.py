@@ -206,6 +206,16 @@ def build_paper_portfolio_payload(store: ReplayStore, *, view_mode: str | None =
             "starting_cash_minor": int(ledger.policy.get("initial_cash_minor", 0)),
         }
 
+    blocks = paper_experiment.portfolio_blocks(store)
+    valuation = blocks.get('valuation')
+    realized = int(account.get('realized_pnl_minor', 0))
+    unrealized = None if any(row.get('unrealized_pnl_minor') is None for row in positions) else _sum_unrealized_minor(positions)
+    total = None if unrealized is None else realized + unrealized
+    if valuation is not None:
+        total = valuation['total_pnl_minor']
+        unrealized = valuation['unrealized_pnl_minor']
+    from ..paper.contracts import decimal_minor_to_display
+
     envelope = _paper_envelope(
         store,
         {
@@ -222,17 +232,17 @@ def build_paper_portfolio_payload(store: ReplayStore, *, view_mode: str | None =
             "pnl": {
                 "realized_minor": int(account.get("realized_pnl_minor", 0)),
                 "realized_display": account.get("realized_pnl_display"),
-                "total_display": account.get("realized_pnl_display"),
-                "total_minor": int(account.get("realized_pnl_minor", 0)),
+                "total_display": decimal_minor_to_display(total) if total is not None else None,
+                "total_minor": total,
                 "unrealized_display": _sum_unrealized_display(positions),
-                "unrealized_minor": _sum_unrealized_minor(positions),
+                "unrealized_minor": unrealized,
             },
             "positions": positions,
             "reconciliation_status": risk.get("reconciliation_status"),
             "risk": demo_risk,
             "session": demo_session,
             **_active_instrument_fields(store),
-            **paper_experiment.portfolio_blocks(store),
+            **blocks,
         },
     )
     envelope = attach_operational_identity(envelope, identity)
@@ -1457,7 +1467,15 @@ def _crypto_execution_bars(instrument_id: str) -> list[dict[str, Any]]:
     from ..clock import monotonic_wall_ns
     from .paper_market_evidence import PaperMarketEvidence
 
-    return PaperMarketEvidence().crypto_trade_bars(instrument_id, now_ns=monotonic_wall_ns())
+    return PaperMarketEvidence().crypto_trade_evidence(instrument_id, now_ns=monotonic_wall_ns())['bars']
+
+
+def _crypto_execution_price_evidence(instrument_id: str) -> dict[str, Any]:
+    from ..clock import monotonic_wall_ns
+    from .paper_market_evidence import PaperMarketEvidence
+
+    evidence = PaperMarketEvidence().crypto_trade_evidence(instrument_id, now_ns=monotonic_wall_ns())
+    return {key: value for key, value in evidence.items() if key != 'bars'}
 
 
 def _bars_for_paper_execution(
@@ -1543,7 +1561,7 @@ def _portfolio_mark_detail(store: ReplayStore) -> str:
     if ledger._live_mark_provider:
         return (
             f"Fill evidence separate from mark · mark provider {ledger._live_mark_provider} "
-            f"quality {ledger._live_mark_quality or 'UNKNOWN'}"
+            f"quality {_portfolio_mark_quality(store)}"
         )
     if ledger.data_mode == "FIXTURE_REPLAY":
         return "Marks derived from internal fixture fills when present"
@@ -1552,6 +1570,8 @@ def _portfolio_mark_detail(store: ReplayStore) -> str:
 
 def _portfolio_mark_quality(store: ReplayStore) -> str:
     ledger = store.paper_ledger
+    if ledger.is_portfolio_scoped():
+        return str(ledger.project_valuation()['quality'])
     if ledger._live_mark_quality:
         return ledger._live_mark_quality
     return "PASS" if ledger.data_mode == "FIXTURE_REPLAY" else "UNKNOWN"

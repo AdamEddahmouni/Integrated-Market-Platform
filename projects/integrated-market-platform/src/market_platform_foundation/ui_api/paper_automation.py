@@ -1738,6 +1738,9 @@ class PaperAutomationService:
         """
         from . import paper_projections
         intent.pop('price_wait', None)  # a retried entry records only its own attempt's wait
+        def price_diagnostics():
+            intent['execution_price_evidence'] = paper_projections._crypto_execution_price_evidence(instrument_id)
+        price_diagnostics()
         polls_left = int(self._price_wait_left / PRICE_WAIT_POLL_SECONDS)
         if polls_left <= 0:
             return
@@ -1758,6 +1761,7 @@ class PaperAutomationService:
             return
 
         def fresh():
+            price_diagnostics()
             return bool(paper_projections._bars_for_paper_execution(self.store, instrument_id=instrument_id, instrument=instrument))
 
         if fresh():
@@ -2347,7 +2351,18 @@ class PaperAutomationService:
                     tokens_output=sum(int(u.get('tokens_output') or 0) for u in universe),
                     models=sorted({str((u.get('model') or {}).get('model_id')) for u in universe if (u.get('model') or {}).get('model_id')}),
                     reevaluation_model_calls_last_day=self.reevaluation.repository.model_calls_since(account, self.clock() - 86400)),
-            activity=counts, generated_at=_iso(self.clock()))
+            activity=counts, decision_day=self._decision_day(), generated_at=_iso(self.clock()))
+
+    def _decision_day(self):
+        """This ET session day's decision totals from the indexed action records; never a whole-store scan."""
+        from datetime import timedelta
+        start = datetime.fromtimestamp(self.clock(), UTC).astimezone(ET).replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=1)
+        try:
+            totals = self.actions.repository.day_activity(_iso(start.timestamp()), _iso(end.timestamp()))
+        except (ValueError, sqlite3.Error) as exc:
+            return dict(session_date=start.date().isoformat(), state='UNAVAILABLE', reason=str(exc)[:80])
+        return dict(totals, session_date=start.date().isoformat(), state='AVAILABLE')
 
     def _driven_services(self):
         """Every loop this controller drives: the legacy single loop and each scoped loop, once each."""

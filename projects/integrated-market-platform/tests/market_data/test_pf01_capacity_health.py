@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from market_platform_foundation.local_state.connection import LocalStateConnection
+from market_platform_foundation.market_data.ingress_journal import journal_path
 from market_platform_foundation.market_data.persistence import MarketStreamWriter
 
 
@@ -25,7 +26,10 @@ class CapacityHealthTests(unittest.TestCase):
                 capacity = status["capacity"]
                 self.assertEqual(capacity["state"], "WARNING")
                 self.assertEqual(capacity["max_database_bytes"], 16 * 1024**2)
-                self.assertEqual(capacity["used_bytes"], path.stat().st_size)
+                # The bounded ingress journal (with its WAL) counts against the same owner-approved ceiling.
+                journal = journal_path(path)
+                journal_bytes = sum(p.stat().st_size for p in (journal, Path(str(journal) + "-wal")) if p.exists())
+                self.assertEqual(capacity["used_bytes"], path.stat().st_size + journal_bytes)
                 self.assertEqual(capacity["retention_action"], "PRESERVE_ALL_STOP_BEFORE_BOUND")
                 self.assertGreater(capacity["remaining_bytes"], 0)
                 self.assertEqual(connection.execute("SELECT total_changes()").fetchone()[0], before)

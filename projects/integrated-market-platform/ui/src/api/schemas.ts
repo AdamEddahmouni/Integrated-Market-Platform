@@ -2034,7 +2034,7 @@ export const PaperPortfolioResponseSchema = z.object({
     .object({
       realized_display: z.string().optional(),
       unrealized_display: z.string().nullable().optional(),
-      total_display: z.string().optional(),
+      total_display: z.string().nullable().optional(),
     })
     .optional(),
 });

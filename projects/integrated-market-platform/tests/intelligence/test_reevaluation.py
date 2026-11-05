@@ -571,6 +571,34 @@ class HardeningTests(unittest.TestCase):
             self.h.tick()
         self.assertTrue(all(self.h.history(iid) for iid in iids))  # deferred by the call cap, never dropped
 
+    def test_targeted_read_after_the_intake_cutoff_is_judged_at_its_own_cutoff(self):
+        # Nov 5: 80 of 113 forced QUOTE_STALE_OR_UNAVAILABLE decisions held a current quote observed after the intake cutoff.
+        iid = self.held(1)[0]
+        self.h.ai.selected = []  # only the held instrument is decided
+        packet = self.h.ai._packet
+
+        def later(body, **kwargs):
+            if body.get('search'):
+                self.h.clock.value += 3  # the targeted read observes after the intake cutoff
+            return packet(body, **kwargs)
+        self.h.ai._packet = later
+        self.h.configure()
+        self.h.service.run_once()
+        decision = self.h.history(iid)[0]
+        self.assertNotIn('QUOTE_STALE_OR_UNAVAILABLE', decision['blocker_codes'])
+        self.assertEqual(decision['action_state'], 'HOLD')
+        self.assertEqual(self.h.provider.calls, 1)
+
+    def test_a_quote_stale_at_its_own_targeted_cutoff_is_still_forced_to_revalidate(self):
+        iid = self.held(1)[0]
+        self.h.ai.selected = []
+        self.h.ai.no_quote.add(iid)
+        self.h.configure()
+        self.h.service.run_once()
+        decision = self.h.history(iid)[0]
+        self.assertEqual(decision['action_state'], 'REVALIDATION_REQUIRED')
+        self.assertEqual(self.h.provider.calls, 0)
+
     def test_held_position_dropped_from_selection_and_intake_is_still_reevaluated(self):
         self.h.hold()
         self.h.configure(min_state_dwell_seconds=0)
@@ -1057,6 +1085,28 @@ class WorkerTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(len(h.repo.cycles(h.service._loop()['loop_id'])), 1)
         self.assertEqual(h.ledger.events, [])
+
+
+class DecisionDayActivityTests(unittest.TestCase):
+    def test_day_totals_count_only_the_window_by_instant_from_the_time_index(self):
+        with tempfile.TemporaryDirectory() as folder, LocalStateConnection(Path(folder) / 'state.sqlite3') as connection:
+            repo = ActionDecisionRepository(connection)
+            for identity, decided, state, codes, error in [
+                    ('in-1', '2026-11-05T05:00:00Z', 'ENTER', [], None),
+                    ('in-2', '2026-11-05T20:59:59.5+00:00', 'REVALIDATION_REQUIRED', ['MISSING_PROPOSAL', 'PROVIDER_UNAVAILABLE'], 'LOCAL_CONTEXT_EXCEEDED'),
+                    ('before', '2026-11-05T04:59:59Z', 'ENTER', [], None),
+                    ('after', '2026-11-06T05:00:00Z', 'EXIT', [], None)]:
+                repo.put('decision', identity, dict(decision_id=identity, instrument_id='US:NVDA', decision_time=decided,
+                                                    action_state=state, blocker_codes=codes, model=dict(error_message=error)))
+            plan = ' '.join(str(row[-1]) for row in connection.execute(
+                "EXPLAIN QUERY PLAN SELECT decision_time FROM action_decision_records INDEXED BY action_decision_time "
+                "WHERE kind='decision' AND decision_time>=? AND decision_time<?", ('a', 'b')).fetchall())
+            self.assertIn('action_decision_time', plan)
+            totals = repo.day_activity('2026-11-05T05:00:00Z', '2026-11-06T05:00:00Z')
+        self.assertEqual(totals['decisions'], 2)
+        self.assertEqual(totals['by_state'], {'ENTER': 1, 'REVALIDATION_REQUIRED': 1})
+        self.assertEqual(totals['blocker_occurrences'], {'MISSING_PROPOSAL': 1, 'PROVIDER_UNAVAILABLE': 1})
+        self.assertEqual(totals['model_errors'], {'LOCAL_CONTEXT_EXCEEDED': 1})
 
 
 if __name__ == '__main__':
