@@ -21,6 +21,14 @@ boot scan and the keeper's nightly scan. Any failure invalidates the receipt and
 One full check runs at a time per store (a thread lock and an OS lock on ``<store>.verify.lock``). While it runs,
 ``<store>.verify-status.json`` says ``VERIFYING`` with a heartbeat, so the launcher and the keeper wait for a real
 check instead of declaring the platform dead.
+
+The nightly and bootstrap check (tools/platform/verify_state_store.py) runs the same ``PRAGMA integrity_check`` with
+a larger page cache and after reading the file once in order (2026-11-05). The check walks every B-tree and then, for
+every row, looks the row up in every index. With SQLite's default 2 MB cache the lookups in the stream store's
+random-keyed ``record_id`` index miss on almost every row: 10-13 page reads per page on representative fixtures, each
+a random read on the D: hard drive (151 reads/s, 0.6 MB/s measured), the rate the 11-04 and 11-05 checks held until
+the 3 h timeout. A cache larger than the index working set brings that to about 1.8 reads per page
+(``verify_cache_kib``), and the in-order read (``prewarm``) lets the B-tree walk find the pages in the OS file cache.
 """
 
 from __future__ import annotations
@@ -64,6 +72,17 @@ CRITICAL_TABLES = (
 
 # The files this module keeps next to the store (never a database): receipt, status, lock.
 SIDECAR_SUFFIXES = (".verified.json", ".verify-status.json", ".verify.lock")
+
+# Page cache for a whole-store check: 30% of the file (above the measured knee at 1.5-2x the record_id index share),
+# at most 3 GiB and at most 30% of the memory available when the check starts. Below SQLite's own 2000 KiB default
+# the default stays.
+VERIFY_CACHE_FRACTION = 0.30
+VERIFY_CACHE_CAP_BYTES = 3 * 1024 ** 3
+VERIFY_CACHE_MEMORY_FRACTION = 0.30
+SQLITE_DEFAULT_CACHE_KIB = 2000
+PREWARM_CHUNK_BYTES = 8 * 1024 * 1024
+# The status heartbeat counts progress-handler calls; one call per this many SQLite VM steps.
+PROGRESS_STEP = 1 << 20
 
 _THREAD_LOCKS: dict[str, threading.Lock] = {}
 _THREAD_LOCKS_GUARD = threading.Lock()
@@ -197,6 +216,57 @@ def full_check(conn: sqlite3.Connection) -> str:
     return str(row[0]) if row is not None else "missing"
 
 
+def available_memory_bytes() -> int | None:
+    """Physical memory available now, or None when it cannot be read."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+            status = MemoryStatus()
+            status.dwLength = ctypes.sizeof(MemoryStatus)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return None
+            return int(status.ullAvailPhys)
+        return int(os.sysconf("SC_AVPHYS_PAGES")) * int(os.sysconf("SC_PAGE_SIZE"))
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def verify_cache_kib(size_bytes: int, available_bytes: int | None = None) -> int | None:
+    """KiB of page cache for a whole-store check of a ``size_bytes`` file, or None to keep SQLite's default."""
+    target = min(int(size_bytes * VERIFY_CACHE_FRACTION), VERIFY_CACHE_CAP_BYTES)
+    if available_bytes is not None:
+        target = min(target, int(available_bytes * VERIFY_CACHE_MEMORY_FRACTION))
+    kib = target // 1024
+    return kib if kib > SQLITE_DEFAULT_CACHE_KIB else None
+
+
+def prewarm(store: Path, *, chunk_bytes: int = PREWARM_CHUNK_BYTES) -> dict[str, Any]:
+    """Read the store file once, front to back, before the check. Reads only; the check decides about every byte.
+
+    Never raises: an unreadable file is reported here and then found (or not) by the check itself.
+    """
+    started, total = time.monotonic(), 0
+    try:
+        buffer = bytearray(chunk_bytes)
+        with open(store, "rb", buffering=0) as handle:
+            while True:
+                count = handle.readinto(buffer)
+                if not count:
+                    break
+                total += count
+    except OSError as exc:
+        return {"bytes": total, "seconds": round(time.monotonic() - started, 3), "error": f"{type(exc).__name__}: {exc}"[:200]}
+    return {"bytes": total, "seconds": round(time.monotonic() - started, 3)}
+
+
 def critical_check(conn: sqlite3.Connection, tables: tuple[str, ...] = CRITICAL_TABLES) -> str:
     """``ok`` or the first problem in the schema or the trading-critical tables that exist."""
     present = {str(row[0]) for row in conn.execute("SELECT name FROM sqlite_schema WHERE type = 'table'")}
@@ -307,14 +377,28 @@ class VerifyHeartbeat:
         self.store, self.label, self.interval = store, label, interval
         self.started = time.time()
         self.result: str | None = None
+        # Optional progress for whoever reads the status: a phase name and details, replaced whole (never mutated).
+        self.details: dict[str, Any] = {}
+        self.progress_calls = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+
+    def update(self, **details: Any) -> None:
+        self.details = {**self.details, **details}
+        if self._thread is not None and not self._stop.is_set():
+            self._write(VERIFYING)  # waiters see the new phase now, not at the next beat
+
+    def progress(self) -> int:
+        """A SQLite progress handler: counts and always lets the check continue (0)."""
+        self.progress_calls += 1
+        return 0
 
     def _write(self, state: str, **fields: Any) -> None:
         try:
             _write_json(status_path(self.store), {
                 "schema": STATUS_SCHEMA, "state": state, "pid": os.getpid(), "label": self.label,
-                "started_epoch": self.started, "heartbeat_epoch": time.time(), **fields,
+                "started_epoch": self.started, "heartbeat_epoch": time.time(), **self.details,
+                **({"progress_calls": self.progress_calls} if self.progress_calls else {}), **fields,
             })
         except OSError:
             pass  # the status only informs waiters; the check itself must not fail on it

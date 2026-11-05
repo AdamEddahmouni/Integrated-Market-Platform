@@ -291,6 +291,88 @@ class VerifierToolTests(ReceiptCase):
         self.assertFalse(ops.store_verifying())
 
 
+class NightlyCheckCacheAndPrewarmTests(ReceiptCase):
+    """2026-11-05: the same integrity_check, with a page cache above the index working set and an in-order read first."""
+
+    def test_cache_size_is_a_bounded_share_of_the_file(self):
+        gib = 1024 ** 3
+        self.assertEqual(receipts.verify_cache_kib(7 * gib), int(7 * gib * 0.30) // 1024)
+        self.assertEqual(receipts.verify_cache_kib(20 * gib), 3 * gib // 1024)            # capped
+        self.assertEqual(receipts.verify_cache_kib(7 * gib, 4 * gib), int(4 * gib * 0.30) // 1024)  # memory guard
+        self.assertIsNone(receipts.verify_cache_kib(4 * 1024 * 1024))                     # small: SQLite's default
+        self.assertIsNone(receipts.verify_cache_kib(7 * gib, 1024 * 1024))
+
+    def test_the_check_runs_with_the_cache_after_reading_the_whole_file(self):
+        seen = {}
+        real_full = receipts.full_check
+
+        def full(conn):
+            seen['cache_size'] = conn.execute('PRAGMA cache_size').fetchone()[0]
+            seen['status'] = receipts.read_status(self.path)
+            return real_full(conn)
+
+        with patch.object(receipts, 'verify_cache_kib', return_value=40_000), patch.object(receipts, 'full_check', full):
+            code, body = verify_state_store.verify(self.path, label='test')
+        self.assertEqual((code, body['result'], body['cache_kib']), (0, 'ok', 40_000))
+        self.assertEqual(seen['cache_size'], -40_000)
+        self.assertEqual((seen['status']['state'], seen['status']['phase'], seen['status']['cache_kib']),
+                         (receipts.VERIFYING, 'CHECK', 40_000))
+        self.assertEqual(body['prewarm']['bytes'], self.path.stat().st_size)
+        self.assertNotIn('error', body['prewarm'])
+        done = receipts.read_status(self.path)
+        self.assertEqual((done['state'], done['result'], done['prewarm']['bytes']), ('DONE', 'ok', self.path.stat().st_size))
+        self.assertEqual(self.receipt()['result'], 'ok')
+        self.assertEqual(set(self.receipt()), {'schema', 'result', 'store', 'identity', 'boot_epoch', 'checked_at_epoch',
+                                               'checked_at', 'elapsed_seconds', 'sqlite_version', 'checker'})  # unchanged
+
+    def test_prewarm_only_reads(self):
+        before, mtime = self.path.read_bytes(), self.path.stat().st_mtime_ns
+        warm = receipts.prewarm(self.path, chunk_bytes=4096)
+        self.assertEqual((warm['bytes'], self.path.read_bytes(), self.path.stat().st_mtime_ns), (len(before), before, mtime))
+        missing = receipts.prewarm(self.path.with_name('absent.sqlite3'))
+        self.assertEqual(missing['bytes'], 0)
+        self.assertIn('FileNotFoundError', missing['error'])
+
+    def test_damage_is_found_with_the_large_cache_exactly_as_with_the_default(self):
+        self.damage_table('bulk_rows')
+        plain = sqlite3.connect(self.path.as_uri() + '?mode=ro', uri=True)
+        try:
+            expected = receipts.full_check(plain)
+        except sqlite3.DatabaseError as exc:
+            expected = f'{type(exc).__name__}:{exc}'
+        finally:
+            plain.close()
+        self.assertNotEqual(expected, 'ok')
+        with patch.object(receipts, 'verify_cache_kib', return_value=40_000):
+            code, body = verify_state_store.verify(self.path, label='test')
+        self.assertEqual((code, body['result'], body['status']), (verify_state_store.EXIT_NOT_OK, receipts.INVALIDATED, expected[:500]))
+        self.assertEqual(self.receipt()['result'], receipts.INVALIDATED)
+
+    def test_a_failed_prewarm_leaves_the_verdict_to_the_check(self):
+        with patch.object(receipts, 'prewarm', return_value={'bytes': 0, 'seconds': 0.0, 'error': 'OSError: injected'}):
+            code, body = verify_state_store.verify(self.path, label='test')
+        self.assertEqual((code, body['result'], body['prewarm']['error']), (0, 'ok', 'OSError: injected'))
+        self.damage_table('bulk_rows')
+        with patch.object(receipts, 'prewarm', return_value={'bytes': 0, 'seconds': 0.0, 'error': 'OSError: injected'}):
+            code, body = verify_state_store.verify(self.path, label='test')
+        self.assertEqual((code, body['result']), (verify_state_store.EXIT_NOT_OK, receipts.INVALIDATED))
+
+    def test_an_interrupted_or_failing_check_never_renews_the_receipt(self):
+        verify_state_store.verify(self.path, label='first')
+        first = self.receipt()
+        for failure in (sqlite3.OperationalError('interrupted'), sqlite3.OperationalError('disk I/O error'), KeyboardInterrupt()):
+            with self.subTest(failure=repr(failure)), patch.object(receipts, 'full_check', side_effect=failure):
+                with self.assertRaises(type(failure)):
+                    verify_state_store.verify(self.path, label='second')
+                self.assertEqual(self.receipt(), first)  # neither renewed nor invalidated
+                self.assertEqual(receipts.read_status(self.path)['state'], 'DONE')
+
+    def test_the_progress_handler_never_stops_the_check(self):
+        beat = receipts.VerifyHeartbeat(self.path, label='test')
+        self.assertEqual([beat.progress() for _ in range(3)], [0, 0, 0])
+        self.assertEqual(beat.progress_calls, 3)
+
+
 class StartupReportTests(unittest.TestCase):
     def test_the_startup_report_says_how_the_store_was_verified_and_passes_the_leak_audit(self):
         from market_platform_foundation.local_state import startup
