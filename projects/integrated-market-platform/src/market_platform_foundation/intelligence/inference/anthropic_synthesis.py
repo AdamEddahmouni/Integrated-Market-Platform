@@ -36,6 +36,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -415,6 +416,19 @@ class AnthropicSynthesisProvider:
         return {**result, "accepted": True, "input_tokens": tokens, "context_fit": fits,
                 "reason": None if fits else "ANTHROPIC_CONTEXT_EXCEEDED"}
 
+    def request_settings(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The generation settings of a Messages body, for the decision record (Sprint 02, DUR-2). Never the key."""
+
+        capabilities = CLAUDE_MODELS[self.model_id]
+        sampling = ["top_p", "top_k"]
+        return {"sent": {key: body[key] for key in ("temperature", "max_tokens") if key in body},
+                "supported": sampling if capabilities.temperature else [],
+                "unsupported": ["min_p", "seed", *(() if capabilities.temperature else ("temperature", *sampling))],
+                "controls": {"structured_output": "STRICT_TOOL" if body["tools"][0].get("strict") else "TOOL",
+                             "tool_choice": body["tool_choice"]["type"],
+                             "reasoning": "MODEL_DEFAULT" if capabilities.thinks_by_default else "NONE"},
+                "runtime": None}
+
     def infer(self, packet: IntelligenceInputPacket, *, rendered_prompt: str,
               config: IntelligenceInferenceConfig) -> ProviderInferenceResponse:
         started = time.perf_counter()
@@ -425,6 +439,10 @@ class AnthropicSynthesisProvider:
         except ModelRequestContractUnsupported:
             # Refused here, before any request: the selected model stays on the receipt and nothing replaces it.
             return self._error(InferenceErrorCode.INFERENCE_UNAVAILABLE, UNSUPPORTED, ParsingStatus.PROVIDER_ERROR, started)
+        response = self._dispatch(body, started, config)
+        return replace(response, diagnostics={**(response.diagnostics or {}), "request_settings": self.request_settings(body)})
+
+    def _dispatch(self, body: dict[str, Any], started: float, config: IntelligenceInferenceConfig) -> ProviderInferenceResponse:
         try:
             status, raw = self._post(ANTHROPIC_API_URL, json.dumps(body).encode("utf-8"), self._headers(), config.timeout_seconds)
         except TimeoutError:

@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -119,14 +120,46 @@ def provenance_fields(**kwargs: Any) -> dict[str, Any]:
     }
 
 
+# Decision and automation records (Option A Sprint 02, DUR-5). The fields are ``provenance_fields``; the identity is
+# resolved once per process, at its first use, and then pinned. A release that replaces BUILD-IDENTITY.json, or a
+# commit in a development checkout, while this process still runs the old code cannot relabel what the old code
+# writes. Records written before this schema carry no ``build_provenance``; readers must treat that as NOT_RECORDED,
+# never fill it from the identity that happens to be installed when they read.
+RECORD_PROVENANCE_SCHEMA = "imp.record-provenance/1"
+NOT_RECORDED = "NOT_RECORDED"
+_PINNED: dict[str, Any] | None = None
+_PIN_LOCK = threading.Lock()
+
+
+def record_provenance(**kwargs: Any) -> dict[str, Any]:
+    """The pinned build identity of this process for a durable record. Keyword arguments apply to the first use only."""
+    global _PINNED
+    with _PIN_LOCK:
+        if _PINNED is None:
+            _PINNED = {"schema": RECORD_PROVENANCE_SCHEMA, **provenance_fields(**kwargs)}
+        return dict(_PINNED)
+
+
+def recorded_provenance(record: Mapping[str, Any] | None) -> dict[str, Any]:
+    """What a stored record says about the build that wrote it. A record from before Sprint 02 reads NOT_RECORDED."""
+    value = (record or {}).get("build_provenance")
+    if isinstance(value, Mapping) and value.get("schema") == RECORD_PROVENANCE_SCHEMA:
+        return dict(value)
+    return {"schema": None, "status": NOT_RECORDED}
+
+
 __all__ = [
     "BUILD_IDENTITY_FILENAME",
     "BUILD_IDENTITY_SCHEMA",
     "ENV_FILE",
     "ENV_REVISION",
+    "NOT_RECORDED",
+    "RECORD_PROVENANCE_SCHEMA",
     "UNAVAILABLE",
     "identity_path",
     "provenance_fields",
+    "record_provenance",
+    "recorded_provenance",
     "resolve_build_identity",
     "source_revision",
     "valid_revision",

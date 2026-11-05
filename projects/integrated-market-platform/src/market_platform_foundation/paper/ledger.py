@@ -11,7 +11,7 @@ from typing import Any, Callable, Iterator
 
 from ..canonical import canonical_bytes, sha256_bytes
 from ..portfolio.canonical import CanonicalPortfolio, CashBalance, PortfolioKey
-from ..portfolio.ledger import apply_fill, apply_portfolio_fill, build_ledger_state, build_portfolio_state
+from ..portfolio.ledger import apply_fill, apply_portfolio_fill, build_ledger_state, build_portfolio_state, fill_lifecycle
 from ..portfolio.paper_fill import apply_paper_fill_to_portfolio, rebuild_portfolio_from_fills
 from ..risk.kill_switch import KillSwitchState
 from ..risk.policy import DEFAULT_RISK_POLICY
@@ -874,6 +874,10 @@ class PaperExecutionLedger:
                     continue
                 emitted_crypto_fills.add(fill_id)
             price_scale = int(instrument.get("price_scale", scale)) if fractional else scale
+            lifecycle = fill_lifecycle(direction=fill.get("direction"), position_before=entry["position_before"],
+                                       position_after=entry["position_after"])
+            for key in ("closed_quantity", "opened_quantity"):
+                lifecycle[key] = serialized_quantity(lifecycle[key], instrument) if fractional else int(lifecycle[key])
             trades.append(
                 {
                     "approved_quantity": order.get("approved_quantity", order.get("quantity")),
@@ -898,6 +902,7 @@ class PaperExecutionLedger:
                     "position_after": serialized_quantity(entry["position_after"], instrument) if fractional else int(entry["position_after"]),
                     "position_before": serialized_quantity(entry["position_before"], instrument) if fractional else int(entry["position_before"]),
                     "position_effect": effect,
+                    "position_lifecycle": lifecycle,
                     # Realized P&L on the closed quantity, net of this fill's
                     # costs. Opening fills realize only their own costs.
                     "realized_pnl_delta_minor": int(entry["realized_pnl_delta_minor"]),
@@ -1196,6 +1201,12 @@ class PaperExecutionLedger:
             if isinstance(payload, dict) and isinstance(payload.get("fill"), dict):
                 fills.append(dict(payload["fill"]))
         return fills
+
+    def project_fill_lifecycles(self) -> dict[str, dict[str, Any]]:
+        """Position lifecycle per fill id, from the trade replay. Empty for an account that has no trade history."""
+        if not self.is_portfolio_scoped():
+            return {}
+        return {str(trade["fill_id"]): trade["position_lifecycle"] for trade in self.project_trades()}
 
     def _fills_by_order(self) -> dict[str, dict[str, Any]]:
         """Aggregate cumulative fill totals per order (G3 §36–38).

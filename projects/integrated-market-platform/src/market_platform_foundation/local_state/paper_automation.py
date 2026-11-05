@@ -202,6 +202,9 @@ class PaperAutomationRepository:
                     raise ValueError('AUTOMATION_INTENT_IDENTITY_CONFLICT')
                 if previous['state'] == 'SUBMITTED' and intent['state'] != 'SUBMITTED':
                     raise ValueError('AUTOMATION_INTENT_TERMINAL')
+                # The creating build is fixed once recorded (Sprint 02); an intent from before it never gains one.
+                if previous.get('created_build_provenance') != intent.get('created_build_provenance'):
+                    raise ValueError('AUTOMATION_INTENT_PROVENANCE_CONFLICT')
             if self.connection:
                 self.connection.execute('INSERT INTO paper_automation_intents VALUES (?,?,?,?,?,?) ON CONFLICT(intent_id) DO UPDATE SET state=excluded.state, updated_at=excluded.updated_at, payload=excluded.payload',
                                         (intent['intent_id'], intent['account_id'], intent['decision_id'], intent['state'], now, encoded))
