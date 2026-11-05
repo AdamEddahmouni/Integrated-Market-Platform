@@ -348,6 +348,29 @@ class NightlyCheckCacheAndPrewarmTests(ReceiptCase):
         self.assertEqual((code, body['result'], body['status']), (verify_state_store.EXIT_NOT_OK, receipts.INVALIDATED, expected[:500]))
         self.assertEqual(self.receipt()['result'], receipts.INVALIDATED)
 
+    def test_damage_met_by_the_cache_pragma_is_still_the_checks_verdict(self):
+        """A malformed schema or a truncated file is first met by PRAGMA cache_size: it must invalidate, not escape."""
+        connection = sqlite3.connect(self.path)
+        connection.execute('PRAGMA writable_schema=ON')
+        connection.execute("UPDATE sqlite_schema SET sql='CREATE TABLE bulk_rows(' WHERE name='bulk_rows'")
+        connection.commit()
+        connection.execute('PRAGMA writable_schema=OFF')
+        connection.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        connection.close()
+        with patch.object(receipts, 'verify_cache_kib', return_value=40_000):
+            code, body = verify_state_store.verify(self.path, label='test')
+        self.assertEqual((code, body['result']), (verify_state_store.EXIT_NOT_OK, receipts.INVALIDATED))
+        self.assertIn('malformed database schema', body['status'])
+        self.assertEqual(self.receipt()['result'], receipts.INVALIDATED)
+
+    def test_a_truncated_store_is_invalidated_with_the_cache(self):
+        verify_state_store.verify(self.path, label='first')
+        os.truncate(self.path, self.path.stat().st_size // 2 // 4096 * 4096)
+        with patch.object(receipts, 'verify_cache_kib', return_value=40_000):
+            code, body = verify_state_store.verify(self.path, label='test')
+        self.assertEqual((code, body['result']), (verify_state_store.EXIT_NOT_OK, receipts.INVALIDATED))
+        self.assertEqual(self.receipt()['result'], receipts.INVALIDATED)
+
     def test_a_failed_prewarm_leaves_the_verdict_to_the_check(self):
         with patch.object(receipts, 'prewarm', return_value={'bytes': 0, 'seconds': 0.0, 'error': 'OSError: injected'}):
             code, body = verify_state_store.verify(self.path, label='test')
