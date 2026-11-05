@@ -304,6 +304,9 @@ class LocalStateConnection:
             self._conn.close()
             raise
         pool_size = _read_pool_size()
+        from .paper_writer import PaperWriterFences
+
+        self._paper_writers = PaperWriterFences(self.path)
         if pool_size and not _legacy_shared_lock() and self.path.is_file():
             self._read_pool = _ReadPool(self.path, pool_size, self._busy_timeout_ms)
 
@@ -503,6 +506,9 @@ class LocalStateConnection:
             raise SchemaVersionError(f"UNKNOWN_NEWER_SCHEMA:{version}")
         return version
 
+    def claim_paper_writer(self, account: str) -> None:
+        self._paper_writers.claim(account)
+
     def close(self) -> None:
         if self._read_pool is not None:
             self._read_pool.close()
@@ -520,6 +526,7 @@ class LocalStateConnection:
                 self._conn.close()
             except sqlite3.ProgrammingError:
                 pass
+            self._paper_writers.close()
 
     def __enter__(self) -> LocalStateConnection:
         return self

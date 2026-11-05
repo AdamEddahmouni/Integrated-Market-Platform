@@ -15,7 +15,7 @@ from .capture_index import refresh_capture_catalog
 from .connection import CorruptStateError, LocalStateConnection
 from .opend import diagnose_opend
 from .paths import database_path, persistence_enabled, state_dir
-from .repository import SESSION_CLOSED, SESSION_OPEN, LocalStateRepository
+from .repository import SESSION_CLOSED, SESSION_OPEN, LocalStateRepository, SupersededPaperSnapshot
 from .schema import SCHEMA_VERSION
 
 _CONNECTION: LocalStateConnection | None = None
@@ -118,29 +118,38 @@ def session_record_from_ledger(ledger: PaperExecutionLedger, *, status: str = SE
 
 
 def persist_ledger(ledger: PaperExecutionLedger, *, events: list[dict[str, Any]] | None = None) -> None:
+    ledger._require_durable_state()
     if ledger._ephemeral_startup_projection:
         return
     repo = open_local_state()
     if repo is None:
         return
     closed = any(event["event_type"] == "PaperSessionClosed" for event in ledger.events)
+    batch = list(events if events is not None else ledger.events)
+    last_seq = int(batch[-1]["sequence"]) if batch else int(ledger.events[-1]["sequence"]) if ledger.events else -1
     repo.persist_paper_events(
         session=session_record_from_ledger(ledger, status=SESSION_CLOSED if closed else SESSION_OPEN),
-        events=events if events is not None else ledger.events,
-        idempotency_index=ledger.idempotency_index,
+        events=batch,
+        idempotency_index={key: oid for key, oid in ledger.idempotency_index.items()
+                           if key not in ledger.idempotency_recovery_errors and "*" not in ledger.idempotency_recovery_errors},
+        expected_event_sequence=last_seq,
     )
-    last_seq = int(ledger.events[-1]["sequence"]) if ledger.events else 0
-    repo.save_snapshot(
-        session_id=ledger.session_id,
-        last_event_sequence=last_seq,
-        projection={
-            "live_mark_as_of_ns": ledger._live_mark_as_of_ns,
-            "live_mark_minor": ledger._live_mark_minor,
-            "live_mark_provider": ledger._live_mark_provider,
-            "live_mark_quality": ledger._live_mark_quality,
-            "marks": ledger._marks,
-        },
-    )
+    try:
+        repo.save_snapshot(
+            session_id=ledger.session_id,
+            last_event_sequence=last_seq,
+            projection={
+                "live_mark_as_of_ns": ledger._live_mark_as_of_ns,
+                "live_mark_minor": ledger._live_mark_minor,
+                "live_mark_provider": ledger._live_mark_provider,
+                "live_mark_quality": ledger._live_mark_quality,
+                "marks": ledger._marks,
+            },
+        )
+    except SupersededPaperSnapshot:
+        # The financial batch committed. A newer legitimate commit superseded
+        # only this optional mark cache; retain it without poisoning the ledger.
+        return
 
 
 def ledger_from_session(row: dict[str, Any], events: list[dict[str, Any]], idempotency: dict[str, str]) -> PaperExecutionLedger:
@@ -174,7 +183,7 @@ def ledger_from_session(row: dict[str, Any], events: list[dict[str, Any]], idemp
         data_provider=str(row["data_provider"]),
         execution_provider=str(row["execution_provider"]),
     )
-    for event in events:
+    for event in sorted(events, key=lambda event: int(event.get("sequence", 0))):
         reconstructed = dict(event)
         reconstructed.setdefault("data_mode", ledger.data_mode)
         reconstructed.setdefault("data_provider", ledger.data_provider)
@@ -182,18 +191,10 @@ def ledger_from_session(row: dict[str, Any], events: list[dict[str, Any]], idemp
         reconstructed.setdefault("execution_provider", ledger.execution_provider)
         reconstructed.setdefault("paper_account_id", ledger.paper_account_id)
         ledger.events.append(reconstructed)
-    open_orders = 0
-    for event in ledger.events:
-        if event["event_type"] != "OrderStateChanged":
-            continue
-        payload = event.get("payload")
-        if not isinstance(payload, dict):
-            continue
-        if payload.get("state") in {"ACTIVATED", "PARTIALLY_FILLED", "WORKING"}:
-            open_orders += 1
-        if payload.get("state") in {"FILLED", "CANCELLED", "REJECTED", "EXPIRED"}:
-            open_orders = max(0, open_orders - 1)
-    ledger.open_order_count = open_orders
+    ledger.recover_idempotency()
+    from ..paper.ledger import OPEN_ORDER_STATES
+
+    ledger.open_order_count = sum(order.get("state") in OPEN_ORDER_STATES for order in ledger.project_orders())
     ledger.persist_sink = persist_ledger_batch
     repo = open_local_state()
     snapshot = repo.load_snapshot(str(row["session_id"])) if repo is not None else None
@@ -344,12 +345,16 @@ def restore_open_ledger(*, current_config: dict[str, Any]) -> tuple[PaperExecuti
         details["stored_hash"] = previous.get("configuration_hash")
         details["current_hash"] = current_config.get("configuration_hash")
         return None, details
+    # Own the writable projection before reading its history. Independent readers
+    # use repository SELECTs and do not acquire Paper ownership.
+    repo.connection.claim_paper_writer(str(previous["paper_account_id"]))
     events = repo.load_events(str(previous["session_id"]))
     idempotency = repo.load_idempotency(str(previous["session_id"]))
     ledger = ledger_from_session(previous, events, idempotency)
     details["reason"] = "RESTORED"
     details["same_session"] = True
     details["session_id"] = ledger.session_id
+    details["idempotency_recovery_errors"] = ledger.idempotency_recovery_errors
     if ledger.execution_authority == "BLOCKED":
         details["env_override"] = _execution_gate_env_name(str(ledger.execution_mode))
     return ledger, details

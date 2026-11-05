@@ -87,6 +87,10 @@ class PaperExecutionLedger:
     session_id: str
     events: list[dict[str, Any]] = field(default_factory=list)
     idempotency_index: dict[str, str] = field(default_factory=dict)
+    idempotency_recovery_errors: dict[str, list[str]] = field(default_factory=dict)
+    _ownership_event_count: int = field(default=-1, init=False, repr=False)
+    _protection_evidence: dict[str, str] | None = field(default=None, init=False, repr=False)
+    _persistence_error: str | None = field(default=None, init=False, repr=False)
     kill_switch: KillSwitchState = field(default_factory=KillSwitchState)
     policy: dict[str, Any] = field(default_factory=lambda: DEFAULT_RISK_POLICY.copy())
     data_mode: str = "FIXTURE_REPLAY"
@@ -267,6 +271,7 @@ class PaperExecutionLedger:
         return bool(self._derivative_fill_ids)
 
     def _append(self, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
+        self._require_durable_state()
         if event_type not in EVENT_TYPES:
             raise ValueError("PAPER_EVENT_TYPE_INVALID")
         now_ns = monotonic_wall_ns()
@@ -311,6 +316,7 @@ class PaperExecutionLedger:
         as the UI route path.
         """
         with self._submit_lock:
+            self._require_durable_state()
             yield
 
     @contextmanager
@@ -330,16 +336,54 @@ class PaperExecutionLedger:
             self._pending_persist.clear()
             return
         pending = list(self._pending_persist)
-        self._pending_persist.clear()
-        self.persist_sink(self, pending)
+        self._persist_batch(pending)
+        del self._pending_persist[:len(pending)]
+
+    def _require_durable_state(self) -> None:
+        if self._persistence_error is not None:
+            from .recovery import IdempotencyRecoveryError
+
+            raise IdempotencyRecoveryError("PAPER_LEDGER_PERSISTENCE_UNCERTAIN:" + self._persistence_error)
+
+    def _persist_batch(self, events: list[dict[str, Any]]) -> None:
+        self._require_durable_state()
+        try:
+            if self.persist_sink is not None:
+                self.persist_sink(self, events)
+        except BaseException as exc:
+            # Commit outcome may be unknown. Preserve pending evidence and require
+            # fresh durable reconstruction; an in-memory retry cannot prove success.
+            self._persistence_error = type(exc).__name__ + ":" + str(exc)
+            raise
 
     def record_idempotent_order(self, *, idempotency_key: str, order_id: str) -> None:
+        self._require_durable_state()
         self.idempotency_index[idempotency_key] = order_id
         if self.persist_sink is not None:
-            self.persist_sink(self, [])
+            self._persist_batch([])
+        if self._protection_evidence is not None:
+            self._protection_evidence[idempotency_key] = order_id
 
     def lookup_idempotent_order(self, idempotency_key: str) -> str | None:
+        self._require_durable_state()
+        if self._ownership_event_count != len(self.events):
+            self.recover_idempotency()
+        errors = self.idempotency_recovery_errors.get("*", []) + self.idempotency_recovery_errors.get(idempotency_key, [])
+        if errors:
+            from .recovery import IdempotencyRecoveryError
+
+            raise IdempotencyRecoveryError("IDEMPOTENCY_RECOVERY_UNCERTAIN:" + idempotency_key + ":" + ";".join(errors))
         return self.idempotency_index.get(idempotency_key)
+
+    def recover_idempotency(self) -> None:
+        from .recovery import recover_order_ownership
+
+        if self._protection_evidence is None:
+            self._protection_evidence = dict(self.idempotency_index)
+        self.idempotency_index, self.idempotency_recovery_errors = recover_order_ownership(
+            self.events, self._protection_evidence, internal_simulation=self.execution_mode == "INTERNAL_SIMULATION",
+        )
+        self._ownership_event_count = len(self.events)
 
     def _account_created_payload(self) -> dict[str, Any]:
         for event in self.events:
@@ -1788,6 +1832,7 @@ class PaperExecutionLedger:
                 },
             )
     def append_fill(self, fill: dict[str, Any], *, order: dict[str, Any]) -> dict[str, Any]:
+        self._require_durable_state()
         with self.atomic_append():
             intent = self._lookup_intent_for_fill(fill, order)
             fill_id = str(fill.get("fill_id", ""))
