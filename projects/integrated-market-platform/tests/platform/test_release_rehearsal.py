@@ -383,7 +383,7 @@ class RollbackTests(RehearsalCase):
                 orders.submit('FFF', 'SELL', 1, '10.00')
         self.ops.fail['checkpoint:40-after'] = new_build_trades
         outcome = C.run(self.chain.app, self.ops, plan=self.plan)
-        self.assertEqual((outcome['outcome'], outcome['reason']), (J.ROLLED_BACK, 'FINANCIAL_PARITY:UNEXPECTED_FINANCIAL_DIFFERENCE'))
+        self.assertEqual((outcome['outcome'], outcome['reason']), (J.FAILED_UNCERTAIN, 'FINANCIAL_PARITY:UNEXPECTED_FINANCIAL_DIFFERENCE'))
         after = F.take(self.store.path, self.store.account)
         session = after['sessions'][self.store.ledger.session_id]
         self.assertEqual(session['events']['chain'][:len(self.initial['sessions'][self.store.ledger.session_id]['events']['chain'])],

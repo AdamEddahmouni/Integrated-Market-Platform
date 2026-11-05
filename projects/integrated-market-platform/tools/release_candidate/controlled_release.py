@@ -197,18 +197,20 @@ def _roll_back(target: Path, ops: Operations, rid: str, packages: list[dict[str,
     ops.save('91-build-verify-after-rollback.json', identity)
     if identity.get('status') != 'MATCH' or identity.get('source_revision') != plan['from_revision']:
         return uncertain('SERVING_IDENTITY_NOT_RESTORED', identity=identity)
-    J.advance(target, release_id=rid, expected=J.ROLLBACK_REQUIRED, phase=J.ROLLED_BACK,
-              packages=[p['name'] for p in applied])
-    _bring_back(ops)
     parity = None
     if reference is not None:
         parity = financial_checkpoint.compare(reference, ops.checkpoint('95-after-rollback'))
         ops.save('95-parity-after-rollback.json', parity)
+        if not parity['acceptable']:
+            return uncertain('FINANCIAL_PARITY_AFTER_ROLLBACK', parity=parity['classification'])
+    J.advance(target, release_id=rid, expected=J.ROLLBACK_REQUIRED, phase=J.ROLLED_BACK,
+              packages=[p['name'] for p in applied])
+    _bring_back(ops)
     return {'outcome': J.ROLLED_BACK, 'rolled_back': [p['name'] for p in applied],
             'parity': None if parity is None else parity['classification']}
 
 
-def recover(target: Path, ops: Operations, *, plan: dict[str, Any]) -> dict[str, Any]:
+def recover(target: Path, ops: Operations, *, plan: dict[str, Any], reference: dict[str, Any] | None = None) -> dict[str, Any]:
     """Owner-run after an interruption. Idempotent: a second run on the result changes nothing."""
     target = Path(target)
     status = J.inspect(target)
@@ -232,12 +234,20 @@ def recover(target: Path, ops: Operations, *, plan: dict[str, Any]) -> dict[str,
         if any(_applied(p) for p in packages) or J.apply_marker_path(target).exists():
             J.advance(target, release_id=rid, expected=J.PREPARED, phase=J.ROLLBACK_REQUIRED, reason='RECOVERED_FROM_PREPARED')
         else:
+            if reference is not None:
+                parity = financial_checkpoint.compare(reference, ops.checkpoint('94-prepared-recovery'))
+                ops.save('94-prepared-recovery-parity.json', parity)
+                if not parity['acceptable']:
+                    J.advance(target, release_id=rid, expected=J.PREPARED, phase=J.ROLLBACK_REQUIRED,
+                              reason='PREPARED_RECOVERY_FINANCIAL_MISMATCH')
+                    return {**_roll_back(target, ops, rid, packages, {'from_revision': body['from_revision']},
+                                        reference=reference), 'release_id': rid}
             J.advance(target, release_id=rid, expected=J.PREPARED, phase=J.ABANDONED, reason='RECOVERED_NOTHING_APPLIED')
             _bring_back(ops)
             return {'outcome': J.ABANDONED, 'release_id': rid}
     elif body['phase'] != J.ROLLBACK_REQUIRED:
         J.advance(target, release_id=rid, expected=body['phase'], phase=J.ROLLBACK_REQUIRED, reason=f"RECOVERED_FROM_{body['phase']}")
-    return {**_roll_back(target, ops, rid, packages, {'from_revision': body['from_revision']}, reference=None), 'release_id': rid}
+    return {**_roll_back(target, ops, rid, packages, {'from_revision': body['from_revision']}, reference=reference), 'release_id': rid}
 
 
 def resume_gate(target: Path, *, readiness: dict[str, Any], parity: dict[str, Any] | None) -> dict[str, Any]:

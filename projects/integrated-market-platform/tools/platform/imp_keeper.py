@@ -78,7 +78,8 @@ try:  # stdlib only; a tree without it predates release journals and has none to
 except Exception:  # noqa: BLE001 - missing, half-copied or broken: the release gate decides from the files alone
     release_journal = None
 # Where release_journal keeps its state, for a keeper that cannot import it (see _release_withheld).
-RELEASE_STATE_FILES = (Path(".local") / "release" / "JOURNAL.json", Path(".local") / "release" / "APPLY-IN-PROGRESS.json")
+RELEASE_STATE_FILES = tuple(Path('.local') / 'release' / name for name in
+                            ('JOURNAL.json', 'APPLY-IN-PROGRESS.json', 'journal-history.jsonl', 'OPERATIONAL.json'))
 
 STATE_SCHEMA = "imp-keeper-state/1.0.0"
 TICK_SECONDS = 30

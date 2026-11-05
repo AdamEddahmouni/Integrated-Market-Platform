@@ -240,6 +240,9 @@ def inspect(target: Path) -> dict[str, Any]:
                 'may_start_services': False, 'may_resume_paper': False}
     body, problem = _read(journal_path(target))
     if body is None and problem is None:
+        if any((release_dir(target) / name).exists() for name in (HISTORY, 'OPERATIONAL.json')):
+            return {'status': 'INCOMPLETE', 'reason': 'RELEASE_JOURNAL_MISSING', 'phase': None,
+                    'may_start_services': False, 'may_resume_paper': False}
         return {'status': 'NO_RELEASE', 'reason': None, 'phase': None, 'may_start_services': True, 'may_resume_paper': True}
     problem = problem or journal_problem(body)
     if problem:
