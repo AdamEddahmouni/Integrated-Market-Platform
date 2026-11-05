@@ -4,7 +4,9 @@ bootstrap of the verified-store receipt.
   verify_state_store.py --store <imp-state.sqlite3> [--store <imp-market-stream.sqlite3>] [--label L] [--wait]
 
 It opens the store read-only (``mode=ro``), takes the store's verify lock (one full check at a time, shared with
-every LocalStateConnection), runs ``PRAGMA integrity_check`` and records the outcome next to the store:
+every LocalStateConnection), runs ``PRAGMA integrity_check`` and records the outcome next to the store. Before the
+check it reads the file once in order and gives the connection a larger page cache (integrity_receipt.prewarm and
+verify_cache_kib, 2026-11-05); the check and its outcome are unchanged:
 
   exit 0  ok: a fresh receipt (``<store>.verified.json``), so opens this boot check only the critical tables
   exit 2  not ok: the receipt is INVALIDATED and the next open fails closed after its own full check
@@ -51,9 +53,17 @@ def verify(store: Path, *, label: str, wait: bool = False) -> tuple[int, dict]:
         return EXIT_BUSY, {"result": "BUSY", "store": str(store), "status": receipts.read_status(store)}
     try:
         started_epoch, started = time.time(), time.monotonic()
-        connection = sqlite3.connect(store.as_uri() + "?mode=ro", uri=True, timeout=30)
-        try:
-            with receipts.VerifyHeartbeat(store, label=label) as beat:
+        with receipts.VerifyHeartbeat(store, label=label) as beat:
+            beat.update(phase="PREWARM")
+            # Before the connection exists: no second handle is ever closed while SQLite holds a lock on the file.
+            warm = receipts.prewarm(store)
+            cache_kib = receipts.verify_cache_kib(store.stat().st_size, receipts.available_memory_bytes())
+            beat.update(phase="CHECK", prewarm=warm, cache_kib=cache_kib)
+            connection = sqlite3.connect(store.as_uri() + "?mode=ro", uri=True, timeout=30)
+            try:
+                if cache_kib:
+                    connection.execute(f"PRAGMA cache_size=-{int(cache_kib)}")
+                connection.set_progress_handler(beat.progress, receipts.PROGRESS_STEP)
                 try:
                     status = receipts.full_check(connection)
                 except sqlite3.DatabaseError as exc:
@@ -62,17 +72,18 @@ def verify(store: Path, *, label: str, wait: bool = False) -> tuple[int, dict]:
                         raise
                     status = f"{type(exc).__name__}:{exc}"
                 beat.result = status
-        finally:
-            connection.close()
+            finally:
+                connection.close()
         elapsed = round(time.monotonic() - started, 3)
         if status != "ok":
             receipts.invalidate(store, f"FULL_CHECK:{status}", label=label)
             return EXIT_NOT_OK, {"result": receipts.INVALIDATED, "store": str(store), "status": status[:500],
-                                 "elapsed_seconds": elapsed, "receipt_before": before}
+                                 "elapsed_seconds": elapsed, "receipt_before": before, "cache_kib": cache_kib,
+                                 "prewarm": warm}
         receipt = receipts.write_receipt(store, elapsed_seconds=elapsed, label=label, started_at=started_epoch)
         return EXIT_OK, {"result": "ok", "store": str(store), "elapsed_seconds": elapsed,
                          "receipt_before": before, "size_bytes": receipt["identity"]["size_bytes"],
-                         "sqlite_version": receipt["sqlite_version"]}
+                         "sqlite_version": receipt["sqlite_version"], "cache_kib": cache_kib, "prewarm": warm}
     finally:
         lock.release()
 
