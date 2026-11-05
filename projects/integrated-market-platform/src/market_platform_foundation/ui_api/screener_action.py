@@ -379,7 +379,9 @@ class ScreenerActionService:
             trace_repo = self.trace_repository or execution_decision_trace_repository()
             connection = self.repository.connection
             if connection is not None and getattr(trace_repo, '_connection', None) is connection:
-                with connection.transaction(retry_seconds=CRITICAL_WRITE_RETRY_SECONDS):
+                # Repository lock before the connection, as every repository write takes them (2026-11-05: the
+                # reverse order here deadlocked against the AI screener's coverage finalize).
+                with self.repository.lock, connection.transaction(retry_seconds=CRITICAL_WRITE_RETRY_SECONDS):
                     self.repository.put('decision',identity,immutable)
                     trace_repo.put_execution_decision_trace(trace)
             else:

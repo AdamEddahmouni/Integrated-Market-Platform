@@ -33,6 +33,8 @@ _DEFAULT_BUSY_TIMEOUT_MS = 15000
 _DEFAULT_TRANSACTION_WAIT_SECONDS = 5.0
 # Critical unattended writes (automation receipts, leases, risk stops) opt into the explicit window.
 CRITICAL_WRITE_RETRY_SECONDS = 5.0
+# Beyond a write's own budget, how long a thread may wait for another thread's turn on the shared connection.
+_SHARED_LOCK_GRACE_SECONDS = 5.0
 # AUD-044 (2026-10-29): a write that met a foreign write lock used to wait out the whole busy timeout while holding
 # the shared connection lock, so every API read queued behind it (15.7 s behind one waiting write, 39.3 s behind
 # three). Writes now wait in short slices and release the shared lock between them, within the same total budget,
@@ -412,6 +414,20 @@ class LocalStateConnection:
             _log.warning("SQLITE_WRITE_LOCK_WAIT store=%s what=%s started_at=%s waited_s=%.3f thread=%s",
                          self.path.name, what, started_at, waited, threading.current_thread().name)
 
+    def _acquire_shared(self, timeout: float, what: str) -> None:
+        """Take the shared lock within ``timeout`` or raise a contention error (2026-11-05 deadlock).
+
+        A thread holding a repository lock and waiting here forever deadlocked against a thread that held this
+        lock inside a transaction and waited for that repository lock: the API stopped all Paper cycles and its
+        open write transaction locked the collector out of the store for hours. A bounded wait turns any such
+        lock-order cycle into one failed, retryable write, after which the other thread proceeds.
+        """
+        started = time.monotonic()
+        if self._lock.acquire(timeout=max(0.0, timeout)):
+            return
+        self._record_lock_wait(time.monotonic() - started, _utc_now(), what + ":GAVE_UP")
+        raise sqlite3.OperationalError("database is locked: shared connection lock not acquired")
+
     def _contended(self, operation: Any, budget_seconds: float, what: str) -> Any:
         """Run ``operation`` on the shared connection, waiting for SQLite's write lock in short slices.
 
@@ -422,7 +438,8 @@ class LocalStateConnection:
         deadline = started + max(0.0, budget_seconds)
         delay = 0.01
         while True:
-            with self._lock:
+            self._acquire_shared(max(0.0, deadline - time.monotonic()) + _SHARED_LOCK_GRACE_SECONDS, what + ":SHARED_LOCK")
+            with _Release(self._lock):
                 self._set_busy_timeout(_SHORT_BUSY_TIMEOUT_MS)
                 try:
                     result = operation()
@@ -528,6 +545,23 @@ class LocalStateConnection:
         self.close()
 
 
+class _Release:
+    """Releases a lock the caller has already acquired when the block ends."""
+
+    def __init__(self, lock: Any) -> None:
+        self.lock = lock
+
+    def __enter__(self) -> Any:
+        return self.lock
+
+    def __exit__(self, *exc: Any) -> None:
+        self.lock.release()
+
+
+class _SharedLockLost(sqlite3.OperationalError):
+    """The shared lock was released to wait and could not be taken back in time; it is not held."""
+
+
 class StateTransaction:
     """A bounded, re-entrant write transaction.
 
@@ -546,7 +580,10 @@ class StateTransaction:
         conn = self.connection
         # A thread that already holds the shared lock (an outer locked section) cannot release it while it waits.
         held_outside = conn._lock._is_owned()
-        conn._lock.acquire()
+        if held_outside:
+            conn._lock.acquire()
+        else:
+            conn._acquire_shared(self._budget(conn), "TRANSACTION:SHARED_LOCK")
         try:
             if conn._tx_owner == threading.get_ident():
                 conn._tx_depth += 1
@@ -558,9 +595,14 @@ class StateTransaction:
                 self._begin_immediate_sliced(conn)
             conn._tx_owner, conn._tx_depth = threading.get_ident(), 1
             return conn
+        except _SharedLockLost:
+            raise
         except Exception:
             conn._lock.release()
             raise
+
+    def _budget(self, conn: LocalStateConnection) -> float:
+        return conn._busy_timeout_ms / 1000.0 + self.retry_seconds + _SHARED_LOCK_GRACE_SECONDS
 
     def _begin_immediate_sliced(self, conn: LocalStateConnection) -> None:
         """BEGIN IMMEDIATE within SQLite's busy timeout plus ``retry_seconds``, as ``_begin_immediate`` allows,
@@ -593,7 +635,11 @@ class StateTransaction:
             try:
                 time.sleep(min(delay, max(0.0, deadline - time.monotonic())))
             finally:
-                conn._lock.acquire()
+                # Bounded for the same reason as the first acquisition: another thread may hold the shared lock
+                # while it waits for a lock this thread holds.
+                if not conn._lock.acquire(timeout=self._budget(conn)):
+                    conn._record_lock_wait(time.monotonic() - started, started_at, "BEGIN_IMMEDIATE:SHARED_LOCK:GAVE_UP")
+                    raise _SharedLockLost("database is locked: shared connection lock not acquired")
             delay = min(delay * 2, 0.25)
 
     def _begin_immediate(self, conn: LocalStateConnection) -> None:

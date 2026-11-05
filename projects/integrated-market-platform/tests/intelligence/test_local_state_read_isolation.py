@@ -212,6 +212,86 @@ class RepositoryLockOrderTests(ForeignWriteLockCase):
         self.assertEqual(outcome, ["COMMITTED"])
 
 
+class InProcessLockCycleTests(ForeignWriteLockCase):
+    """2026-11-05: the AI screener's coverage finalize held the action repository's lock and waited for the
+    shared connection lock, while the Paper cycle held that lock inside a transaction and waited for the
+    repository's. Both waited forever; the open transaction also locked the collector out of the store."""
+
+    BUSY_MS = "300"
+
+    def setUp(self) -> None:
+        super().setUp()
+        grace = mock.patch("market_platform_foundation.local_state.connection._SHARED_LOCK_GRACE_SECONDS", 0.2)
+        grace.start()
+        self.addCleanup(grace.stop)
+
+    def test_a_lock_order_cycle_fails_one_write_and_lets_the_other_commit(self):
+        from market_platform_foundation.local_state.action_decisions import ActionDecisionRepository
+
+        decisions = ActionDecisionRepository(self.state)
+        holds_repository, holds_connection = threading.Event(), threading.Event()
+        outcomes: dict[str, str] = {}
+
+        def finalize_order() -> None:  # repository lock, then the connection
+            try:
+                with decisions.lock:
+                    holds_repository.set()
+                    holds_connection.wait(5)
+                    with self.state.transaction(retry_seconds=0):
+                        decisions.put("candidate_run", "r1", {"instrument_id": None, "decision_time": None})
+                outcomes["finalize"] = "COMMITTED"
+            except sqlite3.OperationalError as exc:
+                outcomes["finalize"] = str(exc)
+
+        def cycle_order() -> None:  # the connection, then the repository lock (the old decision write)
+            try:
+                with self.state.transaction(retry_seconds=0):
+                    holds_connection.set()
+                    holds_repository.wait(5)
+                    decisions.put("decision", "d1", {"instrument_id": "EQ:T", "decision_time": "2026-11-05T18:51:00Z"})
+                outcomes["cycle"] = "COMMITTED"
+            except sqlite3.OperationalError as exc:
+                outcomes["cycle"] = str(exc)
+
+        threads = [threading.Thread(target=finalize_order, daemon=True), threading.Thread(target=cycle_order, daemon=True)]
+        [thread.start() for thread in threads]
+        [thread.join(10) for thread in threads]
+        self.assertFalse(any(thread.is_alive() for thread in threads), "the lock cycle never resolved")
+        self.assertEqual(outcomes["cycle"], "COMMITTED")
+        self.assertIn("locked", outcomes["finalize"])
+        self.assertIsNotNone(decisions.get("decision", "d1"))
+        self.assertFalse(self.state._lock._is_owned())
+        foreign = sqlite3.connect(self.path, isolation_level=None, timeout=0.5)
+        self.addCleanup(foreign.close)
+        foreign.execute("BEGIN IMMEDIATE")  # no transaction was left open: another process can write
+        foreign.execute("ROLLBACK")
+
+    def test_a_waiting_writer_takes_the_shared_lock_back_within_its_budget(self):
+        blocker = self.hold_foreign_write_lock()
+        outcome: list = []
+
+        def write() -> None:
+            try:
+                with self.state.transaction(retry_seconds=0):
+                    self.state.execute("INSERT INTO t VALUES (7)")
+                outcome.append("COMMITTED")
+            except sqlite3.OperationalError as exc:
+                outcome.append(str(exc))
+
+        worker = threading.Thread(target=write, daemon=True)
+        worker.start()
+        time.sleep(0.1)  # the writer is sleeping between BEGIN attempts with the shared lock released
+        with self.state._lock:
+            blocker.execute("ROLLBACK")
+            worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(outcome), 1)
+        self.assertIn("locked", outcome[0])
+        self.assertFalse(self.state._lock._is_owned())
+        with self.state.transaction(retry_seconds=0):
+            self.state.execute("INSERT INTO t VALUES (8)")
+
+
 class LegacyBehaviourTests(ForeignWriteLockCase):
     """The rollback switch restores the old shared-lock path, and with it the audit's stall (R1)."""
 
