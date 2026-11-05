@@ -61,10 +61,12 @@ def verify(store: Path, *, label: str, wait: bool = False) -> tuple[int, dict]:
             beat.update(phase="CHECK", prewarm=warm, cache_kib=cache_kib)
             connection = sqlite3.connect(store.as_uri() + "?mode=ro", uri=True, timeout=30)
             try:
-                if cache_kib:
-                    connection.execute(f"PRAGMA cache_size=-{int(cache_kib)}")
                 connection.set_progress_handler(beat.progress, receipts.PROGRESS_STEP)
                 try:
+                    # The pragma is the connection's first statement and reads the schema: damage it meets is the
+                    # check's verdict too (a malformed schema or a truncated file invalidates, as without it).
+                    if cache_kib:
+                        connection.execute(f"PRAGMA cache_size=-{int(cache_kib)}")
                     status = receipts.full_check(connection)
                 except sqlite3.DatabaseError as exc:
                     if not corruption_error(exc):
