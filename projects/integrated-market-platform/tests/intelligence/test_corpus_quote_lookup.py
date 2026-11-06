@@ -13,8 +13,15 @@ import random
 import unittest
 from dataclasses import replace
 
+from market_platform_foundation.intelligence.signals.calculators.base import CalculatorContext
+from market_platform_foundation.intelligence.signals.calculators.order_flow import (
+    CvdCalculator,
+    NetSignedShareCalculator,
+)
+from market_platform_foundation.intelligence.signals.models import SignalComputationRequest
 from market_platform_foundation.intelligence.signals.prepared import PreparedSnapshotState
 from market_platform_foundation.intelligence.signals.trade_direction import (
+    TradeSide,
     classify_trade_side,
     classify_trades_in_window,
     nearest_quote_before,
@@ -187,6 +194,33 @@ class ClassificationParityTests(unittest.TestCase):
         reference = _scan_classification(prepared, window_ns=300 * ONE_SEC)
         self.assertEqual(len(candidate[0]), 1_200)
         self.assertEqual(candidate, reference)
+
+    def test_cvd_and_net_signed_share_match_the_scan_oracle(self):
+        quotes = _dense_quotes(4_000)
+        trades = _dense_trades(600)
+        prepared = _prepared(quotes, trades)
+        window_ns = 300 * ONE_SEC
+        reference, _, _ = _scan_classification(prepared, window_ns=window_ns)
+        known = [(side, signed) for _trade, side, signed, _method in reference if side != TradeSide.UNKNOWN]
+        buyer_volume = sum(abs(signed) for side, signed in known if side == TradeSide.BUY)
+        seller_volume = sum(abs(signed) for side, signed in known if side == TradeSide.SELL)
+        classified_volume = buyer_volume + seller_volume
+        expected_cvd = buyer_volume - seller_volume
+        self.assertGreater(classified_volume, 0)
+        expected_nss = expected_cvd / classified_volume
+
+        ctx = CalculatorContext(
+            prepared=prepared,
+            request=SignalComputationRequest(window_ns=window_ns),
+        )
+        cvd = CvdCalculator().compute(ctx)
+        nss = NetSignedShareCalculator().compute(ctx)
+        self.assertIsNotNone(cvd.signal)
+        self.assertIsNotNone(nss.signal)
+        self.assertAlmostEqual(cvd.signal.value, expected_cvd)
+        self.assertAlmostEqual(nss.signal.value, expected_nss)
+        self.assertAlmostEqual(nss.signal.raw_value, expected_cvd)
+        self.assertEqual(len(nss.signal.source_event_refs), len(reference))
 
     def test_classification_parity_holds_with_duplicate_quotes_and_provider_sides(self):
         quotes = (
