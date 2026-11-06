@@ -93,3 +93,15 @@ class AnalysisTests(unittest.TestCase):
             ):
                 bridge.write_text("import ctypes\n"+unsafe+"\n", encoding="utf-8")
                 self.assertEqual(analyze_tree(root)["prohibited_edges"][0]["target"], "ctypes", unsafe)
+
+            # The store verify's bridge reads system memory status only: no process memory, no other call.
+            bridge.unlink()
+            receipt = root / "local_state/integrity_receipt.py"
+            receipt.parent.mkdir(parents=True)
+            receipt.write_text("import ctypes\nclass M(ctypes.Structure):\n    _fields_=[('a',ctypes.c_ulong)]\n"
+                               "ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(M()))\n", encoding="utf-8")
+            self.assertEqual(analyze_tree(root)["prohibited_edges"], [])
+            for unsafe in ("ctypes.windll.psapi.GetProcessMemoryInfo(None)", "ctypes.windll.kernel32.CreateProcessW(None)",
+                           "ctypes.c_void_p(0)"):
+                receipt.write_text("import ctypes\n"+unsafe+"\n", encoding="utf-8")
+                self.assertEqual(analyze_tree(root)["prohibited_edges"][0]["target"], "ctypes", unsafe)

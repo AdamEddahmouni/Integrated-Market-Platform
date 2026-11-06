@@ -154,11 +154,13 @@ env={'IMP_MARKET_PERSISTENCE_ENABLED':'1','IMP_STATE_DIR':sys.argv[1],
      'IMP_MARKET_PERSISTENCE_SOURCES':'moomoo','IMP_MARKET_PERSISTENCE_SYMBOLS':'AAPL'}
 writer=persistence.start_persistence('LIVE_OBSERVATIONAL',env)
 i=int(sys.argv[2])
+# The ingress journal is shared on disk and its counters are cumulative across processes: report this process's delta.
+base=writer.status()['committed']
 writer.submit({'provider':'moomoo','instrument_id':'AAPL','provider_symbol':'US.AAPL','capability':'US_EQUITY_TICKS',
     'clocks':{'event_time_ns':i,'received_time_ns':time.time_ns()},'raw_payload':{'price':190,'volume':5,'sequence':i}})
 deadline=time.monotonic()+20
-while not writer.status()['committed'] and time.monotonic()<deadline: time.sleep(0.02)
-print(writer.status()['state'],writer.status()['committed'],flush=True)
+while writer.status()['committed']==base and time.monotonic()<deadline: time.sleep(0.02)
+print(writer.status()['state'],writer.status()['committed']-base,flush=True)
 sys.stdin.readline()
 persistence.stop_persistence()
 '''
@@ -182,9 +184,10 @@ persistence.stop_persistence()
         self.assertEqual(result, ['READY', '1'])
         self.assertLess(time.monotonic() - started, 30)  # not the 120 s lease interval
         self.assertEqual(self.read("SELECT run_id FROM market_stream_gaps WHERE reason='UNCLEAN_RESTART_NO_REPLAY'"), [(run,)])
-        # A third process started while the second is alive never becomes a second writer.
+        # A third process started while the second is alive never becomes a second writer. Its durable receipt may
+        # be drained by the owner from the shared journal (then it reads IDLE), or still be waiting.
         third, result = self.producer(3)
-        self.assertEqual(result, ['WAITING_FOR_OWNERSHIP', '0'])
+        self.assertIn(result[0], ('WAITING_FOR_OWNERSHIP', 'IDLE'))
         self.assertEqual(len(self.read('SELECT 1 FROM market_stream_runs WHERE closed_ns IS NULL')), 1)
         second.stdin.write('stop\n'); second.stdin.flush(); second.wait(timeout=30)
         deadline = time.monotonic() + 30
@@ -259,7 +262,11 @@ class ScenarioD(ScenarioCase):
             try:
                 self.assertIsNotNone(worker)
                 deadline = time.monotonic() + 30
-                while collection.collection_status()['sources']['PENDING'] and time.monotonic() < deadline:
+                def settling():  # a first poll still in flight (COLLECTING) has no verdict yet
+                    current = collection.collection_status()
+                    return current['sources']['PENDING'] or any(job['state'] == 'COLLECTING' for job in current['jobs'])
+
+                while settling() and time.monotonic() < deadline:
                     time.sleep(0.2)
                 status = collection.collection_status()
                 jobs = {job['id'].split(':')[1]: job for job in status['jobs']}

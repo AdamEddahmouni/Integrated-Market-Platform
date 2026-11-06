@@ -54,15 +54,17 @@ class PF01IntegrationHardeningTests(unittest.TestCase):
         writer.stop()
         self.assertFalse(first.is_alive())
 
-    def test_queue_overflow_counter_agrees_with_durable_gap(self):
+    def test_receipts_beyond_the_queue_limit_are_held_not_dropped(self):
+        # Since the 2026-11-05 capture-loss repair the durable ingress journal holds receipts past queue_limit, which
+        # only raises backpressure; a full journal is the refusal bound (test_stream_persistence).
         writer = self.writer()
-        self.assertEqual(sum(writer.submit(self.record(i)) for i in range(513)), 512)
-        self.assertEqual(writer.status()['rejected'], 1)
+        self.assertEqual(sum(writer.submit(self.record(i)) for i in range(513)), 513)
+        self.assertEqual(writer.status()['rejected'], 0)
+        self.assertTrue(writer.status()['backpressure'])
         writer.flush()
-        gap = self.connection.execute(
-            "SELECT observations FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'").fetchone()
-        self.assertEqual(gap['observations'], 1)
-        self.assertEqual(writer.status()['backlog'], 512 - writer.batch_limit)  # one bounded batch committed
+        self.assertIsNone(self.connection.execute(
+            "SELECT observations FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'").fetchone())
+        self.assertEqual(writer.status()['backlog'], 513 - writer.batch_limit)  # one bounded batch committed
 
     def test_closed_writer_reports_stopped_and_refuses_restart(self):
         writer = self.writer()
@@ -180,19 +182,17 @@ class PF01IntegrationHardeningTests(unittest.TestCase):
 
         window = [bar(index) for index in range(600)]
         writer.submit_bars('AAPL', window, base + 700 * minute)
-        # The bounded queue keeps the newest bars; the older remainder is counted, not hidden.
-        self.assertEqual(writer.status()['backlog'], 512)
-        self.assertEqual(writer.status()['rejected'], 88)
+        # The durable ingress journal holds the whole window past queue_limit (2026-11-05): nothing is dropped.
+        self.assertEqual(writer.status()['backlog'], 600)
+        self.assertEqual(writer.status()['rejected'], 0)
         while writer.status()['backlog']:
             writer.flush()
         newest = self.connection.execute('SELECT MAX(event_ns) FROM market_stream_records').fetchone()[0]
         self.assertEqual(newest, window[-1].end_ns)
-        # The provider returns the same rolling window on the next refresh.
+        # The provider returns the same rolling window on the next refresh: every bar is already accepted.
         writer.submit_bars('AAPL', window, base + 701 * minute)
-        self.assertEqual(writer.status()['backlog'], 88)
-        self.assertEqual(writer.status()['rejected'], 88)
-        while writer.status()['backlog']:
-            writer.flush()
+        self.assertEqual(writer.status()['backlog'], 0)
+        self.assertEqual(writer.status()['rejected'], 0)
         writer.submit_bars('AAPL', window + [bar(600)], base + 702 * minute)
         self.assertEqual(writer.status()['backlog'], 1)
         writer.flush()

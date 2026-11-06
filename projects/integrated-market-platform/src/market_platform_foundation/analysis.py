@@ -64,16 +64,26 @@ def _call_name(node: ast.Call) -> str:
     return ".".join(reversed(parts))
 
 
-def _read_only_local_memory_bridge(relative: str, tree: ast.AST) -> bool:
-    """Audit the authorized Windows memory-only bridge; ctypes stays prohibited elsewhere."""
-    if relative != "intelligence/inference/local_resources.py":
-        return False
-    allowed = {
+_MEMORY_BRIDGES = {
+    "intelligence/inference/local_resources.py": frozenset({
         "ctypes.Structure", "ctypes.c_ulonglong", "ctypes.c_size_t", "ctypes.c_void_p",
         "ctypes.sizeof", "ctypes.byref", "ctypes.windll", "ctypes.windll.kernel32",
         "ctypes.windll.kernel32.GlobalMemoryStatusEx", "ctypes.windll.psapi",
         "ctypes.windll.psapi.GetProcessMemoryInfo", "wintypes.DWORD", "wintypes.HANDLE",
-    }
+    }),
+    # The store verify sizes its page cache from available physical memory (2026-11-05): system memory status only.
+    "local_state/integrity_receipt.py": frozenset({
+        "ctypes.Structure", "ctypes.c_ulong", "ctypes.c_ulonglong", "ctypes.sizeof", "ctypes.byref",
+        "ctypes.windll", "ctypes.windll.kernel32", "ctypes.windll.kernel32.GlobalMemoryStatusEx",
+    }),
+}
+
+
+def _read_only_local_memory_bridge(relative: str, tree: ast.AST) -> bool:
+    """Audit the authorized Windows memory-only bridges; ctypes stays prohibited elsewhere."""
+    allowed = _MEMORY_BRIDGES.get(relative)
+    if allowed is None:
+        return False
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     namespaces = {"ctypes.windll", "ctypes.windll.kernel32", "ctypes.windll.psapi"}
     for node in ast.walk(tree):

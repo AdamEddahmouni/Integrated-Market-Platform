@@ -177,17 +177,19 @@ class RecoveryTests(SupplyProcessCase):
             blocker.execute('ROLLBACK')
             blocker.close()
         stored = sum(self.stored().values())
-        self.wait_for(lambda: sum(self.stored().values()) > stored + 100 and 'QUEUE_OVERFLOW' in self.gaps(),
-                      message='commits resume and the overflow is recorded')
-        self.wait_for(lambda: (self.supply().get('writer') or {}).get('rejected', 0) > 0, message='rejections reported')
+        # Since the 2026-11-05 capture-loss repair the durable ingress journal holds what arrived during the lock:
+        # commits resume with no QUEUE_OVERFLOW drop; only a full journal would refuse (MARKET_INGRESS_FULL).
+        self.wait_for(lambda: sum(self.stored().values()) > stored + 100, message='commits resume')
+        self.assertNotIn('QUEUE_OVERFLOW', self.gaps())
         status = owner.status()
         self.assertEqual((status['state'], status['crashes'], len(self.processes)), ('RUNNING', 0, 1))
         owner.stop()
         self.assertEqual(self.processes[-1].wait(timeout=60), 0)
         delivered = self.counts()
-        rejected = self.read("SELECT SUM(observations) FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'")[0][0]
+        rejected = self.read("SELECT COALESCE(SUM(observations),0) FROM market_stream_gaps "
+                             "WHERE reason IN ('QUEUE_OVERFLOW','MARKET_INGRESS_FULL')")[0][0]
         ticks = self.stored()['moomoo:US_EQUITY_TICKS'] + self.stored()['KRAKEN:CRYPTO_TRADES']
-        # Every delivered trade is either stored or counted in the overflow gap; none vanishes silently.
+        # Every delivered trade is either stored or counted in a refusal gap; none vanishes silently.
         self.assertLessEqual(delivered['moomoo_ticks'] + delivered['kraken_trades'] - 2 * 60, ticks + rejected)
         self.assert_no_network()
 
