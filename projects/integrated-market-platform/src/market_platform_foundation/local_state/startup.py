@@ -182,6 +182,18 @@ def ledger_from_session(row: dict[str, Any], events: list[dict[str, Any]], idemp
         reconstructed.setdefault("execution_provider", ledger.execution_provider)
         reconstructed.setdefault("paper_account_id", ledger.paper_account_id)
         ledger.events.append(reconstructed)
+    # REC-8: an order and its fill commit before its paper_idempotency row, so a crash in between leaves the key out of
+    # the table. OrderSubmitted carries the key; rebuild any missing entry so a retried decision is answered as a
+    # duplicate instead of placing a second order. The stored table wins where both exist.
+    for event in ledger.events:
+        if event["event_type"] != "OrderSubmitted":
+            continue
+        payload = event.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        key, order = payload.get("idempotency_key"), payload.get("order")
+        if key and isinstance(order, dict) and order.get("order_id"):
+            ledger.idempotency_index.setdefault(str(key), str(order["order_id"]))
     open_orders = 0
     for event in ledger.events:
         if event["event_type"] != "OrderStateChanged":

@@ -178,6 +178,47 @@ class PaperPersistenceTests(IsolatedStateTest):
         self.assertEqual(second["order_id"], first["order_id"])
         self.assertEqual(len(restored.project_fills()), fill_count)
 
+    def test_idempotency_survives_a_crash_before_the_index_row(self) -> None:
+        # REC-8: the order and fill are committed, the paper_idempotency row is not (crash between the two writes).
+        store, bars = self._open_authorized()
+        first = submit_interactive_order(
+            ledger=store.paper_ledger,
+            bars=bars,
+            symbol=store.symbol,
+            instrument_id=store.instrument_id,
+            side="BUY",
+            quantity=1,
+            observation_time=store.prediction_cutoff(),
+            client_order_id="rec8-idem",
+            idempotency_key="rec8-idem",
+        )
+        session_id = store.paper_ledger.session_id
+        fill_count = len(store.paper_ledger.project_fills())
+        reset_local_state_for_tests()
+        repo = open_local_state(force=True)
+        assert repo is not None
+        with repo.connection.transaction():
+            repo.connection.execute("DELETE FROM paper_idempotency WHERE session_id=?", (session_id,))
+        self.assertEqual(repo.load_idempotency(session_id), {})
+        restored = ledger_from_session(repo.load_session(session_id), repo.load_events(session_id), {})
+        self.assertEqual(restored.lookup_idempotent_order("rec8-idem"), first["order_id"])
+        restored.execution_authority = "AUTHORIZED"
+        restored.execution_mode = "INTERNAL_SIMULATION"
+        second = submit_interactive_order(
+            ledger=restored,
+            bars=bars,
+            symbol=store.symbol,
+            instrument_id=store.instrument_id,
+            side="BUY",
+            quantity=1,
+            observation_time=store.prediction_cutoff(),
+            client_order_id="rec8-idem",
+            idempotency_key="rec8-idem",
+        )
+        self.assertTrue(second["duplicate"])
+        self.assertEqual(second["order_id"], first["order_id"])
+        self.assertEqual(len(restored.project_fills()), fill_count)
+
     def test_trace_survives_restart(self) -> None:
         store, bars = self._open_authorized()
         result = submit_interactive_order(
