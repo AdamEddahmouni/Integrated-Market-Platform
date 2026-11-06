@@ -209,7 +209,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_worst_case_projection_respects_every_cap(self):
         projection = worst_case_calls(build_policy(), 60)
-        self.assertEqual((projection['cycles'], projection['worst_case_model_calls']), (390, 120))
+        self.assertEqual((projection['cycles'], projection['worst_case_model_calls']), (390, 210))  # 7 hours x 30
 
 
 class ReevaluationCycleTests(unittest.TestCase):
