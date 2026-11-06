@@ -35,6 +35,11 @@ CONTROL_URL = f"http://{CONTROL_HOST}:{CONTROL_PORT}/control/status"
 OPERATOR_URL = UI_URL
 STATE_RELATIVE_PATH = Path(".local/platform-launcher.json")
 BACKEND_RUNTIME_IMPORT = "import sklearn"
+# A cold sklearn import from the backup snapshot measured 16.0 s on 2026-11-06; the old 20 s bound
+# classified a contended import as a missing package (three START_FAILED events, immediate warm retries).
+BACKEND_RUNTIME_PROBE_TIMEOUT_SECONDS = 90.0
+BACKEND_RUNTIME_SPEC_TIMEOUT_SECONDS = 20.0
+SKLEARN_SPEC_PROBE = "import importlib.util,sys;sys.exit(0 if importlib.util.find_spec('sklearn') else 3)"
 PLATFORM_PORTS = ((API_HOST, API_PORT), (UI_HOST, UI_PORT), (CONTROL_HOST, CONTROL_PORT))
 PORT_RELEASE_ATTEMPTS = 40
 PORT_RELEASE_INTERVAL_SECONDS = 0.25
@@ -269,18 +274,82 @@ def select_backend_python(root: Path, environ: Mapping[str, str], user_profile: 
     raise LauncherError("Python 3.11 environment missing: create .venv before starting the platform")
 
 
-def backend_python_has_runtime(python: Path) -> bool:
+def _probe_line(result: subprocess.CompletedProcess[str]) -> str:
+    for line in reversed((result.stderr or "").strip().splitlines()):
+        if line.strip():
+            return line.strip()[:300]
+    return ""
+
+
+def backend_python_runtime_issue(
+    python: Path, *, timeout: float = BACKEND_RUNTIME_PROBE_TIMEOUT_SECONDS
+) -> str | None:
+    """None when the interpreter can import sklearn, else a stable, actionable reason code.
+
+    A timeout is not evidence of a missing package. The spec check runs only after the import
+    times out, and separates a genuinely absent package from a slow or blocked import. The
+    first cold import from the backup SSD measured 16.0 s on 2026-11-06, so the old 20 s bound
+    had almost no margin and its failure was printed as "missing sklearn".
+    """
     try:
         result = subprocess.run(
-            [str(python), "-c", BACKEND_RUNTIME_IMPORT],
+            [str(python), "-B", "-c", BACKEND_RUNTIME_IMPORT],
             check=False,
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=timeout,
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0
+    except subprocess.TimeoutExpired:
+        try:
+            spec = subprocess.run(
+                [str(python), "-B", "-c", SKLEARN_SPEC_PROBE],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=BACKEND_RUNTIME_SPEC_TIMEOUT_SECONDS,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return "SKLEARN_PROBE_TIMEOUT"
+        if spec.returncode == 3:
+            return "SKLEARN_NOT_INSTALLED"
+        return "SKLEARN_PROBE_TIMEOUT"
+    except OSError as exc:
+        return f"PYTHON_PROBE_FAILED:{type(exc).__name__}"
+    if result.returncode == 0:
+        return None
+    detail = _probe_line(result)
+    if "no module named" in detail.casefold() and "sklearn" in detail.casefold():
+        return "SKLEARN_NOT_INSTALLED"
+    return f"SKLEARN_IMPORT_FAILED:{detail}" if detail else "SKLEARN_IMPORT_FAILED"
+
+
+def backend_python_has_runtime(python: Path) -> bool:
+    """Boolean view of the classified probe, retained for callers and existing tests."""
+
+    return backend_python_runtime_issue(python) is None
+
+
+def runtime_probe_message(issue: str) -> str:
+    """Operator-facing text that never turns a timeout or import crash into a missing package."""
+
+    if issue == "SKLEARN_NOT_INSTALLED":
+        return (
+            "Selected Python is missing required runtime package scikit-learn (sklearn). "
+            "Use the repository .venv from SETUP_PLATFORM.cmd, not moomoo-api-test."
+        )
+    if issue == "SKLEARN_PROBE_TIMEOUT":
+        return (
+            f"Selected Python's sklearn import did not finish within {BACKEND_RUNTIME_PROBE_TIMEOUT_SECONDS:.0f} s. "
+            "This is a slow or blocked import (disk or antivirus contention), not a missing package; "
+            "let the disk settle and retry."
+        )
+    if issue.startswith("SKLEARN_IMPORT_FAILED"):
+        detail = issue.partition(":")[2] or "no diagnostic"
+        return f"Selected Python has scikit-learn installed but importing it failed: {detail}"
+    if issue.startswith("PYTHON_PROBE_FAILED"):
+        detail = issue.partition(":")[2] or "unknown error"
+        return f"Selected Python could not be probed: {detail}."
+    return f"Selected Python failed its runtime probe ({issue})."
 
 
 PROVIDER_SOURCE_GATES = (
@@ -398,7 +467,7 @@ class PlatformController:
         environ: Mapping[str, str] | None = None,
         readiness_attempts: int = 30,
         readiness_interval_seconds: float = 0.5,
-        python_runtime_probe: Callable[[Path], bool] | None = None,
+        python_runtime_probe: Callable[[Path], bool | str | None] | None = None,
         profile: str = "default",
         store_verifying: Callable[[], bool] | None = None,
         clock: Callable[[], float] = time.monotonic,
@@ -410,7 +479,7 @@ class PlatformController:
         self.readiness_attempts = max(1, int(readiness_attempts))
         self.readiness_interval_seconds = max(0.0, float(readiness_interval_seconds))
         self.state_path = self.root / STATE_RELATIVE_PATH
-        self._python_runtime_probe = backend_python_has_runtime if python_runtime_probe is None else python_runtime_probe
+        self._python_runtime_probe = backend_python_runtime_issue if python_runtime_probe is None else python_runtime_probe
         self._store_verifying = self._store_verification_running if store_verifying is None else store_verifying
         self.clock = clock
 
@@ -514,12 +583,11 @@ class PlatformController:
         if not npm:
             raise LauncherError("npm is not available on PATH; install Node.js before starting")
         backend_python = select_backend_python(self.root, self.environ)
-        probe = self._python_runtime_probe
-        if not probe(backend_python):
-            raise LauncherError(
-                "Selected Python is missing required runtime packages (sklearn). "
-                "Use the repository .venv from SETUP_PLATFORM.cmd, not moomoo-api-test."
-            )
+        probe_result = self._python_runtime_probe(backend_python)
+        if probe_result is False:
+            raise LauncherError(runtime_probe_message("SKLEARN_NOT_INSTALLED"))
+        if isinstance(probe_result, str):
+            raise LauncherError(runtime_probe_message(probe_result))
         return backend_python, npm
 
     def _stop_services(self, services: Sequence[ServiceRecord]) -> int:
