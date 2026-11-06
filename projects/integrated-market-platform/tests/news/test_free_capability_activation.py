@@ -96,6 +96,25 @@ class FinbertActivationTests(unittest.TestCase):
         self.assertEqual(model.score(["Company raises guidance"])[0]["label"], "POSITIVE")
         self.assertEqual(model.load_count, 1)
 
+    def test_calls_during_a_background_load_do_not_wait_for_it(self):
+        # The load holds the scorer's lock for its whole duration. A Paper cycle that scored news while torch was
+        # still importing from the HDD waited behind that lock for 20+ minutes after an API restart (2026-11-06).
+        gate, loading = threading.Event(), threading.Event()
+        load = _loader(gate=gate)
+        model = FinbertSentiment(model_path=self.path, loader=lambda path: (loading.set(), load(path))[1],
+                                 background_load=True)
+        model.score(["Company raises guidance"])
+        self.assertTrue(loading.wait(5))  # the load thread now holds the lock
+        results = []
+        caller = threading.Thread(target=lambda: results.append(model.score(["Company raises guidance"])), daemon=True)
+        caller.start()
+        caller.join(2)
+        try:
+            self.assertFalse(caller.is_alive(), "score() waited for the background load")
+            self.assertEqual(results[0][0]["reason"], "MODEL_LOADING")
+        finally:
+            gate.set()
+
     def test_model_unavailable_is_a_state(self):
         model = FinbertSentiment(model_path=self.path, loader=lambda path: (_ for _ in ()).throw(ImportError("torch")))
         self.assertEqual(model.score(["x"])[0]["state"], "UNAVAILABLE")
