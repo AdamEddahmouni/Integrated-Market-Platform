@@ -63,6 +63,10 @@ def provider_symbol_for(instrument_id: str) -> str:
 # restart.
 PROBE_RECHECK_SECONDS = 30.0
 
+# The feed's metrics sort every latency window (~0.65 ms); taken per record at ~200 pushes/s, that alone held the
+# GIL ~13% of the time. An overflow, the one metric a gate reads, refreshes them at once.
+FEED_METRICS_REFRESH_NS = 1_000_000_000
+
 
 @dataclass
 class LiveObservationalRuntime:
@@ -95,6 +99,7 @@ class LiveObservationalRuntime:
     _stop_event: threading.Event = field(default_factory=threading.Event, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _fresh_event_count: int = 0
+    _feed_metrics_ns: int = field(default=0, repr=False)
     # Set once this runtime loaded its registry from the probe report; registries supplied directly are kept.
     _probe_loaded: bool = field(default=False, repr=False)
     _probe_checked: float | None = field(default=None, repr=False)
@@ -352,7 +357,18 @@ class LiveObservationalRuntime:
             writer.gap('MOOMOO_INGEST_QUEUE_OVERFLOW')
         self.state.flow_history.interrupt(monotonic_wall_ns())
         self.lifecycle.mark_degraded("INGEST_QUEUE_OVERFLOW")
+        self._refresh_feed_metrics(force=True)
         self._update_execution_use()
+
+    def _refresh_feed_metrics(self, *, force: bool = False) -> None:
+        if self.feed is None:
+            return
+        now = time.monotonic_ns()
+        if not force and self.feed_metrics and now - self._feed_metrics_ns < FEED_METRICS_REFRESH_NS:
+            return
+        self._feed_metrics_ns = now
+        self.feed_metrics = self.feed.metrics()
+        self.lifecycle.feed_metrics = dict(self.feed_metrics)
 
     def _on_feed_record(self, record: dict[str, Any]) -> None:
         generation = int(record.get("provider_generation") or 0)
@@ -369,9 +385,7 @@ class LiveObservationalRuntime:
             self._fresh_event_count += 1
             if self._fresh_event_count >= 1 and self.lifecycle.connection_state == ProviderConnectionState.CONNECTED_DEGRADED:
                 self.lifecycle.connection_state = ProviderConnectionState.CONNECTED
-        if self.feed is not None:
-            self.feed_metrics = self.feed.metrics()
-            self.lifecycle.feed_metrics = dict(self.feed_metrics)
+        self._refresh_feed_metrics()
         self._update_execution_use()
 
     def _update_execution_use(self) -> None:
