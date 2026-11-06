@@ -48,20 +48,24 @@ class ObservationAccountingTests(unittest.TestCase):
         self.assertEqual(self.count(), 38)
         self.assertFalse(self.venue.connections[0].inbox)
 
-    def test_selected_receipts_reconcile_overflow_duplicates_and_pending(self):
+    def test_selected_receipts_beyond_the_queue_limit_are_held_durably_and_reconcile(self):
+        # Since the 2026-11-05 capture-loss repair the durable ingress journal holds receipts past queue_limit (which
+        # now only signals backpressure); only a full journal refuses (test_stream_persistence covers that bound).
         self.writer.queue_limit = 1
         for _ in range(3):
             self.venue.push_trade('BTC/USD')
             self.runtime.step()
         status = self.writer.status()
         self.assertEqual(status.get('selected_received'), 3)
-        self.assertEqual(status.get('accepted'), 1)
-        self.assertEqual((status['rejected'], status['backlog']), (2, 1))
+        self.assertEqual(status.get('accepted'), 3)
+        self.assertEqual((status['rejected'], status['backlog']), (0, 3))
+        self.assertTrue(status['backpressure'])
         self.assertEqual(status.get('unreconciled'), 0)
         self.writer.stop()
         status = self.writer.status()
         self.assertEqual(status['accepted'], status['committed'] + status['duplicates'] + status['backlog'])
         self.assertEqual(status['selected_received'], status['accepted'] + status['rejected'])
+        self.assertEqual(self.count(), 3)  # nothing selected was lost
 
     def test_shutdown_ack_failure_marks_unknown_tail_without_inventing_drop_count(self):
         connection = self.venue.connections[0]
