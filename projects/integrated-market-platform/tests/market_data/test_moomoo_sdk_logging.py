@@ -53,8 +53,13 @@ class QuietSdkFileLogTests(unittest.TestCase):
             self.skipTest('moomoo library not importable')
         with tempfile.TemporaryDirectory() as appdata:
             # A child process, so the vendor logger (created at import) writes under this temp APPDATA, not the user's.
+            # The child decides availability itself: the parent's import state can differ from a fresh interpreter's.
             code = textwrap.dedent('''
-                import moomoo as ft
+                try:
+                    import moomoo as ft
+                    ft.common.ft_logger.logger
+                except (ImportError, AttributeError):
+                    raise SystemExit(77)
                 from market_platform_foundation.market_data.moomoo_sdk_logging import quiet_sdk_file_log
                 assert quiet_sdk_file_log(ft)
                 log = ft.common.ft_logger.logger
@@ -65,6 +70,8 @@ class QuietSdkFileLogTests(unittest.TestCase):
             ''')
             env = dict(os.environ, APPDATA=appdata)
             result = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True, timeout=120)
+            if result.returncode == 77:
+                self.skipTest('moomoo library not importable in a child interpreter')
             self.assertEqual(result.returncode, 0, result.stderr[-2000:])
             text = ''.join(p.read_text(encoding='utf-8', errors='replace') for p in Path(appdata).rglob('py_*.log*'))
             self.assertIn('warning-line-kept', text)

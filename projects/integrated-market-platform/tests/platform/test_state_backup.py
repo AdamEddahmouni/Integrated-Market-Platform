@@ -1,6 +1,7 @@
 """State store backup (2026-11-06): verified, compressed, rotated copies on another drive; the store is only read."""
 import gzip
 import json
+import os
 import sqlite3
 import tempfile
 import threading
@@ -124,7 +125,8 @@ class StateBackupTests(unittest.TestCase):
 
     def test_same_drive_rule(self):
         self.assertTrue(SAME_DRIVE(self.state, self.dir / 'elsewhere'))
-        self.assertFalse(SAME_DRIVE(self.state, Path('Q:/imp-backups')))
+        if os.name == 'nt':  # drive letters exist only on Windows, where the tool runs
+            self.assertFalse(SAME_DRIVE(self.state, Path('Q:/imp-backups')))
 
     def test_a_writer_keeps_committing_during_the_backup(self):
         db = sqlite3.connect(self.state, check_same_thread=False, timeout=10)

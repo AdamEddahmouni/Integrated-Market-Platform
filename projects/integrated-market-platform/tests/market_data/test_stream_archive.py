@@ -1,6 +1,7 @@
 """Stream store archive and trim (2026-11-06): old rows move to verified archive files; the live file never shrinks."""
 import datetime
 import json
+import os
 import sqlite3
 import tempfile
 import time
@@ -173,8 +174,9 @@ class StreamArchiveTests(unittest.TestCase):
 
     def test_refuses_another_drive_the_state_dir_and_a_running_check(self):
         self.fill(old=10, recent=0)
-        with self.assertRaisesRegex(archive.ArchiveError, 'NOT_ON_THE_STORE_DRIVE'):
-            archive.run(self.stream, Path('Q:/imp-archive'), any_time=True, log=quiet)
+        if os.name == 'nt':  # drive letters exist only on Windows, where the tool runs
+            with self.assertRaisesRegex(archive.ArchiveError, 'NOT_ON_THE_STORE_DRIVE'):
+                archive.run(self.stream, Path('Q:/imp-archive'), any_time=True, log=quiet)
         with self.assertRaisesRegex(archive.ArchiveError, 'ARCHIVE_DIR_IS_THE_STATE_DIR'):
             archive.run(self.stream, self.stream.parent, any_time=True, log=quiet)
         lock = receipts.VerifyLock(self.stream)
