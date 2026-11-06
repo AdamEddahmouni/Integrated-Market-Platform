@@ -58,6 +58,10 @@ MAX_WINDOW_EVENTS = 60_000
 # One regular session at the bounded service's 12 instruments has at most 9,360 decisions.
 # Recovery indexes one daily file at a time and refuses rather than exceed this bound.
 MAX_RECOVERY_DECISIONS = 10_000
+# The recorder shares the API process (and its GIL) with the Paper cycle. On 2026-11-06 a grid pass over ten liquid
+# names outlasted the 30 s grid, so the recorder ran without pause and Paper cycles took minutes. After a pass that took
+# D, grid points wait until D / MAX_DUTY has gone by: the recorder is busy at most this share of the time.
+MAX_DUTY = 0.25
 
 
 def _now_ns() -> int:
@@ -313,8 +317,10 @@ class LiveFeatureCorpusRecorder:
     pending: list[dict[str, Any]] = field(default_factory=list)
     last_grid_ns: int | None = None
     status: dict[str, Any] = field(default_factory=lambda: dict(decisions=0, accepted=0, settled=0, unlabelable=0, refusals={}))
+    busy_clock: Callable[[], int] = time.monotonic_ns
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _recovery_complete: bool = False
+    _resume_busy_ns: int = 0
 
     def _path(self, at_ns: int) -> Path:
         day = datetime.fromtimestamp(at_ns / 1e9, UTC).strftime("%Y-%m-%d")
@@ -399,6 +405,10 @@ class LiveFeatureCorpusRecorder:
                 return
             # A missed grid point stays missed: only the current point is evaluated, never a backlog.
             self.last_grid_ns = point
+            started = self.busy_clock()
+            if started < self._resume_busy_ns:
+                self.status["skipped_for_load"] = self.status.get("skipped_for_load", 0) + 1
+                return
             for iid in self.instruments():
                 row = compute_decision(self.window, iid, point)
                 self._write(row)
@@ -410,6 +420,9 @@ class LiveFeatureCorpusRecorder:
                     refusals = self.status["refusals"]
                     key = str(row["reason"]).split(":")[0]
                     refusals[key] = refusals.get(key, 0) + 1
+            busy_ns = self.busy_clock() - started
+            self._resume_busy_ns = started + int(busy_ns / MAX_DUTY)
+            self.status["last_pass_ms"] = busy_ns // 1_000_000
             self.status.update(last_grid=datetime.fromtimestamp(point / 1e9, UTC).isoformat(), pending=len(self.pending),
                                window=self.window.counts(), window_metrics=dict(self.window.metrics))
 
