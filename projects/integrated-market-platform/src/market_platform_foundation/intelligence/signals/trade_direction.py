@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from enum import StrEnum
+from typing import Callable
 
 from ...donor_patterns.cvd_formulas import classify_aggressor
 from ...market_data.quality import assess_quote
@@ -64,12 +66,40 @@ def nearest_quote_before(
   return max(eligible, key=lambda row: (row.event_time_ns, row.available_time_ns, row.event_id))
 
 
+def quote_before_index(
+  quotes: tuple[EventV1, ...],
+  *,
+  decision_time_ns: int,
+) -> Callable[[int], EventV1 | None]:
+  """nearest_quote_before for one decision time, answered by bisection.
+
+  Sorted by nearest_quote_before's own key, the quotes at or before a trade are a prefix and its maximum is the
+  prefix's last. Scanning every quote for every trade cost 29 s of a 45 s grid decision over an 18k-event window.
+  """
+  eligible = sorted(
+    (
+      quote
+      for quote in quotes
+      if quote.available_time_ns <= decision_time_ns and quote.event_time_ns <= decision_time_ns
+    ),
+    key=lambda row: (row.event_time_ns, row.available_time_ns, row.event_id),
+  )
+  times = [quote.event_time_ns for quote in eligible]
+
+  def before(event_time_ns: int) -> EventV1 | None:
+    index = bisect_right(times, event_time_ns)
+    return eligible[index - 1] if index else None
+
+  return before
+
+
 def classify_trade_side(
   trade: EventV1,
   *,
   prepared: PreparedSnapshotState,
   prev_price: float | None,
   prev_dir: float,
+  quote_before: Callable[[int], EventV1 | None] | None = None,
 ) -> tuple[TradeSide, float, str]:
   """
   Trade direction hierarchy:
@@ -93,11 +123,14 @@ def classify_trade_side(
   except (TypeError, ValueError):
     return TradeSide.UNKNOWN, 0.0, "invalid_numeric"
 
-  quote = nearest_quote_before(
-    prepared.quotes,
-    event_time_ns=trade.event_time_ns,
-    decision_time_ns=prepared.decision_time_ns,
-  )
+  if quote_before is not None:
+    quote = quote_before(trade.event_time_ns)
+  else:
+    quote = nearest_quote_before(
+      prepared.quotes,
+      event_time_ns=trade.event_time_ns,
+      decision_time_ns=prepared.decision_time_ns,
+    )
   bid: float | None = None
   ask: float | None = None
   if quote is not None and quote_is_operational(quote.payload):
@@ -122,12 +155,14 @@ def classify_trades_in_window(
   classified: list[tuple[EventV1, TradeSide, float, str]] = []
   prev_price: float | None = None
   prev_dir = 0.0
+  quote_before = quote_before_index(prepared.quotes, decision_time_ns=prepared.decision_time_ns)
   for trade in ordered:
     side, signed, method = classify_trade_side(
       trade,
       prepared=prepared,
       prev_price=prev_price,
       prev_dir=prev_dir,
+      quote_before=quote_before,
     )
     classified.append((trade, side, signed, method))
     try:
@@ -148,5 +183,6 @@ __all__ = [
   "classify_trade_side",
   "classify_trades_in_window",
   "nearest_quote_before",
+  "quote_before_index",
   "quote_is_operational",
 ]
