@@ -29,6 +29,7 @@ from market_platform_foundation.market_data.live_config import (
     moomoo_port,
     reconnect_backoff_seconds,
 )
+from market_platform_foundation.market_data.moomoo_sdk_logging import quiet_sdk_file_log
 from market_platform_foundation.market_data.provider_time import (
     classify_first_push,
     event_time_ns_from_payload,
@@ -324,6 +325,7 @@ class MoomooPushFeed:
     def _run_session(self) -> None:
         import moomoo as ft
 
+        quiet_sdk_file_log(ft)
         self.provider_generation += 1
         self._subscribed_subtypes.clear()
         self._retry_after_ns.clear()

@@ -926,8 +926,11 @@ def _import_sdk() -> Any | None:
     fail-closed: missing vendor SDK is ``MOOMOO_SDK_MISSING``, never a tick.
     """
 
+    from market_platform_foundation.market_data.moomoo_sdk_logging import quiet_sdk_file_log
+
     cached = sys.modules.get("moomoo")
     if cached is not None and is_vendor_sdk(cached):
+        quiet_sdk_file_log(cached)
         return cached
 
     tools_resolved = _TOOLS_DIR.resolve()
@@ -951,7 +954,10 @@ def _import_sdk() -> Any | None:
             import moomoo as ft  # type: ignore[import-not-found]
         except ImportError:
             return None
-        return ft if is_vendor_sdk(ft) else None
+        if not is_vendor_sdk(ft):
+            return None
+        quiet_sdk_file_log(ft)
+        return ft
     finally:
         sys.path[:] = prior_path
         if popped is not None and "moomoo" not in sys.modules:
