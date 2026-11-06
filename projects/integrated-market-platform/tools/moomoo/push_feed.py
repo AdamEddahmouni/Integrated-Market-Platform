@@ -96,6 +96,30 @@ def payload_rows(data: Any) -> list[dict[str, Any]]:
     return []
 
 
+# The columns of the frame the SDK's TickerHandlerBase.on_recv_rsp builds from parse_rsp_pb.
+TICKER_COLUMNS = ("code", "name", "time", "price", "volume", "turnover", "ticker_direction", "sequence", "type",
+                  "push_data_type")
+
+
+def frame_rows(rows: list[dict[str, Any]], columns: tuple[str, ...]) -> list[dict[str, Any]]:
+    """What payload_rows(pandas.DataFrame(rows, columns=columns)) returns, without building the frame.
+
+    The SDK builds a DataFrame for every push (~0.85 ms a ticker push here; ~200 pushes/s in session), and the
+    callback thread falls behind its socket. Same keys and values: absent keys are None, and a column mixing ints
+    with floats or absent values holds floats, as pandas would make it.
+    """
+    out = [{column: row.get(column) for column in columns} for row in rows]
+    if len(out) > 1:
+        for column in columns:
+            values = [row[column] for row in out]
+            if (any(type(v) is int for v in values) and any(v is None or type(v) is float for v in values)
+                    and all(v is None or type(v) in (int, float) for v in values)):
+                for row in out:
+                    if type(row[column]) is int:
+                        row[column] = float(row[column])
+    return [_finite(row) for row in out]
+
+
 def _percentile_ms(samples: list[int], p: float) -> int | None:
     if not samples:
         return None
@@ -364,10 +388,13 @@ class MoomooPushFeed:
 
         class TickerHandler(ft.TickerHandlerBase):
             def on_recv_rsp(self, rsp_pb):  # type: ignore[no-untyped-def]
-                ret, data = super().on_recv_rsp(rsp_pb)
+                # The base class's work minus its DataFrame: parse, log, then the rows that frame would hold.
+                ret, content = self.parse_rsp_pb(rsp_pb)
                 if ret != ft.RET_OK:
-                    return ret, data
-                for payload in payload_rows(data):
+                    return ret, content
+                self.on_recv_log(content)
+                data = frame_rows(content, TICKER_COLUMNS)
+                for payload in data:
                     instrument = str(payload.get("code") or "").split(".")[-1]
                     seq = payload.get("sequence")
                     identity = f"{instrument}:{seq}"

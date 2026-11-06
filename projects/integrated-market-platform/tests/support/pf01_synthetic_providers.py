@@ -36,8 +36,15 @@ def synthetic_probe(path: Path, *, entitled: tuple[str, ...] = ('US_EQUITY_L1', 
 
 
 class _Handler:
-    def on_recv_rsp(self, rsp: Any) -> tuple[int, Any]:
+    @classmethod
+    def parse_rsp_pb(cls, rsp: Any) -> tuple[int, Any]:
         return 0, rsp
+
+    def on_recv_log(self, content: Any) -> None:
+        pass
+
+    def on_recv_rsp(self, rsp: Any) -> tuple[int, Any]:
+        return self.parse_rsp_pb(rsp)
 
 
 def synthetic_sdk() -> types.ModuleType:
