@@ -1,13 +1,20 @@
 # IMP program status
 
+> **HISTORICAL FOR WORKSTATION STATE — last verified 2026-11-02.** The
+> 2026-11-02 operating-state sections, R12/R13 references, and
+> `2ab3003e`/`BUILD-5a82af4b…` rows below are historical. For the current
+> installation, see [CURRENT_STATUS_20261106.md](CURRENT_STATUS_20261106.md) and
+> `D:\IMP\IMP-CURRENT-STATUS.md`. The body below is preserved as accepted
+> program history for its stated cutoffs.
+
 | Field | Value |
 |---|---|
 | Document ID | `IMP-PROGRAM-STATUS` |
-| Classification | `CANONICAL` |
-| Primary Truth Class | `CURRENT_CANONICAL_TRUTH` |
-| Canonical Subject | Mutable current program state and material limitations |
+| Classification | `HISTORICAL` |
+| Primary Truth Class | `HISTORICAL_TRUTH` |
+| Canonical Subject | Accepted program state at the 2026-11-02 cutoff; historical for workstation state |
 | Establishing Milestone | `IMP-REBASE-01` |
-| Version | `1.91` |
+| Version | `1.92` |
 | Last Verified | `2026-11-02` (09:00 ET intraday operational checkpoint; see [Current operating state (2026-11-02)](#current-operating-state-2026-11-02)). Equity RTH and EOD remain pending; earlier campaign rows were not re-verified. |
 | **CURRENT_MAIN** (`origin/main` mutable tip; alias **CURRENT_GIT_MAIN**) | Verified 2026-10-23: `origin/main` = `b4743f68` ([#498](https://github.com/AdamEddahmouni/market-trading-platform/pull/498), 2026-10-12). The workstation's running release is **not** on main; see [Current operating state](#current-operating-state-2026-10-26). Earlier record: `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` — verified 2026-10-11 source base, portable live-startup merge [#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493) (after [#490](https://github.com/AdamEddahmouni/market-trading-platform/pull/490)–[#492](https://github.com/AdamEddahmouni/market-trading-platform/pull/492)). The earlier OCT1-10 source base `42088bcbb3fbebc98af7d317df03dc5ea565d7cf` ([#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) is a historical checkpoint. Later integration tips/checks are recorded in their PR/task ledgers; verify with `git rev-parse origin/main`. Frozen campaign runtimes below are unchanged. |
 | **CURRENT_SOFTWARE_IMPLEMENTATION** | Accepted source base `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` ([#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493)); it contains the OCT1-10 lifecycle view (base `42088bcb…`, [#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) and later accepted increments whose integration receipts are linked below. Software does not establish empirical evidence. Live execution remains **OFF**; calibration **not** executed. |
@@ -17,9 +24,9 @@
 | **SEP15_FROZEN_EMPIRICAL_AUTHORITY** / frozen Sep 15 RTH empirical SHA | `7aade60bf8041df5ebf9f0ac856d5d8802845c8d` — Sep 15 observational **historical pin** (`HISTORICAL_TRUTH`); **not** **CURRENT_MAIN**; **not** **ITEM9_FROZEN_COLLECTOR**; do not rewrite findings. Unchanged. |
 | Empirical observation SHAs (receipt `runtime_git_sha`) | Distinct from the current git tip. Sep 17 AAPL Mode B `item9-prospective-20260917-rth-aapl` ran on `aae13fd1…` (`PATH_PROOF_ONLY` / empty raw hash — **not** corpus-admissible; immutable). Sep 17 phase-d and `epoch-fed2d9f7-aapl-*` receipts ran on frozen collector `fed2d9f7…` (non-empty raw hash; corpus-admissible candidates; **not** `CALIBRATED`). Do not rewrite receipts. |
 | Supersedes | Root README as whole-program status authority |
-| Superseded By | None |
+| Superseded By | [CURRENT_STATUS_20261106.md](CURRENT_STATUS_20261106.md) for current workstation state; historical campaign records remain self-scoped |
 
-This is the current program-state authority. It summarizes accepted state and
+This was the accepted program-state authority at the 2026-11-02 cutoff. It summarizes accepted state and
 links to evidence; it does not redefine architecture or executable behavior.
 
 ## Current operating state (2026-11-02)

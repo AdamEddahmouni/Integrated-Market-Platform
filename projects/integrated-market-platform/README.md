@@ -11,7 +11,7 @@ Local market operating workstation: **Demo** (fixture replay), **Paper**
 [Project Status snapshot](docs/PROJECT_STATUS.md) ·
 [Provider readiness](docs/engineering/PROVIDER_READINESS.md)
 
-Current whole-program truth is [Program Status](docs/platform/PROGRAM_STATUS.md).
+For the current workstation state, see [Current status](docs/platform/CURRENT_STATUS_20261106.md). The older [Program Status](docs/platform/PROGRAM_STATUS.md) remains the accepted historical record for its 2026-11-02 cutoff; it is not current operating state.
 This tree is the IMP snapshot inside the monorepo
 `AdamEddahmouni/market-trading-platform`. The archived child remote
 `AdamEddahmouni/integrated-market-intelligence-platform` is not the current origin.

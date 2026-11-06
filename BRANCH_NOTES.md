@@ -1,5 +1,10 @@
 # repair/launcher-routing-from-main-20260915
 
+> **HISTORICAL BRANCH NOTE — 2026-09-15.** This is not a current merge or
+> release instruction. For current workstation state and release eligibility,
+> see [CURRENT_STATUS_20261106.md](projects/integrated-market-platform/docs/platform/CURRENT_STATUS_20261106.md)
+> and `D:\IMP\IMP-CURRENT-STATUS.md`. The text below is preserved as history.
+
 **NOT FOR MERGE UNTIL 2026-09-15 RTH RECONCILIATION COMPLETE.**
 
 Isolated reconstruction of the launcher/Vite candidate onto current `origin/main`.
