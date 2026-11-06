@@ -186,6 +186,10 @@ class FinbertSentiment:
         if path is None or not Path(path).is_dir():
             return None
         if self._background_load:
+            if self._loading:
+                # _load holds the lock for the whole load (a cold torch import from the HDD can take many minutes);
+                # taking it here would block the caller that background loading exists to spare.
+                return self._model
             with self._lock:
                 start = not self._loading and self._model is None and self._failure is None
                 if start:
