@@ -369,15 +369,25 @@ def _install_process_diagnostics() -> None:
 
 
 def serve(*, host: str, port: int) -> None:
+    from market_platform_foundation.news.collection import start_collection, validate_collection_storage
+
     os.environ.setdefault("IMP_PERSIST_STATE", "1")
     _install_process_diagnostics()
+    if os.environ.get("IMP_NEWS_COLLECTION_ENABLED") == "1":
+        validate_collection_storage(os.environ)
     store = _load_store()
     handler = type("BoundUiApiHandler", (UiApiHandler,), {"store": store})
     server = SingleBindHTTPServer((host, port), handler)
     print(json.dumps({"host": host, "instrument_id": store.instrument_id, "port": port, "status": "serving"}))
     start_screener_warmup(store=store)
     print(json.dumps({"event": "ui_api.paper_automation_startup", **resume_paper_automation(store)}), flush=True)
-    server.serve_forever()
+    collector = start_collection(store.data_mode)
+    try:
+        server.serve_forever()
+    finally:
+        if collector is not None:
+            collector.stop()
+        server.server_close()
 
 
 def resume_paper_automation(store: ReplayStore) -> dict[str, Any]:
