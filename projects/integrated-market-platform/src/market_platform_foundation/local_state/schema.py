@@ -2,10 +2,34 @@
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 PAPER_EVENT_SCHEMA_VERSION = 1
 LAYOUT_SCHEMA_VERSION = 1
 RECENT_INSTRUMENT_LIMIT = 24
+
+NEWS_COLLECTION_V12: tuple[str, ...] = (
+    """
+    CREATE TABLE news_collection_records (
+        record_id TEXT PRIMARY KEY,
+        provider_id TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        published_time TEXT NOT NULL,
+        retrieved_time TEXT NOT NULL,
+        ingested_time REAL NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX news_collection_retrieved ON news_collection_records(retrieved_time)",
+    """
+    CREATE TABLE news_collection_jobs (
+        job_id TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL,
+        next_due REAL NOT NULL,
+        lease_owner TEXT,
+        lease_until REAL NOT NULL DEFAULT 0
+    )
+    """,
+)
 
 WORKSPACE_INVESTIGATIONS_V10: tuple[str, ...] = (
     """
