@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+from ...paper.contracts import exact_quantity, order_quantity, serialized_quantity
 
 from ..contracts.common import (
     INTELLIGENCE_SCHEMA_VERSION,
@@ -147,7 +149,8 @@ class PreTradeRiskEngine:
         correlation_id: str | None = None,
         allocation_desired_quantity: int | None = None,
         allocation_desired_notional_minor: int | None = None,
-        requested_quantity: int | None = None,
+        requested_quantity: int | Decimal | str | None = None,
+        instrument: Mapping[str, Any] | None = None,
     ) -> TradeProposalV1:
         if isinstance(opportunity, ForecastV1):
             raise DirectForecastTradeForbidden("FORECAST_TO_TRADE_FORBIDDEN")
@@ -167,13 +170,29 @@ class PreTradeRiskEngine:
             ask_minor=quote.ask_minor,
             side=side,
         )
+        instrument = dict(instrument or {})
+        fractional = instrument.get("instrument_kind") == "CRYPTO_PAIR"
+        reference_cash_price = reference_price_minor
+        if fractional:
+            if instrument.get("instrument_id") != instrument_id or quote.instrument_id != instrument_id:
+                raise OpportunityGateError("INSTRUMENT_IDENTITY_MISMATCH")
+            order_quantity(instrument.get("minimum_quantity"), instrument)
+            if instrument.get("currency") != policy.currency or portfolio.currency != policy.currency:
+                raise OpportunityGateError("INSUFFICIENT_SETTLEMENT_CURRENCY")
+            if quote.price_scale != instrument.get("price_scale"):
+                raise OpportunityGateError("QUOTE_PRICE_SCALE_MISMATCH")
+            tick = Decimal(instrument["tick_size"])
+            if any(Decimal(price) / Decimal(quote.price_scale) % tick for price in (quote.bid_minor, quote.ask_minor)):
+                raise OpportunityGateError("QUOTE_TICK_INVALID")
+            reference_cash_price = Decimal(reference_price_minor) * Decimal(policy.price_scale) / Decimal(quote.price_scale)
         sizing = size_fixed_fraction_nav_with_caps(
             policy=policy,
             portfolio=portfolio,
             instrument_id=instrument_id,
             symbol=symbol,
             side=side,
-            reference_price_minor=reference_price_minor,
+            reference_price_minor=reference_cash_price,
+            instrument=instrument,
         )
         permitted_qty, _ = validate_position_interaction(
             policy=policy,
@@ -187,17 +206,21 @@ class PreTradeRiskEngine:
         allocation_notional: int | None = None
         allocation_id = getattr(allocation_decision, "allocation_decision_id", None)
         if requested_quantity is not None:
+            if fractional:
+                requested_quantity = order_quantity(requested_quantity, instrument)
             if (
                 isinstance(requested_quantity, bool)
-                or not isinstance(requested_quantity, int)
+                or not isinstance(requested_quantity, (int, Decimal) if fractional else int)
                 or requested_quantity <= 0
             ):
                 raise OpportunityGateError("REQUESTED_QUANTITY_INVALID")
             quantity = requested_quantity
         elif allocation_desired_quantity is not None:
+            if fractional:
+                allocation_desired_quantity = order_quantity(allocation_desired_quantity, instrument)
             if (
                 isinstance(allocation_desired_quantity, bool)
-                or not isinstance(allocation_desired_quantity, int)
+                or not isinstance(allocation_desired_quantity, (int, Decimal) if fractional else int)
                 or allocation_desired_quantity <= 0
             ):
                 raise OpportunityGateError("ALLOCATION_QUANTITY_INVALID")
@@ -210,7 +233,7 @@ class PreTradeRiskEngine:
             ):
                 raise OpportunityGateError("ALLOCATION_NOTIONAL_INVALID")
             if allocation_notional is None:
-                allocation_notional = allocation_quantity * reference_price_minor
+                allocation_notional = int((allocation_quantity * reference_cash_price).to_integral_value(rounding=ROUND_CEILING)) if fractional else allocation_quantity * reference_price_minor
         elif allocation_desired_notional_minor is not None:
             if (
                 isinstance(allocation_desired_notional_minor, bool)
@@ -226,7 +249,10 @@ class PreTradeRiskEngine:
                 allocated_capital = getattr(allocated_capital, "amount_minor", None)
             if not isinstance(allocated_capital, int) or allocated_capital <= 0:
                 raise OpportunityGateError("ALLOCATION_CAPITAL_INVALID")
-            allocation_quantity = allocated_capital // reference_price_minor
+            allocation_quantity = allocated_capital // reference_cash_price
+            if fractional:
+                step = Decimal(instrument["quantity_step"])
+                allocation_quantity = (Decimal(allocated_capital) / reference_cash_price / step).to_integral_value(rounding=ROUND_FLOOR) * step
             allocation_notional = allocated_capital
             if allocation_quantity <= 0:
                 raise OpportunityGateError("ALLOCATION_QUANTITY_INVALID")
@@ -237,7 +263,7 @@ class PreTradeRiskEngine:
             quantity = min(allocation_quantity, sizing.quantity)
             if quantity <= 0:
                 raise OpportunityGateError("ALLOCATION_QUANTITY_INVALID")
-        notional = quantity * reference_price_minor
+        notional = int((quantity * reference_cash_price).to_integral_value(rounding=ROUND_CEILING)) if fractional else quantity * reference_price_minor
         expires_at_ns = opportunity.valid_until_ns or proposal_time_ns
         proposal_id = derive_trade_proposal_id(
             opportunity_id=opportunity.opportunity_id,
@@ -263,12 +289,14 @@ class PreTradeRiskEngine:
             "symbol": symbol,
             "sizing_capped_by": list(sizing.capped_by),
         }
+        if fractional:
+            metadata["instrument"] = instrument
         if correlation_id is not None:
             metadata["correlation_id"] = str(correlation_id)
         if allocation_id is not None:
             metadata["allocation_decision_id"] = str(allocation_id)
         if allocation_quantity is not None:
-            metadata["allocation_desired_quantity"] = allocation_quantity
+            metadata["allocation_desired_quantity"] = serialized_quantity(allocation_quantity, instrument)
             metadata["allocation_desired_notional_minor"] = allocation_notional
         elif allocation_notional is not None:
             metadata["allocation_desired_notional_minor"] = allocation_notional
@@ -303,6 +331,11 @@ class PreTradeRiskEngine:
         symbol: str,
         submitted_opportunity_ids: frozenset[str] = frozenset(),
     ) -> RiskDecisionV1:
+        instrument = proposal.metadata.get("instrument") or {}
+        fractional = instrument.get("instrument_kind") == "CRYPTO_PAIR"
+        reference_cash_price = (Decimal(proposal.reference_price_minor) * Decimal(policy.price_scale) / Decimal(instrument["price_scale"])) if fractional else proposal.reference_price_minor
+        minimum_quantity = Decimal(instrument["minimum_quantity"]) if fractional else policy.minimum_quantity
+        step = Decimal(instrument["quantity_step"]) if fractional else 1
         reason_codes: list[RiskReasonCode] = []
         approved_qty = proposal.requested_quantity
         decision = RiskDecisionKind.APPROVE
@@ -353,7 +386,7 @@ class PreTradeRiskEngine:
                 reason_codes=[RiskReasonCode.DAILY_LOSS_LIMIT],
             )
 
-        if proposal.requested_quantity < policy.minimum_quantity:
+        if proposal.requested_quantity < minimum_quantity:
             return self._finalize(
                 proposal=proposal,
                 policy=policy,
@@ -411,7 +444,7 @@ class PreTradeRiskEngine:
             symbol=symbol,
             side=proposal.side,
             quantity=approved_qty,
-            reference_price_minor=proposal.reference_price_minor,
+            reference_price_minor=reference_cash_price,
         )
         post = compute_exposure(projected)
         max_gross = int(portfolio.equity_minor * policy.max_gross_exposure_fraction)
@@ -419,7 +452,7 @@ class PreTradeRiskEngine:
         if post.gross_exposure_minor > max_gross:
             if policy.allow_size_reduction:
                 excess = post.gross_exposure_minor - max_gross
-                reduce_qty = min(approved_qty, excess // proposal.reference_price_minor + 1)
+                reduce_qty = min(approved_qty, (Decimal(excess) / Decimal(reference_cash_price) / step).to_integral_value(rounding=ROUND_CEILING) * step if fractional else excess // proposal.reference_price_minor + 1)
                 approved_qty = max(0, approved_qty - reduce_qty)
                 decision = RiskDecisionKind.REDUCE if approved_qty > 0 else RiskDecisionKind.REJECT
                 reason_codes.append(RiskReasonCode.MAX_GROSS_EXPOSURE)
@@ -430,7 +463,7 @@ class PreTradeRiskEngine:
                 reason_codes.append(RiskReasonCode.MAX_GROSS_EXPOSURE)
         if approved_qty > 0 and abs(post.net_exposure_minor) > max_net:
             if policy.allow_size_reduction:
-                approved_qty = max(0, approved_qty // 2)
+                approved_qty = max(0, (approved_qty / 2 / step).to_integral_value(rounding=ROUND_FLOOR) * step) if fractional else max(0, approved_qty // 2)
                 decision = RiskDecisionKind.REDUCE if approved_qty > 0 else RiskDecisionKind.REJECT
                 reason_codes.append(RiskReasonCode.MAX_NET_EXPOSURE)
                 reason_codes.append(RiskReasonCode.SIZE_REDUCED)
@@ -440,13 +473,13 @@ class PreTradeRiskEngine:
                 reason_codes.append(RiskReasonCode.MAX_NET_EXPOSURE)
 
         if proposal.side == "BUY":
-            required_cash = approved_qty * proposal.reference_price_minor
+            required_cash = approved_qty * reference_cash_price
             available = portfolio.cash_minor - portfolio.reserved_cash_minor
             if required_cash > available:
                 if policy.allow_size_reduction and proposal.reference_price_minor > 0:
-                    approved_qty = available // proposal.reference_price_minor
-                    decision = RiskDecisionKind.REDUCE if approved_qty >= policy.minimum_quantity else RiskDecisionKind.REJECT
-                    if approved_qty < policy.minimum_quantity:
+                    approved_qty = (Decimal(available) / reference_cash_price / step).to_integral_value(rounding=ROUND_FLOOR) * step if fractional else available // proposal.reference_price_minor
+                    decision = RiskDecisionKind.REDUCE if approved_qty >= minimum_quantity else RiskDecisionKind.REJECT
+                    if approved_qty < minimum_quantity:
                         approved_qty = 0
                     reason_codes.append(RiskReasonCode.INSUFFICIENT_PAPER_CASH)
                     reason_codes.append(RiskReasonCode.SIZE_REDUCED)
@@ -466,7 +499,7 @@ class PreTradeRiskEngine:
             symbol=symbol,
             side=proposal.side,
             quantity=approved_qty,
-            reference_price_minor=proposal.reference_price_minor,
+            reference_price_minor=reference_cash_price,
         )
         post = compute_exposure(projected)
         return self._finalize(
@@ -500,7 +533,12 @@ class PreTradeRiskEngine:
             portfolio_snapshot_id=portfolio.snapshot_id,
             decision_time_ns=decision_time_ns,
         )
-        approved_notional = approved_quantity * proposal.reference_price_minor
+        instrument = proposal.metadata.get("instrument") or {}
+        fractional = instrument.get("instrument_kind") == "CRYPTO_PAIR"
+        reference_cash_price = Decimal(proposal.reference_price_minor) * Decimal(policy.price_scale) / Decimal(instrument["price_scale"]) if fractional else proposal.reference_price_minor
+        approved_notional = int((Decimal(approved_quantity) * Decimal(reference_cash_price)).to_integral_value(rounding=ROUND_CEILING))
+        if fractional:
+            approved_quantity = exact_quantity(approved_quantity)
         unique_codes = tuple(dict.fromkeys(reason_codes))
         return RiskDecisionV1(
             risk_decision_id=risk_decision_id,
@@ -520,6 +558,7 @@ class PreTradeRiskEngine:
             post_trade_exposure=post_trade,
             lineage_refs=proposal.lineage_refs,
             metadata={
+                **({"instrument": instrument} if fractional else {}),
                 "requested_preserved": True,
                 "correlation_id": proposal.metadata.get("correlation_id"),
                 "allocation_desired_quantity": proposal.metadata.get("allocation_desired_quantity"),
@@ -589,7 +628,8 @@ class PaperExecutionOrchestrator:
         correlation_id: str | None = None,
         allocation_desired_quantity: int | None = None,
         allocation_desired_notional_minor: int | None = None,
-        requested_quantity: int | None = None,
+        requested_quantity: int | Decimal | str | None = None,
+        instrument: Mapping[str, Any] | None = None,
     ) -> PreparedPaperExecution:
         if ledger is not None:
             self._check_paper_authority(
@@ -612,6 +652,7 @@ class PaperExecutionOrchestrator:
             allocation_desired_quantity=allocation_desired_quantity,
             allocation_desired_notional_minor=allocation_desired_notional_minor,
             requested_quantity=requested_quantity,
+            instrument=instrument,
         )
         risk = self._risk.assess(
             proposal=proposal,
@@ -633,13 +674,15 @@ class PaperExecutionOrchestrator:
             "submitted_quantity": risk.approved_quantity,
         }
         if "allocation_desired_quantity" in proposal.metadata:
-            quantity_facts["allocation_desired_quantity"] = int(
-                proposal.metadata["allocation_desired_quantity"]
-            )
+            quantity_facts["allocation_desired_quantity"] = proposal.metadata["allocation_desired_quantity"]
         if "allocation_desired_notional_minor" in proposal.metadata:
             quantity_facts["allocation_desired_notional_minor"] = int(
                 proposal.metadata["allocation_desired_notional_minor"]
             )
+        if (proposal.metadata.get("instrument") or {}).get("instrument_kind") == "CRYPTO_PAIR":
+            for key in tuple(quantity_facts):
+                if "quantity" in key:
+                    quantity_facts[key] = serialized_quantity(quantity_facts[key], proposal.metadata["instrument"])
         paper_lineage = tuple(
             normalize_unique_refs(
                 (
@@ -776,6 +819,7 @@ class PaperExecutionOrchestrator:
                 quantity_facts=prepared.quantity_facts,
                 risk_decision_id=risk.risk_decision_id,
                 reference_price_minor=approved_reference_price_minor,
+                instrument=prepared.proposal.metadata.get("instrument"),
             )
         return PaperExecutionResult(
             proposal=prepared.proposal,
@@ -854,7 +898,8 @@ class PaperExecutionOrchestrator:
         allocation_decision: Any | None = None,
         allocation_desired_quantity: int | None = None,
         allocation_desired_notional_minor: int | None = None,
-        requested_quantity: int | None = None,
+        requested_quantity: int | Decimal | str | None = None,
+        instrument: Mapping[str, Any] | None = None,
     ) -> PaperExecutionResult:
         prepared = self.prepare_paper(
             opportunity=opportunity,
@@ -873,6 +918,7 @@ class PaperExecutionOrchestrator:
             allocation_desired_quantity=allocation_desired_quantity,
             allocation_desired_notional_minor=allocation_desired_notional_minor,
             requested_quantity=requested_quantity,
+            instrument=instrument,
         )
         return self.submit_prepared(prepared=prepared, ledger=ledger, bars=bars)
 

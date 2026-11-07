@@ -254,7 +254,7 @@ def _lineage_ref_to_dict(value: Any) -> dict[str, Any]:
     }
 
 
-def _quantity_facts_to_dict(value: Mapping[str, Any] | None) -> dict[str, int]:
+def _quantity_facts_to_dict(value: Mapping[str, Any] | None, instrument: Mapping[str, Any] | None = None) -> dict[str, int | str]:
     if value is None:
         return {}
     if not isinstance(value, Mapping):
@@ -275,6 +275,12 @@ def _quantity_facts_to_dict(value: Mapping[str, Any] | None) -> dict[str, int]:
             raise ValueError("PAPER_QUANTITY_FACT_KEY_INVALID")
         if key not in allowed:
             raise ValueError("PAPER_QUANTITY_FACT_KEY_UNSUPPORTED")
+        if "quantity" in key and (instrument or {}).get("instrument_kind") == "CRYPTO_PAIR":
+            number = exact_quantity(raw)
+            if number < 0 or number % exact_quantity(instrument["quantity_step"]):
+                raise ValueError("PAPER_QUANTITY_FACT_INVALID")
+            facts[key] = serialized_quantity(number, instrument)
+            continue
         if not isinstance(raw, int) or isinstance(raw, bool) or raw < 0:
             raise ValueError("PAPER_QUANTITY_FACT_INVALID")
         facts[key] = raw
@@ -345,7 +351,7 @@ def build_user_order_intent(
     serialized_lineage = [_lineage_ref_to_dict(ref) for ref in lineage_refs]
     if serialized_lineage:
         body["lineage_refs"] = serialized_lineage
-    facts = _quantity_facts_to_dict(quantity_facts)
+    facts = _quantity_facts_to_dict(quantity_facts, instrument)
     if facts:
         body["quantity_facts"] = facts
         body.update(facts)

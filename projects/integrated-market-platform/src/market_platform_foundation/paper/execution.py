@@ -103,11 +103,17 @@ def _enforce_pretrade_admission(
             raise ValueError("SIM_ORDER_TYPE_UNSUPPORTED")
         if not bars:
             raise ValueError("REQUIRED_PRICE_MISSING")
-        payload = bars[-1].get("bar_payload") or {}
+        eligible_bar = next((bar for bar in bars if int(bar["available_time"]) > int(intent["created_time"])), None)
+        payload = (eligible_bar or {}).get("bar_payload") or {}
         raw = payload.get("high") or payload.get("close")
         if raw is None:
             raise ValueError("REQUIRED_PRICE_MISSING")
         price = exact_quantity(str(raw))
+        if price <= 0:
+            raise ValueError("REQUIRED_PRICE_MISSING")
+        minimum_notional = instrument.get("minimum_notional")
+        if minimum_notional is not None and quantity * price < exact_quantity(minimum_notional):
+            raise ValueError("ORDER_MINIMUM_NOTIONAL")
         needed = quantity * price * Decimal(str(instrument.get("contract_multiplier", "1"))) * Decimal(ledger.policy["price_scale"])
         needed += costs_minor
         available = Decimal(account["cash_minor"]) - obligations.get(currency, 0)
@@ -378,8 +384,8 @@ def _build_preview_envelope(
         "data_mode": ledger.data_mode,
         "data_provider": ledger.data_provider,
         "decision": decision["decision"],
-        "estimated_gross_exposure_shares": projected_gross,
-        "estimated_net_exposure_shares": projected_net,
+        "estimated_gross_exposure_shares": serialized_quantity(projected_gross, instrument),
+        "estimated_net_exposure_shares": serialized_quantity(projected_net, instrument),
         "estimated_notional_minor": estimated_notional_minor,
         "execution_authority": ledger.execution_authority,
         "execution_mode": ledger.execution_mode,
@@ -395,7 +401,7 @@ def _build_preview_envelope(
         "market_data_available_time": observation_time,
         "order_preview": order,
         "order_type": intent.get("order_type", "MARKET"),
-        "projected_position_shares": projected_position,
+        "projected_position_shares": serialized_quantity(projected_position, instrument),
         "quality_state": quality_state,
         "reason_codes": decision.get("reason_codes", []),
         "risk_limits": {
@@ -407,13 +413,13 @@ def _build_preview_envelope(
         "risk_utilization": {
             "open_order_count": ledger.open_order_count,
             "open_order_headroom": max(0, int(ledger.policy["max_open_orders"]) - ledger.open_order_count),
-            "order_headroom_shares": order_headroom,
-            "position_headroom_shares": position_headroom,
+            "order_headroom_shares": serialized_quantity(order_headroom, instrument),
+            "position_headroom_shares": serialized_quantity(position_headroom, instrument),
         },
         "side": intent.get("side"),
-        "current_gross_exposure_shares": current_gross,
-        "current_net_exposure_shares": current_net,
-        "current_position_shares": current_position,
+        "current_gross_exposure_shares": serialized_quantity(current_gross, instrument),
+        "current_net_exposure_shares": serialized_quantity(current_net, instrument),
+        "current_position_shares": serialized_quantity(current_position, instrument),
         "quantity": serialized_quantity(desired, instrument),
         "simulation_model": SIMULATOR_VERSION,
     }

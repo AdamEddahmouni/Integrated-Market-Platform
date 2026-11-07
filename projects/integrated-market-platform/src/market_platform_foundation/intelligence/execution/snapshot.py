@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from typing import Any
+from decimal import Decimal
+from ...paper.contracts import exact_quantity
 
 from ..contracts.common import INTELLIGENCE_SCHEMA_VERSION
 from .exposure import compute_exposure
@@ -90,11 +92,16 @@ def snapshot_from_paper_ledger(
     positions: list[PaperPositionSnapshot] = []
     unrealized_total = 0
     for row in positions_raw:
-        qty = int(row["quantity"])
+        kind = str(row.get("instrument_kind", ""))
+        qty = exact_quantity(row["quantity"]) if kind == "CRYPTO_PAIR" else int(row["quantity"])
         if str(row.get("side")) == "SHORT":
             qty = -qty
         mark = int(row.get("mark_minor") or row.get("average_fill_minor") or 0)
         market_value = abs(qty) * mark if mark else int(row.get("notional_minor") or 0)
+        if kind == "CRYPTO_PAIR":
+            if row.get("market_value_minor") is None:
+                raise ValueError("PORTFOLIO_MARK_UNAVAILABLE")
+            market_value = int(row["market_value_minor"])
         if qty < 0:
             market_value = -market_value
         unrealized_total += int(row.get("unrealized_pnl_minor") or 0)
@@ -104,10 +111,11 @@ def snapshot_from_paper_ledger(
                 symbol=str(row.get("symbol", "UNKNOWN")),
                 quantity=qty,
                 market_value_minor=abs(market_value),
+                instrument_kind=kind if kind == "CRYPTO_PAIR" else "",
             )
         )
     equity_minor = cash_minor + sum(
-        pos.quantity * (pos.market_value_minor // abs(pos.quantity) if pos.quantity else 0)
+        (pos.market_value_minor if pos.quantity >= 0 else -pos.market_value_minor)
         for pos in positions
         if pos.quantity != 0
     )
@@ -124,7 +132,9 @@ def snapshot_from_paper_ledger(
                 order_id=str(order["order_id"]),
                 instrument_id=str(order.get("instrument_id", ledger._primary_instrument_id())),
                 side=str(order.get("side", "BUY")),
-                quantity=int(order.get("quantity") or order.get("desired_quantity") or 0),
+                quantity=exact_quantity(order.get("working_remaining", order.get("quantity") or order.get("desired_quantity") or 0))
+                    if order.get("instrument_kind") == "CRYPTO_PAIR" else int(order.get("working_remaining", order.get("quantity") or order.get("desired_quantity") or 0)),
+                instrument_kind="CRYPTO_PAIR" if order.get("instrument_kind") == "CRYPTO_PAIR" else "",
                 opportunity_id=(order.get("metadata") or {}).get("opportunity_id"),
             )
         )
@@ -137,6 +147,7 @@ def snapshot_from_paper_ledger(
         price_scale=int(ledger.policy.get("price_scale", 100)),
         positions=tuple(positions),
         open_orders=tuple(open_orders),
+        reserved_cash_minor=ledger.reserved_cash_minor(),
         realized_pnl_minor=realized,
         unrealized_pnl_minor=unrealized_total,
         start_of_day_equity_minor=start_of_day_equity_minor,

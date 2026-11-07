@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from typing import Any
+from decimal import Decimal
+from ...paper.contracts import exact_quantity
 
 from ..contracts.common import INTELLIGENCE_SCHEMA_VERSION, contract_reference_from_dict, contract_reference_to_dict
 from ..contracts.trade_proposal import TradeProposalV1, trade_proposal_v1_from_dict, trade_proposal_v1_to_dict
@@ -118,7 +120,8 @@ def paper_portfolio_snapshot_v1_to_dict(snapshot: PaperPortfolioSnapshotV1) -> d
             {
                 "instrument_id": pos.instrument_id,
                 "symbol": pos.symbol,
-                "quantity": pos.quantity,
+                "quantity": format(pos.quantity.normalize(), "f") if isinstance(pos.quantity, Decimal) else pos.quantity,
+                **({"instrument_kind": pos.instrument_kind} if pos.instrument_kind else {}),
                 "market_value_minor": pos.market_value_minor,
             }
             for pos in snapshot.positions
@@ -128,7 +131,8 @@ def paper_portfolio_snapshot_v1_to_dict(snapshot: PaperPortfolioSnapshotV1) -> d
                 "order_id": order.order_id,
                 "instrument_id": order.instrument_id,
                 "side": order.side,
-                "quantity": order.quantity,
+                "quantity": format(order.quantity.normalize(), "f") if isinstance(order.quantity, Decimal) else order.quantity,
+                **({"instrument_kind": order.instrument_kind} if order.instrument_kind else {}),
                 "opportunity_id": order.opportunity_id,
             }
             for order in snapshot.open_orders
@@ -150,7 +154,8 @@ def paper_portfolio_snapshot_v1_from_dict(payload: dict[str, Any]) -> PaperPortf
         PaperPositionSnapshot(
             instrument_id=str(item["instrument_id"]),
             symbol=str(item.get("symbol", "UNKNOWN")),
-            quantity=int(item["quantity"]),
+            quantity=exact_quantity(item["quantity"]) if item.get("instrument_kind") == "CRYPTO_PAIR" else int(item["quantity"]),
+            instrument_kind=str(item.get("instrument_kind", "")),
             market_value_minor=int(item["market_value_minor"]),
         )
         for item in payload.get("positions", ())
@@ -160,7 +165,8 @@ def paper_portfolio_snapshot_v1_from_dict(payload: dict[str, Any]) -> PaperPortf
             order_id=str(item["order_id"]),
             instrument_id=str(item["instrument_id"]),
             side=str(item["side"]),
-            quantity=int(item["quantity"]),
+            quantity=exact_quantity(item["quantity"]) if item.get("instrument_kind") == "CRYPTO_PAIR" else int(item["quantity"]),
+            instrument_kind=str(item.get("instrument_kind", "")),
             opportunity_id=item.get("opportunity_id"),
         )
         for item in payload.get("open_orders", ())
@@ -196,9 +202,9 @@ def risk_decision_v1_to_dict(decision: RiskDecisionV1) -> dict[str, Any]:
         "execution_policy_id": decision.execution_policy_id,
         "portfolio_snapshot_id": decision.portfolio_snapshot_id,
         "decision_time_ns": decision.decision_time_ns,
-        "requested_quantity": decision.requested_quantity,
+        "requested_quantity": format(decision.requested_quantity.normalize(), "f") if isinstance(decision.requested_quantity, Decimal) else decision.requested_quantity,
         "requested_notional_minor": decision.requested_notional_minor,
-        "approved_quantity": decision.approved_quantity,
+        "approved_quantity": format(decision.approved_quantity.normalize(), "f") if isinstance(decision.approved_quantity, Decimal) else decision.approved_quantity,
         "approved_notional_minor": decision.approved_notional_minor,
         "decision": decision.decision.value,
         "reason_codes": [code.value for code in decision.reason_codes],
@@ -218,9 +224,9 @@ def risk_decision_v1_from_dict(payload: dict[str, Any]) -> RiskDecisionV1:
         execution_policy_id=str(payload["execution_policy_id"]),
         portfolio_snapshot_id=str(payload["portfolio_snapshot_id"]),
         decision_time_ns=int(payload["decision_time_ns"]),
-        requested_quantity=int(payload["requested_quantity"]),
+        requested_quantity=exact_quantity(payload["requested_quantity"]) if isinstance(payload["requested_quantity"], str) else int(payload["requested_quantity"]),
         requested_notional_minor=int(payload["requested_notional_minor"]),
-        approved_quantity=int(payload["approved_quantity"]),
+        approved_quantity=exact_quantity(payload["approved_quantity"]) if isinstance(payload["approved_quantity"], str) else int(payload["approved_quantity"]),
         approved_notional_minor=int(payload["approved_notional_minor"]),
         decision=RiskDecisionKind(str(payload["decision"])),
         reason_codes=tuple(RiskReasonCode(str(v)) for v in payload.get("reason_codes", ())),
@@ -245,7 +251,7 @@ def order_ready_v1_to_dict(record: OrderReadyV1) -> dict[str, Any]:
         "decision_time_ns": record.decision_time_ns,
         "instrument_id": record.instrument_id,
         "symbol": record.symbol,
-        "approved_quantity": record.approved_quantity,
+        "approved_quantity": format(record.approved_quantity.normalize(), "f") if isinstance(record.approved_quantity, Decimal) else record.approved_quantity,
         "approved_notional_minor": record.approved_notional_minor,
         "status": record.status.value,
         "execution_authority": record.execution_authority,
@@ -269,7 +275,7 @@ def order_ready_v1_from_dict(payload: dict[str, Any]) -> OrderReadyV1:
         decision_time_ns=int(payload["decision_time_ns"]),
         instrument_id=str(payload["instrument_id"]),
         symbol=str(payload["symbol"]),
-        approved_quantity=int(payload["approved_quantity"]),
+        approved_quantity=exact_quantity(payload["approved_quantity"]) if isinstance(payload["approved_quantity"], str) else int(payload["approved_quantity"]),
         approved_notional_minor=int(payload["approved_notional_minor"]),
         status=OrderReadyStatus(str(payload["status"])),
         execution_authority=str(payload["execution_authority"]),

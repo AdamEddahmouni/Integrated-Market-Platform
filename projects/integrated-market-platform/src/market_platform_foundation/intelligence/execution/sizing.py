@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_FLOOR
+from typing import Any, Mapping
 
 from .exposure import (
     projected_positions_after_trade,
@@ -33,7 +35,8 @@ def size_fixed_fraction_nav_with_caps(
     instrument_id: str,
     symbol: str,
     side: str,
-    reference_price_minor: int,
+    reference_price_minor: int | Decimal,
+    instrument: Mapping[str, Any] | None = None,
 ) -> SizingResult:
     if policy.sizing_policy != SizingPolicyKind.FIXED_FRACTION_NAV_WITH_CAPS:
         raise ValueError("SIZING_POLICY_UNSUPPORTED")
@@ -120,7 +123,10 @@ def size_fixed_fraction_nav_with_caps(
             capped_by.append("INSUFFICIENT_PAPER_CASH")
 
     quantity = target_notional // reference_price_minor if reference_price_minor > 0 else 0
-    notional = quantity * reference_price_minor
+    if (instrument or {}).get("instrument_kind") == "CRYPTO_PAIR" and reference_price_minor > 0:
+        step = Decimal(instrument["quantity_step"])
+        quantity = (Decimal(target_notional) / Decimal(reference_price_minor) / step).to_integral_value(rounding=ROUND_FLOOR) * step
+    notional = int(quantity * reference_price_minor)
     return SizingResult(quantity=quantity, notional_minor=notional, capped_by=tuple(capped_by))
 
 

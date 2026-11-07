@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from decimal import Decimal
 from typing import Any
 
 from ..contracts.common import INTELLIGENCE_SCHEMA_VERSION, ContractReference, validate_id, validate_schema_version, validate_timestamp_ns
@@ -64,8 +65,9 @@ class OrderReadyStatus(StrEnum):
 class PaperPositionSnapshot:
     instrument_id: str
     symbol: str
-    quantity: int
+    quantity: int | Decimal
     market_value_minor: int
+    instrument_kind: str = ""
 
     def __post_init__(self) -> None:
         validate_id(self.instrument_id, field_name="instrument_id")
@@ -78,8 +80,9 @@ class PaperOpenOrderSnapshot:
     order_id: str
     instrument_id: str
     side: str
-    quantity: int
+    quantity: int | Decimal
     opportunity_id: str | None = None
+    instrument_kind: str = ""
 
     def __post_init__(self) -> None:
         validate_id(self.order_id, field_name="order_id")
@@ -151,7 +154,7 @@ class ExecutionPolicyV1:
     max_open_orders_per_symbol: int = 3
     max_total_open_orders: int = 10
     minimum_trade_notional_minor: int = 100
-    minimum_quantity: int = 1
+    minimum_quantity: int | Decimal = 1
     daily_loss_limit_fraction: float | None = None
     allow_short: bool = False
     allow_position_reversal: bool = False
@@ -191,9 +194,9 @@ class RiskDecisionV1:
     execution_policy_id: str
     portfolio_snapshot_id: str
     decision_time_ns: int
-    requested_quantity: int
+    requested_quantity: int | Decimal
     requested_notional_minor: int
-    approved_quantity: int
+    approved_quantity: int | Decimal
     approved_notional_minor: int
     decision: RiskDecisionKind
     reason_codes: tuple[RiskReasonCode, ...] = ()
@@ -224,7 +227,7 @@ class OrderReadyV1:
     decision_time_ns: int
     instrument_id: str
     symbol: str
-    approved_quantity: int
+    approved_quantity: int | Decimal
     approved_notional_minor: int
     status: OrderReadyStatus
     execution_authority: str
@@ -268,7 +271,7 @@ def order_ready_id(
     trade_proposal_id: str,
     risk_decision_id: str,
     decision_time_ns: int,
-    approved_quantity: int,
+    approved_quantity: int | Decimal,
     approved_notional_minor: int,
     status: OrderReadyStatus | str,
 ) -> str:
@@ -276,7 +279,7 @@ def order_ready_id(
     body = {
         "allocation_decision_id": allocation_decision_id,
         "approved_notional_minor": approved_notional_minor,
-        "approved_quantity": approved_quantity,
+        "approved_quantity": format(approved_quantity.normalize(), "f") if isinstance(approved_quantity, Decimal) else approved_quantity,
         "decision_time_ns": decision_time_ns,
         "risk_decision_id": risk_decision_id,
         "status": status_value,
@@ -293,8 +296,11 @@ class MarketQuoteV1:
     bid_minor: int
     ask_minor: int
     available_time_ns: int
+    price_scale: int | None = None
 
     def __post_init__(self) -> None:
+        if self.price_scale is not None and (type(self.price_scale) is not int or self.price_scale <= 0):
+            raise ValueError("MARKET_QUOTE_SCALE_INVALID")
         validate_id(self.instrument_id, field_name="instrument_id")
         validate_timestamp_ns(self.available_time_ns, field_name="available_time_ns")
         if self.bid_minor <= 0 or self.ask_minor <= 0 or self.ask_minor < self.bid_minor:

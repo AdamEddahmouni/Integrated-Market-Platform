@@ -650,6 +650,28 @@ class PaperExecutionLedger:
             raise ValueError("TRADE_HISTORY_REQUIRES_PORTFOLIO_ACCOUNT")
         projection = self._project_ledger()
         entries = {str(entry["fill_id"]): entry for entry in projection["entries"]}
+        # Canonical spot/contract fills share the same immutable trade journal.
+        replay = CanonicalPortfolio(PortfolioKey(account_id=self.paper_account_id, mode="PAPER", broker="internal.simulation", portfolio_id=self.paper_account_id))
+        replay.set_cash(CashBalance(currency=str(self.policy["currency"]), settled=Decimal(self.policy["initial_cash_minor"]) / Decimal(self.policy["price_scale"])))
+        from .cost_friction import resolve_paper_cost_friction
+        for event in self.events:
+            if event["event_type"] != "FillRecorded":
+                continue
+            payload = event.get("payload") or {}
+            fill = payload.get("fill") or {}
+            intent = self._lookup_intent_for_fill(fill, {"order_id": payload.get("order_id")})
+            if not self._is_derivative_fill(fill, intent):
+                continue
+            instrument_id = str(fill["instrument_id"])
+            position = replay.get_position(instrument_id)
+            before = position.quantity if position else Decimal(0)
+            result = apply_paper_fill_to_portfolio(replay, fill=fill, intent=intent, policy=self.policy)
+            after = result.position_quantity_after
+            effect = "OPEN" if before == 0 else "CLOSE" if after == 0 else "REDUCE" if abs(after) < abs(before) else "INCREASE"
+            commission, fees = resolve_paper_cost_friction(fill=fill, policy=self.policy, quantity=int(Decimal(str(fill["fill_quantity"]))))
+            entries[str(fill["fill_id"])] = dict(instrument_id=instrument_id, position_effect=effect, position_before=before,
+                position_after=after, commission_minor=commission, fees_minor=fees,
+                realized_pnl_delta_minor=int(result.realized_pnl_delta_native * Decimal(self.policy["price_scale"])))
         orders = {str(order.get("order_id")): order for order in self.project_orders()}
         scale = int(self.policy["price_scale"])
         trades: list[dict[str, Any]] = []
@@ -666,6 +688,8 @@ class PaperExecutionLedger:
             order_id = str(payload.get("order_id") or fill.get("order_id") or "")
             order = orders.get(order_id, {})
             intent = self.lookup_intent_for_order(order_id) or {}
+            instrument = intent.get("instrument") or {}
+            price_scale = int(instrument.get("price_scale", scale))
             snapshot = intent.get("decision_source_snapshot")
             reasons = snapshot.get("reasons", []) if isinstance(snapshot, dict) else []
             decision_id = next(
@@ -686,18 +710,18 @@ class PaperExecutionLedger:
                     "fees_minor": int(entry["fees_minor"]),
                     "fill_id": str(fill.get("fill_id")),
                     "fill_kind": "SIMULATED_FILL",
-                    "fill_price_display": decimal_minor_to_display(int(fill["fill_price_minor"]), scale=scale),
+                    "fill_price_display": decimal_minor_to_display(int(fill["fill_price_minor"]), scale=price_scale),
                     "fill_price_minor": int(fill["fill_price_minor"]),
                     "fill_time_ns": fill.get("fill_time"),
-                    "filled_quantity": int(fill["fill_quantity"]),
+                    "filled_quantity": serialized_quantity(fill["fill_quantity"], instrument),
                     "instrument_id": instrument_id,
                     "intent_id": intent.get("intent_id"),
                     "is_market_truth": False,
                     "lineage_refs": list(fill.get("lineage_refs") or intent.get("lineage_refs") or []),
                     "order_id": order_id,
                     "order_type": intent.get("order_type") or order.get("order_type"),
-                    "position_after": int(entry["position_after"]),
-                    "position_before": int(entry["position_before"]),
+                    "position_after": serialized_quantity(entry["position_after"], instrument),
+                    "position_before": serialized_quantity(entry["position_before"], instrument),
                     "position_effect": effect,
                     # Realized P&L on the closed quantity, net of this fill's
                     # costs. Opening fills realize only their own costs.
@@ -1609,6 +1633,10 @@ class PaperExecutionLedger:
             fill_instrument_id = str(fill.get("instrument_id", ""))
             projection = self._project_ledger(instrument_id=fill_instrument_id)
             position_payload: dict[str, Any] = {}
+            if (intent or {}).get("instrument", {}).get("instrument_kind") == "CRYPTO_PAIR":
+                position = self.canonical_portfolio.get_position(fill_instrument_id)
+                position_payload["position_quantity"] = serialized_quantity(position.quantity, intent["instrument"])
+                position_payload["quantity_unit"] = "BASE_UNITS"
             if self.is_portfolio_scoped():
                 position_payload["instrument_id"] = fill_instrument_id
             return self._append(
