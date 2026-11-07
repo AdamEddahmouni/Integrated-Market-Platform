@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from decimal import Decimal
 from typing import Any
 
 from ..operational_identity import attach_operational_identity
@@ -12,7 +13,7 @@ from ..paper.broker_paper import (
     preview_broker_paper_order,
     submit_broker_paper_order,
 )
-from ..paper.contracts import build_instrument_ref, build_semantic_intent_digest
+from ..paper.contracts import build_instrument_ref, build_semantic_intent_digest, exact_quantity, order_quantity, serialized_quantity
 from ..paper.eligibility import InstrumentAdmissionError, admit_order_instrument
 from ..paper.execution import (
     cancel_interactive_order,
@@ -283,9 +284,10 @@ def _parse_order_body(body: dict[str, Any], store: ReplayStore) -> dict[str, Any
     )
 
     side = str(body.get("side", "")).upper()
-    quantity = int(body.get("quantity", 0))
+    quantity = exact_quantity(body.get("quantity", 0))
     if quantity <= 0:
         raise ValueError("ORDER_QUANTITY_INVALID")
+    quantity = int(quantity) if quantity == quantity.to_integral_value() else format(quantity.normalize(), 'f')
     if side not in {"BUY", "SELL"}:
         raise ValueError("ORDER_SIDE_INVALID")
     order_type = str(body.get("order_type", "MARKET")).upper()
@@ -460,6 +462,7 @@ def _preview_binding_context(
     the two always agree on what is bound.
     """
     ledger = store.paper_ledger
+    instrument = parsed.get('instrument') or {}
     action_refs = [r for r in (parsed.get("decision_source_snapshot") or {}).get("reasons", [])
                    if r["code"] in ("ACTION_DECISION", "ACTION_SNAPSHOT")]
     policy_revision = str(ledger.policy.get("risk_policy_identity_hash", ""))
@@ -467,6 +470,9 @@ def _preview_binding_context(
         import hashlib
         import json
         policy_revision += ":action:" + hashlib.sha256(json.dumps(action_refs, sort_keys=True).encode()).hexdigest()
+    if instrument.get('instrument_kind') == 'CRYPTO_PAIR' or instrument.get('economics_revision'):
+        from ..intelligence.inference.hashing import input_hash_from_dict
+        policy_revision += ':economics:' + input_hash_from_dict(instrument)
     intent_digest = build_semantic_intent_digest(
         {
             "action": "OPEN",
@@ -475,8 +481,9 @@ def _preview_binding_context(
             "desired_quantity": parsed["quantity"],
             "order_type": parsed["order_type"],
             "limit_price_minor": parsed["limit_price_minor"],
-            "currency": ledger.policy.get("currency", "USD"),
-            "quantity_unit": "SHARES",
+            "currency": instrument.get('currency', ledger.policy.get("currency", "USD")),
+            "quantity_unit": 'BASE_UNITS' if instrument.get('instrument_kind') == 'CRYPTO_PAIR' else 'CONTRACTS' if instrument.get('instrument_kind') in ('FUTURE_CONTRACT', 'OPTION_CONTRACT') else 'SHARES',
+            "instrument": instrument,
         }
     )
     return {
@@ -565,14 +572,59 @@ def _admit_focus_instrument(store: ReplayStore, focus: str) -> dict[str, Any]:
         admitted = admit_order_instrument(focus)
     except InstrumentAdmissionError as exc:
         raise ValueError(str(exc)) from exc
-    ref = build_instrument_ref(
-        instrument_id=focus,
-        symbol=focus,
-    )
-    for key in ("instrument_kind", "tradability", "contract_multiplier", "currency"):
-        if admitted.get(key) is not None:
-            ref[key] = admitted[key]
+    ref = dict(admitted, instrument_id=focus)
+    if ref.get('instrument_kind') == 'CRYPTO_PAIR':
+        from .screener_crypto import crypto_screener_service
+        from ..intelligence.inference.hashing import input_hash_from_dict
+        canonical = admitted['instrument_id']
+        row, error = crypto_screener_service().row_for(canonical)
+        if error or row is None or (row.get('instrument') or {}).get('instrument_id') != canonical:
+            raise ValueError(error or 'CRYPTO_CATALOG_IDENTITY_UNVERIFIED')
+        if row.get('status') != 'ONLINE' or row.get('product_type') != 'SPOT' or row.get('venue') != 'KRAKEN':
+            raise ValueError('CRYPTO_PRODUCT_NOT_EXECUTABLE')
+        if row.get('quote_asset') != 'USD' or admitted.get('currency') != 'USD':
+            raise ValueError('CRYPTO_QUOTE_CURRENCY_NOT_FUNDED')
+        try:
+            tick, step, minimum = (exact_quantity(row[key]) for key in ('price_increment', 'base_increment', 'min_order_size'))
+            if min(tick, step, minimum) <= 0:
+                raise ValueError('nonpositive product rule')
+            decimals = row.get('price_decimals')
+            if type(decimals) is not int or not 0 <= decimals <= 12:
+                raise ValueError('unverified precision')
+            scale = 10 ** decimals
+            if tick * scale != (tick * scale).to_integral_value():
+                raise ValueError('unverified tick precision')
+            cost_minimum = exact_quantity(row['min_order_notional'])
+            if cost_minimum <= 0:
+                raise ValueError('unverified notional minimum')
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('CRYPTO_PRODUCT_RULES_UNVERIFIED') from None
+        ref.update(canonical_id=canonical, symbol=row['symbol'], provider_symbol=row['provider_symbol'],
+                   provider_wsname=row.get('provider_wsname'), venue='KRAKEN', status='ONLINE', product_type='SPOT',
+                   tick_size=str(tick), quantity_step=str(step), minimum_quantity=str(minimum),
+                   minimum_notional=str(cost_minimum), price_scale=scale, universe='CRYPTO')
+        ref['economics_revision'] = input_hash_from_dict(ref)
     return ref
+
+
+def _validate_parsed_quantity(parsed, instrument):
+    parsed['quantity'] = serialized_quantity(order_quantity(parsed['quantity'], instrument), instrument)
+    parsed['instrument'] = instrument
+
+
+def _asset_universe(instrument):
+    kind = instrument.get('instrument_kind')
+    return {'CRYPTO_PAIR': 'CRYPTO', 'FUTURE_CONTRACT': 'FUTURES', 'OPTION_CONTRACT': 'OPTIONS'}.get(
+        kind, 'US_ETFS' if instrument.get('asset_class') == 'ETF_FUND' else 'US_EQUITIES')
+
+
+def _market_evidence(store):
+    reader = getattr(store, '_paper_market_evidence', None)
+    if reader is None:
+        from .paper_market_evidence import PaperMarketEvidence
+        reader = PaperMarketEvidence()
+        store._paper_market_evidence = reader
+    return reader
 
 
 def _preview_paper_order(store: ReplayStore, body: dict[str, Any]) -> dict[str, Any]:
@@ -587,6 +639,7 @@ def _preview_paper_order(store: ReplayStore, body: dict[str, Any]) -> dict[str, 
     from .screener_action import action_service
     action_record = action_service(store).validate_order_source(parsed, focus)
     instrument = _admit_focus_instrument(store, focus)
+    _validate_parsed_quantity(parsed, instrument)
     paper_experiment.assert_experiment_instrument_supported(store, instrument)
     observation_time = _paper_observation_time(store, instrument_id=focus)
     margin_facts = _resolve_order_margin_facts(
@@ -633,10 +686,10 @@ def _preview_paper_order(store: ReplayStore, body: dict[str, Any]) -> dict[str, 
     if action_risk:
         envelope["preview"]["action_risk_decision"] = action_risk
         envelope["preview"]["reason_codes"] += action_risk["reason_codes"]
-        if action_risk["decision"] not in ("APPROVE", "REDUCE") or action_risk["approved_quantity"] < parsed["quantity"]:
+        if action_risk["decision"] not in ("APPROVE", "REDUCE") or exact_quantity(action_risk["approved_quantity"]) < exact_quantity(parsed["quantity"]):
             envelope["preview"]["risk_status"] = "BLOCKED"
             envelope["preview"]["decision"] = action_risk["decision"]
-            if action_risk["approved_quantity"] > 0 and action_risk["approved_quantity"] < parsed["quantity"]:
+            if exact_quantity(action_risk["approved_quantity"]) > 0 and exact_quantity(action_risk["approved_quantity"]) < exact_quantity(parsed["quantity"]):
                 envelope["preview"]["decision"] = "REDUCE"
                 envelope["preview"]["reason_codes"].append("ACTION_SIZING_REDUCED_REPREVIEW_REQUIRED")
     claims = _preview_binding_context(
@@ -765,6 +818,7 @@ def _submit_paper_order(store: ReplayStore, body: dict[str, Any]) -> dict[str, A
     focus = _require_order_instrument(store, parsed["explicit_instrument"])
     from .screener_action import action_service
     instrument = _admit_focus_instrument(store, focus)
+    _validate_parsed_quantity(parsed, instrument)
     paper_experiment.assert_experiment_instrument_supported(store, instrument)
     existing_order_id = store.paper_ledger.lookup_idempotent_order(parsed["idempotency_key"])
     if existing_order_id:
@@ -792,7 +846,7 @@ def _submit_paper_order(store: ReplayStore, body: dict[str, Any]) -> dict[str, A
             )
     action_record = action_service(store).validate_order_source(parsed, focus)
     action_risk = action_service(store).assess_entry_risk(action_record, parsed)
-    if action_risk and (action_risk["decision"] not in ("APPROVE", "REDUCE") or action_risk["approved_quantity"] < parsed["quantity"]):
+    if action_risk and (action_risk["decision"] not in ("APPROVE", "REDUCE") or exact_quantity(action_risk["approved_quantity"]) < exact_quantity(parsed["quantity"])):
         raise ValueError("ACTION_PRETRADE_RISK_BLOCKED")
     intent_time = _paper_observation_time(store, instrument_id=focus)
     margin_facts = _resolve_order_margin_facts(
@@ -1347,7 +1401,10 @@ def _paper_observation_time(store: ReplayStore, *, instrument_id: str | None = N
     from ..market_data.live_runtime import get_live_runtime
     from ..clock import monotonic_wall_ns
 
-    del instrument_id
+    if store.data_mode == 'LIVE_OBSERVATIONAL' and instrument_id:
+        instrument = _admit_focus_instrument(store, instrument_id)
+        if _asset_universe(instrument) not in ('US_EQUITIES', 'US_ETFS'):
+            return monotonic_wall_ns()
     if live_observational_enabled() and moomoo_live_enabled() and get_live_runtime(create=False) is not None:
         return monotonic_wall_ns()
     return store.prediction_cutoff()
@@ -1359,6 +1416,12 @@ def _bars_for_paper_execution(store: ReplayStore, *, instrument_id: str | None =
     from ..clock import monotonic_wall_ns
 
     focus = instrument_id or _live_focus_instrument_id(store)
+    if store.data_mode == 'LIVE_OBSERVATIONAL' and focus:
+        instrument = _admit_focus_instrument(store, focus)
+        universe = _asset_universe(instrument)
+        if universe not in ('US_EQUITIES', 'US_ETFS'):
+            result = _market_evidence(store).execution_bars(focus, universe=universe, instrument=instrument)
+            return result['bars'] if result['state'] == 'CURRENT' else []
     if live_observational_enabled() and moomoo_live_enabled() and focus:
         runtime = get_live_runtime(create=False)
         if runtime is not None:
@@ -1383,6 +1446,13 @@ def _wait_for_post_intent_bars(
     from ..market_data.live_config import live_execution_wait_ms, live_observational_enabled, moomoo_live_enabled
     from ..market_data.live_runtime import get_live_runtime
     from ..clock import monotonic_wall_ns
+
+    if store.data_mode == 'LIVE_OBSERVATIONAL':
+        instrument = _admit_focus_instrument(store, instrument_id)
+        if _asset_universe(instrument) not in ('US_EQUITIES', 'US_ETFS'):
+            # A new receipt of an old candle is not a new post-intent market event.
+            return [bar for bar in bars if int(bar.get('end_time', 0)) > created_time_ns
+                    and int(bar.get('available_time', 0)) <= monotonic_wall_ns()]
 
     if any(int(bar.get("available_time", 0)) > created_time_ns for bar in bars):
         return bars

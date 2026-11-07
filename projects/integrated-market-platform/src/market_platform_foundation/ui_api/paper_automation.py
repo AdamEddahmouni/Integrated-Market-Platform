@@ -226,12 +226,12 @@ class PaperAutomationService:
         if self._provider_health is not None:
             return self._provider_health()
         if scope and scope.get('universe') == 'CRYPTO':
-            from ..crypto_market.kraken_stream import get_kraken_runtime
-            runtime = get_kraken_runtime(create=False)
+            from ..crypto_market import kraken_stream
+            runtime = kraken_stream._RUNTIME
             if runtime is None:
                 return dict(state='UNAVAILABLE', reasons=['CRYPTO_RUNTIME_UNAVAILABLE'], provider='KRAKEN')
-            status = runtime.status()
-            ready = status.get('state') in ('CONNECTED', 'COLLECTING', 'RUNNING')
+            status = dict(state=runtime.lifecycle.connection_state)
+            ready = status['state'] == 'CONNECTED'
             return dict(state='CONNECTED' if ready else 'UNHEALTHY', reasons=[] if ready else ['CRYPTO_FEED_UNHEALTHY'],
                         provider='KRAKEN', detail=status)
         if self.store.data_mode != 'LIVE_OBSERVATIONAL':
@@ -1023,21 +1023,28 @@ class PaperAutomationService:
                 # asked to decide again from current inputs, and that new decision gets its own single order.
                 self.reevaluation.request_redecision(decision['instrument_id'], code)
             return finish(IntentState.DEFERRED, [code])
-        quantity, sizing = int(draft['quantity']), None
+        from ..paper.contracts import exact_quantity, serialized_quantity
+        from .paper_projections import _admit_focus_instrument
+        instrument = _admit_focus_instrument(self.store, draft['instrumentId'])
+        quantity, sizing = serialized_quantity(draft['quantity'], instrument), None
         if state == 'ENTER':
             from ..numeric import decimal_to_minor_units
-            scale = int(ledger.policy.get('price_scale', 100))
+            scale = int(instrument.get('price_scale', ledger.policy.get('price_scale', 100)))
             reference = (decision.get('reference_quote') or {}).get('source_value')
-            price = decimal_to_minor_units(str(reference), scale=scale) if isinstance(reference, (int, float)) and reference > 0 else None
+            try:
+                quoted = Decimal(str(reference))
+                price = decimal_to_minor_units(str(quoted), scale=scale) if quoted.is_finite() and quoted > 0 else None
+            except (ValueError, ArithmeticError):
+                price = None
             sizing = size_entry(policy, price_minor=price, positions=positions,
-                                buying_power_minor=ledger.project_account()['buying_power_minor'], ledger_policy=ledger.policy)
+                                buying_power_minor=ledger.project_account()['buying_power_minor'], ledger_policy=ledger.policy, instrument=instrument)
             quantity = sizing['quantity']
             carried = intent.get('pretrade_approved_quantity')
-            if isinstance(carried, int) and 0 < carried < quantity:
+            if carried is not None and 0 < exact_quantity(carried) < exact_quantity(quantity):
                 # An earlier attempt was reduced by the pre-trade risk engine and could not be re-previewed then.
                 sizing = dict(sizing, pretrade_reduced_from=quantity, binding='PRETRADE_RISK_ENGINE')
                 quantity = carried
-            if quantity < 1:
+            if exact_quantity(quantity) <= 0:
                 return finish(IntentState.BLOCKED, ['SIZING_BELOW_MINIMUM', sizing['binding']], sizing=sizing)
         correlation = str(draft['sourceAttentionId'])
         opportunity = correlation.startswith('opportunity:')
@@ -1058,8 +1065,8 @@ class PaperAutomationService:
         try:
             preview = paper_projections.preview_paper_order(self.store, body(quantity))['preview']
             risk = preview.get('action_risk_decision') or {}
-            approved = int(risk.get('approved_quantity') or 0)
-            if state == 'ENTER' and risk.get('decision') in ('APPROVE', 'REDUCE') and 0 < approved < quantity:
+            approved = serialized_quantity(risk.get('approved_quantity') or 0, instrument)
+            if state == 'ENTER' and risk.get('decision') in ('APPROVE', 'REDUCE') and 0 < exact_quantity(approved) < exact_quantity(quantity):
                 # The existing sizing authority reduced the order: the documented step is a fresh preview at that size.
                 sizing = dict(sizing, pretrade_reduced_from=quantity, binding='PRETRADE_RISK_ENGINE')
                 quantity = approved
@@ -1091,7 +1098,7 @@ class PaperAutomationService:
         fill = submission.get('fill') or {}
         outcome = finish(IntentState.SUBMITTED, ['PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION', *(order.get('reason_codes') or [])][:8],
                          quantity=quantity, side=draft['side'], sizing=sizing, order_id=submission.get('order_id'), order_state=order.get('state'),
-                         filled_quantity=int(order.get('cumulative_filled_quantity') or fill.get('fill_quantity') or 0),
+                         filled_quantity=serialized_quantity(order.get('cumulative_filled_quantity') or fill.get('fill_quantity') or 0, instrument),
                          fill_price_minor=fill.get('fill_price_minor'), preview_id=preview['preview_id'],
                          risk_decision_id=submission.get('risk_decision_id'), fill_kind='SIMULATED_FILL', is_market_truth=False)
         if str(order.get('state')) in _WORKING:
