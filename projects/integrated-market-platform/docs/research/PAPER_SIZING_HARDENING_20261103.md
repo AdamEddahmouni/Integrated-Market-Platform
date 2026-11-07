@@ -9,6 +9,20 @@ Evidence folder: `D:\IMP\sizing-hardening-20261103\` (`evidence\parity-replay-20
 Nothing is pushed, deployed or activated. The serving Paper account, policy `PAP-5f5ab573…`, arming, 1% allocation,
 risk limits and execution model are unchanged.
 
+## November 3 post-close multi-lane continuation
+
+The implementation/research findings below retain their recorded evidence.
+Candidate e7ef691d is a direct child of serving 68a320ac and excludes the separate
+33c6c1b9 collector delta. It is not deployed. The earlier promised after-20:00 job
+was missing; a source-pinned serial guarded replacement is under review. Canonical
+acceptance requires 22 affected suites, the 71-suite offline FULL checkpoint and
+23 mandatory selectors, with guard denials classified separately from passes.
+Historical 20-entry quantity/policy-ID parity does not substitute for the complete
+transaction/preview/fees/cash/ledger compatibility gates. Active economics remain
+unchanged. Conditional founder authorization now covers a fully verified
+non-economic release, subject to actual safe maintenance and rollback gates.
+Current production/finance/release evidence: D:/IMP/continuation-20261103/REPORT.md.
+
 ## A. Explicit entry sizing (decision 1)
 
 - **Before:** BUILD 22's target was `trade_fraction_nav=0.01`, a default argument of `build_execution_policy`. It was

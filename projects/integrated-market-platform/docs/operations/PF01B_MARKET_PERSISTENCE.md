@@ -69,18 +69,54 @@ than sum trade revisions or assume the latest value was known earlier.
 One `BEGIN IMMEDIATE` transaction inserts a bounded batch, advances committed
 watermarks, saves pending gap evidence and renews writer ownership. Uniqueness
 constraints enforce replay dedupe. A record is acknowledged as committed only
-after `COMMIT` succeeds with WAL and writer-local `synchronous=FULL`. Shared
-transactions release their lock after a failed begin and roll back a failed
-commit. Other connections retain their existing synchronous policy.
+after `COMMIT` succeeds with WAL and `synchronous=NORMAL`, as configured by
+`LocalStateConnection`; the writer does not override synchronization. Process
+crash recovery preserves committed WAL records; power loss can lose recent
+commits. An unclean-restart gap records uncertainty, not the exact missing tail.
+Shared transactions release their lock after a failed begin and roll back a
+failed commit. No durability setting is changed by this documentation correction.
 
 Checkpoints are committed event/receipt watermarks plus the last inserted record
 and commit time. They are not provider replay cursors, a contiguous sequence
 guarantee or a certificate of historical completeness. Late observations cannot
 regress the maximum event/receipt clocks.
 
+
+## November 3 checkpoint and batching continuation
+
+For split stores, deployed 68a320ac performs coalesced PASSIVE checkpoints on a
+separate connection/thread while row COMMIT remains the acknowledgement boundary.
+WAL/NORMAL and the storage ceiling remain unchanged. Foreground checkpoint
+attempts near the existing 64 MiB WAL size are a fallback, not a hard ceiling
+under pinned readers. Shutdown retains ownership/connections if either worker
+has not joined. Headless health exposes checkpoint and exact accounting counters.
+
+The first release did not eliminate overflow in longer observation. Follow-up
+33c6c1b9 is validated/staged: at most 250 ms formation after idle on split stores,
+early full count/byte/gap/stop exit, immediate backlog/retry/direct flush. Every
+record and clock is retained. Unsplit formation/checkpoint behavior is unchanged.
+This adds bounded capture-formation latency without changing serving/execution
+freshness rules. Deployment awaits a naturally safe boundary because Paper has
+an open position. Source/fixture/production distinctions and evidence are in
+[November 3 operation](MARKET_DAY_20261103.md) and
+[engineering continuation](../engineering/CAPTURE_CHECKPOINT_20261103.md).
+
+## Dictionary sampling work bound (November 2 development correction)
+
+For a split store scope without a dictionary, the writer samples at most 64 plain
+rows of the same provider/capability from the newest 20,000 rowids, in descending
+rowid order, then builds the dictionary in chronological order. The SELECT forces
+the rowid-table range (`NOT INDEXED`): the provider-first history index could scan
+older history and sort it even though the result had a rowid filter and LIMIT.
+The existing window, retry interval, payload checks, compression round-trip and
+transaction guarantees are unchanged. This repair was originally staged and is now integrated in deployed 68a320ac;
+both dictionaries used by the November 2 overflow incident already existed, so
+this code path does not establish that incident's root cause or its resolution.
+See [engineering evidence](../engineering/CAPTURE_OVERFLOW_20261102.md).
+
 ## Bounds and failures
 
-Defaults: 512 queued records, 64 records/transaction, 128 KiB/record, 2 MiB/batch,
+Defaults: 512 queued records, 256 records/transaction, 128 KiB/record, 2 MiB/batch,
 one writer thread, at most 20 selected targets and a 512 MiB database-plus-WAL
 acquisition ceiling with an 8 MiB conservative batch-growth reserve. The ceiling
 is a pre-write acquisition guard, not an exact filesystem quota. Default queued
@@ -97,7 +133,8 @@ Failures are classified:
 
 | Failure | State | Handling |
 |---|---|---|
-| Database busy or locked, I/O error, store briefly unreadable | `RETRYING` | Same batch retried after 1, 2, 4, 8, 16 s. The sixth consecutive failure is `FAILED` with `WRITER_RETRY_LIMIT_EXCEEDED`. A writer that owns nothing and has nothing queued stays `IDLE` through an outage |
+| Database busy or locked | `RETRYING` | Same batch retained; backoff 1, 2, 4 then at most 5 s. Lock contention may exceed six failures within `IMP_MARKET_WRITER_RETRY_WINDOW_SEC` (default 600 s); after that window and at least six failures it stops with `WRITER_RETRY_LIMIT_EXCEEDED` |
+| I/O error, store briefly unreadable | `RETRYING` | Same batch retained; backoff 1, 2, 4, 8, 16 s. The sixth consecutive failure stops the worker. A writer that owns nothing and has nothing queued stays `IDLE` through an outage |
 | Run lease lost | `RETRYING` | The run is abandoned and never written again. Ownership is re-acquired through the normal path, which records the abandoned run as `UNCLEAN_RESTART_NO_REPLAY` |
 | Store replaced, ceiling reached, disk full, corruption, constraint failure | `FAILED` | Not retried. The worker stops accepting and records `WRITER_FAILURE` |
 | A live writer in another process holds ownership | `WAITING_FOR_OWNERSHIP` | Retried every 2 to 30 s without limit; the bounded queue applies meanwhile |
@@ -153,6 +190,33 @@ by that startup. Abrupt process exit loses uncommitted queue contents; restart
 evidence marks this uncertainty rather than fabricating those observations.
 
 ## Status and operation
+
+### Counter scopes and headless health
+
+Writer `selected_received`, `accepted`, `rejected`, `committed` and `duplicates`
+start at zero for each writer instance in its process. `accounting_boundary` is
+`SELECTED_WRITER_SUBMIT_THIS_PROCESS`. They are not database-lifetime or complete
+trading-day totals. Out-of-selection records do not increment these counters.
+`rejected` combines writer validation failures, queue overflow and stopped-writer
+refusals. Producer-level refusal can record a gap without calling writer submit.
+Validation precedes queue admission; QUEUE_OVERFLOW therefore differs from an
+INVALID_OBSERVATION refusal. Accepted queue receipts are not durable commits.
+
+`known_gaps` counts persisted rows across all runs. Each row aggregates one
+`(run_id, stream_id, reason)` class with earliest/latest clocks and a reason-specific
+`observations` count. A static class count can conceal growing loss counts.
+Disconnect observations count notifications, not a known number of missing ticks.
+Pending in-memory gaps and asynchronously published health may differ from a later
+database snapshot; compare clocks and writer identity before interpreting deltas.
+
+When capture is owned by the independent collection child, serving-process
+`market_persistence=DISABLED` does not mean collection is disabled. Read
+`market_supply` with `reported_by=HEADLESS_CHILD_EVIDENCE`, its `updated_at`,
+providers, targets and reduced writer projection. That projection omits full
+selected/accepted accounting and flush/peak/failure metrics; do not invent them
+or conflate it with serving admission drops or execution-buffer capacity.
+COLLECTING indicates recent committed checkpoints under the configured freshness
+threshold and can coexist with QUEUE_OVERFLOW loss.
 
 The existing authenticated `/provider/health` payload contains
 `market_persistence`: state, selected targets, receipt/commit clocks, last durable

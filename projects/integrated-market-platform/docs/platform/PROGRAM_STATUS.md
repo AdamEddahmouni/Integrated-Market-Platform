@@ -7,8 +7,8 @@
 | Primary Truth Class | `CURRENT_CANONICAL_TRUTH` |
 | Canonical Subject | Mutable current program state and material limitations |
 | Establishing Milestone | `IMP-REBASE-01` |
-| Version | `1.91` |
-| Last Verified | `2026-11-02` (09:00 ET intraday operational checkpoint; see [Current operating state (2026-11-02)](#current-operating-state-2026-11-02)). Equity RTH and EOD remain pending; earlier campaign rows were not re-verified. |
+| Version | `1.94` |
+| Last Verified | `2026-11-03` Eastern, 16:03:40 operational cutoff; 36 financial checks; production 68a320ac; sizing/collector/keeper source work staged, canonical validation pending. Historical campaigns not re-verified. |
 | **CURRENT_MAIN** (`origin/main` mutable tip; alias **CURRENT_GIT_MAIN**) | Verified 2026-10-23: `origin/main` = `b4743f68` ([#498](https://github.com/AdamEddahmouni/market-trading-platform/pull/498), 2026-10-12). The workstation's running release is **not** on main; see [Current operating state](#current-operating-state-2026-10-26). Earlier record: `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` — verified 2026-10-11 source base, portable live-startup merge [#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493) (after [#490](https://github.com/AdamEddahmouni/market-trading-platform/pull/490)–[#492](https://github.com/AdamEddahmouni/market-trading-platform/pull/492)). The earlier OCT1-10 source base `42088bcbb3fbebc98af7d317df03dc5ea565d7cf` ([#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) is a historical checkpoint. Later integration tips/checks are recorded in their PR/task ledgers; verify with `git rev-parse origin/main`. Frozen campaign runtimes below are unchanged. |
 | **CURRENT_SOFTWARE_IMPLEMENTATION** | Accepted source base `a1f9a3a1bfcfcd21e5407f48b2c1c2feb8c99bcd` ([#493](https://github.com/AdamEddahmouni/market-trading-platform/pull/493)); it contains the OCT1-10 lifecycle view (base `42088bcb…`, [#465](https://github.com/AdamEddahmouni/market-trading-platform/pull/465)) and later accepted increments whose integration receipts are linked below. Software does not establish empirical evidence. Live execution remains **OFF**; calibration **not** executed. |
 | **RTH_OBS_NEWS_20260923_FROZEN_RUNTIME** / frozen observational SHA | `bf405f468bee4e70f8a40e97eaaf6c2d46c75e64` — campaign `RTH-OBS-NEWS-20260923` armed `2026-09-23 13:03:32.789458 -04:00`; status **`PARTIAL_LATE_ARM`** (pre-arm window **`NOT_OBSERVED`**, no backfill). Closed `RTH_CLOSE_SHUTDOWN` `2026-09-23 17:40:52 -04:00` (`LATE_GOVERNED_CLOSE`). **Not** **CURRENT_MAIN**; do **not** retarget; do **not** re-arm this freeze. |
@@ -22,41 +22,147 @@
 This is the current program-state authority. It summarizes accepted state and
 links to evidence; it does not redefine architecture or executable behavior.
 
+## Current operating state (2026-11-03)
+
+### November 3 post-close multi-lane continuation
+
+Paper's November 3 equity closeout is verified at 16:03:40 Eastern / 21:03:40Z.
+GOOG and SION exited naturally under the existing 15:50 policy. The same worker,
+account, policy and arming remain active; zero positions/orders, cash/equity
+$99,996.49, day -$2.03, cumulative net realized -$3.51. All 36 persisted-ledger
+reconciliation checks pass. Crypto remains continuous, so this is not a final
+multi-market day close. Production remains 68a320ac / BUILD-d3722000d424b2121e432a1b;
+the coordinator independently verified all 2,299 Python manifest files MATCH.
+
+Capture reliability remains OPEN. Current writer observations recorded 1,534
+additional rejections in 212.76 s, then 406 in 217.59 s. Local isolated diagnostic
+commit 5b38611e adds bounded flush-stage timing; eight focused guarded tests pass.
+It is based on staged 33c6c1b9 and is not packaged/deployed. The old collector
+1,240-assertion summary also contains 16 guard-denial events requiring explicit
+classification; its all_pass flag is not zero-denial release acceptance.
+
+The prior promised validation job was MISSING, not pending: script only, no
+process/task/summary. Sizing candidate e7ef691d is pinned and separated from
+collector changes. The selector requires 22 affected suites and a FULL checkpoint
+of 71 offline suites plus 23 mandatory selectors. A guarded serial replacement is
+being reviewed for post-20:00 execution, exact source binding, ownership, resource
+limits and failure classification. Heavy validation has not run during protected
+collection hours; no production deployment is authorized by partial receipts.
+
+A separate keeper cold-import hazard was reproduced on identical serving source:
+the receipt-reader import preceded source-path initialization. Local isolated
+e4ac61ee initializes the configured store first; all 51 keeper tests pass, zero
+guard denials. Production keeper remains unchanged and healthy at the recorded
+cutoff. The original logged exception lacks a stack and is not conclusively
+attributed to this reproduced path. No optional guard was enabled.
+
+The founder has authorized continued routine engineering and conditional verified
+non-economic release; no new approval is needed for those actions. Deployment still
+requires complete validation and a fresh safe multi-market maintenance boundary.
+No risk, 1% allocation, crypto economics, execution model, capital, fees or model
+limits changed; no forced trade, service restart, real-money action or remote push.
+Existing Notion status was updated in place with a redacted closeout summary.
+
+Authoritative coordinator evidence: D:/IMP/continuation-20261103/REPORT.md,
+lane01/, lane02/REPORT.md, lane03/REPORT.md and coordinator/evidence/.
+Earlier records below retain their original historical cutoffs.
+
+### Earlier 11:13 checkpoint (historical)
+
+Verified 2026-11-03T16:13:13.715235Z. Production 68a320ac / BUILD-d3722000d424b2121e432a1b
+byte-matches all 2,299 Python files. Paper RUNNING, cycle 3010,
+same approved account/experiment/policy/arming; keeper and collector independent.
+SION 4 LONG @ $3.77, mark $3.78, unrealized $0.04; no working orders. Cash/equity $99,983.44/
+$99,998.56; day $0.04; 33 replay checks pass.
+
+Capture reliability remains **OPEN**: checkpoint-only deployment had an early
+zero-loss interval followed by 9,606 process-scoped rejections and
+long stalls. Validated follow-up 33c6c1b9 is **STAGED / NOT DEPLOYED**, blocked by
+the active position's maintenance-safety gate. Its real-worker fixture used
+62.7% fewer WAL bytes; 1,240 affected/mandatory checks and byte-exact
+partial/full rollback passed. Sampling correction 44133957 is integrated but
+independent of incident causality. No historical loss was erased.
+
+Existing founder release authorization persists subject to a naturally safe
+account/order/service boundary. No liquidation, risk/capital/fee/AI-budget change
+or push. November 3 closeout pending; November 2 closeout remains verified.
+A minimal status-only Notion update is acknowledged; detailed sensitive draft
+remains local after automatic-review rejection. Historical sections below are
+preserved. [Full November 3 report](../operations/MARKET_DAY_20261103.md);
+[implementation evidence](../engineering/CAPTURE_CHECKPOINT_20261103.md).
+
 ## Current operating state (2026-11-02)
 
-Market-day activation is **RUNNING** at the latest intraday checkpoint after a
-controlled status-projection release. This supersedes the earlier November 2
-premarket release checkpoint retained below. Equity open and end-of-day results
-remain pending. See [market-day operational record](../operations/MARKET_DAY_20261102.md).
+### November 2 post-close and isolated sampling correction — 2026-11-03T01:41:43.935593Z
+
+Post-close verification is now complete: 31 ledger/operational checks passed;
+165 persisted/HTTP events agree. Nine day orders, eight fills, four EOD exits at
+15:50 ET; flat, no working orders, cash/equity $99,998.52, day -$9.18, cumulative
+net realized -$1.48, unrealized $0, historical borrow $0.01, no new accrual/fees.
+Paper remains RUNNING under its unchanged run/account/policy/arming/PAPER_ONLY
+authority, cycles 2126 → 2141, zero failures, keeper independently active.
+The collector changed to its crypto-only child under its existing 20:00 ET session
+policy before this assignment; new process counters are not daytime totals.
+
+Local `4413395720a9f3694e75a433b71d235c06bb842f` repairs a proven independent dictionary-sampling scan bound.
+54 adjacent tests and 25 canonical worker checks passed; source-only candidate
+and mini-tree rollback prepared, not deployed. The original seven-stream overflow's
+consumer stage remains **UNPROVEN / capture loss OPEN**: its active dictionaries
+bypass the repaired code. No loss recovery or production improvement is claimed.
+Full [engineering evidence](../engineering/CAPTURE_OVERFLOW_20261102.md), report
+`D:\IMP\market-day-20261102\CAPTURE-OVERFLOW-CONTINUATION-REPORT-20261102.md`.
+No service interrupted, policy changed, runtime installed or commit pushed.
+The following intraday milestone/table retains its original 14:12 ET cutoff.
+
+
+**Production INTERNAL Paper order/fill lifecycle observed.** At 14:12:15 ET
+(19:12:15Z), the existing worker is RUNNING with a valid THIS_PROCESS lease,
+zero consecutive failures and progressing cycles. This supersedes earlier
+November 2 intraday checkpoints; end-of-day remains pending.
+See the [market-day operational record](../operations/MARKET_DAY_20261102.md).
 
 | Field | Verified value |
 |---|---|
-| Development implementation | `2ab3003ec529777d9b2308e0717af556096e6ac9`; documentation-only follow-up is local, not installed |
-| Branch/worktree | `claude/audit-remediation-20261029`, `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\w-remediation-20261029`; no push |
-| Production source/build | `2ab3003ec529777d9b2308e0717af556096e6ac9` / `BUILD-5a82af4b69d81889f0038f99` |
-| Release | `market-day-status-20261102-2ab3003e`, four files, rehearsal apply/rollback passed |
-| First activation / post-release restart | `2026-11-02T13:39:02.527945Z` / `2026-11-02T13:53:06.805774Z` |
-| Controller | `RUNNING`, desired RUNNING, live worker, THIS_PROCESS lease, progressing distinct cycles |
-| Policy | Existing `PAP-5f5ab573bd7e15eabef35495609689b1`, unchanged; US_EQUITIES REGULAR and CRYPTO CONTINUOUS |
-| Acknowledgement | `PAA-b11f6e3d9dc503be29d0e41982af3e80`, ARM_PAPER_ONLY_AUTOMATION |
-| Current run | `PAR-c4cfa61c428646cebc160d5d` |
-| Provider/screener | Finviz healthy, 4,623 admitted equity listings; Kraken USD scope enumerated 622 pairs; stale/missing inputs remain blocked |
-| AI | Pinned local Qwen, actual ordinary inference and grounded selection/NO_ACTION observed; no paid calls |
-| Cash/equity | $100,007.70; 0 positions/working orders; historical 12 fill rows reconcile, no new fill/order observed at checkpoint |
-| Services | API/UI/control healthy; collector supervisor/child active, seven streams COLLECTING; keeper resumed |
-| Collection gap | Controlled maintenance 13:49:39Z onward; processes back 13:50:21Z; committed write verified 13:50:57Z; not continuous coverage |
-| Tests | 96 + 163 pre-activation passing; 98 targeted status/control/keeper passing; canonical two new regressions passing; 314-file docs link check passing |
-| Safety | INTERNAL simulation only, Live/external broker gates off; existing risk, AI, fee and experiment semantics preserved |
-| Remaining | RTH/EOD verification pending; AUD-041 historical holder unproven; intermittent borrow-fee attribution, 56 optional skips and eight founder decisions remain open; AUD-047 disabled |
+| Production source/build | `f8437905a4e46c2753cfb503081ceb700527cf1f` / `BUILD-a15574769178e836d1af86ca`; 2,299 manifest files MATCH |
+| Release | `market-day-quantity-20261102-f8437905`; activated 16:37:38Z; no deployment/restart during continuation |
+| Development | `claude/audit-remediation-20261029` in registered D: remediation worktree; runtime base f8437905, this follow-up documentation only; no push |
+| Controller/run | RUNNING / desired RUNNING, API PID 6160; `PAR-beb6093d11cd4915bbd708e1` |
+| Lease/cycles | THIS_PROCESS, heartbeat 19:12:07Z, expires 19:15:07Z; cumulative cycles 1,602 → 1,752 since 11:42 checkpoint |
+| Policy/arming | Existing `PAP-5f5ab573bd7e15eabef35495609689b1` and `PAA-b11f6e3d9dc503be29d0e41982af3e80`; exact policy unchanged |
+| Production outcomes | 4 November 2 orders, 3 fill rows; 3 positions (BFAM -1, STLD +3, PSX -3), 0 working orders; all five post-release ENTER paths classified |
+| Finance | Cash $100,126.90, equity $99,996.27, day/unrealized P&L -$11.43; historical net realized $7.70 and borrow $0.01 unchanged |
+| Evidence | 135 persisted ledger events reconcile; 32 evidence assertions pass; no duplicate orders/fills; prior 170 software-test executions retained |
+| AI | Pinned local Qwen, no paid inference; 77 dispatched action requests today / 55 post-release; selection at 19:06Z separately 1,409 calls in 78 terminal receipts today / 732 in 37 post-release |
+| AI counter qualification | At the 19:06Z forensic cutoff, 189 budget-counted action attempts include 115 context-preflight refusals with no dispatch; per-universe ceilings unchanged |
+| Provider/collector | Moomoo CONNECTED, execution AUTHORIZED, serving push drops 0; Kraken collecting; Finviz latency DEGRADED; seven collection streams COLLECTING but 6,903 rejected capture records and 779 known gaps |
+| Supervision | IMP-Keeper task Running/enabled, keeper 23456 unpaused; collector supervisor 3156 / child 12596; independent of coding chat |
+| Limits | Capture overflow loss, bounded SQLite waits, low C: headroom, context/freshness/volume refusals; historical lock holder/borrow attribution remain unproven |
+| Safety/EOD | INTERNAL simulation only; existing risk, budgets, fees, authority and optional-guard state preserved; equity close 16:00 ET has not occurred |
+| Notion | Founder-approved redacted November 2 continuation PUBLISHED and re-fetch verified; all historical roadmap content preserved. Prior rejection is historical |
 
-The user approved the redacted operational summary for the existing Notion
-Current Status & Roadmap page, and it was published successfully. The earlier
-sensitive payload remains rejected and was not published. Monitoring is unchanged.
+No new trading-path defect was demonstrated. No artificial trade, altered freshness
+window or extra controller was introduced. This is production internal-simulation
+operational evidence, without a profitability, market-truth or calibration claim.
+Earlier checkpoints and frozen campaign records below remain historical truth.
 
-The display correction uses each configured scope's actual session for aggregate
-eligibility; it changes no trading decision, execution, accounting or risk limit.
-No empirical campaign was enrolled or backfilled. A five-minute date-specific
-heartbeat follows the open and EOD; it is not evidence of uninterrupted observation.
+### November 2 collection follow-up (2026-11-02T19:43:18.808729+00:00)
+
+The approved Notion continuation is now **PUBLISHED / RE-FETCH VERIFIED** on
+[Current Status & Roadmap](https://app.notion.com/p/3d62085cc43c81fc9cc0ffd675484a4d).
+All historical content is preserved; the earlier no-fills checkpoint is explicitly superseded.
+The prior publication-blocked entries are historical.
+
+Independent collection investigation: 9,884 → 11,349 this-process writer rejections
+over 160.960s; commits +3,648; backlog 503 → 512. The 779 persisted gap rows
+aggregate run/stream/reason classes: their overflow counts continue growing.
+All seven streams collect but lose capture observations at the queue bound.
+Exact flush bottleneck remains unproven; no runtime defect/fix/deployment claimed.
+16 isolated collection contract tests pass, zero failures/errors/skips/guard denials.
+NORMAL synchronization and counter scopes are documented in
+[PF-01B persistence](../operations/PF01B_MARKET_PERSISTENCE.md).
+Same Paper run/policy, valid lease, zero failures and progressing cycles in observed snapshots.
+No production lifecycle or ledger action. Evidence/report:
+`D:\IMP\market-day-20261102\COLLECTION-INTEGRITY-REPORT-20261102.md`.
 
 ## Earlier November 2 premarket release checkpoint (historical)
 
