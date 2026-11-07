@@ -179,7 +179,9 @@ def project_ohlc(payload: dict[str, Any], *, pair: str, timeframe: str, received
         return {"time": start, "start": datetime.fromtimestamp(start, UTC).isoformat().replace("+00:00", "Z"),
                 "end": datetime.fromtimestamp(start + interval, UTC).isoformat().replace("+00:00", "Z"),
                 "open": prices[0], "high": prices[1], "low": prices[2], "close": prices[3],
-                "volume": volume, "session": "24_7"}
+                "volume": volume, "session": "24_7",
+                "exact": {name: str(item[index]) for name, index in
+                          (("open", 1), ("high", 2), ("low", 3), ("close", 4), ("volume", 6))}}
 
     bars = [bar(item) for item in values]
     if any(bars[index]["time"] >= bars[index + 1]["time"] for index in range(len(bars) - 1)):
@@ -194,9 +196,10 @@ def project_ohlc(payload: dict[str, Any], *, pair: str, timeframe: str, received
 
 class CryptoScreener:
     def __init__(self, *, client: Any | None = None, env: Any = os.environ,
-                 now: Any = _now, clock: Any = time.monotonic) -> None:
+                 now: Any = _now, clock: Any = time.monotonic, market_evidence: Any | None = None) -> None:
         self._client = client or KrakenSpotClient()
         self._env, self._now, self._clock = env, now, clock
+        self._market_evidence = market_evidence
         self._lock = threading.RLock()
         self._catalog_cache: tuple[float, str, list[dict[str, Any]], str | None] | None = None
         self._snapshot_cache: tuple[float, str, dict[str, dict[str, float | None]], str | None] | None = None
@@ -264,8 +267,9 @@ class CryptoScreener:
                 if retained is None or retained[0] != query.identity:
                     raise ValueError("RESULT_SET_CHANGED")
                 ordered = retained[1]
-                return {**retained[2], "generated_at": self._now(), "result_set_id": query.result_set,
+                page = {**retained[2], "generated_at": self._now(), "result_set_id": query.result_set,
                         **page_payload(query, ordered)}
+                return self._execution_overlay(page)
         rows, catalog_as_of, catalog_error = self._catalog(force_refresh)
         snapshot_as_of, values, snapshot_error = self._snapshot(rows, force_refresh) if rows else (None, {}, None)
         snapshot_ok = snapshot_as_of is not None and snapshot_error is None
@@ -292,9 +296,38 @@ class CryptoScreener:
             self._results[result_set_id] = (query.identity, ordered, envelope)
             while len(self._results) > RETAINED_RESULTS:
                 self._results.popitem(last=False)
-        return {**envelope,
+        return self._execution_overlay({**envelope,
                 "source_error": catalog_error if not rows else None, "result_set_id": result_set_id,
-                **page_payload(query, ordered)}
+                **page_payload(query, ordered)})
+
+    def _checked_quote(self, row: dict[str, Any]) -> dict[str, Any]:
+        if self._market_evidence is None:
+            from .paper_market_evidence import PaperMarketEvidence
+            def clock() -> float:
+                return datetime.fromisoformat(self._now().replace('Z', '+00:00')).timestamp()
+            self._market_evidence = PaperMarketEvidence(crypto=self, clock=clock)
+        return self._market_evidence.quote(row['instrument']['instrument_id'], universe='CRYPTO', instrument=row)
+
+    def _execution_row(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Overlay checked event facts after snapshot filtering; preserve the ordering snapshot."""
+        quote = self._checked_quote(row)
+        result = {**row, 'snapshot_fields': row['fields'], 'execution_quote': quote}
+        if not quote.get('admissible'):
+            return result
+        event, received = quote['event_time_ns'], quote['received_time_ns']
+        values = {name: float(quote[key]) for name, key in [('price', 'last_price'), ('bid', 'bid'), ('ask', 'ask')]}
+        values['spread_pct'] = (values['ask'] - values['bid']) / ((values['ask'] + values['bid']) / 2) * 100
+        fields = dict(row['fields'])
+        for name, value in values.items():
+            fields[name] = dict(value=value, source='KRAKEN', state='LIVE', event_time_ns=event,
+                as_of=datetime.fromtimestamp(event / 1e9, UTC).isoformat().replace('+00:00', 'Z'),
+                received_ns=received, received_at=datetime.fromtimestamp(received / 1e9, UTC).isoformat().replace('+00:00', 'Z'))
+        return {**result, 'fields': fields}
+
+    def _execution_overlay(self, page: dict[str, Any]) -> dict[str, Any]:
+        rows = [self._execution_row(row) for row in page['rows']]
+        return {**page, 'rows': rows, 'provider_health': [*page.get('provider_health', []),
+            {**self._market_evidence.health(universe='CRYPTO'), 'role': 'EVENT_QUOTES'}] if self._market_evidence else page.get('provider_health', [])}
 
     def _envelope(self, rows: list[dict[str, Any]], catalog_as_of: str | None, catalog_error: str | None,
                   snapshot_error: str | None, summary: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -335,9 +368,12 @@ class CryptoScreener:
         for key in symbols:
             product = by_id[key]["provider_symbol"]
             values = project_ticker(result[product]) if product in result else {}
-            quotes[key] = {"state": "SNAPSHOT" if values else "UNAVAILABLE", "session_state": "24_7",
+            row = self._execution_row(self._decorate(by_id[key], values, as_of))
+            checked = row['execution_quote']
+            quotes[key] = {"state": "LIVE" if checked.get('admissible') else "SNAPSHOT" if values else "UNAVAILABLE", "session_state": "24_7",
                            "reason": None if values else error or "QUOTE_UNAVAILABLE",
-                           "fields": self._decorate(by_id[key], values, as_of)["fields"]}
+                           "fields": row['fields'], 'execution_quote': checked,
+                           'snapshot_fields': row['snapshot_fields']}
         return {"schema_version": "screener/1.0.0", "generated_at": as_of, "market_session": "24_7",
                 "active": 0, "cap": 30, "quotes": quotes}
 

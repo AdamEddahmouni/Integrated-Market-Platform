@@ -7,10 +7,15 @@ dated-contract source with verified timing semantics is integrated.
 """
 from __future__ import annotations
 
+import json
+import os
+import sqlite3
 import time
 from collections.abc import Mapping
+from contextlib import closing
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 NS = 1_000_000_000
 _EQUITY = ('US_EQUITIES', 'US_ETFS')
@@ -64,12 +69,127 @@ class PaperMarketEvidence:
 
     def __init__(self, *, crypto=None, kraken_runtime=None, multi=None,
                  equity_quote=None, equity_bars=None, clock=time.time,
-                 quote_max_age_seconds=15):
+                 quote_max_age_seconds=15, store_path=None):
         if not 0 < quote_max_age_seconds <= 60:
             raise ValueError('INVALID_QUOTE_MAX_AGE')
         self._crypto, self._runtime, self._multi = crypto, kraken_runtime, multi
         self._equity_quote, self._equity_bars = equity_quote, equity_bars
         self.clock, self._max_age = clock, int(quote_max_age_seconds * NS)
+        self._store_path = Path(store_path) if store_path is not None else None
+
+    def _store(self):
+        if self._store_path is not None:
+            return self._store_path
+        directory = os.environ.get('IMP_STATE_DIR')
+        return Path(directory) / 'imp-state.sqlite3' if directory and Path(directory).is_absolute() else None
+
+    @staticmethod
+    def _collector_lease(db, now):
+        rows = db.execute('SELECT run_id,started_ns,heartbeat_ns FROM market_stream_runs '
+                          'WHERE closed_ns IS NULL AND lease_until_ns>?', (now,)).fetchall()
+        if len(rows) != 1 or not 0 <= now - rows[0]['heartbeat_ns'] <= 120 * NS:
+            raise ValueError('CRYPTO_COLLECTOR_NOT_ACTIVE')
+        return rows[0]
+
+    def _persisted_crypto_quote(self, key, row, scale, now):
+        """Recheck a bounded committed snapshot/delta chain, never start a writer.
+
+        Collector storage contains raw validated observations, not a ready L1
+        cache. Rebuilding requires a snapshot from the current active writer,
+        all subsequent deltas within 512 records/4 MiB, and no intervening gap.
+        The query-only transaction neither migrates nor creates the database.
+        """
+        path = self._store()
+        if path is None or not path.is_file():
+            return _unavailable('CRYPTO_STREAM_UNAVAILABLE', source='KRAKEN')
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=.1)) as db:
+                db.row_factory = sqlite3.Row
+                db.execute('PRAGMA query_only=ON')
+                db.execute('BEGIN')
+                lease = self._collector_lease(db, now)
+                snapshot = db.execute("SELECT * FROM market_stream_records WHERE provider='KRAKEN' AND symbol=? "
+                    "AND capability='CRYPTO_BOOK' AND json_extract(payload_json,'$.message_type')='snapshot' "
+                    'ORDER BY received_ns DESC,persisted_ns DESC LIMIT 1', (key,)).fetchone()
+                if snapshot is None:
+                    return _unavailable('CRYPTO_BOOK_NOT_COLLECTED', source='KRAKEN')
+                if snapshot['persisted_ns'] < lease['started_ns']:
+                    return _unavailable('CRYPTO_PREVIOUS_CONNECTION_EVIDENCE', source='KRAKEN')
+                gap = db.execute('SELECT 1 FROM market_stream_gaps WHERE run_id=? AND start_ns<=? AND end_ns>=? '
+                    'AND stream_id IN (?,?,?,?) LIMIT 1', (lease['run_id'], now, snapshot['received_ns'], '',
+                    f'KRAKEN:{key}:CRYPTO_BOOK', f'KRAKEN:{key}:CRYPTO_TRADES', 'ALL')).fetchone()
+                if gap is not None:
+                    return _unavailable('CRYPTO_COLLECTOR_GAP', source='KRAKEN')
+                books = db.execute("SELECT * FROM market_stream_records WHERE provider='KRAKEN' AND symbol=? "
+                    "AND capability='CRYPTO_BOOK' AND received_ns>=? ORDER BY received_ns,persisted_ns,"
+                    "json_extract(payload_json,'$.message_index'),record_id LIMIT 513", (key, snapshot['received_ns'])).fetchall()
+                trade = db.execute("SELECT * FROM market_stream_records WHERE provider='KRAKEN' AND symbol=? "
+                    "AND capability='CRYPTO_TRADES' ORDER BY event_ns DESC,received_ns DESC LIMIT 1", (key,)).fetchone()
+                if trade is None:
+                    return _unavailable('CRYPTO_TRADE_NOT_COLLECTED', source='KRAKEN')
+                if len(books) > 512 or sum(len(value['payload_json']) for value in [*books, trade]) > 4 * 1024 * 1024:
+                    return _unavailable('CRYPTO_BOOK_RECONSTRUCTION_BOUND', source='KRAKEN')
+            from ..crypto_market.kraken_book import KrakenBook, iso_ns
+            from ..crypto_market.kraken_stream import KrakenStreamRuntime
+            first = json.loads(snapshot['payload_json'])
+            subscription = first.get('subscription_id')
+            parts = str(subscription or '').split(':', 2)
+            if len(parts) != 3 or parts[0] != 'kraken' or not parts[1].isdigit():
+                return _unavailable('CRYPTO_CONNECTION_IDENTITY_UNAVAILABLE', source='KRAKEN')
+            connected = int(parts[1])
+            symbol = parts[2]
+            if symbol not in (row.get('provider_symbol'), row.get('provider_wsname'), row.get('symbol')):
+                return _unavailable('INSTRUMENT_IDENTITY_MISMATCH', source='KRAKEN')
+            decimals = row.get('price_decimals')
+            quantity_decimals = row.get('base_decimals')
+            if type(decimals) is not int or type(quantity_decimals) is not int:
+                return _unavailable('CRYPTO_BOOK_PRECISION_UNAVAILABLE', source='KRAKEN')
+            book = KrakenBook(key, depth=25, price_decimals=decimals, qty_decimals=quantity_decimals)
+            persisted = 0
+            for record in books:
+                envelope = json.loads(record['payload_json'])
+                clocks = envelope.get('clocks') or {}
+                raw = dict(envelope.get('raw_payload') or {})
+                if (envelope.get('instrument_id') != key or envelope.get('provider_symbol') != symbol or
+                        envelope.get('subscription_id') != subscription or
+                        envelope.get('persistence_quality', {}).get('checksum') != 'VALID' or
+                        clocks.get('event_time_ns') != record['event_ns'] or clocks.get('received_time_ns') != record['received_ns'] or
+                        iso_ns(raw.get('timestamp')) != record['event_ns'] or
+                        not connected <= record['received_ns'] <= record['persisted_ns'] <= now):
+                    return _unavailable('CRYPTO_COLLECTOR_PROVENANCE_INVALID', source='KRAKEN')
+                for side in ('bids', 'asks'):
+                    raw[side] = [dict(price=Decimal(str(value['price'])), qty=Decimal(str(value['qty']))) for value in raw.get(side, [])]
+                kind = envelope.get('message_type')
+                if kind == 'snapshot':
+                    valid = book.apply_snapshot(raw, received_ns=record['received_ns'], subscription_id=subscription)
+                elif kind == 'update':
+                    valid = book.apply_update(raw, received_ns=record['received_ns'])
+                else:
+                    valid = False
+                if not valid:
+                    return _unavailable('CRYPTO_BOOK_INVALID', source='KRAKEN')
+                persisted = max(persisted, record['persisted_ns'])
+            payload = json.loads(trade['payload_json'])
+            clocks, raw_trade = payload.get('clocks') or {}, payload.get('raw_payload') or {}
+            if (payload.get('instrument_id') != key or payload.get('provider_symbol') != symbol or
+                    clocks.get('event_time_ns') != trade['event_ns'] or clocks.get('received_time_ns') != trade['received_ns'] or
+                    iso_ns(raw_trade.get('timestamp')) != trade['event_ns'] or
+                    not connected <= trade['received_ns'] <= trade['persisted_ns'] <= now):
+                return _unavailable('CRYPTO_COLLECTOR_PROVENANCE_INVALID', source='KRAKEN')
+            # Reuse the same checked quote boundary with isolated in-memory state.
+            runtime = KrakenStreamRuntime(resolve=lambda _key: None, start_worker=False)
+            runtime.lifecycle.connection_state, runtime.lifecycle.connected_ns = 'CONNECTED', connected
+            runtime._symbols[key] = symbol
+            runtime._acked = {('trade', symbol): connected, ('book', symbol): connected}
+            runtime._books[key] = book
+            runtime._trades[key] = [dict(price=raw_trade.get('price'), event_time_ns=trade['event_ns'], received_ns=trade['received_ns'])]
+            result = PaperMarketEvidence(kraken_runtime=runtime, clock=self.clock,
+                quote_max_age_seconds=self._max_age / NS)._crypto_quote(key, row, scale, now)
+            return dict(result, observation_basis='COMMITTED_COLLECTOR_OBSERVATION',
+                        persisted_time_ns=max(persisted, trade['persisted_ns']),
+                        collector_run_id=lease['run_id'], book_record_id=books[-1]['record_id'], trade_record_id=trade['record_id'])
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, InvalidOperation):
+            return _unavailable('CRYPTO_COLLECTOR_EVIDENCE_UNAVAILABLE', source='KRAKEN')
 
     def _crypto_service(self):
         if self._crypto is None:
@@ -150,7 +270,7 @@ class PaperMarketEvidence:
     def _crypto_quote(self, key, row, scale, now):
         runtime = self._kraken()
         if runtime is None:
-            return _unavailable('CRYPTO_STREAM_UNAVAILABLE', source='KRAKEN')
+            return self._persisted_crypto_quote(key, row, scale, now)
         # Snapshot book, trades, connection and acknowledgements under one runtime lock.
         with runtime._lock:
             if runtime.lifecycle.connection_state != 'CONNECTED':
@@ -248,7 +368,8 @@ class PaperMarketEvidence:
         day = datetime.fromtimestamp(now / NS, UTC).date().isoformat()
         if universe == 'CRYPTO':
             runtime = self._kraken()
-            label = 'CONTINUOUS' if runtime is not None and runtime.lifecycle.connection_state == 'CONNECTED' else (
+            label = 'CONTINUOUS' if ((runtime is not None and runtime.lifecycle.connection_state == 'CONNECTED') or
+                (runtime is None and quote.get('admissible') and quote.get('observation_basis') == 'COMMITTED_COLLECTOR_OBSERVATION')) else (
                 str(runtime.lifecycle.connection_state) if runtime is not None else 'UNAVAILABLE')
             if row.get('status') not in (None, 'ONLINE'):
                 label = 'UNAVAILABLE'
@@ -273,7 +394,8 @@ class PaperMarketEvidence:
                 received = _timestamp(payload.get('received_at'))
                 source = payload.get('source_id') or 'KRAKEN_SPOT_OHLC'
                 rows = [dict(start_ns=_timestamp(bar.get('start')), end_ns=_timestamp(bar.get('end')),
-                             **{name: bar.get(name) for name in ('open', 'high', 'low', 'close')})
+                             volume=bar.get('exact', {}).get('volume', bar.get('volume')),
+                             **{name: bar.get('exact', {}).get(name, bar.get(name)) for name in ('open', 'high', 'low', 'close')})
                         for bar in payload.get('bars', [])]
             else:
                 reader = self._equity_bars
@@ -283,7 +405,7 @@ class PaperMarketEvidence:
                 series = reader(row.get('market_data_id') or row.get('symbol') or key, timeframe=timeframe, scope=scope)
                 state, reason = series.state, series.provider_reason or series.reason
                 received, source = series.received_ns, 'MOOMOO_OPEND_CUR_KLINE_1M'
-                rows = [dict(start_ns=bar.start_ns, end_ns=bar.end_ns,
+                rows = [dict(start_ns=bar.start_ns, end_ns=bar.end_ns, volume=bar.volume,
                              **{name: getattr(bar, name) for name in ('open', 'high', 'low', 'close')}) for bar in series.bars]
             if state not in ('CURRENT', 'SESSION_CLOSED'):
                 return _empty_bars(reason or 'BARS_UNAVAILABLE', source=source)
@@ -296,10 +418,19 @@ class PaperMarketEvidence:
                 if start is None or end is None or not start < end <= received or (previous is not None and start < previous):
                     return _empty_bars('BAR_CLOCK_OR_COMPLETION_INVALID', source=source)
                 values = {name: _minor(bar[name], scale) for name in ('open', 'high', 'low', 'close')}
+                try:
+                    volume = Decimal(str(bar['volume']))
+                except InvalidOperation:
+                    return _empty_bars('BAR_VOLUME_UNAVAILABLE', source=source)
+                if not volume.is_finite() or volume < 0:
+                    return _empty_bars('BAR_VOLUME_UNAVAILABLE', source=source)
                 if not values['low'] <= min(values['open'], values['close']) <= max(values['open'], values['close']) <= values['high']:
                     return _empty_bars('BAR_OHLC_INVALID', source=source)
-                output.append(dict(bar_id=f'{source}:{key}:{timeframe}:{end}', event_time=start, end_time=end,
-                                   available_time=received, **values))
+                identity = f'{source}:{key}:{timeframe}:{end}'
+                output.append(dict(bar_id=identity, normalized_event_id=identity, instrument_id=key,
+                    event_time=start, end_time=end, available_time=received,
+                    bar_payload={**{name: format(Decimal(str(bar[name])).normalize(), 'f')
+                                   for name in ('open', 'high', 'low', 'close')}, 'volume': format(volume.normalize(), 'f')}, **values))
                 previous = end
             if universe == 'CRYPTO' and now - rows[-1]['end_ns'] > (_INTERVALS[timeframe] * 2 + 15) * NS:
                 return _empty_bars('BARS_STALE', source=source)
@@ -363,3 +494,37 @@ class PaperMarketEvidence:
         key, row = self._identity(instrument_id, universe, instrument)
         quote = self._quote(key, row, universe, self._scale(row, universe), now)
         return self._session(universe, row, quote, now)
+
+    def health(self, *, universe='CRYPTO'):
+        """Source transport/capability health, separate from instrument quote admission."""
+        if universe != 'CRYPTO':
+            return dict(provider='MOOMOO_OPEND', state='UNAVAILABLE', reasons=['USE_UNIVERSE_PROVIDER_HEALTH'])
+        runtime = self._kraken()
+        if runtime is not None:
+            with runtime._lock:
+                connection = str(runtime.lifecycle.connection_state)
+                return dict(provider='KRAKEN', state='LIVE' if connection == 'CONNECTED' else 'BLOCKED',
+                    reasons=[] if connection == 'CONNECTED' else ['CRYPTO_' + connection],
+                    transport_state=connection, observation_basis='OWNED_RUNTIME',
+                    quote_admission='PER_INSTRUMENT')
+        path, now = self._store(), int(self.clock() * NS)
+        if path is None or not path.is_file():
+            return dict(provider='KRAKEN', state='BLOCKED', reasons=['CRYPTO_STREAM_UNAVAILABLE'], transport_state='UNAVAILABLE')
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=.1)) as db:
+                db.row_factory = sqlite3.Row
+                db.execute('PRAGMA query_only=ON')
+                db.execute('BEGIN')
+                lease = self._collector_lease(db, now)
+                caps = {value['capability'] for value in db.execute("SELECT DISTINCT capability FROM market_stream_records "
+                    "WHERE provider='KRAKEN' AND persisted_ns>=? AND received_ns>=? AND received_ns<=?",
+                    (lease['started_ns'], now - self._max_age, now))}
+            reasons = [code for cap, code in [('CRYPTO_BOOK', 'CRYPTO_BOOK_NOT_COLLECTED'),
+                ('CRYPTO_TRADES', 'CRYPTO_TRADE_NOT_COLLECTED')] if cap not in caps]
+            return dict(provider='KRAKEN', state='BLOCKED' if reasons else 'LIVE', reasons=reasons,
+                transport_state='COLLECTING', observation_basis='COMMITTED_COLLECTOR_OBSERVATION',
+                collector_run_id=lease['run_id'], quote_admission='PER_INSTRUMENT_REQUIRES_CHECKSUM_CLOCKS_AND_GAP_CHECK')
+        except ValueError as exc:
+            return dict(provider='KRAKEN', state='BLOCKED', reasons=[str(exc)], transport_state='UNAVAILABLE')
+        except (OSError, sqlite3.Error):
+            return dict(provider='KRAKEN', state='BLOCKED', reasons=['CRYPTO_COLLECTOR_EVIDENCE_UNAVAILABLE'], transport_state='UNAVAILABLE')
