@@ -6,12 +6,22 @@ program-wide current-status entry point for this installation is
 
 | Field | Value |
 |---|---|
-| As of | `2026-11-06T23:42:33Z` |
+| As of | `2026-11-07T01:10:43Z` |
 | Source/build installed | `8357e04e` / `BUILD-ca2d132e206b6b86420b43b0` |
 | M4 candidate | `90f64843`; source-validated, not installed |
 | M5 | **NOT COMPLETED** — no accepted report or rehearsal |
 | Production release eligibility | **BLOCKED** |
 | H-1a | **ACTIVE**; no `RESULT.md` |
+| Platform services | **UP** since `2026-11-07T01:04Z` — UI `5173`/`15720`, API `8766`/`1476`, control `8767`/`8940`; keeper unpaused; OpenD connected; Paper `RUNNING` |
+
+**Recovery 2026-11-07.** The API, UI and control services were restored at
+`01:04Z` after the keeper's four platform starts failed between `00:48Z` and
+`00:59Z`. Measured cause: the launcher's 20-second `import sklearn` pre-flight
+probe against a **62.34 s cold** import (about 2 s warm). The package is present;
+a cold cache under disk load was misclassified as a missing package. No code,
+build, configuration, corpus flag or Paper policy changed. Release eligibility
+remains **BLOCKED**; H-1a remains **ACTIVE**; M5 remains **NOT COMPLETED**.
+Detail: `D:\IMP\IMP-CURRENT-STATUS.md` §3.
 
 `docs/platform/PROGRAM_STATUS.md` is retained as the accepted program record
 last verified `2026-11-02`. Its operating-state sections, R12/R13 references,
