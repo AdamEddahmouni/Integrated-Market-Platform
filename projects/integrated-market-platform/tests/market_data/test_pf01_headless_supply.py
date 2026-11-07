@@ -568,6 +568,54 @@ class KrakenStreamSupplyTests(SupplyCase):
             self.runtime.step()
         supply.step()
 
+    def test_owned_kraken_broken_transport_reports_incomplete_stop_and_detaches_runtime(self):
+        supply = self.make()
+        self.pump(supply)
+        provider = supply.providers['kraken']
+        provider._factory = None  # own this real runtime, while using only synthetic venue transport
+        connection = self.venue.connection
+        self.venue.drop()
+        supply.stop()
+        self.assertEqual(supply.status()['state'], 'BLOCKED')
+        self.assertEqual(supply.shutdown_error, 'SUPPLY_SHUTDOWN_INCOMPLETE')
+        self.assertTrue(supply.status()['shutdown_incomplete'])
+        self.assertTrue(connection.closed)
+        self.assertIsNone(provider.runtime)
+        self.writer.flush()
+        self.assertEqual(self.rows('SELECT COUNT(*) FROM market_stream_gaps WHERE reason=?',
+                                   'KRAKEN_SHUTDOWN_TAIL_UNVERIFIED'), [(1,)])
+
+    def test_owned_kraken_missing_unsubscribe_ack_reports_incomplete_stop(self):
+        supply = self.make()
+        self.pump(supply)
+        provider = supply.providers['kraken']
+        provider._factory = None
+        connection = self.venue.connection
+        send_text = connection.send_text
+        def send_without_unsubscribe_ack(text):
+            send_text(text)
+            with connection.lock:
+                connection.inbox[:] = [message for message in connection.inbox
+                    if json.loads(message).get('method') != 'unsubscribe']
+        with patch.object(connection, 'send_text', send_without_unsubscribe_ack):
+            supply.stop()
+        self.assertEqual(supply.status()['state'], 'BLOCKED')
+        self.assertEqual(supply.shutdown_error, 'SUPPLY_SHUTDOWN_INCOMPLETE')
+        self.assertTrue(connection.closed)
+        self.assertIsNone(provider.runtime)
+        self.writer.flush()
+        self.assertEqual(self.rows('SELECT COUNT(*) FROM market_stream_gaps WHERE reason=?',
+                                   'KRAKEN_SHUTDOWN_TAIL_UNVERIFIED'), [(1,)])
+
+    def test_owned_kraken_without_open_connection_stops_cleanly(self):
+        supply = self.make()
+        supply.providers['kraken'].runtime = self.runtime
+        supply.providers['kraken']._factory = None
+        supply.stop()
+        self.assertEqual(supply.status()['state'], 'STOPPED')
+        self.assertIsNone(supply.shutdown_error)
+        self.assertEqual(self.venue.connections, [])
+
     def test_subscription_trades_commit_and_checkpoint(self):
         supply = self.make()
         supply.step()
