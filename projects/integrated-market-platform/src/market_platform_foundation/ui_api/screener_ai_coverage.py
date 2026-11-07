@@ -125,6 +125,9 @@ class ScreenerAiCoverage:
         self._repository = repository
         self.adaptive_batches = (os.environ.get("IMP_AI_SCREENER_ADAPTIVE_BATCHES") == "1"
                                  if adaptive_batches is None else adaptive_batches)
+        # A dollar ceiling is an explicit operator authorization, never a default: with none supplied the request
+        # and token caps stay the only limit and no dollar gate is applied to a run.
+        self._spend_authorization = None
 
     def ledger(self) -> Any:
         if self._ledger is None:
@@ -133,10 +136,33 @@ class ScreenerAiCoverage:
             self._ledger = coverage_ledger()
         return self._ledger
 
+    def _spend_ledger(self, ceiling_dollars: float | str | None) -> Any:
+        """The day's dollar authorization ledger, or None when the operator authorized no ceiling.
+
+        An authorization that cannot be loaded or parsed is refused rather than downgraded to "no ceiling": a
+        spending control that fails open is not a control. The ceiling itself can only come from the operator.
+        """
+
+        amount = ceiling_dollars if ceiling_dollars is not None else os.environ.get("IMP_AI_SPEND_CEILING_DOLLARS")
+        if amount is None or amount == "":
+            return None
+        try:
+            amount = float(amount)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("SPENDING_CEILING_INVALID") from exc
+        from pathlib import Path
+
+        from ..intelligence.inference.spending_authorization import DailySpendAuthorization
+
+        state = getattr(getattr(self._provider, "budget", None), "_path", None)
+        directory = os.path.dirname(str(state)) if state else (os.environ.get("IMP_STATE_DIR") or ".")
+        return DailySpendAuthorization(Path(directory) / "ai_spend_authorization.json", max_dollars=amount)
+
     # ------------------------------------------------------------------ run
 
     def run(self, body: dict[str, Any], *, run_id: str, account_id: str,
-            should_stop: Callable[[], bool] = lambda: False, spend_limit: dict[str, int] | None = None) -> dict[str, Any]:
+            should_stop: Callable[[], bool] = lambda: False, spend_limit: dict[str, int] | None = None,
+            spend_ceiling_dollars: float | str | None = None) -> dict[str, Any]:
         # AUTO-01: an owner cap on what an unattended run may hold. It can only refuse a plan, never enlarge one.
         self._spend_limit = spend_limit
         service = self.service
@@ -161,6 +187,7 @@ class ScreenerAiCoverage:
         }
         self.ledger().append(run_id, "run", self.identity)
         self._reducer, self._provider, self._budget = reducer, provider, getattr(provider, "budget", None)
+        self._spend_authorization = self._spend_ledger(spend_ceiling_dollars)
         try:
             return self._execute(run, query, should_stop)
         except Exception as exc:  # noqa: BLE001 - a run always ends with a terminal record; the tracker reports the failure
@@ -236,6 +263,19 @@ class ScreenerAiCoverage:
             run.plan.update(feasible_under_current_limits=False)
             self._unprocessed(run, batches, "BUDGET_INSUFFICIENT")
             return self._terminal(run, BUDGET_INSUFFICIENT, "AUTONOMOUS_SPENDING_LIMIT")
+        spend = getattr(self, "_spend_authorization", None)
+        if spend is not None:
+            # The authorized ceiling is tested before anything is held, so a refused run claims nothing at all.
+            verdict = spend.authorize(run.run_id, run.plan.get("estimated_provider_cost_ceiling"))
+            run.plan.update(spend_authorization=verdict)
+            if not verdict["allowed"]:
+                # Nothing is sent and nothing is held: the plan's cost is not one the authorized spend can cover.
+                run.budget = {"capped": self._budget is not None, "held": False, "reason": verdict["reason"],
+                              "dollar_ceiling": verdict}
+                run.plan.update(feasible_under_current_limits=False)
+                self._unprocessed(run, batches, "BUDGET_INSUFFICIENT")
+                return self._terminal(run, BUDGET_INSUFFICIENT, verdict["reason"])
+            run.dollar_hold = True
         if self._budget is not None:
             held = self._budget.hold(run.run_id, requests=run.plan["required"]["requests"], tokens=run.plan["required"]["tokens"])
             run.budget = {"capped": True, **held}
@@ -245,7 +285,12 @@ class ScreenerAiCoverage:
                 self._unprocessed(run, batches, "BUDGET_INSUFFICIENT")
                 return self._terminal(run, BUDGET_INSUFFICIENT, held["reason"])
             run.hold = True
+        if run.hold:
             report_stage("BUDGET_HELD", held_tokens=held["required_tokens"], held_requests=held["required_requests"])
+        if spend is not None:
+            # The run's dollar authorization is reported beside whatever token hold it also claimed.
+            run.budget = {**(run.budget if self._budget is not None else {}),
+                          "dollar_ceiling": run.plan["spend_authorization"]}
         self.ledger().append(run.run_id, "plan", {"plan": run.plan, "budget": run.budget})
 
         mark = time.perf_counter()
@@ -514,9 +559,15 @@ class ScreenerAiCoverage:
             (batch["input_tokens"] for batch in batches),default=0)
         reserved_outputs = required["requests"] * int(reducer.config.max_tokens)
         reserved_reasoning = required["requests"] * int(getattr(self._provider,"reasoning_headroom",0) or 0)
+        from ..intelligence.inference.spending_authorization import max_call_cost
         from ..intelligence.inference.token_cost import estimated_cost
         cost = estimated_cost(getattr(self._provider,"price_schedule",None),model_id=getattr(self._provider,"model_id",None),
                               input_tokens=expected_inputs,output_tokens=reserved_outputs+reserved_reasoning,now=now)
+        # The dollar ceiling is priced from the request's own prompt length, which is what selects the provider's tier.
+        # An unpriceable plan is recorded as such and refused later, never quietly costed at zero.
+        ceiling = (max_call_cost(getattr(self._provider,"price_schedule",None),model_id=getattr(self._provider,"model_id",None),
+                                 input_tokens=expected_inputs,output_tokens=reserved_outputs+reserved_reasoning,now=now)
+                   if getattr(self,"_spend_authorization",None) is not None else None)
         sizes = [len(batch["instrument_ids"]) for batch in batches]
         run.plan = {
             "order": "sha256(result_set|instrument_id)", "batches_planned": len(batches), "reduction_rounds_planned": rounds,
@@ -536,6 +587,8 @@ class ScreenerAiCoverage:
             "reserved_batch_output_tokens":len(misses)*int(reducer.config.max_tokens),
             "reserved_reasoning_tokens":len(misses)*int(getattr(self._provider,"reasoning_headroom",0) or 0),
             "estimated_provider_cost":cost, "cost_basis":cost["basis"] if cost else "UNAVAILABLE_PRICE_CONFIGURATION",
+            "estimated_provider_cost_ceiling":ceiling, "cost_ceiling_basis":((ceiling or {}).get("basis") or
+                ("UNPRICEABLE_NO_VERIFIED_PRICE" if getattr(self,"_spend_authorization",None) is not None else "NO_CEILING_AUTHORIZED")),
             "required": required, "budget_basis": "PROVIDER_WORST_CASE" if self._budget is not None else "UNCAPPED_ENGINE",
             "provider_count": measured, "preflight_rejected": rejected,
         }
@@ -672,6 +725,13 @@ class ScreenerAiCoverage:
         if run.hold and self._budget is not None:
             run.budget["released"] = self._budget.release(run.run_id)
             run.hold = False
+        spend = getattr(self, "_spend_authorization", None)
+        if getattr(run, "dollar_hold", False) and spend is not None:
+            # The provider's billed dollars are not available to reconcile against, so a run that cleared the ceiling
+            # charges its conservative worst case for the day. Unused headroom is never credited back.
+            run.budget = run.budget or {}
+            run.budget["dollar_settled"] = spend.settle(run.run_id)
+            run.dollar_hold = False
 
     def _record_rows(self, run: _Run, phase: str) -> None:
         if phase == "FINAL":
