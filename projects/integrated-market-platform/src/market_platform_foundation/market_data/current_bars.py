@@ -336,6 +336,14 @@ class CurrentBarsService:
                     result = (received, [], None, str(reason or "MOOMOO_PROTOCOL_ERROR"))
                 else:
                     complete, forming, _rejected = normalize_vendor_1m(rows, as_of_ns=received)
+                    from .persistence import active_writer
+
+                    writer = active_writer()
+                    if writer is not None:
+                        writer.submit_bars(instrument_id.strip().upper(), complete, received)
+                        if _rejected:
+                            writer.gap('BAR_NORMALIZATION_REJECTED', stream=f'MOOMOO_OPEND:{instrument_id}:CURRENT_BAR_1M',
+                                       received_ns=received)
                     result = (received, complete, forming, None)
             self._cache[instrument_id] = (self._monotonic(), *result)
             return result
