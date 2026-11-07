@@ -11,10 +11,12 @@ from __future__ import annotations
 import threading
 import time
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from ..intelligence.inference.hashing import input_hash_from_dict
 from ..local_state.sma_trailing_stop import sma_stop_repository
 from ..market_data.freshness_contract import timestamp
+from ..paper.contracts import exact_quantity, serialized_quantity
 from ..risk.sma_trailing_stop import (
     BREACH_CONDITION, EPOCH_SCHEMA, STATE_SCHEMA, INTERVAL_SECONDS, METHOD, REFERENCE_TEST_CONFIG, advance, build_policy, check_quote_trigger,
     close_state, event, initial_state, mark_stale, minor_to_display, normalize_bars, position_epoch, price_to_minor,
@@ -35,15 +37,68 @@ def _iso_ns(value):
 def quote_from_candidate(candidate, now, scale=100):
     """The same current last-trade quote fact the action policy admits; nothing else."""
     from ..intelligence.inference.action_decision import _current
+    instrument = candidate.get('instrument') or {}
+    scale = instrument.get('price_scale', scale)
     for e in candidate['current_market_evidence']:
         price = e['facts'].get('price') if e['capability'] == 'QUOTE' and e['role'] == 'CURRENT_MARKET' else None
-        if isinstance(price, (int, float)) and price > 0:
+        if isinstance(price, (int, float, str, Decimal)) and not isinstance(price, bool):
+            try:
+                minor = price_to_minor(price, scale)
+            except (ValueError, ArithmeticError):
+                return dict(admissible=False, reason='QUOTE_PRICE_INVALID', source=e.get('source'))
             observed = timestamp(e.get('as_of'))
             if observed and _current(e, now):
-                return dict(admissible=True, price_minor=price_to_minor(price, scale), as_of_ns=int(observed.timestamp() * 1e9),
+                return dict(admissible=True, price_minor=minor, price_scale=scale, as_of_ns=int(observed.timestamp() * 1e9),
                             source=e.get('source'), evidence_ref=e['evidence_id'], reason=None)
             return dict(admissible=False, reason='QUOTE_STALE_OR_UNAVAILABLE', source=e.get('source'))
     return dict(admissible=False, reason='QUOTE_STALE_OR_UNAVAILABLE', source=None)
+
+
+def held_instrument(ledger, instrument_id, position=None):
+    """Retain held identity/economics; never infer asset kind from a symbol."""
+    ref = dict((position or {}).get('instrument') or ledger.instrument_for(instrument_id) or {})
+    kind = ref.get('instrument_kind') or (position or {}).get('instrument_kind') or 'TRADABLE_SECURITY'
+    universe = {'TRADABLE_SECURITY': 'US_EQUITIES', 'ETF_FUND': 'US_ETFS',
+                'CRYPTO_PAIR': 'CRYPTO', 'FUTURE_CONTRACT': 'FUTURES',
+                'OPTION_CONTRACT': 'OPTIONS'}.get(kind, 'UNSUPPORTED')
+    ref.update(instrument_id=instrument_id, instrument_kind=kind)
+    return universe, ref
+
+
+def read_held_market(ledger, instrument_id, *, market=None, clock=time.time, timeframe='1m', scope='EXTENDED'):
+    """Observe the existing provider adapter without adding runtime demand."""
+    universe, ref = held_instrument(ledger, instrument_id)
+    if market is None:
+        from .paper_market_evidence import PaperMarketEvidence
+        market = PaperMarketEvidence(clock=clock)
+        if universe == 'CRYPTO':
+            from .screener_crypto import crypto_screener_service
+            provider_row, _error = crypto_screener_service().row_for(instrument_id)
+            if provider_row is not None:
+                ref = dict(provider_row, instrument={**provider_row.get('instrument', {}), **ref},
+                           **{key: ref[key] for key in ('price_scale', 'tick_size') if key in ref})
+    return market.read(instrument_id, universe=universe, instrument=ref, timeframe=timeframe, scope=scope)
+
+
+def held_quote(observation, *, price_scale, cutoff_ns):
+    quote = observation.get('quote') or {}
+    reason = quote.get('reason') or 'QUOTE_STALE_OR_UNAVAILABLE'
+    source = quote.get('source')
+    event, received = quote.get('event_time_ns'), quote.get('received_time_ns')
+    scale = quote.get('price_scale', observation.get('price_scale'))
+    if scale != price_scale:
+        reason = 'QUOTE_PRICE_SCALE_MISMATCH'
+    elif observation.get('session', {}).get('label') not in ('CONTINUOUS', 'TRADING', 'REGULAR', 'PREMARKET', 'AFTER_HOURS'):
+        reason = 'MARKET_SESSION_' + str(observation.get('session', {}).get('label', 'UNAVAILABLE'))
+    elif type(event) is not int or type(received) is not int or not 0 < event <= received <= cutoff_ns:
+        reason = 'QUOTE_CLOCK_UNAVAILABLE_OR_FUTURE'
+    elif cutoff_ns - event > 15 * 10**9 or cutoff_ns - received > 15 * 10**9:
+        reason = 'QUOTE_STALE'
+    elif quote.get('admissible') and type(quote.get('last_price_minor')) is int and quote['last_price_minor'] > 0:
+        return dict(admissible=True, price_minor=quote['last_price_minor'], price_scale=scale,
+                    as_of_ns=event, received_time_ns=received, source=source, reason=None,
+                    evidence_ref=quote.get('evidence_ref'))
+    return dict(admissible=False, source=source, reason=reason)
 
 
 def _provider_quote(instrument, scale):
@@ -67,11 +122,12 @@ def _provider_bars(instrument, policy, scale):
 
 
 class SmaStopService:
-    def __init__(self, store, *, repository=None, clock=time.time, bars=None, quotes=None, actions=None, ai=None):
+    def __init__(self, store, *, repository=None, clock=time.time, bars=None, quotes=None, actions=None, ai=None, market=None):
         self.store = store
         self.repository = repository or sma_stop_repository()
         self.clock = clock
         self._bars, self._quotes, self._actions, self._ai = bars or _provider_bars, quotes or _provider_quote, actions, ai
+        self._market = market
         self.lock = threading.RLock()
 
     @property
@@ -91,7 +147,11 @@ class SmaStopService:
     def _account(self):
         return self.store.paper_ledger.paper_account_id
 
-    def _scale(self):
+    def _scale(self, instrument=None):
+        if instrument is not None:
+            ref = self.store.paper_ledger.instrument_for(instrument)
+            if ref.get('price_scale') is not None:
+                return int(ref['price_scale'])
         return int(self.store.paper_ledger.policy.get('price_scale', 100))
 
     def _config(self):
@@ -108,8 +168,11 @@ class SmaStopService:
             raise ValueError('AMBIGUOUS_POSITION')
         if not rows:
             return dict(state='FLAT', quantity=0, symbol=None)
-        short = rows[0].get('side') == 'SHORT' or rows[0]['quantity'] < 0
-        return dict(state='SHORT' if short else 'LONG', quantity=abs(int(rows[0]['quantity'])), symbol=rows[0].get('symbol'))
+        universe, ref = held_instrument(self.store.paper_ledger, instrument, rows[0])
+        quantity = exact_quantity(rows[0]['quantity'])
+        short = rows[0].get('side') == 'SHORT' or quantity < 0
+        return dict(state='SHORT' if short else 'LONG', quantity=serialized_quantity(abs(quantity), ref),
+                    symbol=rows[0].get('symbol'), universe=universe, instrument=ref)
 
     def _epoch(self, instrument, side, watch):
         ledger = self.store.paper_ledger
@@ -141,6 +204,8 @@ class SmaStopService:
             return None, str(exc)
         if state is None:
             return None, None
+        if state.get('price_scale') != self._scale(instrument):
+            return None, 'STOP_ECONOMICS_CHANGED'
         if state.get('epoch_schema') != EPOCH_SCHEMA:
             if state['position_epoch_id'] != epoch.get('legacy_position_epoch_id') or state['side'] != position['state']:
                 return None, 'LEGACY_POSITION_EPOCH_AMBIGUOUS'
@@ -215,11 +280,22 @@ class SmaStopService:
             config, policy = self._config()
             if not config or not config['enabled']:
                 return self.status(instrument)
-            now_ns, account, scale = int(self.clock() * 1e9), self._account(), self._scale()
+            now_ns, account, scale = int(self.clock() * 1e9), self._account(), self._scale(instrument)
             ledger = self.store.paper_ledger
             position = self._position(instrument)
             if position is None:
                 return self.status(instrument)  # deferred ledger: nothing is inferred about the position
+            if position.get('universe') == 'CRYPTO':
+                try:
+                    tick = exact_quantity(position['instrument']['tick_size']) * scale
+                    if tick < 1 or tick != tick.to_integral_value():
+                        raise ValueError('STOP_TICK_UNAVAILABLE')
+                    policy = build_policy(sma_window_bars=policy['sma_window_bars'], bar_interval=policy['bar_interval'],
+                                          tick_minor=int(tick), session_scope='CONTINUOUS', created_at=policy.get('created_at'))
+                except (KeyError, ValueError):
+                    return dict(self.status(instrument), status='BLOCKED', reason_codes=['STOP_ECONOMICS_UNAVAILABLE'])
+                if self.repository.get('policy', policy['policy_id']) is None:
+                    self.repository.put('policy', policy['policy_id'], policy, updated_at=now_ns)
             watch_id = account + '|' + instrument
             watch = self.repository.get('watch', watch_id) or dict(account_id=account, instrument_id=instrument, generation=0,
                                                                    last_position_state=None, last_evaluated_at_ns=None)
@@ -238,7 +314,7 @@ class SmaStopService:
             except ValueError:
                 return self.status(instrument)
             compatible, reason = self._validated_state(instrument, state)
-            if reason == 'LEGACY_POSITION_EPOCH_AMBIGUOUS':
+            if reason in ('LEGACY_POSITION_EPOCH_AMBIGUOUS', 'STOP_ECONOMICS_CHANGED'):
                 return self.status(instrument)
             if compatible:
                 state = compatible
@@ -271,7 +347,16 @@ class SmaStopService:
                 # Downtime stays downtime: no stop update is reconstructed for it.
                 events.append(event(state, 'MONITORING_GAP', now_ns, liveness='NOT_OBSERVED', observed_from_ns=state['last_evaluated_at'],
                                     observed_to_ns=now_ns, updates_backfilled=0))
-            series = self._bars(instrument, policy, scale)
+            asset_observation = None
+            if position.get('universe') not in (None, 'US_EQUITIES', 'US_ETFS'):
+                asset_observation = read_held_market(ledger, instrument, market=self._market, clock=self.clock,
+                                                     timeframe=policy['bar_interval'], scope=policy['session_scope'])
+                series = asset_observation['bars']
+                quote = held_quote(asset_observation, price_scale=scale, cutoff_ns=now_ns)
+                if position['universe'] == 'FUTURES' and series['state'] not in _USABLE_SERIES:
+                    quote = dict(admissible=False, reason=series.get('reason') or 'FUTURES_BARS_UNVERIFIED')
+            else:
+                series = self._bars(instrument, policy, scale)
             try:
                 normalized = normalize_bars(series['bars'], cutoff_ns=now_ns, interval=policy['bar_interval'])
             except ValueError as exc:
@@ -408,8 +493,8 @@ class SmaStopService:
             raise ValueError('INVALID_STOP_REQUEST')
         bounded = max(1, min(int(limit), 100))
         rows = self.repository.events(self._account(), instrument, limit=bounded, before=before)
-        scale = self._scale()
         for row in rows:
+            scale = row.get('price_scale', self._scale(instrument))
             for key in ('candidate_stop', 'active_stop', 'previous_stop', 'trigger_price'):
                 row[key] = minor_to_display(row.get(key), scale)
             row['at'] = _iso_ns(row.pop('at_ns'))
@@ -441,7 +526,8 @@ class SmaStopService:
         if existing:
             return existing
         position = self._position(instrument) or {}
-        scope = self.ai._query(dict(universe='US_EQUITIES', search=str(position.get('symbol') or instrument)[:120], filters=[]))
+        scope = self.ai._query(dict(universe=position.get('universe') or 'US_EQUITIES',
+                                   search=str(position.get('symbol') or instrument)[:120], filters=[]))
         _, candidates, now, _ = self.ai._packet(scope, include_flow=True)
         candidate = next((c for c in candidates if c['instrument']['instrument_id'] == instrument), None)
         if candidate is None:
