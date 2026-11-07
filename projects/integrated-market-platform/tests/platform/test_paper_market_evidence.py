@@ -6,6 +6,7 @@ import unittest
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from market_platform_foundation.crypto_market.kraken_book import BookLevel, book_checksum
 from market_platform_foundation.crypto_market.kraken_stream import BOOK, TRADES, KrakenStreamRuntime
@@ -207,6 +208,59 @@ class PaperMarketEvidenceTests(unittest.TestCase):
         self.assertEqual(result['bars']['bars'][0]['close'], 20025)
         self.assertEqual(calls, [('quote', 'SPY'), ('bars', 'SPY', '1m', 'EXTENDED')])
         self.assertEqual(result['session']['label'], 'CLOSED')
+
+    def test_quote_precision_outside_the_instrument_scale_withholds_the_quote(self):
+        # The instrument is quoted to four decimals; a five-decimal print cannot be a trigger price.
+        self.stream._trades[ID][-1]['price'] = '100.12345'
+        result = self.read()
+        self.assertEqual((result['state'], result['quote']['admissible']), ('BLOCKED', False))
+        self.assertEqual(result['quote']['reason'], 'PRICE_PRECISION_UNAVAILABLE')
+        self.assertIn('PRICE_PRECISION_UNAVAILABLE', result['blockers'])
+        self.assertNotIn('last_price_minor', result['quote'])
+
+    def test_bad_crypto_mark_downgrades_the_old_mark_without_an_equity_subscription(self):
+        from market_platform_foundation.ui_api.live_projections import _apply_portfolio_marks
+        existing = dict(mark_minor=120000, mark_provider='KRAKEN', mark_as_of_ns=(NOW - 5) * NS,
+                        mark_quality='PASS', freshness_ms=0)
+        ledger, subscriptions = _CryptoMarkLedger(existing), []
+
+        class EquityRuntime:
+            def subscribe(self, **body):
+                subscriptions.append(body)
+
+            def live_mark_for(self, instrument_id):
+                subscriptions.append(instrument_id)
+                return None
+
+        store = SimpleNamespace(paper_ledger=ledger, data_mode='LIVE_OBSERVATIONAL')
+        with patch('market_platform_foundation.ui_api.paper_market_evidence.PaperMarketEvidence.quote',
+                   return_value=dict(admissible=False, reason='CRYPTO_STREAM_DISCONNECTED')), \
+                patch('market_platform_foundation.local_state.startup.persist_ledger'):
+            _apply_portfolio_marks(store, EquityRuntime())
+        self.assertEqual(subscriptions, [])
+        self.assertEqual(ledger.applied, [dict(mark_minor=120000, mark_provider='KRAKEN', mark_as_of_ns=(NOW - 5) * NS,
+                                               mark_quality='STALE', freshness_ms=0, instrument_id=ID)])
+
+
+class _CryptoMarkLedger:
+    """The portfolio-mark pass only needs these reads; a real ledger owns everything else."""
+
+    data_mode = 'LIVE_OBSERVATIONAL'
+
+    def __init__(self, mark):
+        self.mark, self.applied = mark, []
+
+    def project_positions(self):
+        return [dict(instrument_id=ID, instrument_kind='CRYPTO_PAIR', quantity='0.5')]
+
+    def instrument_for(self, instrument_id):
+        return dict(instrument_id=instrument_id, price_scale=10000)
+
+    def mark_for(self, instrument_id):
+        return dict(self.mark) if instrument_id == ID else None
+
+    def apply_live_mark(self, *, instrument_id, **mark):
+        self.applied.append(dict(mark, instrument_id=instrument_id))
 
 
 if __name__ == '__main__':
