@@ -152,6 +152,46 @@ class ReceiveDeadlineTests(unittest.TestCase):
             self.assertIsNone(client.receive(.25))
         self.assertLessEqual(sock.calls, 3)
 
+    def test_buffered_pings_respect_deadline_and_preserve_later_frames(self):
+        clock = [0.0]
+        class Socket:
+            sends = 0
+            def sendall(self, data):
+                self.sends += 1
+                clock[0] += .1
+            def recv(self, size):
+                raise AssertionError('Complete frames remain buffered')
+        sock = Socket()
+        client = WebSocketClient(sock, initial=b'\x89\x00\x89\x00\x81\x02{}')
+        with patch('time.monotonic', lambda: clock[0]):
+            self.assertIsNone(client.receive(.05))
+            self.assertEqual(sock.sends, 1)
+            self.assertEqual(client.receive(1), '{}')
+        self.assertEqual(sock.sends, 2)
+
+    def test_buffered_fragment_deadline_preserves_partial_message_for_next_call(self):
+        from market_platform_foundation.crypto_market import ws_client
+        clock = [0.0]
+        parser = ws_client.parse_frame
+        def parse_with_cost(buffer, **kwargs):
+            frame = parser(buffer, **kwargs)
+            clock[0] += .1
+            return frame
+        class Socket:
+            def recv(self, size):
+                raise AssertionError('Complete frames remain buffered')
+        client = WebSocketClient(Socket(), initial=b'\x01\x01{\x80\x01}')
+        with patch('time.monotonic', lambda: clock[0]), patch.object(ws_client, 'parse_frame', parse_with_cost):
+            self.assertIsNone(client.receive(.05))
+            self.assertEqual(client.receive(1), '{}')
+
+    def test_zero_timeout_can_still_read_one_complete_buffered_text_frame(self):
+        class Socket:
+            def recv(self, size):
+                raise AssertionError('Zero timeout must not read the socket')
+        client = WebSocketClient(Socket(), initial=b'\x81\x02{}')
+        self.assertEqual(client.receive(0), '{}')
+
 
 class OpenDDrainTests(unittest.TestCase):
     def test_stop_waits_for_ingest_processor_and_drains_36_callback_receipts(self):
