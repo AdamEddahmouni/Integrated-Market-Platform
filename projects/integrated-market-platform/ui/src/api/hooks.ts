@@ -14,10 +14,6 @@ export const queryKeys = {
   /** Durable TradeReview learning records keyed by opportunity id. */
   tradeReviews: (opportunityId: string) => ["trade-reviews", opportunityId] as const,
   instrument: (instrumentId: string) => ["instrument", instrumentId] as const,
-  exploreSqueeze: ["explore", "squeeze"] as const,
-  exploreSqueezeScanner: ["explore", "squeeze", "scanner"] as const,
-  exploreFutures: ["explore", "futures"] as const,
-  exploreCatalyst: ["explore", "catalyst"] as const,
   workspaceSqueeze: (instrumentId: string, dataMode: "frozen" | "current" = "frozen") =>
     ["workspace", instrumentId, "squeeze", dataMode] as const,
   workspaceOrderFlow: (instrumentId: string) => ["workspace", instrumentId, "order-flow"] as const,
@@ -125,25 +121,6 @@ export function useInstrumentQuery(instrumentId: string, enabled = true) {
     queryFn: () => api.getInstrument(instrumentId),
     enabled: enabled && instrumentId.length > 0,
   });
-}
-
-export function useExploreSqueezeQuery() {
-  return useQuery({ queryKey: queryKeys.exploreSqueeze, queryFn: api.getExploreSqueeze });
-}
-
-export function useExploreSqueezeScannerQuery() {
-  return useQuery({
-    queryKey: queryKeys.exploreSqueezeScanner,
-    queryFn: api.getExploreSqueezeScanner,
-  });
-}
-
-export function useExploreFuturesQuery() {
-  return useQuery({ queryKey: queryKeys.exploreFutures, queryFn: api.getExploreFutures });
-}
-
-export function useExploreCatalystQuery() {
-  return useQuery({ queryKey: queryKeys.exploreCatalyst, queryFn: api.getExploreCatalyst });
 }
 
 export function useWorkspaceSqueezeQuery(instrumentId: string, dataMode: "frozen" | "current" = "frozen") {

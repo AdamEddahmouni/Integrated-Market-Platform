@@ -551,31 +551,6 @@
   color: var(--imp-state-caution-fg);
 }
 
-/* ---- Screeners tab ---- */
-.imp-radar-screeners {
-  display: flex;
-  flex-direction: column;
-  gap: var(--imp-space-5);
-}
-
-.imp-radar-section-header {
-  margin-bottom: var(--imp-space-3);
-}
-
-.imp-radar-section-header h2 {
-  margin: 0;
-  font-size: var(--imp-text-xl);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.imp-radar-section-lead {
-  margin: var(--imp-space-1) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--imp-text-sm);
-  max-width: 72ch;
-}
-
 /* ---- Responsive: stack queue + detail below the overlay-nav breakpoint ---- */
 @media (max-width: 1024px) {
   .imp-radar-opportunities {

@@ -164,15 +164,15 @@ describe("EmptyState", () => {
         <EmptyState
           title="No opportunities right now"
           reason="Nothing has been minted for the current coverage."
-          action={{ label: "Open Screeners", href: "/radar/screeners" }}
+          action={{ label: "Open Main Screener", href: "/screener" }}
         />
       </MemoryRouter>,
     );
     expect(screen.getByRole("heading", { name: "No opportunities right now" })).toBeInTheDocument();
     expect(screen.getByText(/Nothing has been minted/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Screeners" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Main Screener" })).toHaveAttribute(
       "href",
-      "/radar/screeners",
+      "/screener",
     );
   });
 });
@@ -213,21 +213,21 @@ describe("CopyableIdentifier", () => {
 describe("LinkTabs", () => {
   it("marks the active tab with aria-current", () => {
     render(
-      <MemoryRouter initialEntries={["/radar/screeners"]}>
+      <MemoryRouter initialEntries={["/research/evidence"]}>
         <LinkTabs
-          label="Radar sections"
+          label="Research sections"
           items={[
-            { to: "/radar", label: "Opportunities", end: true },
-            { to: "/radar/screeners", label: "Screeners" },
+            { to: "/research", label: "Overview", end: true },
+            { to: "/research/evidence", label: "Evidence" },
           ]}
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: "Screeners" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Evidence" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Opportunities" })).not.toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
       "aria-current",
     );
   });

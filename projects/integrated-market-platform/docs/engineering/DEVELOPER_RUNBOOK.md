@@ -120,7 +120,7 @@ Open `http://127.0.0.1:5173` after API + UI start. Use **sidebar labels** from `
 | Nav label | Route | Operator meaning |
 |-----------|-------|------------------|
 | **Command** | `/` | Now desk (Overview + Signals desks via `?desk=`); `/signals` redirects to `/?desk=signals` |
-| **Radar** | `/radar` | Discovery queue: Opportunities tab + Screeners tab (`/radar/screeners`); `/discover` → `/radar`, `/explore` → `/radar/screeners` |
+| **Radar** | `/radar` | Ranked opportunity queue; `/discover` → `/radar`; `/explore` → `/screener`; legacy `/radar/screeners` redirects |
 | **Workspace** | `/workspace` | Decision desk (canonical Paper submit boundary) |
 | **Portfolio** | `/portfolio` | Paper/Demo simulated holdings and P&L; Live broker-observed positions — not the submit surface |
 | **Research** | `/research` | Research and model labs. `/lab` redirects to `/research` |

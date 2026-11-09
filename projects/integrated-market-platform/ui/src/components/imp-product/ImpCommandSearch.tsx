@@ -65,7 +65,7 @@ export function ImpCommandSearch() {
       goTo(`/workspace/${encodeURIComponent(normalized)}`);
       return;
     }
-    navigate(`/radar/screeners?q=${encodeURIComponent(normalized)}`);
+    navigate(`/screener?q=${encodeURIComponent(normalized)}`);
     setFocused(false);
   };
 

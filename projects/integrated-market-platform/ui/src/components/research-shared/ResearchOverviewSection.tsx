@@ -189,9 +189,9 @@ export function ResearchOverviewSection({ mode }: Props) {
             EVIDENCE_NOT_PREDICTION: context, never a ranking input or an execution signal.
           </li>
           <li>
-            <Link to="/radar/screeners">Radar research screens</Link> — the donor squeeze, futures,
-            and catalyst screens draw on the same historical evidence summarized in the{" "}
-            <Link to="/research/evidence">Evidence section</Link>.
+            <Link to="/research/evidence">Research evidence</Link> — squeeze, futures, and catalyst
+            donor bridges are summarized in the Evidence section; use{" "}
+            <Link to="/screener">Main Screener</Link> for live symbol discovery.
           </li>
           {mode === "PAPER" ? (
             <li>

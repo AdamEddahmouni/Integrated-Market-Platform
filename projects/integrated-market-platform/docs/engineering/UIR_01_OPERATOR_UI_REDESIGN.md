@@ -128,7 +128,7 @@ Primary nav (operator mental model):
 | # | Label | Route | Notes |
 |---|---|---|---|
 | 1 | Command | `/` | Now desk; **Signals** becomes a tab (`/?desk=signals`); `/signals` redirects |
-| 2 | Radar | `/radar` | Canonical discovery queue; `/discover` redirects; `/explore` → `/radar/screeners` |
+| 2 | Radar | `/radar` | Ranked opportunity queue; `/discover` redirects; `/explore` → `/screener` |
 | 3 | Workspace | `/workspace` | Decision cockpit (Paper submit boundary) — unchanged |
 | 4 | Portfolio | `/portfolio` | Unchanged |
 | 5 | Research | `/research` | Interpretation-first evidence |
@@ -139,10 +139,9 @@ Operator group (unchanged targets): Live Canary `/live-canary`, Settings
 `/settings`, Diagnostics `/diagnostics/provider`. Mode stays session-scoped
 React state (not URL). Redirects use `<Navigate replace>`; old deep links land.
 
-Radar tabs: **Opportunities** (`/radar`) = ranked OE queue + selected
-opportunity detail + mixed live screener (today's `/discover` composition).
-**Screeners** (`/radar/screeners`) = donor research bridges (today's `/explore`
-composition per mode).
+Radar is **Opportunities only** (`/radar`): ranked OE queue + selected opportunity
+detail. The former Screeners tab and donor discovery UI were retired; use Main
+Screener (`/screener`) for symbol discovery.
 
 ## 3. Design system (this increment)
 
@@ -207,10 +206,6 @@ composition per mode).
   `OpportunityFeedStatusBanner`(+test), `impOpportunityDisplay.ts`
   (`opportunityTags` was dead), legacy `progressive-opp-*`/review-list CSS.
   The detail model/fixtures moved to `opportunity/` (renamed, behavior kept).
-
-### Radar — Screeners (`/radar/screeners`)
-- Today's `/explore` per-mode content; headline/label mismatches resolved
-  ("Screeners", not "Markets"/"Explore" split-brain).
 
 ### Command (`/`)
 - Desk tabs (Overview | Signals) wired to `?desk=`; layouts per mode unchanged.
