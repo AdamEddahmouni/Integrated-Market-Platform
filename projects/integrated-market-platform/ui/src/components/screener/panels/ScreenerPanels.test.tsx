@@ -170,9 +170,9 @@ describe("S4 specialist panel semantics", () => {
   });
 
   it("serializes presentation only: params and nested values never persist", () => {
-    const api = { panels: [{ id: "cvd" }], toJSON: () => ({ grid: { root: {} }, floatingGroups: [{}],
+    const api = { panels: [{ id: "cvd" }], toJSON: () => ({ grid: { root: {} }, floatingGroups: [{ id: "float" }], popoutGroups: [{ id: "pop" }],
       panels: { cvd: { id: "cvd", contentComponent: "cvd", title: "CVD", params: { cvd: 1 }, nested: { price: 1 } } } }) };
-    expect(serializeLayout(api as never)).toEqual({ grid: { root: {} }, panels: { cvd: { id: "cvd", contentComponent: "cvd", title: "CVD" } } });
+    expect(serializeLayout(api as never)).toEqual({ grid: { root: {} }, floatingGroups: [{ id: "float" }], panels: { cvd: { id: "cvd", contentComponent: "cvd", title: "CVD" } } });
     expect(serializeLayout({ panels: [] } as never)).toBeNull();
   });
 });

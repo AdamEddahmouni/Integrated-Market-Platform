@@ -3,7 +3,7 @@ import { useFocusTrap } from "../../lib/useFocusTrap";
 
 export const KEYBOARD_SHORTCUTS = [
   { keys: "Ctrl/Cmd+K", action: "Focus command search" },
-  { keys: "/", action: "Focus command search" },
+  { keys: "/", action: "Focus Screener search" },
   { keys: "A", action: "Toggle research assistant" },
   { keys: "Esc", action: "Close shortcuts, mobile menu, or drawers" },
   { keys: "?", action: "Toggle this shortcut list" },

@@ -137,7 +137,7 @@ export function NavShell({ mode }: Props) {
         ))}
       </div>
       <div className="nav-operator-group" aria-label="Operator">
-        {operatorLinks.map((link) => (
+        {operatorLinks.filter((link) => link.to !== "/live-canary" || mode === "LIVE").map((link) => (
           <NavItem key={link.to} link={link} mode={mode} />
         ))}
       </div>

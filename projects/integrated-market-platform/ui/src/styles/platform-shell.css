@@ -1,0 +1,188 @@
+/* Atmosphere stays on the frame. Trading data stays opaque. Motion yields to market-data paints. */
+
+.platform-atmosphere,
+.imp-product-shell {
+  background-color: var(--navy-950);
+  background-image:
+    radial-gradient(900px 420px at 0% 0%, var(--atmosphere-highlight), transparent 58%),
+    linear-gradient(180deg, var(--navy-800) 0%, var(--graphite-900) 46%, var(--surface-0) 100%);
+}
+
+.imp-product-sidebar,
+.imp-top-bar {
+  background: rgba(18, 26, 40, 0.72);
+  backdrop-filter: blur(var(--frame-blur));
+}
+
+.platform-data,
+.platform-screener,
+.capability-frame-body,
+.screener-page,
+.screener-panel,
+.screener-panel-body {
+  background: var(--data-surface);
+  background-image: none;
+  backdrop-filter: none;
+}
+
+.capability-frame,
+.screener-panel-header,
+.screener-topline,
+.platform-capability .page-header,
+.capability-frame-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--imp-space-3);
+  min-height: 40px;
+}
+
+.capability-frame {
+  margin: var(--imp-space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--imp-radius-lg);
+  overflow: hidden;
+  color: var(--text-primary);
+}
+
+.capability-frame-header,
+.screener-panel-header {
+  padding: var(--imp-space-2) var(--imp-space-3);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.capability-frame-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--imp-space-2);
+  min-width: 0;
+}
+
+.capability-frame-title h2,
+.screener-panel-title h2,
+.page-header h1 {
+  margin: 0;
+  font-size: var(--imp-text-lg);
+  letter-spacing: 0;
+}
+
+.capability-frame-toolbar,
+.screener-toolbar,
+.screener-panel-actions,
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--imp-space-2);
+}
+
+.capability-frame-toolbar button,
+.screener-panel-actions button,
+.imp-mode-control button,
+.imp-shortcuts-dialog button {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border-radius: var(--imp-radius-sm);
+  min-height: 28px;
+  padding: 0 var(--imp-space-2);
+}
+
+.capability-frame-toolbar button:hover,
+.screener-panel-actions button:hover,
+.imp-mode-control button:hover {
+  background: var(--surface-elevated);
+}
+
+.capability-frame-toolbar button:focus-visible,
+.screener-panel-actions button:focus-visible,
+.imp-mode-control button:focus-visible,
+.imp-shortcuts-dialog button:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.capability-frame-toolbar button:active,
+.screener-panel-actions button:active,
+.imp-mode-control button:active {
+  transform: translateY(1px);
+}
+
+.imp-mode-control {
+  display: flex;
+  gap: var(--imp-space-1);
+}
+
+.imp-mode-control button[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+}
+
+.capability-frame-body,
+.platform-data table,
+.platform-data td,
+.platform-data th,
+.screener-grid,
+.screener-grid * ,
+[data-market-paint="true"],
+[data-market-paint="true"] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.platform-panel-motion {
+  transition: width 160ms ease, height 160ms ease, flex-basis 160ms ease;
+}
+
+.capability-frame-maximized {
+  position: absolute;
+  inset: var(--imp-space-3);
+  z-index: 5;
+  margin: 0;
+}
+
+.platform-freshness,
+.platform-backend-facts {
+  display: flex;
+  align-items: center;
+  gap: var(--imp-space-2);
+  color: var(--text-secondary);
+  font-size: var(--imp-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.platform-data .empty-state,
+.platform-capability .empty-state,
+.capability-frame .empty-state,
+.platform-data .app-loading,
+.screener-panel-message {
+  padding: var(--imp-space-4);
+  color: var(--text-secondary);
+}
+
+.imp-shortcuts-dialog,
+.capability-frame [role="dialog"] {
+  background: var(--data-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--imp-radius-lg);
+  color: var(--text-primary);
+}
+
+.platform-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--imp-space-2);
+}
+
+.platform-screener {
+  min-height: 240px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-panel-motion,
+  .capability-frame-toolbar button,
+  .imp-mode-control button {
+    transition: none;
+    transform: none;
+  }
+}

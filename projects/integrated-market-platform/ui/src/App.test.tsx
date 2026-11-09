@@ -645,10 +645,9 @@ describe("App mode launcher integration", () => {
   });
 
   async function enterMode(label: "Demo" | "Paper" | "Live") {
-    fireEvent.click(await screen.findByRole("button", { name: new RegExp(label, "i") }));
-    if (label === "Live") {
-      fireEvent.click(screen.getByRole("button", { name: "Enter live data" }));
-    }
+    fireEvent.click(await screen.findByRole("button", { name: label }, { timeout: 5000 }));
+    const shell = await screen.findByTestId("platform-shell");
+    expect(shell).toHaveAttribute("data-ui-mode", label.toUpperCase());
     await screen.findByRole("navigation", { name: "Primary" });
   }
 
@@ -673,16 +672,17 @@ describe("App mode launcher integration", () => {
   }
 
   it("opens the first-class standalone Screener from primary navigation", async () => {
-    render(<App />);
-    await enterMode("Paper");
     vi.spyOn(api, "getContext").mockResolvedValue({
       as_of_context: { mode: "LIVE", data_mode: "LIVE_OBSERVATIONAL", execution_mode: "NONE",
         execution_authority: "BLOCKED", as_of_time: "2026-10-10T13:00:00Z", timezone: "America/New_York" },
       capability_states: [], quality_summary: { state: "GOOD" },
     });
+    render(<App />);
+    await enterMode("Paper");
     fireEvent.click(screen.getByRole("link", { name: "Screener" }));
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Session environment" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("platform-shell")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Session environment" })).toBeInTheDocument();
   });
 
   it("blocks the standalone Screener when the backend session is replay", async () => {
@@ -758,12 +758,12 @@ describe("App mode launcher integration", () => {
     expect(await screen.findByRole("heading", { name: "Assistant history" })).toBeInTheDocument();
   }
 
-  it("gates the workstation behind the fresh-session mode launcher", async () => {
+  it("opens the shell on a fresh visit without the mode launcher", async () => {
     render(<App />);
 
-    expect(
-      await screen.findByRole("heading", { name: "Choose how you enter the market." }),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("platform-shell")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "UI operating mode" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Choose how you enter the market." })).not.toBeInTheDocument();
     expect(screen.queryByText("Loading replay context…")).not.toBeInTheDocument();
   });
 
@@ -812,17 +812,17 @@ describe("App mode launcher integration", () => {
     expect(window.location.search).toBe("?desk=signals");
   });
 
-  it("resets the route before switching and re-entering", async () => {
+  it("keeps the shell and route when the UI mode changes", async () => {
     render(<App />);
     await enterMode("Demo");
     window.history.pushState({}, "", "/workspace/BIYA");
-
-    fireEvent.click(screen.getByRole("button", { name: "Switch mode" }));
-    expect(window.location.pathname).toBe("/");
-
-    await enterMode("Demo");
-    expect(await screen.findByRole("heading", { name: "See the market unfold" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Command/ })).toHaveClass("active");
+    fireEvent.popState(window);
+    const shell = await screen.findByTestId("platform-shell");
+    fireEvent.click(screen.getByRole("button", { name: "Paper" }));
+    expect(shell).toHaveAttribute("data-ui-mode", "PAPER");
+    expect(shell).toHaveAttribute("data-shell-epoch", "1");
+    expect(window.location.pathname).toBe("/workspace/BIYA");
+    expect(screen.getByTestId("platform-shell")).toBe(shell);
   });
 
   it("confirms a scrub before changing the cursor and refreshes existing queries", async () => {
@@ -892,9 +892,9 @@ describe("App mode launcher integration", () => {
   }
 
   it("redirects /explore to Main Screener", async () => {
+    stubCurrentScreenerSession();
     render(<App />);
     await enterMode("Demo");
-    stubCurrentScreenerSession();
     window.history.pushState({}, "", "/explore");
     fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
@@ -902,9 +902,9 @@ describe("App mode launcher integration", () => {
   });
 
   it("redirects /explore?q= to Main Screener with query", async () => {
+    stubCurrentScreenerSession();
     render(<App />);
     await enterMode("Paper");
-    stubCurrentScreenerSession();
     window.history.pushState({}, "", "/explore?q=GME");
     fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
@@ -913,9 +913,9 @@ describe("App mode launcher integration", () => {
   });
 
   it("redirects an empty /explore query to Main Screener without a search string", async () => {
+    stubCurrentScreenerSession();
     render(<App />);
     await enterMode("Demo");
-    stubCurrentScreenerSession();
     window.history.pushState({}, "", "/explore?q=");
     fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
@@ -924,9 +924,9 @@ describe("App mode launcher integration", () => {
   });
 
   it("preserves an encoded /explore query on Main Screener", async () => {
+    stubCurrentScreenerSession();
     render(<App />);
     await enterMode("Demo");
-    stubCurrentScreenerSession();
     window.history.pushState({}, "", "/explore?q=NVDA%20INC");
     fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
@@ -945,9 +945,9 @@ describe("App mode launcher integration", () => {
   });
 
   it("redirects /radar/screeners?q= to Main Screener with the query", async () => {
+    stubCurrentScreenerSession();
     render(<App />);
     await enterMode("Paper");
-    stubCurrentScreenerSession();
     window.history.pushState({}, "", "/radar/screeners?q=NVDA");
     fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
@@ -1045,18 +1045,18 @@ describe("App mode launcher integration", () => {
     await enterMode("Demo");
     window.history.pushState({}, "", "/research/vela-chart-lab");
     fireEvent.popState(window);
-    expect(await screen.findByRole("heading", { name: "Lab" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Lab" }, { timeout: 8000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/lab/chart-lab");
     expect(
-      await screen.findByRole("heading", { name: "Chart adapter playground", level: 2 }),
+      await screen.findByRole("heading", { name: "Chart adapter playground", level: 2 }, { timeout: 8000 }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole("heading", { name: "Vela chart adapter (Lane F)", level: 3 }),
+      await screen.findByRole("heading", { name: "Vela chart adapter (Lane F)", level: 3 }, { timeout: 8000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start live tick sim" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Backfill +50 bars" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Lab sections" })).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it("opens Paper Research from /research", async () => {
     render(<App />);

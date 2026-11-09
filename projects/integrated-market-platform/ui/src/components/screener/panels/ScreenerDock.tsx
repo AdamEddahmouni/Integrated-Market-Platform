@@ -12,6 +12,8 @@ import OptionsPanel from "./OptionsPanel";
 import RatesCurvePanel from "./RatesCurvePanel";
 import ShortSqueezePanel from "./ShortSqueezePanel";
 import OrderFlowPanel from "./OrderFlowPanel";
+import { floatPanel as floatDockPanel, resizePanel, toggleMaximize } from "../../../platform/dockActions";
+import { presentationForRestore, sanitizeDockviewJson } from "../../../platform/dockviewLayoutRules";
 import { LIVE_PANELS, PANEL_TITLES, PANELS } from "./registry";
 import { PanelErrorBoundary, PanelFrame, PanelMessage, reloadableLazy, SpecialistContext, useSelection, type PanelActions, type SpecialistSelection } from "./shared";
 import "./dock.css";
@@ -99,14 +101,10 @@ const ordered = (ids: Iterable<string>) => ORDER.filter((id) => [...ids].include
 export const MIN_COLUMN_WIDTH = 480;
 export const maxColumns = (width: number) => Math.max(1, Math.floor(width / MIN_COLUMN_WIDTH));
 
-/** Presentation fields only: a panel entry never carries params or nested data. */
+/** Presentation fields only: a panel entry never carries params or nested data. Popouts are never saved. */
 export function serializeLayout(api: DockviewApi): Record<string, unknown> | null {
   if (!api.panels.length) return null;
-  const json = api.toJSON() as unknown as { panels: Record<string, Record<string, unknown>> } & Record<string, unknown>;
-  const panels = Object.fromEntries(Object.entries(json.panels).map(([id, entry]) => [id,
-    Object.fromEntries(Object.entries(entry).filter(([key, value]) => key !== "params" && (value === null || ["string", "number", "boolean"].includes(typeof value))))]));
-  const { floatingGroups: _floating, popoutGroups: _popout, ...rest } = json;
-  return { ...rest, panels };
+  return sanitizeDockviewJson(api.toJSON() as unknown as Record<string, unknown>);
 }
 
 function useSettled(value: string | null, delay: number) {
@@ -228,7 +226,7 @@ export default function ScreenerDock({ layout, row, quote, filters = [], screene
     api.onDidLayoutChange(persist);
     api.onDidActivePanelChange(persist);
     // Restore: the saved arrangement when it names exactly the open panels, else a default arrangement.
-    const saved = layout.dockview_layout as { panels?: Record<string, unknown> } | null;
+    const saved = presentationForRestore(layout.dockview_layout) as { panels?: Record<string, unknown> } | null;
     let restored = false;
     if (saved && saved.panels && ordered(Object.keys(saved.panels)).join() === ordered(layout.open_panels).join()) {
       try { api.fromJSON(saved as never); restored = api.panels.length === layout.open_panels.length; } catch { restored = false; }
@@ -255,9 +253,10 @@ export default function ScreenerDock({ layout, row, quote, filters = [], screene
       focusPanel(id);
     },
     resize: (id, delta) => {
-      const group = apiRef.current?.getPanel(id)?.group;
-      if (group) group.api.setSize({ width: Math.max(160, group.api.width + delta) });
+      resizePanel(apiRef.current?.getPanel(id)?.group, delta);
     },
+    maximize: (id) => { toggleMaximize(apiRef.current?.getPanel(id)); },
+    floatPanel: (id) => { floatDockPanel(apiRef.current, apiRef.current?.getPanel(id)); },
     open: openOrFocus,
   }), [focusPanel, openOrFocus]);
   const selection = useMemo<SpecialistSelection>(() => ({ row, universe, supportedPanels, settledId, quote, filters,
@@ -266,7 +265,7 @@ export default function ScreenerDock({ layout, row, quote, filters = [], screene
 
   return <SpecialistContext.Provider value={selection}>
     <div className="screener-dock-host" ref={hostRef}>
-      <DockviewReact components={COMPONENTS} onReady={onReady} theme={themeDark} disableFloatingGroups
+      <DockviewReact components={COMPONENTS} onReady={onReady} theme={themeDark}
         className="screener-dockview" />
     </div>
   </SpecialistContext.Provider>;

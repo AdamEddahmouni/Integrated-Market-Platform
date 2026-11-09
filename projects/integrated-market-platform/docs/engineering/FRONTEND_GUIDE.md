@@ -6,9 +6,21 @@
 
 React 18, TypeScript, Vite, React Router 6, TanStack Query 5, Zod, Lightweight Charts.
 
+## Platform shell (Lane A)
+
+One `PlatformShell` mounts under `AuthProvider` and `OperatorLoginGate`. A required session that is missing or still loading sees only the login gate. After admission, `/` and `/screener` are the same shell: the Main Screener stays mounted, and Command, Radar, Workspace, the ten lanes, Portfolio, evaluation, Research, Lab, Control, Settings, Diagnostics, Assistant, and Live Canary open as panels in that shell. `docs/ui-redesign-v2/` is not the Lane A target. Its Command-first information architecture is not implemented here.
+
+Demo, Paper, and Live are UI operating modes. The mode control does not write backend `data_mode`, `execution_mode`, or `execution_authority`. Those remain session facts. `evaluateModeContext` still decides which content and actions the pair permits. Replay keeps the shell and does not mount current-market screener quote or panel-demand effects. Paper submit stays in the workspace cockpit behind `canUsePaperActions` and the existing preview. Live Canary is shown only for a Live UI mode.
+
+`startPath` rewrites a fresh `/` to `/screener` and keeps the original search and hash. Legacy URLs keep `desk`, `q`, `work`, `attention`, `opportunity`, `claim`, and `panel` on first load and refresh. `/signals` still opens the Command signals desk.
+
+One capture-phase listener owns the keyboard, using `isTypingTarget`. `/` focuses Screener search. Ctrl/Cmd+K focuses command search. `A`, `?`, and Escape do nothing while a field is focused.
+
+Specialist docking stays the 14 `PANEL_IDS` on `ScreenerDock` and `/screener/config` version 1. A real Dockview 8 `toJSON()` sample with a floated panel passes the server rules, so `floatingGroups` are posted. `popoutGroups` are always dropped. Maximize is in-window. Capability panels, geometry, and instrument pins live in browser-local shell layout version 1 (`imp.platform.shell.layout.v1`). They are not written into screener config. A corrupt local layout still opens the Screener. Unpinned panels follow the screener selection. Pinned panels keep their instrument. Universe changes still do not lend the previous instrument to specialist panel demand.
+
 ## Primary nav (shipped)
 
-`NavShell` labels after UIR-01. Keep labels and `App.tsx` routes in lockstep; do not invent paths. Chrome is sidebar-only (`.nav-shell-sidebar`); there is no horizontal `layout` prop or top-bar `.nav-shell` rule.
+`NavShell` labels after UIR-01. Keep labels and `App.tsx` routes in lockstep; do not invent paths. The links open panels in the shell; they do not start a second application. Chrome is sidebar-only (`.nav-shell-sidebar`); there is no horizontal `layout` prop or top-bar `.nav-shell` rule. Live Canary is in the operator group only while the UI mode is Live.
 
 | Label | Route | Meaning |
 |-------|-------|---------|

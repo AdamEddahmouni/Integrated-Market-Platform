@@ -29,9 +29,13 @@ import type { LoadState, ScrubState } from "./components/demo-now/DemoNowPage";
 import type { NowDeskVariant } from "./components/now/nowDeskVariant";
 import { AuthProvider, useOptionalAuth } from "./auth/AuthProvider";
 import { OperatorLoginGate } from "./auth/OperatorLoginGate";
-import { ApplicationBootstrap } from "./components/mode-session/ApplicationBootstrap";
 import { evaluateModeContext } from "./components/mode-session/modeAuthority";
 import type { Mode } from "./components/mode-session/types";
+import { CapabilityErrorBoundary } from "./platform/capabilityBoundary";
+import { describeCapability, preservedQuery, redirectLocation } from "./platform/capabilityModel";
+import { PlatformStateProvider, usePlatformState } from "./platform/instrumentSelection";
+import { ShellLocationMarker } from "./platform/ShellLocationMarker";
+import { useShellReadiness, type ShellReadiness } from "./platform/useShellReadiness";
 import "./styles/tokens.css";
 import "./styles/layout.css";
 import "./styles/mode-session.css";
@@ -52,6 +56,7 @@ import "./styles/imp-product.css";
 import "./styles/radar.css";
 import "./components/opportunity/opportunity.css";
 import "./components/imp-ui/imp-ui.css";
+import "./styles/platform-shell.css";
 
 const EvaluationPage = lazy(() => import("./components/evaluation/EvaluationPage"));
 const AssistantHistoryPage = lazy(() =>
@@ -168,6 +173,7 @@ const ModeLabRoute = lazy(() =>
 /* StatusBar is lazy like the rest of the product chrome (ImpProductChrome is
  * lazy): the 203 KiB entry budget has ~2 KiB headroom, so the semantic-state
  * adapter and imp-ui primitives load with the shell chunk, not the entry. */
+const CapabilityFrame = lazy(() => import("./platform/CapabilityFrame").then((module) => ({ default: module.CapabilityFrame })));
 const StatusBar = lazy(() =>
   import("./components/mode-session/StatusBar").then((module) => ({
     default: module.StatusBar,
@@ -177,25 +183,26 @@ const queryClient = new QueryClient();
 
 /** `/signals` merged into Command as a desk tab; old deep links land on the tab. */
 function SignalsRedirect() {
-  return <Navigate to="/?desk=signals" replace />;
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const next = preservedQuery(searchParams);
+  next.set("desk", "signals");
+  return <Navigate to={`/?${next.toString()}${location.hash}`} replace />;
 }
 
 /** Legacy Markets route — donor bridge screeners removed; search lands on Main Screener. */
 function ExploreRedirect() {
   const [searchParams] = useSearchParams();
-  const q = searchParams.get("q");
-  return (
-    <Navigate to={q ? `/screener?q=${encodeURIComponent(q)}` : "/screener"} replace />
-  );
+  const location = useLocation();
+  return <Navigate to={redirectLocation("/screener", searchParams, location.hash)} replace />;
 }
 
 /** Retired Radar Screeners tab — text search to Main Screener; bare links to Opportunities. */
 function RadarScreenersRedirect() {
   const [searchParams] = useSearchParams();
-  const q = searchParams.get("q");
-  return (
-    <Navigate to={q ? `/screener?q=${encodeURIComponent(q)}` : "/radar"} replace />
-  );
+  const location = useLocation();
+  const base = searchParams.get("q") ? "/screener" : "/radar";
+  return <Navigate to={redirectLocation(base, searchParams, location.hash)} replace />;
 }
 
 /** Command desk tabs: Overview and Signals are two desks of one page (`?desk=`). */
@@ -262,10 +269,18 @@ function CommandRoute({
 
 type WorkstationShellProps = {
   mode: Mode;
-  onSwitchMode: () => void;
+  onUiMode: (mode: Mode) => void;
+  readiness: ShellReadiness;
 };
 
-export function WorkstationShell({ mode, onSwitchMode }: WorkstationShellProps) {
+function LiveCanaryRoute({ mode }: { mode: Mode }) {
+  if (mode !== "LIVE") {
+    return <p role="status">Live Canary is available only in a Live operator session.</p>;
+  }
+  return <LiveCanaryControlPlanePage mode={mode} />;
+}
+
+export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShellProps) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [drawerPayload, setDrawerPayload] = useState<Record<string, unknown> | null>(null);
@@ -311,18 +326,6 @@ export function WorkstationShell({ mode, onSwitchMode }: WorkstationShellProps) 
       setMaxIndex(Math.max(0, replaySessionQuery.data.event_count - 1));
     }
   }, [replaySessionQuery.data]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setDrawerPayload(null);
-        setInspectorPayload(null);
-        if (assistantOpen) setAssistantOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [assistantOpen]);
 
   useEffect(() => {
     if (!assistantOpen) return;
@@ -396,11 +399,6 @@ export function WorkstationShell({ mode, onSwitchMode }: WorkstationShellProps) 
     }
   };
 
-  const returnToLauncher = () => {
-    navigate("/", { replace: true });
-    onSwitchMode();
-  };
-
   const openAttentionWorkspace = (item: AttentionItem) => {
     if (item.instrument_id) {
       const query = new URLSearchParams({ attention: item.attention_id });
@@ -430,37 +428,36 @@ export function WorkstationShell({ mode, onSwitchMode }: WorkstationShellProps) 
   };
 
   const commandRoute = <CommandRoute nowRouteProps={nowRouteProps} />;
+  const location = useLocation();
+  const platform = usePlatformState();
+  const described = describeCapability(location.pathname, location.search);
+  const pin = described.id ? platform.pinFor(described.id) : null;
+  const routeLocation = pin
+    ? { ...location, pathname: location.pathname.replace(/^\/workspace\/[^/]+/, `/workspace/${encodeURIComponent(pin)}`) }
+    : undefined;
+  const selectionCleared = platform.cleared && !pin && Boolean(described.instrumentId);
+  useEffect(() => {
+    if (!described.id || pin || platform.cleared || !platform.instrumentId) return;
+    const match = location.pathname.match(/^\/workspace\/([^/]+)(\/.*)?$/);
+    if (!match || decodeURIComponent(match[1]) === platform.instrumentId) return;
+    const rest = match[2] ?? "";
+    navigate(`/workspace/${encodeURIComponent(platform.instrumentId)}${rest}${location.search}${location.hash}`, { replace: true });
+  }, [described.id, described.instrumentId, pin, platform.cleared, platform.instrumentId, location.hash, location.pathname, location.search, navigate]);
+  useEffect(() => {
+    if (described.id) platform.rememberPanel(described.id);
+    // Record the open capability once per id. The recorder closes over the latest layout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [described.id]);
 
-  return (
-    <LazyBoundary label="Loading workstation…">
-    <ImpProductChrome
-      mode={mode}
-      onSwitchMode={returnToLauncher}
-      onToggleAssistant={() => setAssistantOpen((open) => !open)}
-      topStack={
-        <>
-          <LazyBoundary>
-            <StatusBar
-              mode={mode}
-              context={contextQuery.data}
-              contextState={contextState}
-            />
-          </LazyBoundary>
-          {contextQuery.data ? (
-            <LazyBoundary>
-              <ImpContextTrustLayer context={contextQuery.data} />
-            </LazyBoundary>
-          ) : null}
-          <StartupRecoveryBanner />
-        </>
-      }
-    >
-      <div className="app-shell imp-product-embedded">
-      <div className="app-body">
-        <main className="main-content" id="imp-main-content" tabIndex={-1}>
-          <LazyBoundary>
-            <Routes>
+  const asOf = contextQuery.data?.as_of_context;
+  const capabilityBody = selectionCleared ? (
+    <p className="empty-state">No instrument selected.</p>
+  ) : (
+    <CapabilityErrorBoundary label={described.title || "Panel"} resetKey={described.id ?? location.pathname}>
+      <LazyBoundary>
+        <Routes {...(routeLocation ? { location: routeLocation } : {})}>
             <Route path="/" element={commandRoute} />
+            <Route path="/screener" element={null} />
             <Route path="/signals" element={<SignalsRedirect />} />
             <Route path="/explore" element={<ExploreRedirect />} />
             <Route path="/discover" element={<Navigate to="/radar" replace />} />
@@ -606,47 +603,121 @@ export function WorkstationShell({ mode, onSwitchMode }: WorkstationShellProps) 
                 />
               }
             />
-            <Route
-              path="/live-canary"
-              element={<LiveCanaryControlPlanePage mode={mode} />}
-            />
+            <Route path="/live-canary" element={<LiveCanaryRoute mode={mode} />} />
             <Route path="/settings" element={<OperatorSettingsPage mode={mode} />} />
             <Route path="/control" element={<OperatorControlCenterPage mode={mode} />} />
             <Route path="/diagnostics/provider" element={<ProviderHealthPanel />} />
             <Route path="/assistant/history" element={<AssistantHistoryPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+        </Routes>
+      </LazyBoundary>
+    </CapabilityErrorBoundary>
+  );
+
+  return (
+    <LazyBoundary label="Loading workstation…">
+    <ImpProductChrome
+      mode={mode}
+      onUiMode={onUiMode}
+      onEscape={() => {
+        setDrawerPayload(null);
+        setInspectorPayload(null);
+        setAssistantOpen(false);
+      }}
+      onToggleAssistant={() => setAssistantOpen((open) => !open)}
+      topStack={
+        <>
+          <LazyBoundary>
+            <StatusBar mode={mode} context={contextQuery.data} contextState={contextState} />
           </LazyBoundary>
+          {contextQuery.data ? (
+            <LazyBoundary>
+              <ImpContextTrustLayer context={contextQuery.data} />
+            </LazyBoundary>
+          ) : null}
+          <p className="platform-backend-facts" data-backend-data-mode={asOf?.data_mode ?? ""} data-backend-execution-mode={asOf?.execution_mode ?? ""} data-backend-authority={asOf?.execution_authority ?? ""}>
+            {asOf ? `DATA ${asOf.data_mode} · EXEC ${asOf.execution_mode} · AUTH ${asOf.execution_authority}` : "Backend context unavailable"}
+          </p>
+          {readiness.state === "ERROR" ? (
+            <div className="startup-recovery-banner" role="alert">
+              <p>Could not connect to the platform. The workspace stays open.</p>
+              <button type="button" onClick={readiness.retry}>Retry readiness</button>
+            </div>
+          ) : null}
+          {contextState === "error" ? (
+            <div className="startup-recovery-banner" role="alert">
+              <p>Platform context is unavailable. The workspace stays open.</p>
+              <button type="button" onClick={() => void contextQuery.refetch()}>Retry context</button>
+            </div>
+          ) : null}
+          <StartupRecoveryBanner />
+        </>
+      }
+    >
+      <div className="app-shell imp-product-embedded">
+      <div className="app-body">
+        <main className="main-content platform-stage" id="imp-main-content" tabIndex={-1}>
+          <ShellLocationMarker />
+          <section className="platform-screener platform-data" aria-label="Main Screener" data-market-paint="true">
+            <LazyBoundary label="Loading Screener…"><ScreenerPage /></LazyBoundary>
+          </section>
+          {described.id ? (
+            <LazyBoundary label="Loading panel…">
+            <CapabilityFrame
+              id={described.id}
+              title={described.title}
+              instrumentId={platform.instrumentFor(described.id) ?? described.instrumentId}
+              pinned={Boolean(pin)}
+              maximized={platform.geometryFor(described.id).maximized}
+              source={asOf?.data_mode}
+              timestamp={asOf?.as_of_time}
+              dataMode={asOf?.data_mode}
+              failed={contextState === "error"}
+              onMaximize={() => {
+                if (!described.id) return;
+                platform.rememberPanel(described.id, { maximized: !platform.geometryFor(described.id).maximized });
+              }}
+              onPin={described.instrumentId || platform.instrumentId ? () => {
+                if (!described.id) return;
+                const current = pin ?? described.instrumentId ?? platform.instrumentId;
+                if (!current) return;
+                platform.setPin(described.id, pin ? null : current);
+              } : undefined}
+              onClose={() => navigate("/screener")}
+            >
+              {capabilityBody}
+            </CapabilityFrame>
+            </LazyBoundary>
+          ) : capabilityBody}
         </main>
         {assistantOpen ? (
           <LazyBoundary label="Loading assistant…">
-            <AssistantSidecar
-              open
-              status={assistantStatusQuery.data}
-              messages={assistantMessagesQuery.data?.messages ?? []}
-              loading={assistantBusy || assistantMessagesQuery.isLoading}
-              conversationId={conversationId}
-              selectionRef={selectionRef}
-              onClose={() => setAssistantOpen(false)}
-              onSubmit={submitAssistantPrompt}
-              onCitationClick={async (ref) => {
-                if (ref.startsWith("inspect:")) {
-                  await openInspectRef(ref);
-                  return;
-                }
-                await openExplainRef(ref);
-              }}
-            />
+          <CapabilityFrame id="assistant" title="Assistant" onClose={() => setAssistantOpen(false)} failed={contextState === "error"} source={asOf?.data_mode} timestamp={asOf?.as_of_time} dataMode={asOf?.data_mode}>
+            <LazyBoundary label="Loading assistant…">
+              <AssistantSidecar
+                open
+                status={assistantStatusQuery.data}
+                messages={assistantMessagesQuery.data?.messages ?? []}
+                loading={assistantBusy || assistantMessagesQuery.isLoading}
+                conversationId={conversationId}
+                selectionRef={selectionRef}
+                onClose={() => setAssistantOpen(false)}
+                onSubmit={submitAssistantPrompt}
+                onCitationClick={async (ref) => {
+                  if (ref.startsWith("inspect:")) {
+                    await openInspectRef(ref);
+                    return;
+                  }
+                  await openExplainRef(ref);
+                }}
+              />
+            </LazyBoundary>
+          </CapabilityFrame>
           </LazyBoundary>
         ) : null}
       </div>
       {!assistantOpen ? (
-        <button
-          type="button"
-          className="assistant-toggle"
-          onClick={() => setAssistantOpen(true)}
-          title="Toggle research assistant (A)"
-        >
+        <button type="button" className="assistant-toggle" onClick={() => setAssistantOpen(true)} title="Toggle research assistant (A)">
           Assistant
         </button>
       ) : null}
@@ -666,13 +737,15 @@ export function WorkstationShell({ mode, onSwitchMode }: WorkstationShellProps) 
 }
 
 function ProductEntry() {
-  const location = useLocation();
-  if (location.pathname.replace(/\/+$/, "") === "/screener") {
-    return <LazyBoundary label="Loading Screener…"><ScreenerPage /></LazyBoundary>;
-  }
-  return <ApplicationBootstrap>
-    {(mode, switchMode) => <WorkstationShell mode={mode} onSwitchMode={switchMode} />}
-  </ApplicationBootstrap>;
+  const [uiMode, setUiMode] = useState<Mode>("DEMO");
+  const readiness = useShellReadiness();
+  return (
+    <PlatformStateProvider>
+      <div className="platform-shell-root platform-atmosphere" data-testid="platform-shell" data-platform-shell="open" data-ui-mode={uiMode} data-readiness={readiness.state} data-shell-epoch="1">
+        <WorkstationShell mode={uiMode} onUiMode={setUiMode} readiness={readiness} />
+      </div>
+    </PlatformStateProvider>
+  );
 }
 
 export default function App() {

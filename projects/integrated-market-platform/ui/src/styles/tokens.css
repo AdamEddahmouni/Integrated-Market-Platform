@@ -11,12 +11,18 @@
  *   BP_LG = 1440px  above: full-density operator layout
  */
 :root {
-  /* Surfaces — near-black/graphite foundation */
+  /* Surfaces — one graphite/navy system. No theme switcher. */
   --surface-0: #0c0e12;
   --surface-1: #13161c;
   --surface-2: #1a1f28;
   --surface-3: #10141a;
   --surface-elevated: #20262f;
+  --navy-950: #0b1220;
+  --navy-800: #152238;
+  --graphite-900: #121418;
+  --data-surface: #14181f;
+  --atmosphere-highlight: rgba(176, 196, 222, 0.16);
+  --frame-blur: 16px;
 
   /* Borders */
   --border-subtle: #2c323c;

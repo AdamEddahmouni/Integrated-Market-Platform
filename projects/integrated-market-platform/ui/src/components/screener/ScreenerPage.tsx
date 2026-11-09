@@ -12,6 +12,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
 import { deleteScreenerScreen, fetchScreener, fetchScreenerConfig, type ScreenerPageParam, persistLastScreenerConfig, persistScreenerPanelLayout, persistScreenerPreviewLayout, releaseScreenerWindow, releaseScreenerWindowOnUnload, saveScreenerScreen, updateScreenerWindow, type PanelId, type PanelLayout, type ScreenerFilter, type ScreenerField, type ScreenerQuote, type ScreenerRow, type ScreenerScreen, type ScreenerUniverse } from "../../api/screener";
+import { SCREENER_SEARCH_INPUT_ID } from "../../platform/shortcuts";
+import { usePublishScreenerInstrument } from "../../platform/instrumentSelection";
+import { PERSIST_FLOATING_GROUPS, layoutForPost } from "../../platform/dockviewLayoutRules";
 import type { AiScreenerScope } from "../../api/screenerAi";
 import { QuickPreview } from "./QuickPreview";
 import RightRail, { RAIL_AI_PANEL_ID, readRailTab, writeRailTab, type RailTab } from "./RightRail";
@@ -61,7 +64,19 @@ const DOCK_TABLE_RESERVE = 420;
 const NOT_SORTABLE_HINT = "Not sortable";
 const LIVE_WINDOW_HINT = "Current quotes for visible rows only; not sortable across the universe";
 /** Best-effort layout write: never throws, even if the client call does not return a promise. */
-const flushPanelLayout = (layout: PanelLayout, universe: ScreenerUniverse) => { void Promise.resolve().then(() => persistScreenerPanelLayout(layout, universe)).catch(() => undefined); };
+const layoutSaveReporter: { current: (failed: boolean) => void } = { current: () => undefined };
+const flushPanelLayout = (layout: PanelLayout, universe: ScreenerUniverse) => {
+  const accepted = layoutForPost(layout);
+  if (!accepted) {
+    if (PERSIST_FLOATING_GROUPS) layoutSaveReporter.current(true);
+    return;
+  }
+  void Promise.resolve().then(() => persistScreenerPanelLayout(accepted, universe)).then(() => {
+    layoutSaveReporter.current(false);
+  }).catch(() => {
+    if (PERSIST_FLOATING_GROUPS) layoutSaveReporter.current(true);
+  });
+};
 /** One news-activity request per grid page: its row ids are stable while the page is loaded. */
 const ACTIVITY_BUCKET = 200;
 
@@ -394,6 +409,9 @@ export function ScreenerPage() {
   const [dockUniverse, setDockUniverse] = useState<ScreenerUniverse | null>(null);
   // Bumped by the dock boundary's "Reset layout" to remount the dock on a default arrangement.
   const [dockGeneration, setDockGeneration] = useState(0);
+  const [layoutSaveFailed, setLayoutSaveFailed] = useState(false);
+  layoutSaveReporter.current = setLayoutSaveFailed;
+  const publishSelection = usePublishScreenerInstrument();
   const panelTimer = useRef<number | undefined>(undefined);
   const dockHandle = useRef<DockHandle | null>(null);
   const dockRef = useRef<HTMLElement>(null);
@@ -819,16 +837,7 @@ export function ScreenerPage() {
     window.addEventListener("pagehide", release);
     return () => window.removeEventListener("pagehide", release);
   }, []);
-  useEffect(() => {
-    const shortcut = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey ||
-          event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-      event.preventDefault();
-      searchRef.current?.focus();
-    };
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, []);
+  useEffect(() => { publishSelection(selected); }, [publishSelection, selected]);
   // A selection filtered or searched out of the settled result set is cleared, so
   // the preview never shows an instrument the table no longer lists. A selection
   // that is still matched but not in a loaded page (the server reports its
@@ -1069,7 +1078,7 @@ export function ScreenerPage() {
   return <section className="screener-page" aria-label="Screener">
     <header className="screener-topline"><div className="screener-brand"><Link to="/screener" aria-label="IMP home">IMP</Link><span className="screener-brand-divider" /><h1>Screener</h1></div>
       <label className="screener-search"><span className="sr-only">Search instruments</span>
-        <input ref={searchRef} value={search} onChange={(event) => { setSearch(event.target.value); urlUpdate({ q: event.target.value || null }, true); }}
+        <input id={SCREENER_SEARCH_INPUT_ID} ref={searchRef} value={search} onChange={(event) => { setSearch(event.target.value); urlUpdate({ q: event.target.value || null }, true); }}
           onKeyDown={(event) => { if (event.key === "Escape") { setSearch(""); urlUpdate({ q: null }, true); event.currentTarget.blur(); } }}
           placeholder={universe === "FUTURES" ? "Search root, contract or description /" : universe === "CRYPTO" ? "Search pair, base or quote /" : referenceOnly ? "Search CUSIP, description, type or maturity /" : "Search symbol or name /"} /></label><span className="screener-market-badge" title={sessionTitle}>{session}</span>
       <ExitPlatformButton className="screener-control" /></header>
@@ -1245,6 +1254,7 @@ export function ScreenerPage() {
         onPointerDown={() => { if (dockSlim) setDockUsed(true); }} onFocus={() => { if (dockSlim) setDockUsed(true); }}>
         {/* The dock as a whole is contained too: a failure outside any one panel (e.g. a saved arrangement
             the dock cannot restore) never blanks the table, and the layout can be reset from here. */}
+        {layoutSaveFailed ? <p role="status">Specialist layout was not saved. Open panels stay in this window.</p> : null}
         <ScreenerErrorBoundary label="Specialist panels" resetKey={`${universe}|${dockGeneration}`}
           actions={<> <button type="button" onClick={resetDockAfterError}>Reset layout</button></>}>
           <Suspense fallback={<div className="screener-dock-loading" role="status">Loading panels…</div>}>

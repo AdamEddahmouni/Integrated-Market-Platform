@@ -5,6 +5,7 @@ import { ImpExecutionPosture } from "./ImpExecutionPosture";
 import { ImpKeyboardShortcuts } from "./ImpKeyboardShortcuts";
 import { NavShell } from "../NavShell";
 import { isTypingTarget } from "../../lib/isTypingTarget";
+import { SCREENER_SEARCH_INPUT_ID } from "../../platform/shortcuts";
 import { ExitPlatformButton } from "../shared/ExitPlatformButton";
 import { useFocusTrap } from "../../lib/useFocusTrap";
 import type { Mode } from "../mode-session/types";
@@ -14,8 +15,9 @@ const MOBILE_NAV_MAX_PX = 900;
 
 type Props = {
   mode: Mode;
-  onSwitchMode: () => void;
+  onUiMode: (mode: Mode) => void;
   onToggleAssistant?: () => void;
+  onEscape?: () => void;
   children: ReactNode;
   topStack: ReactNode;
 };
@@ -24,7 +26,7 @@ function mediaQuery(): string {
   return `(max-width: ${MOBILE_NAV_MAX_PX}px)`;
 }
 
-export function ImpProductChrome({ mode, onSwitchMode, onToggleAssistant, children, topStack }: Props) {
+export function ImpProductChrome({ mode, onUiMode, onToggleAssistant, onEscape, children, topStack }: Props) {
   const [navOpen, setNavOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(() => window.matchMedia(mediaQuery()).matches);
@@ -35,7 +37,9 @@ export function ImpProductChrome({ mode, onSwitchMode, onToggleAssistant, childr
   const skipTrapRestoreRef = useRef(false);
   const hadMobileNavRef = useRef(false);
   const onToggleAssistantRef = useRef(onToggleAssistant);
+  const onEscapeRef = useRef(onEscape);
   onToggleAssistantRef.current = onToggleAssistant;
+  onEscapeRef.current = onEscape;
   const mobileNavActive = isNarrow && navOpen;
 
   useFocusTrap(mobileNavActive, sidebarRef, skipTrapRestoreRef);
@@ -76,6 +80,7 @@ export function ImpProductChrome({ mode, onSwitchMode, onToggleAssistant, childr
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target)) return;
       if (event.key === "Escape") {
         if (shortcutsOpen) {
           event.preventDefault();
@@ -88,18 +93,18 @@ export function ImpProductChrome({ mode, onSwitchMode, onToggleAssistant, childr
           event.stopImmediatePropagation();
           restoreNavFocusRef.current = true;
           setNavOpen(false);
+          return;
         }
+        onEscapeRef.current?.();
         return;
       }
       if (event.altKey || event.ctrlKey || event.metaKey) {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.altKey) {
-          if (isTypingTarget(event.target)) return;
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.altKey && !event.shiftKey) {
           event.preventDefault();
           document.getElementById(IMP_COMMAND_SEARCH_INPUT_ID)?.focus();
         }
         return;
       }
-      if (isTypingTarget(event.target)) return;
       if (event.key === "?") {
         event.preventDefault();
         setShortcutsOpen((open) => !open);
@@ -107,7 +112,7 @@ export function ImpProductChrome({ mode, onSwitchMode, onToggleAssistant, childr
       }
       if (event.key === "/") {
         event.preventDefault();
-        document.getElementById(IMP_COMMAND_SEARCH_INPUT_ID)?.focus();
+        document.getElementById(SCREENER_SEARCH_INPUT_ID)?.focus();
         return;
       }
       if ((event.key === "a" || event.key === "A") && onToggleAssistantRef.current) {
@@ -198,9 +203,19 @@ export function ImpProductChrome({ mode, onSwitchMode, onToggleAssistant, childr
           >
             ?
           </button>
-          <button type="button" className="imp-switch-mode" onClick={onSwitchMode}>
-            Switch mode
-          </button>
+          <div className="imp-mode-control" role="group" aria-label="UI operating mode">
+            {(["DEMO", "PAPER", "LIVE"] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="imp-switch-mode"
+                aria-pressed={mode === item}
+                onClick={() => onUiMode(item)}
+              >
+                {item === "DEMO" ? "Demo" : item === "PAPER" ? "Paper" : "Live"}
+              </button>
+            ))}
+          </div>
           <ExitPlatformButton className="imp-switch-mode imp-exit-button" />
         </header>
         {topStack}

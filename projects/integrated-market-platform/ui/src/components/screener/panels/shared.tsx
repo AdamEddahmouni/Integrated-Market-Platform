@@ -31,6 +31,10 @@ export type PanelActions = {
   close: (id: PanelId) => void;
   move: (id: PanelId, direction: "left" | "right" | "split") => void;
   resize: (id: PanelId, delta: number) => void;
+  /** In-window maximize. Does not open a browser popout. */
+  maximize?: (id: PanelId) => void;
+  /** In-window float. Persistence follows the Dockview fixture, not this call. */
+  floatPanel?: (id: PanelId) => void;
   /** Open (or focus) another panel, e.g. a hand-off from one lens to the panel that owns its evidence. */
   open?: (id: PanelId) => void;
 };
@@ -196,6 +200,8 @@ export function PanelFrame({ id, detail, state, stateLabel, clock, instrumentSco
         <button type="button" onClick={() => actions.move(id, "split")} aria-label={`Split ${title} into its own column`} title="Own column">⫿</button>
         <button type="button" onClick={() => actions.resize(id, -48)} aria-label={`Narrow ${title}`} title="Narrow">−</button>
         <button type="button" onClick={() => actions.resize(id, 48)} aria-label={`Widen ${title}`} title="Widen">+</button>
+        {actions.maximize ? <button type="button" onClick={() => actions.maximize?.(id)} aria-label={`Maximize ${title}`} title="Maximize">Maximize</button> : null}
+        {actions.floatPanel ? <button type="button" onClick={() => actions.floatPanel?.(id)} aria-label={`Float ${title}`} title="Float">Float</button> : null}
         <button type="button" onClick={() => actions.close(id)} aria-label={`Close ${title}`} title="Close">×</button>
       </div>
     </header>

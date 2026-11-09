@@ -13,6 +13,16 @@ describe("startPath", () => {
     expect(startPath("/workspace/AAPL", "")).toBeNull();
   });
 
+  it("keeps the hash when a fresh visit is rewritten", () => {
+    expect(startPath("/", "?desk=signals", "#book")).toBe("/screener?desk=signals#book");
+    window.history.pushState({}, "", "/?q=NVDA#notes");
+    redirectFreshVisitToScreener();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("?q=NVDA");
+    expect(window.location.hash).toBe("#notes");
+    window.history.pushState({}, "", "/");
+  });
+
   it("rewrites the address without adding a history entry", () => {
     window.history.pushState({}, "", "/?q=NVDA");
     const before = window.history.length;

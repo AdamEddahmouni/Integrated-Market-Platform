@@ -26,8 +26,9 @@ function stubMatchMedia(matches: boolean) {
 function renderChrome() {
   return render(
     <MemoryRouter>
-      <ImpProductChrome mode="DEMO" onSwitchMode={() => undefined} topStack={<div>stack</div>}>
+      <ImpProductChrome mode="DEMO" onUiMode={() => undefined} topStack={<div>stack</div>}>
         <main id="imp-main-content" tabIndex={-1}>
+          <input id="screener-search-input" aria-label="Search instruments" />
           Workstation
         </main>
       </ImpProductChrome>
@@ -63,17 +64,23 @@ describe("ImpProductChrome", () => {
     expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
   });
 
-  it("focuses command search from / and Ctrl+K, and ignores those keys while typing", () => {
+  it("focuses Screener search from / and command search from Ctrl+K, and ignores those keys while typing", () => {
     renderChrome();
+    const screenerSearch = screen.getByRole("textbox", { name: "Search instruments" });
+    const commandSearch = screen.getByRole("searchbox", { name: "Search symbols, ideas, research" });
     fireEvent.keyDown(window, { key: "/" });
-    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screenerSearch).toHaveFocus();
 
-    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "/" });
-    expect(screen.getByRole("searchbox")).toHaveFocus();
+    fireEvent.keyDown(screenerSearch, { key: "/" });
+    expect(screenerSearch).toHaveFocus();
+    expect(commandSearch).not.toHaveFocus();
 
-    screen.getByRole("searchbox").blur();
+    screenerSearch.blur();
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(commandSearch).toHaveFocus();
+
+    fireEvent.keyDown(commandSearch, { key: "k", ctrlKey: true });
+    expect(commandSearch).toHaveFocus();
   });
 
   it("offers local destinations from command search", () => {

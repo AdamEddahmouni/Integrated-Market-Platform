@@ -22,7 +22,7 @@ export function ScreenerEntry() {
   if (!context.isError && context.isFetchedAfterMount && currentMarket) return <ScreenerPage />;
 
   const checking = !context.isError && (!context.isFetchedAfterMount || context.isPending);
-  return <main className="mode-session mode-session-startup">
+  return <section className="mode-session mode-session-startup platform-data">
     <section className="mode-progress-surface" aria-labelledby="screener-session-heading">
       <p className="mode-session-eyebrow">Screener</p>
       <h1 id="screener-session-heading">{context.isError ? "Could not verify the Screener session"
@@ -33,5 +33,5 @@ export function ScreenerEntry() {
       {context.isError && <button type="button" onClick={() => { void context.refetch(); }}>Retry session check</button>}
       <Link to="/">Return to workstation</Link>
     </section>
-  </main>;
+  </section>;
 }

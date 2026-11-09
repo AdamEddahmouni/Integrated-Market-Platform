@@ -320,12 +320,13 @@ describe("ScreenerPage", () => {
     expect(screen.getByText("Instrument workspace")).toBeInTheDocument();
   });
 
-  it("searches symbol and company, focuses with slash, and shows empty result", async () => {
+  it("searches symbol and company and shows an empty result", async () => {
     mount();
     await screen.findByText("AAPL");
-    fireEvent.keyDown(window, { key: "/" });
     const input = screen.getByRole("textbox", { name: "Search instruments" });
-    expect(input).toHaveFocus();
+    fireEvent.keyDown(window, { key: "/" });
+    expect(input).not.toHaveFocus();
+    input.focus();
     fireEvent.change(input, { target: { value: "Microsoft" } });
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ search: "Microsoft", sort: "volume", descending: true })));
     fireEvent.change(input, { target: { value: "NO_MATCH" } });
