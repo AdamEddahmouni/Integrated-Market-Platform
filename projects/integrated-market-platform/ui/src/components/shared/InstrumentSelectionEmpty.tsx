@@ -19,8 +19,8 @@ function copyForMode(mode: Mode, laneLabel?: string): { title: string; descripti
   if (mode === "LIVE") {
     return {
       title: "Select an instrument",
-      description: `Live observational mode does not default to a replay fixture. Search Radar screeners and subscribe to open the ${lane}workspace.`,
-      exploreLabel: "Open Radar screeners",
+      description: `Live observational mode does not default to a replay fixture. Use the Main Screener or instrument search to open the ${lane}workspace.`,
+      exploreLabel: "Open Main Screener",
     };
   }
   if (mode === "PAPER") {
@@ -48,7 +48,7 @@ export function InstrumentSelectionEmpty({ mode, laneLabel }: Props) {
         title={copy.title}
         description={copy.description}
         action={
-          <Link className="button-link" to="/radar/screeners">
+          <Link className="button-link" to={mode === "LIVE" ? "/screener" : "/radar"}>
             {copy.exploreLabel}
           </Link>
         }

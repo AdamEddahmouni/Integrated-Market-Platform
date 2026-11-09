@@ -2,9 +2,6 @@ import { fetchJson, fetchRawJson, postJson } from "./fetchJson";
 import {
   AttentionResponseSchema,
   ContextResponseSchema,
-  ExploreSqueezeResponseSchema,
-  ExploreFuturesResponseSchema,
-  ExploreCatalystResponseSchema,
   InstrumentOverviewSchema,
   ReplaySessionSchema,
   WorkspaceSqueezeResponseSchema,
@@ -81,10 +78,6 @@ export const api = {
       `/workspace/${encodeURIComponent(symbol)}/institutional-flow`,
       WorkspaceInstitutionalFlowResponseSchema,
     ),
-  getExploreSqueeze: () => fetchJson("/explore/squeeze", ExploreSqueezeResponseSchema),
-  getExploreSqueezeScanner: () => fetchJson("/explore/squeeze/scanner", ExploreSqueezeResponseSchema),
-  getExploreFutures: () => fetchJson("/explore/futures", ExploreFuturesResponseSchema),
-  getExploreCatalyst: () => fetchJson("/explore/catalyst", ExploreCatalystResponseSchema),
   getWorkspaceSqueeze: (symbol: string, dataMode: "frozen" | "current" = "frozen") => {
     const suffix = dataMode === "current" ? "?data_mode=current" : "";
     return fetchJson(

@@ -15,10 +15,6 @@ export const queryKeyFactory = {
   attention: () => canonicalQueryKey("attention"),
   opportunitiesSummary: () => canonicalQueryKey("opportunities", { capability: "summary" }),
   instrument: (instrumentId: string) => canonicalQueryKey("ins", { instrumentId }),
-  exploreSqueeze: () => canonicalQueryKey("explore", { workspace: "squeeze" }),
-  exploreSqueezeScanner: () => canonicalQueryKey("explore", { workspace: "squeeze-scanner" }),
-  exploreFutures: () => canonicalQueryKey("explore", { workspace: "futures" }),
-  exploreCatalyst: () => canonicalQueryKey("explore", { workspace: "catalyst" }),
   workspaceLane: (
     lane: string,
     instrumentId: string,

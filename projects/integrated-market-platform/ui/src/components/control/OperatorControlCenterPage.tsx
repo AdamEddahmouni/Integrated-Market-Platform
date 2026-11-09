@@ -1137,14 +1137,14 @@ function FeedReadiness({
       {feedStatus === "UNAVAILABLE" ? (
         mode === "LIVE" ? (
           <p className="control-muted">
-            Live mode has no opportunity engine — this is by design. Use Radar screeners and
+            Live mode has no opportunity engine — this is by design. Use Main Screener and
             workspace evidence to investigate instruments.
           </p>
         ) : (
           <div className="control-feed-detail" data-tone="critical">
             <p>
-              <strong>Impact:</strong> Ranked opportunities cannot be trusted right now. Screeners
-              and workspace evidence remain available.
+              <strong>Impact:</strong> Ranked opportunities cannot be trusted right now. Main
+              Screener and workspace evidence remain available.
             </p>
             {nextActionText ? (
               <p>

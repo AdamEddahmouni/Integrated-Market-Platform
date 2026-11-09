@@ -116,10 +116,6 @@ vi.mock("../../api/hooks", async () => {
       isError: false,
       data: { account: { paper_account_id: "paper-acct-1" } },
     }),
-    useExploreSqueezeQuery: () => ({ isLoading: false, data: undefined }),
-    useExploreSqueezeScannerQuery: () => ({ isLoading: false, data: undefined }),
-    useExploreFuturesQuery: () => ({ isLoading: false, data: undefined }),
-    useExploreCatalystQuery: () => ({ isLoading: false, data: undefined }),
   };
 });
 
@@ -179,126 +175,25 @@ const rankedRow: OpportunityReviewRow = {
   data_quality: { status: "PASS", freshness: "FRESH", source: "unit-test" },
 };
 
-const mixedPayload = {
-  available: true,
-  mode: "SEMI_LIVE",
-  candidate_role: "INVESTIGATE",
-  execution_authority: "NONE",
-  market_session: "REGULAR",
-  generated_at: "2026-08-24T15:00:00Z",
-  discovery_as_of: "2026-08-24T14:59:00Z",
-  candidate_count: 2,
-  live_subscription_summary: { active: 1, cap: 12 },
-  refresh_in_progress: false,
-  refresh_interval_seconds: 120,
-  poll_interval_seconds: 3,
-  provider_health: [
-    { provider: "FINVIZ_ELITE", connection: "HEALTHY", role: "DISCOVERY", reason: null },
-    { provider: "MOOMOO", connection: "CONNECTED", reason: null, subscribed_candidates: 1 },
-  ],
-  lane_counts: { MOMENTUM: 1, SQUEEZE: 1 },
-  screen_outcomes: [
-    { screen_id: "UNUSUAL_VOLUME_DISCOVERY", status: "PASS", candidate_count: 1, reason: null },
-  ],
-  candidates: [
-    {
-      instrument_id: "AAPL",
-      candidate_role: "INVESTIGATE",
-      lanes: ["MOMENTUM"],
-      screen_matches: ["UNUSUAL_VOLUME_DISCOVERY"],
-      matched_reasons: ["UNUSUAL_VOLUME"],
-      metrics: { price: 101, change_pct: 4.2, rel_volume: 3.1, volume: 1250000 },
-      discovery_as_of: "2026-08-24T14:59:00Z",
-      quality: "PASS",
-      provenance: [{ provider: "FINVIZ_ELITE", screen_id: "UNUSUAL_VOLUME_DISCOVERY" }],
-      attention_score: 74.5,
-      attention_components: { setup_strength: 31 },
-      ranking_reasons: ["RVOL_3.10", "FRESH_L1_QUOTE"],
-      supporting_evidence: ["relative volume 3.10x exceeds baseline"],
-      caveats: ["no verified catalyst"],
-      market: {
-        provider: "MOOMOO",
-        status: "LIVE",
-        last_price: 101.2,
-        bid_price: 101.1,
-        ask_price: 101.3,
-        spread_pct: 0.1978,
-        volume: 1300000,
-        quality: "PASS",
-        reason: null,
-      },
-      data_status: "LIVE",
-      freshness_label: "480 ms",
-      queue_rank: 1,
-    },
-    {
-      instrument_id: "GME",
-      candidate_role: "INVESTIGATE",
-      lanes: ["SQUEEZE"],
-      screen_matches: ["SHORT_SQUEEZE_DISCOVERY"],
-      matched_reasons: ["HIGH_SHORT_FLOAT"],
-      metrics: { price: 24.1, short_float_pct: 22.4 },
-      discovery_as_of: "2026-08-24T14:58:00Z",
-      quality: "PASS",
-      provenance: [{ provider: "FINVIZ_ELITE", screen_id: "SHORT_SQUEEZE_DISCOVERY" }],
-      attention_score: 48,
-      attention_components: { setup_strength: 20 },
-      ranking_reasons: ["SHORT_FLOAT_22.4_PCT"],
-      market: {
-        provider: "FINVIZ_ELITE",
-        status: "UNAVAILABLE",
-        last_price: 24.1,
-        quality: "PASS",
-        reason: "NOT_SUBSCRIBED",
-      },
-      data_status: "UNAVAILABLE",
-      freshness_label: "UNAVAILABLE",
-      queue_rank: 2,
-    },
-  ],
-};
-
-function jsonResponse(payload: unknown) {
-  return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) } as Response);
-}
-
 function renderRadar(
   mode: "DEMO" | "PAPER" | "LIVE",
-  tab: "opportunities" | "screeners" = "opportunities",
   paperActionsPermitted = false,
-  initialPath?: string,
+  initialPath = "/radar",
 ) {
-  const path = initialPath ?? (tab === "screeners" ? "/radar/screeners" : "/radar");
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route
             path="/radar"
             element={
               <RadarPage
                 mode={mode}
-                tab="opportunities"
                 paperActionsPermitted={paperActionsPermitted}
                 onExplain={vi.fn()}
-                onExplainRef={vi.fn()}
-                onInspect={vi.fn()}
-                onOpenWorkspace={vi.fn()}
-              />
-            }
-          />
-          <Route
-            path="/radar/screeners"
-            element={
-              <RadarPage
-                mode={mode}
-                tab="screeners"
-                paperActionsPermitted={paperActionsPermitted}
-                onExplain={vi.fn()}
-                onExplainRef={vi.fn()}
                 onInspect={vi.fn()}
                 onOpenWorkspace={vi.fn()}
               />
@@ -345,39 +240,31 @@ describe("RadarPage opportunities tab", () => {
     contextMock.data.as_of_context.evidence_class = undefined;
   });
 
-  it("renders the page header and tabs", () => {
-    renderRadar("PAPER", "opportunities", true);
+  it("renders the page header", () => {
+    renderRadar("PAPER", true);
     expect(screen.getByRole("heading", { name: "Radar" })).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Radar sections" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Opportunities" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(screen.queryByRole("navigation", { name: "Radar sections" })).not.toBeInTheDocument();
   });
 
   it("explains why the queue is empty", () => {
     renderRadar("DEMO");
     expect(screen.getByText(/No opportunities right now/i)).toBeInTheDocument();
     expect(screen.getByText(/empty queue is valid/i)).toBeInTheDocument();
-    expect(screen.getByText(/investigation screener on the Screeners tab/i)).toBeInTheDocument();
+    expect(screen.getByText(/Main Screener or workspace evidence/i)).toBeInTheDocument();
     expect(screen.queryByText(/mixed live/i)).not.toBeInTheDocument();
   });
 
-  it("does not call Paper discovery a mixed live screener", () => {
-    renderRadar("PAPER", "opportunities", true);
-    expect(
-      screen.getByText(/Ranked opportunities, the investigation screener, and donor research screens/i),
-    ).toBeInTheDocument();
+  it("describes Paper Radar as the ranked opportunity queue", () => {
+    renderRadar("PAPER", true);
+    expect(screen.getByText(/Ranked opportunities from the Opportunity Engine/i)).toBeInTheDocument();
     expect(screen.queryByText(/mixed live/i)).not.toBeInTheDocument();
   });
 
-  it("does not call Live Radar a discovery-surface monitor", () => {
+  it("describes Live Radar as a read-only opportunity monitor", () => {
     renderRadar("LIVE");
-    expect(
-      screen.getByText(/Read-only monitor over investigation surfaces/i),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/discovery surfaces/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Read-only monitor over the opportunity queue/i)).toBeInTheDocument();
     expect(screen.getByText(/Live is read-only here/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Main Screener/i).length).toBeGreaterThan(0);
   });
 
   it("renders the feed UNREADY state as a human banner with an action", () => {
@@ -387,7 +274,7 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: "PROVIDER_WARMUP",
       next_action: "/control",
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     expect(screen.getByRole("status")).toHaveTextContent(/Opportunity radar isn't ready/);
     expect(screen.getByRole("link", { name: "Open Control" })).toHaveAttribute("href", "/control");
   });
@@ -401,7 +288,7 @@ describe("RadarPage opportunities tab", () => {
       withheld_ranked_count: 3,
       book_honesty: "RANKED_ROWS_WITHHELD_NO_LIVE_CLOCK",
     };
-    renderRadar("LIVE", "opportunities", false);
+    renderRadar("LIVE", false);
     const banner = screen.getByRole("status");
     expect(banner).toHaveTextContent(/live clock is unavailable/i);
     expect(banner).toHaveTextContent(/withheld 3 ranked row/i);
@@ -435,7 +322,7 @@ describe("RadarPage opportunities tab", () => {
 
   it("treats a non-live UNAVAILABLE feed as a fault with a Control action", () => {
     summaryMock.data = { items: [], feed_status: "UNAVAILABLE", unready_reason: undefined, next_action: "/control" };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const empty = screen.getByTestId("imp-ui-empty-state");
     expect(empty).toHaveTextContent(/Opportunity feed unavailable/i);
     expect(empty).not.toHaveTextContent(/Live has no opportunity engine/i);
@@ -445,14 +332,14 @@ describe("RadarPage opportunities tab", () => {
 
   it("renders the error state with retry", () => {
     summaryMock.isError = true;
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     expect(screen.getByRole("alert")).toHaveTextContent(/Opportunity ranking is unavailable/);
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("renders ranked rows with an opportunity-first L1 scan instead of a next-action CTA", () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const queue = screen.getByTestId("imp-radar-queue");
     const scan = within(queue).getByTestId("imp-radar-queue-scan");
     expect(screen.getByTestId("imp-radar-feed-truth")).toBeInTheDocument();
@@ -506,7 +393,7 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: undefined,
       next_action: undefined,
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const detail = screen.getByTestId("imp-radar-detail-card");
     expect(within(detail).getByTestId("imp-radar-provider-linkage-warnings")).toHaveTextContent(
       "uncorroborated, contextual concern",
@@ -525,14 +412,14 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: undefined,
       next_action: undefined,
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     expect(screen.queryByTestId("imp-radar-provider-linkage-warnings")).not.toBeInTheDocument();
     expect(screen.getByTestId("imp-radar-operator-brief")).not.toHaveTextContent("Provider linkage?");
   });
 
   it("posts watch/dismiss from the queue through the existing ack API", async () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     fireEvent.click(screen.getByRole("button", { name: "Watch BIYA" }));
     await waitFor(() =>
       expect(ackMutateAsync).toHaveBeenCalledWith({ rowId: "opp-1", action: "watch" }),
@@ -559,7 +446,7 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: undefined,
       next_action: undefined,
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const firstCard = await screen.findByTestId("imp-radar-detail-card");
     expect(firstCard).toHaveTextContent("BIYA momentum ignition watch");
     fireEvent.keyDown(window, { key: "j" });
@@ -594,7 +481,7 @@ describe("RadarPage opportunities tab", () => {
       },
     };
     summaryMock.data = { items: [freshnessHonestRow], feed_status: "READY" };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const queue = screen.getByTestId("imp-radar-queue");
     expect(queue).toHaveTextContent("live receive clock unavailable");
     expect(queue).toHaveTextContent("no provider or source identifiers attached");
@@ -609,7 +496,7 @@ describe("RadarPage opportunities tab", () => {
 
   it("allows selected detail evidence to open on demand", () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const evidence = within(screen.getByTestId("imp-radar-detail-card")).getByText("Evidence layers").closest("details");
     expect(evidence).not.toHaveAttribute("open");
     fireEvent.click(within(evidence!).getByText("Evidence layers"));
@@ -618,7 +505,7 @@ describe("RadarPage opportunities tab", () => {
 
   it("selects a row and shows the progressive detail card", async () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const card = await screen.findByTestId("imp-radar-detail-card");
     expect(card).toHaveTextContent("BIYA momentum ignition watch");
     expect(card).toHaveTextContent("2 of 3 ranking inputs present");
@@ -652,7 +539,7 @@ describe("RadarPage opportunities tab", () => {
 
   it("offers watch/dismiss/review acks only with paper authority", async () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const card = screen.getByTestId("imp-radar-detail-card");
     expect(card).toHaveTextContent("paper-acct-1");
     fireEvent.click(within(card).getByRole("button", { name: "Watch" }));
@@ -672,7 +559,7 @@ describe("RadarPage opportunities tab", () => {
       lifecycle_state: "WATCHED",
     };
     summaryMock.data = { items: [watched], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const card = screen.getByTestId("imp-radar-detail-card");
     expect(screen.getByTestId("imp-radar-preview-in-paper")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Preview in Paper" }));
@@ -681,7 +568,7 @@ describe("RadarPage opportunities tab", () => {
 
   it("hides Preview in Paper when the opportunity is not watched", () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     expect(screen.queryByTestId("imp-radar-preview-in-paper")).not.toBeInTheDocument();
   });
 
@@ -694,7 +581,7 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: undefined,
       next_action: undefined,
     };
-    renderRadar("DEMO", "opportunities", false);
+    renderRadar("DEMO", false);
     expect(screen.queryByTestId("imp-radar-preview-in-paper")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Watch" })).toBeInTheDocument();
     contextMock.data.as_of_context.controlled_replay = false;
@@ -715,13 +602,13 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: undefined,
       next_action: undefined,
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     expect(screen.queryByTestId("imp-radar-preview-in-paper")).not.toBeInTheDocument();
   });
 
   it("hides acks without paper authority and says so", () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", false);
+    renderRadar("PAPER", false);
     expect(screen.getByRole("button", { name: "Watch BIYA" })).toBeDisabled();
     expect(within(screen.getByTestId("imp-radar-detail-card")).getByRole("button", { name: "Watch" })).toBeDisabled();
     expect(screen.getAllByText(/Paper actions unavailable in this mode/i).length).toBeGreaterThan(0);
@@ -732,10 +619,9 @@ describe("RadarPage opportunities tab", () => {
     renderRadar("DEMO");
     const note = screen.getByRole("note");
     expect(note).toHaveTextContent(/exploration only/i);
-    expect(note).toHaveTextContent(/full investigation desk/i);
-    expect(note).not.toHaveTextContent(/discovery desk/i);
-    expect(screen.getByText(/investigation screeners on recorded data/i)).toBeInTheDocument();
-    expect(screen.queryByText(/discovery screeners/i)).not.toBeInTheDocument();
+    expect(note).toHaveTextContent(/learning acks/i);
+    expect(screen.getByText(/ranked opportunity queue on recorded data/i)).toBeInTheDocument();
+    expect(screen.queryByText(/investigation screeners/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Read-only in this mode/i).length).toBeGreaterThan(0);
   });
 
@@ -743,7 +629,7 @@ describe("RadarPage opportunities tab", () => {
     contextMock.data.as_of_context.controlled_replay = true;
     contextMock.data.as_of_context.evidence_class = "CONTROLLED_REPLAY";
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("DEMO", "opportunities", false);
+    renderRadar("DEMO", false);
     expect(screen.getByText(/CONTROLLED REPLAY · NOT LIVE MARKET DATA/i)).toBeInTheDocument();
     const card = screen.getByTestId("imp-radar-detail-card");
     expect(card).toHaveTextContent("controlled-replay-operator");
@@ -769,7 +655,7 @@ describe("RadarPage opportunities tab", () => {
       lifecycle_state: "EXPIRED",
     };
     summaryMock.data = { items: [staleRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("LIVE", "opportunities", false);
+    renderRadar("LIVE", false);
     const queue = screen.getByTestId("imp-radar-queue");
     expect(queue).toHaveTextContent(/Expired/i);
     expect(queue).toHaveTextContent(/STALE/i);
@@ -808,7 +694,7 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: undefined,
       next_action: undefined,
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const queue = screen.getByTestId("imp-radar-queue");
     expect(queue).toHaveTextContent(/STALE/i);
     const brief = within(await screen.findByTestId("imp-radar-detail-card")).getByTestId(
@@ -837,7 +723,7 @@ describe("RadarPage opportunities tab", () => {
       unready_reason: undefined,
       next_action: undefined,
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const scan = within(screen.getByTestId("imp-radar-queue")).getByTestId("imp-radar-queue-scan");
     expect(scan).toHaveTextContent(/CONTRADICTED/);
     expect(scan).toHaveTextContent(/not a provider observation/i);
@@ -854,7 +740,7 @@ describe("RadarPage opportunities tab", () => {
 
   it("keeps detail inline on wide layouts without a sheet", async () => {
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     expect(await screen.findByTestId("imp-radar-detail-card")).toBeInTheDocument();
     const queue = screen.getByTestId("imp-radar-queue");
     fireEvent.click(queue.querySelector('[data-stable-key="opp-1"]') as HTMLElement);
@@ -871,7 +757,7 @@ describe("RadarPage opportunities tab", () => {
       rank_order: 2,
     };
     summaryMock.data = { items: [rankedRow, bridgedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true, "/radar?selected=att-strategy-9");
+    renderRadar("PAPER", true, "/radar?selected=att-strategy-9");
     const card = await screen.findByTestId("imp-radar-detail-card");
     expect(card).toHaveTextContent("Strategy signal review");
     expect(card).not.toHaveTextContent("BIYA momentum ignition watch");
@@ -888,7 +774,7 @@ describe("RadarPage mobile detail sheet", () => {
   });
 
   it("opens the detail as a dismissable sheet and keeps the queue scannable", async () => {
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     // Narrow layout: no inline detail column, queue stays visible.
     expect(screen.queryByTestId("imp-radar-detail-card")).not.toBeInTheDocument();
     expect(screen.getByTestId("imp-radar-queue")).toBeInTheDocument();
@@ -906,7 +792,7 @@ describe("RadarPage mobile detail sheet", () => {
   });
 
   it("closes on Escape and reopens on the next selection", async () => {
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     fireEvent.click(screen.getByTestId("imp-radar-queue").querySelector('[data-stable-key="opp-1"]') as HTMLElement);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
@@ -916,7 +802,7 @@ describe("RadarPage mobile detail sheet", () => {
   });
 
   it("keeps paper ack gating identical inside the sheet", async () => {
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     fireEvent.click(screen.getByTestId("imp-radar-queue").querySelector('[data-stable-key="opp-1"]') as HTMLElement);
     const sheet = await screen.findByRole("dialog");
     fireEvent.click(within(sheet).getByRole("button", { name: "Watch" }));
@@ -976,7 +862,7 @@ describe("RadarPage durable decision closure", () => {
         ],
       };
     });
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     fireEvent.click(screen.getByText("Historical & research context"));
     await waitFor(() => expect(screen.getByText(/No durable trade review yet/i)).toBeInTheDocument());
     fireEvent.click(within(screen.getByTestId("imp-radar-detail-card")).getByRole("button", { name: "Watch" }));
@@ -1036,7 +922,7 @@ describe("RadarPage durable decision closure", () => {
       }
       return result;
     });
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     fireEvent.click(within(screen.getByTestId("imp-radar-detail-card")).getByRole("button", { name: "Dismiss" }));
     await waitFor(() =>
       expect(ackMutateAsync).toHaveBeenCalledWith({ rowId: "opp-1", action: "dismiss" }),
@@ -1058,7 +944,7 @@ describe("RadarPage durable decision closure", () => {
   it("on mutation failure, does not show durable review success", async () => {
     ackMutateAsync.mockRejectedValueOnce(new Error("ACK_FAILED"));
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const callsBefore = tradeReviewsFetch.mock.calls.length;
     fireEvent.click(within(screen.getByTestId("imp-radar-detail-card")).getByRole("button", { name: "Watch" }));
     await waitFor(() => {
@@ -1075,7 +961,7 @@ describe("RadarPage durable decision closure", () => {
       items: [],
     });
     summaryMock.data = { items: [rankedRow], feed_status: "READY", unready_reason: undefined, next_action: undefined };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     fireEvent.click(within(screen.getByTestId("imp-radar-detail-card")).getByRole("button", { name: "Watch" }));
     await waitFor(() => {
       expect(screen.getAllByText(/durable review retrieval failed/i).length).toBeGreaterThan(0);
@@ -1085,7 +971,7 @@ describe("RadarPage durable decision closure", () => {
 
   it("keeps review retrieval retry available after a network failure", async () => {
     tradeReviewsFetch.mockResolvedValue({ opportunity_id: "opp-1", items: [] });
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     fireEvent.click(within(screen.getByTestId("imp-radar-detail-card")).getByRole("button", { name: "Watch" }));
     await waitFor(() =>
       expect(screen.getAllByRole("button", { name: /Retry review retrieval/i }).length).toBeGreaterThan(0),
@@ -1122,7 +1008,7 @@ describe("RadarPage feed truth strip", () => {
         as_of_provenance: "fixture",
       },
     };
-    renderRadar("DEMO", "opportunities", false);
+    renderRadar("DEMO", false);
     const strip = screen.getByTestId("imp-radar-feed-truth");
     expect(strip).toHaveAttribute("data-non-current", "true");
     expect(strip).toHaveTextContent(/Replay — not live market time/i);
@@ -1152,118 +1038,12 @@ describe("RadarPage feed truth strip", () => {
         as_of_provenance: "live_receive",
       },
     };
-    renderRadar("PAPER", "opportunities", true);
+    renderRadar("PAPER", true);
     const strip = screen.getByTestId("imp-radar-feed-truth");
     expect(strip).toHaveAttribute("data-non-current", "false");
     const readyPill = within(strip)
       .getAllByTestId("imp-ui-state-pill")
       .find((pill) => /Ready/i.test(pill.textContent ?? ""));
     expect(readyPill).toHaveAttribute("data-tone", "live");
-  });
-});
-
-describe("RadarPage screeners tab", () => {
-  beforeEach(() => {
-    summaryMock.data = { items: [], feed_status: "EMPTY", unready_reason: undefined, next_action: undefined };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string | URL | Request) => {
-        const path = typeof url === "string" ? url : url.toString();
-        if (path.includes("/discover/mixed/release")) {
-          return jsonResponse({ released_symbols: 0 });
-        }
-        return jsonResponse(mixedPayload);
-      }),
-    );
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    Object.defineProperty(document, "hidden", { configurable: true, value: false });
-  });
-
-  afterAll(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("hosts the investigation-only screener with explicit market-data status", async () => {
-    renderRadar("PAPER", "screeners", true);
-    expect(await screen.findByRole("heading", { name: "Investigation screener" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Investigation" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("region", { name: "Investigation-only screener" })).toBeInTheDocument();
-    expect(screen.getByText("EXEC NONE · INVESTIGATE only")).toBeInTheDocument();
-    expect(await screen.findByText("AAPL")).toBeInTheDocument();
-    expect(screen.getByText("LIVE · 480 ms")).toBeInTheDocument();
-    await waitFor(() => {
-      expect(fetch).toHaveBeenCalledWith(
-        "/discover/mixed/refresh",
-        expect.objectContaining({ method: "POST" }),
-      );
-    });
-  });
-
-  it("filters lanes and keeps inspectable ranking evidence", async () => {
-    renderRadar("PAPER", "screeners", true);
-    await screen.findByText("AAPL");
-    fireEvent.click(screen.getByRole("button", { name: "SQUEEZE" }));
-    expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
-    expect(screen.getByText("GME")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Evidence"));
-    expect(screen.getByText(/SHORT_FLOAT_22.4_PCT/)).toBeInTheDocument();
-  });
-
-  it("uses the read-only projection for three-second polling and pauses when hidden", async () => {
-    vi.useFakeTimers();
-    renderRadar("PAPER", "screeners", true);
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(screen.getByRole("heading", { name: "Investigation screener" })).toBeInTheDocument();
-
-    await act(async () => {
-      vi.advanceTimersByTime(3_000);
-      await Promise.resolve();
-    });
-    expect(fetch).toHaveBeenCalledWith("/discover/mixed", expect.objectContaining({ method: "GET" }));
-
-    const callsBeforeHidden = vi.mocked(fetch).mock.calls.length;
-    Object.defineProperty(document, "hidden", { configurable: true, value: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-    await act(async () => {
-      vi.advanceTimersByTime(120_000);
-      await Promise.resolve();
-    });
-    expect(fetch).toHaveBeenCalledTimes(callsBeforeHidden);
-  });
-
-  it("promotes only after an explicit workspace action", async () => {
-    renderRadar("PAPER", "screeners", true);
-    await screen.findByText("AAPL");
-    fireEvent.click(screen.getAllByRole("button", { name: "Open Workspace" })[0]);
-    expect(await screen.findByText("Workspace opened")).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith(
-      "/discover/promote-to-live-analysis",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ instrument_id: "AAPL" }) }),
-    );
-  });
-
-  it("hides refresh mutations in Demo and Live", async () => {
-    const { unmount } = renderRadar("DEMO", "screeners");
-    await screen.findByText("AAPL");
-    expect(screen.queryByRole("button", { name: "Refresh all screens" })).not.toBeInTheDocument();
-    unmount();
-    renderRadar("LIVE", "screeners");
-    await screen.findAllByText("AAPL");
-    expect(screen.queryByRole("button", { name: "Refresh all screens" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open live canary" })).toBeInTheDocument();
-  });
-
-  it("bridges research screens to the Research evidence finding", async () => {
-    renderRadar("PAPER", "screeners", true);
-    expect(
-      await screen.findByRole("link", { name: "Open the research evidence behind these screens" }),
-    ).toHaveAttribute("href", "/research/evidence?panel=squeeze_outcomes");
   });
 });

@@ -180,15 +180,21 @@ function SignalsRedirect() {
   return <Navigate to="/?desk=signals" replace />;
 }
 
-/** `/explore` merged into Radar's Screeners tab; the `?q=` text query carries through. */
+/** Legacy Markets route — donor bridge screeners removed; search lands on Main Screener. */
 function ExploreRedirect() {
   const [searchParams] = useSearchParams();
   const q = searchParams.get("q");
   return (
-    <Navigate
-      to={q ? `/radar/screeners?q=${encodeURIComponent(q)}` : "/radar/screeners"}
-      replace
-    />
+    <Navigate to={q ? `/screener?q=${encodeURIComponent(q)}` : "/screener"} replace />
+  );
+}
+
+/** Retired Radar Screeners tab — text search to Main Screener; bare links to Opportunities. */
+function RadarScreenersRedirect() {
+  const [searchParams] = useSearchParams();
+  const q = searchParams.get("q");
+  return (
+    <Navigate to={q ? `/screener?q=${encodeURIComponent(q)}` : "/radar"} replace />
   );
 }
 
@@ -458,29 +464,14 @@ export function WorkstationShell({ mode, onSwitchMode }: WorkstationShellProps) 
             <Route path="/signals" element={<SignalsRedirect />} />
             <Route path="/explore" element={<ExploreRedirect />} />
             <Route path="/discover" element={<Navigate to="/radar" replace />} />
+            <Route path="/radar/screeners" element={<RadarScreenersRedirect />} />
             <Route
               path="/radar"
               element={
                 <ModeRadarRoute
                   mode={mode}
-                  tab="opportunities"
                   paperActionsPermitted={operatorPaperSubmitPermitted}
                   onExplain={openExplain}
-                  onExplainRef={openExplainRef}
-                  onInspect={openInspect}
-                  onOpenWorkspace={openAttentionWorkspace}
-                />
-              }
-            />
-            <Route
-              path="/radar/screeners"
-              element={
-                <ModeRadarRoute
-                  mode={mode}
-                  tab="screeners"
-                  paperActionsPermitted={operatorPaperSubmitPermitted}
-                  onExplain={openExplain}
-                  onExplainRef={openExplainRef}
                   onInspect={openInspect}
                   onOpenWorkspace={openAttentionWorkspace}
                 />

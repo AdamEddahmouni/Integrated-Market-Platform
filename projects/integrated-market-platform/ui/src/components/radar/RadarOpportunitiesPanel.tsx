@@ -342,7 +342,7 @@ export function RadarOpportunitiesPanel({
       withheldRankedCount={query.data?.withheld_ranked_count}
       bookHonesty={query.data?.book_honesty}
       onRetry={() => void query.refetch()}
-      emptyReason="An empty queue is valid: nothing has been minted for the current coverage. The investigation screener on the Screeners tab shows what discovery is seeing."
+      emptyReason="An empty queue is valid: nothing has been minted for the current coverage. Use Main Screener or workspace evidence to investigate instruments."
     >
       <div className="imp-radar-opportunities" data-testid="imp-radar-opportunities">
         <div className="imp-radar-opportunities-main" ref={queueRegionRef}>

@@ -63,7 +63,7 @@ export function OpportunityFeedState({
     return (
       <ErrorState
         title="Opportunity ranking is unavailable."
-        affects="The ranked queue cannot be loaded. Screeners and workspace evidence remain available."
+        affects="The ranked queue cannot be loaded. Main Screener and workspace evidence remain available."
         onRetry={onRetry}
       />
     );
@@ -137,7 +137,7 @@ export function OpportunityFeedState({
       return (
         <EmptyState
           title="Live has no opportunity engine"
-          reason="This is by design, not a feed fault. Use Radar screeners and workspace evidence to investigate instruments. Live execution stays OFF."
+          reason="This is by design, not a feed fault. Use Main Screener and workspace evidence to investigate instruments. Live execution stays OFF."
         />
       );
     }

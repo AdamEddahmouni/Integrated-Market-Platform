@@ -441,32 +441,6 @@ vi.mock("./api/hooks", () => ({
       exposure: { margin: { state: "AVAILABLE" } },
     },
   }),
-  useExploreSqueezeQuery: () => ({
-    isLoading: false,
-    data: {
-      available: true,
-      source: "donor-screener",
-      row_count: 1,
-      disclaimer: "Research only.",
-      rows: [
-        {
-          screener_id: "sq-1",
-          symbol: "GME",
-          outcome_status: "OPEN",
-          evidence_coverage: "FULL",
-          research_detection: "DETECTED",
-          freshness: "FRESH",
-        },
-      ],
-      outcome_summary: [],
-    },
-  }),
-  useExploreSqueezeScannerQuery: () => ({
-    isLoading: false,
-    data: { available: false, reason: "Unavailable in test." },
-  }),
-  useExploreFuturesQuery: () => ({ isLoading: false, data: { available: false } }),
-  useExploreCatalystQuery: () => ({ isLoading: false, data: { available: false } }),
   useResearchAnalyticsQuery: () => ({
     isLoading: false,
     data: {
@@ -686,11 +660,6 @@ describe("App mode launcher integration", () => {
     await openNavLink(/^Portfolio —/i);
   }
 
-  async function openRadarScreeners() {
-    await openNavLink(/^Radar —/i);
-    fireEvent.click(await screen.findByRole("link", { name: "Screeners" }));
-  }
-
   async function openResearch() {
     await openNavLink(/^Research —/i);
   }
@@ -718,9 +687,9 @@ describe("App mode launcher integration", () => {
     expect(screen.queryByRole("button", { name: /ENTER ENVIRONMENT/ })).not.toBeInTheDocument();
   });
 
-  async function openSqueezeFromScreeners() {
-    await openRadarScreeners();
-    fireEvent.click(await screen.findByRole("link", { name: "GME" }));
+  async function openSqueezeWorkspace() {
+    window.history.pushState({}, "", "/workspace/GME/squeeze");
+    fireEvent.popState(window);
     expect(
       await screen.findByRole(
         "heading",
@@ -893,34 +862,23 @@ describe("App mode launcher integration", () => {
     );
   });
 
-  it("opens Demo Radar screeners from /explore (redirect)", async () => {
+  it("redirects /explore to Main Screener", async () => {
     render(<App />);
     await enterMode("Demo");
     window.history.pushState({}, "", "/explore");
     fireEvent.popState(window);
-    expect(await screen.findByRole("heading", { name: "Radar" })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/radar/screeners");
-    expect(screen.getByRole("note")).toHaveTextContent(/exploration only/i);
-    expect(await screen.findByText("GME")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
   });
 
-  it("opens Paper Radar screeners from /explore (redirect)", async () => {
+  it("redirects /explore?q= to Main Screener with query", async () => {
     render(<App />);
     await enterMode("Paper");
-    window.history.pushState({}, "", "/explore");
+    window.history.pushState({}, "", "/explore?q=GME");
     fireEvent.popState(window);
-    expect(await screen.findByRole("heading", { name: "Radar" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open paper portfolio" })).toBeInTheDocument();
-  });
-
-  it("opens Live Radar screeners from /explore (redirect)", async () => {
-    render(<App />);
-    await enterMode("Live");
-    window.history.pushState({}, "", "/explore");
-    fireEvent.popState(window);
-    expect(await screen.findByRole("heading", { name: "Radar" })).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent(/read-only/i);
-    expect(screen.getByRole("link", { name: "Open live canary" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("?q=GME");
   });
 
   it("opens Demo Research from /research", async () => {
@@ -1056,31 +1014,28 @@ describe("App mode launcher integration", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens Paper Radar with the mixed screener on the Screeners tab", async () => {
+  it("opens Paper Radar opportunities only", async () => {
     render(<App />);
     await enterMode("Paper");
     await openRadar();
     expect(await screen.findByRole("heading", { name: "Radar" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Screeners" }));
-    expect(await screen.findByRole("button", { name: "Refresh all screens" })).toBeInTheDocument();
-    expect(await screen.findByText("AAPL")).toBeInTheDocument();
+    expect(screen.getByText(/Ranked opportunities from the Opportunity Engine/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Screeners" })).not.toBeInTheDocument();
   });
 
-  it("opens Live Radar read-only with the canary link on Screeners", async () => {
+  it("opens Live Radar read-only without a Screeners tab", async () => {
     render(<App />);
     await enterMode("Live");
     await openRadar();
     expect(await screen.findByRole("heading", { name: "Radar" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/read-only/i);
-    fireEvent.click(screen.getByRole("link", { name: "Screeners" }));
-    expect(await screen.findByRole("link", { name: "Open live canary" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Refresh all screens" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Screeners" })).not.toBeInTheDocument();
   });
 
   it("opens Demo Squeeze workspace from /workspace/GME/squeeze", async () => {
     render(<App />);
     await enterMode("Demo");
-    await openSqueezeFromScreeners();
+    await openSqueezeWorkspace();
     expect(screen.getByRole("note")).toHaveTextContent(/exploration only/i);
     expect(screen.getByText(/frozen research cohort evidence/i)).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Workspace modules" })).toBeInTheDocument();
@@ -1089,7 +1044,7 @@ describe("App mode launcher integration", () => {
   it("opens Paper Squeeze workspace from /workspace/GME/squeeze", async () => {
     render(<App />);
     await enterMode("Paper");
-    await openSqueezeFromScreeners();
+    await openSqueezeWorkspace();
     expect(screen.getByText(/Preview squeeze ignition/i)).toBeInTheDocument();
     expect(screen.getByText(/Paper simulation context/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open paper portfolio" })).toBeInTheDocument();
@@ -1098,7 +1053,7 @@ describe("App mode launcher integration", () => {
   it("opens Live Squeeze workspace from /workspace/GME/squeeze", async () => {
     render(<App />);
     await enterMode("Live");
-    await openSqueezeFromScreeners();
+    await openSqueezeWorkspace();
     expect(screen.getByText(/broker-observed squeeze signals/i)).toBeInTheDocument();
     expect(screen.getByTestId("workspace-mode-restriction-note")).toHaveTextContent(/read-only/i);
     expect(screen.getAllByRole("link", { name: "Open live canary" }).length).toBeGreaterThan(0);

@@ -72,7 +72,7 @@ const PROVIDER_ROLE_PRESENTATION: Record<string, ProviderRolePresentation> = {
   },
   discovery: {
     capability: "Discovery screening",
-    impact: "Radar screeners and the opportunity feed may be incomplete.",
+    impact: "Main Screener discovery and the opportunity feed may be incomplete.",
   },
   news_catalyst: {
     capability: "News and catalyst evidence",
