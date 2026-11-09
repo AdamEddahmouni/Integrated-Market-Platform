@@ -457,91 +457,6 @@ export const InstrumentOverviewSchema = z.object({
   quality_summary: z.object({ state: z.string() }),
 });
 
-export const ExploreSqueezeRowSchema = z.object({
-  screener_id: z.string(),
-  symbol: z.string(),
-  headline: z.string(),
-  outcome_status: z.string(),
-  evidence_coverage: z.string(),
-  freshness: z.string(),
-  research_detection: z.string(),
-  mode_label: z.string().optional(),
-  scanner_rank: z.number().nullable().optional(),
-  explanation_ref: z.string().optional(),
-  capability_state: z.string().optional(),
-  epistemic_class: z.string().optional(),
-});
-
-export const ExploreSqueezeResponseSchema = z.object({
-  source: z.string(),
-  bridge_mode: z.string(),
-  donor_base_url: z.string().optional(),
-  available: z.boolean(),
-  reason: z.string().optional(),
-  disclaimer: z.string().optional(),
-  row_count: z.number(),
-  rows: z.array(ExploreSqueezeRowSchema),
-  outcome_summary: z.array(z.object({ label: z.string(), count: z.number() })).optional(),
-  detection_summary: z.array(z.object({ label: z.string(), count: z.number() })).optional(),
-  manifest: z.record(z.string(), z.unknown()).nullable().optional(),
-  header: z.record(z.string(), z.unknown()).nullable().optional(),
-  data_mode: z.enum(["frozen", "current"]).optional(),
-  donor_deployment_mode: z.string().nullable().optional(),
-  empty_reason: z.string().nullable().optional(),
-});
-
-export const ExploreFuturesResponseSchema = z.object({
-  available: z.boolean(),
-  symbol: z.string(),
-  bridge_url: z.string().optional(),
-  contract_month: z.string().nullable().optional(),
-  mode: z.string().nullable().optional(),
-  disclaimer: z.string().optional(),
-  reason: z.string().optional(),
-  research_only: z.boolean().optional(),
-  latest_imbalance_signal: z.string().optional(),
-  snapshot_source: z.string().optional(),
-  as_of_context: AsOfContextSchema.optional(),
-});
-
-export const ExploreCatalystRowSchema = z.object({
-  catalyst_id: z.string(),
-  symbol: z.string(),
-  headline: z.string().optional(),
-  decision: z.string().optional(),
-  confidence_pct: z.number().nullable().optional(),
-  options_score: z.number().nullable().optional(),
-  options_bias: z.string().nullable().optional(),
-  instrument_hint: z.string().nullable().optional(),
-  signal_source: z.string().nullable().optional(),
-  timestamp: z.string().nullable().optional(),
-  executed: z.boolean().optional(),
-  explanation_ref: z.string().optional(),
-  epistemic_class: z.string().optional(),
-  research_only: z.boolean().optional(),
-});
-
-export const ExploreCatalystResponseSchema = z.object({
-  available: z.boolean(),
-  source: z.string().optional(),
-  bridge_mode: z.string().optional(),
-  state_dir: z.string().optional(),
-  reason: z.string().optional(),
-  disclaimer: z.string().optional(),
-  demo_mode: z.boolean().optional(),
-  row_count: z.number().optional(),
-  rows: z.array(ExploreCatalystRowSchema).optional(),
-  decision_summary: z.array(z.object({ label: z.string(), count: z.number() })).optional(),
-  health: z
-    .object({
-      watchlist_count: z.number().nullable().optional(),
-      high_alert_count: z.number().nullable().optional(),
-      updated_at: z.string().nullable().optional(),
-    })
-    .optional(),
-  as_of_context: AsOfContextSchema.optional(),
-});
-
 export const OpportunityFusionComponentSchema = z.object({
   fused_net_ev: z.number().optional(),
   occurrence_weight: z.number().optional(),
@@ -1761,9 +1676,6 @@ export type ResearchAnalyticsResponse = z.infer<typeof ResearchAnalyticsResponse
 export type AsOfContext = z.infer<typeof AsOfContextSchema>;
 export type ContextResponse = z.infer<typeof ContextResponseSchema>;
 export type AttentionItem = z.infer<typeof AttentionItemSchema>;
-export type ExploreSqueezeResponse = z.infer<typeof ExploreSqueezeResponseSchema>;
-export type ExploreFuturesResponse = z.infer<typeof ExploreFuturesResponseSchema>;
-export type ExploreCatalystResponse = z.infer<typeof ExploreCatalystResponseSchema>;
 export type WorkspaceSqueezeResponse = z.infer<typeof WorkspaceSqueezeResponseSchema>;
 export type WorkspaceOrderFlowResponse = z.infer<typeof WorkspaceOrderFlowResponseSchema>;
 export type OpportunitySnapshot = z.infer<typeof OpportunitySnapshotSchema>;

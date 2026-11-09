@@ -883,9 +883,18 @@ describe("App mode launcher integration", () => {
     );
   });
 
+  function stubCurrentScreenerSession() {
+    vi.spyOn(api, "getContext").mockResolvedValue({
+      as_of_context: { mode: "LIVE", data_mode: "LIVE_OBSERVATIONAL", execution_mode: "NONE",
+        execution_authority: "BLOCKED", as_of_time: "2026-10-10T13:00:00Z", timezone: "America/New_York" },
+      capability_states: [], quality_summary: { state: "GOOD" },
+    });
+  }
+
   it("redirects /explore to Main Screener", async () => {
     render(<App />);
     await enterMode("Demo");
+    stubCurrentScreenerSession();
     window.history.pushState({}, "", "/explore");
     fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
@@ -895,11 +904,55 @@ describe("App mode launcher integration", () => {
   it("redirects /explore?q= to Main Screener with query", async () => {
     render(<App />);
     await enterMode("Paper");
+    stubCurrentScreenerSession();
     window.history.pushState({}, "", "/explore?q=GME");
     fireEvent.popState(window);
     expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/screener");
     expect(window.location.search).toBe("?q=GME");
+  });
+
+  it("redirects an empty /explore query to Main Screener without a search string", async () => {
+    render(<App />);
+    await enterMode("Demo");
+    stubCurrentScreenerSession();
+    window.history.pushState({}, "", "/explore?q=");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("");
+  });
+
+  it("preserves an encoded /explore query on Main Screener", async () => {
+    render(<App />);
+    await enterMode("Demo");
+    stubCurrentScreenerSession();
+    window.history.pushState({}, "", "/explore?q=NVDA%20INC");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("?q=NVDA%20INC");
+  });
+
+  it("redirects bare /radar/screeners to Radar opportunities", async () => {
+    render(<App />);
+    await enterMode("Demo");
+    window.history.pushState({}, "", "/radar/screeners");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Radar" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/radar");
+    expect(screen.queryByRole("link", { name: "Screeners" })).not.toBeInTheDocument();
+  });
+
+  it("redirects /radar/screeners?q= to Main Screener with the query", async () => {
+    render(<App />);
+    await enterMode("Paper");
+    stubCurrentScreenerSession();
+    window.history.pushState({}, "", "/radar/screeners?q=NVDA");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("?q=NVDA");
   });
 
   it("opens Demo Research from /research", async () => {

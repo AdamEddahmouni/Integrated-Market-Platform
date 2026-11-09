@@ -72,22 +72,12 @@ Source of truth: `ui/src/api/schemas.ts`, `ui/src/api/opportunityClient.ts`,
 Paper-gated in UI (`paperActions` + not INELIGIBLE/STOP). Observational operator
 lifecycle only; no execution authority. Invalidates `opportunitiesSummary`.
 
-### 1.5 Mixed screener — `/discover/mixed` (raw fetch, hand-typed in `DiscoverObservability.tsx`)
+### 1.5 Mixed screener — `/discover/mixed` (UI removed)
 
-`MixedPayload`: `available`, `mode=SEMI_LIVE`, `candidate_role=INVESTIGATE`,
-`execution_authority=NONE`, `market_session`, `generated_at`, `discovery_as_of`,
-`candidate_count`, `refresh_in_progress`, `refresh_interval_seconds` (default 120),
-`poll_interval_seconds` (default 3), `provider_health[]`, `lane_counts`,
-`screen_outcomes[]`, `candidates[]` (`instrument_id`, `lanes`, `screen_matches`,
-`matched_reasons`, `metrics{change_pct,rel_volume,…}`, `quality`,
-`attention_score`, `ranking_reasons[]`, `supporting_evidence[]`, `caveats[]`,
-`market{provider,status:LIVE|DELAYED|SNAPSHOT|STALE|UNAVAILABLE,last_price,…}`,
-`data_status` same vocabulary, `freshness_label`, `queue_rank`).
-
-**Preserved contracts (fragile):** unmount `POST /discover/mixed/release`
-(`keepalive`), server-driven poll/refresh timers paused on `document.hidden`,
-Paper-only `POST /discover/mixed/refresh` and `POST /discover/promote-to-live-analysis`,
-mutating `GET /discover/run?force=1` (documented debt, not hardened here).
+`DiscoverObservability.tsx` was removed with the Radar Screeners tab. The current
+UI does not poll `/discover/mixed`, and it does not call refresh, promote, or
+`POST /discover/mixed/release`. The HTTP routes still exist and are unused by
+the current UI. Symbol discovery is Main Screener (`/screener`).
 
 ### 1.6 Context — `GET /context`
 
