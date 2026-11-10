@@ -80,6 +80,8 @@ are payload values. Raw value always available via `state.raw` for L4.
 | mode alignment `mismatch` | `critical` | "UI and backend disagree" / "You selected {mode}, but the backend reports {human data/exec/auth}. UI mode selection does not change backend authority. Switch mode or restart the backend session." |
 | mode alignment `unavailable` | `caution` | "Backend context unavailable" / "Backend context unavailable. Execution controls remain locked. Check the local platform in Control, then retry." |
 
+In Lane A, the UI mode table provides mode labels. The `dataMode` table translates the backend `as_of_context.data_mode` into source language. The ribbon shows a single mismatch message when those facts disagree and shows **Session unknown** when `/context` cannot be verified. For recorded sessions, `GOOD` and `PASS` use **Recorded data · quality good** and **Marks from recording**. The dock and detached window both present recorded timestamps as source times.
+
 ### 3.2 Domain `session`
 
 | Backend value | Tone | Label / sentence template |

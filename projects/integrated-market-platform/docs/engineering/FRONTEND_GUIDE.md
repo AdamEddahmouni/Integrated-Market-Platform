@@ -8,7 +8,15 @@ After authentication there is one permanent Main Screener. The primary header ha
 
 `ScreenerEntry` verifies authoritative `/context` before mounting current-market rows. Checking, controlled replay, and context failure keep a replay-safe Screener shell (universe/search retained; current-market `/screener` is not read); a successful current-session check is latched across the 5-second poll so the grid is not remounted. In replay, `ScreenerReplaySurface` reads only the separate `GET /screener/history` projection and renders the admitted recorded bars visible at the replay cursor, with session date, as-of time, source lineage, prior-session change, and cumulative session volume. Empty, loading, and error states are explicit. No current quote is substituted for replay history.
 
+Replay search reads `q` and `universe` from the URL. A recorded row is reachable by Tab. Click or press Space to select it, then choose **Open Workspace**, or press Enter on the row to open it directly. Command search ranks destination prefixes first and offers ticker actions for exact backend instrument matches. Workspace resolves the route against session scope, the instrument catalog, or timestamped evidence for the same symbol before showing instrument details. On the current grid, the quote window takes the selected instrument and viewport rows, deduplicates them, and caps the request at 32 instruments.
+
+Opening Workspace does not persist a layout. The surface has no layout editor. Any future layout save must follow an explicit change by an operator with Paper authority, use a backend-resolved instrument, and go through the typed API client. Opening the Assistant does not create a conversation. The first sent message creates it, and history lists populated conversations with Eastern timestamps and an action to reopen them. The conversation API has no delete operation.
+
+The dock and Screener scroll independently inside the viewport. Research and Lab data tables page in groups of 50. Until an operator resizes it, the dock width follows the viewport (38 vw, clamped to 560–820 px); a saved width is kept as chosen, and between 1025 and 1180 CSS pixels the dock reserves 640 px for the Screener and may narrow to 340 px. At widths up to 1024 CSS pixels the dock opens as a full-width sheet with a backdrop, a focus trap, and **Back to Screener**. On wider screens maximize resets when the active capability changes and Escape restores the dock. The session ribbon carries the replay controls and puts the raw authority facts and provider matrix behind **Technical details**.
+
 The 14 specialist panel IDs and `/screener/config` version 1 remain unchanged. Shell capability state is browser-local (`imp.platform.shell.capabilities.v2`) and detached-window records are safe presentation data (`imp.platform.shell.windows.v2`); neither carries execution authority. Detached panels use browser `window.open`. A blocked popup leaves the dock intact, keeps the exact pending spec, and exposes `Retry detach`. A popup that closes removes its own saved record synchronously in shared storage; the main shell instead marks `imp.platform.shell.closing.v1` before closing dependents on unload so restoration records survive, and clears the marker on the next mount. The restore prompt counts only saved windows this shell is not already showing, so a partial restore offers exactly the blocked remainder. Reattach returns the panel path to the main window, removes the record once, and suppresses the popup's later `pagehide` close notice.
+
+The detached frame reads the shared `/context` query and presents the backend data mode, source, as-of timestamp, mismatch, and replay status. The parent shell shows which panels are open in other windows and offers **Focus** and **Reattach**. Research navigation returns to the last Research or Lab section. Settings and Diagnostics mark live providers as unprobed in replay, and Paper controls reflect the backend's simulation authority.
 
 ## Stack
 
@@ -20,7 +28,7 @@ One `PlatformShell` mounts under `AuthProvider` and `OperatorLoginGate`. A requi
 
 Demo, Paper, and Live are UI operating modes. The mode control does not write backend `data_mode`, `execution_mode`, or `execution_authority`. Those remain session facts. `evaluateModeContext` still decides which content and actions the pair permits. Replay keeps the shell and does not mount current-market screener quote or panel-demand effects. Paper submit stays in the workspace cockpit behind `canUsePaperActions` and the existing preview. Live Canary is shown only for a Live UI mode.
 
-`startPath` rewrites a fresh `/` to `/screener` and keeps the original search and hash. Legacy URLs keep `desk`, `q`, `work`, `attention`, `opportunity`, `claim`, and `panel` on first load and refresh. `/signals` still opens the Command signals desk.
+`startPath` rewrites a fresh `/` to `/screener` and keeps the original search and hash. Legacy URLs keep `desk`, `q`, `work`, `attention`, `opportunity`, `claim`, and `panel` on first load and refresh. `/signals` redirects to `/screener`. Unrecognized destinations open the Main Screener with a dismissible notice.
 
 One capture-phase listener owns the keyboard, using `isTypingTarget`. `/` focuses Screener search. Ctrl/Cmd+K focuses command search. `A`, `?`, and Escape do nothing while a field is focused.
 
@@ -32,7 +40,7 @@ Specialist docking stays the 14 `PANEL_IDS` on `ScreenerDock` and `/screener/con
 
 | Label | Route | Meaning |
 |-------|-------|---------|
-| Command | `/` | Now desk; Signals desk is `?desk=signals` (`/signals` redirects) |
+| Command (historical) | `/` | Lane A opens the Main Screener at `/` and `/signals` |
 | Radar | `/radar` | Ranked opportunity queue (Opportunities only). `/discover` → `/radar`; `/explore` and legacy `/radar/screeners?q=` → `/screener` |
 | Workspace | `/workspace` | Decision desk (Paper submit boundary) |
 | Portfolio | `/portfolio` | Simulated/observed holdings, P&L, risk context, order history (not the submit surface) |
