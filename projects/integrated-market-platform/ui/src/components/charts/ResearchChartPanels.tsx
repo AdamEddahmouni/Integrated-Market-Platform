@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import type { ReactNode } from "react";
+import { PagedTable } from "../shared/PagedTable";
 import type { ChartCountPoint } from "../../lib/chartTransforms";
 import { hasChartData } from "../../lib/chartTransforms";
 import { ChartEmptyState } from "./ChartEmptyState";
@@ -146,6 +147,7 @@ export function SignalTimelineChartPanel({ title, timeline, provenance, ariaLabe
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <PagedTable rows={timeline}>{(rows) => (
       <table className="chart-data-table">
         <caption className="chart-data-caption">{title} tabular summary</caption>
         <thead>
@@ -156,7 +158,7 @@ export function SignalTimelineChartPanel({ title, timeline, provenance, ariaLabe
           </tr>
         </thead>
         <tbody>
-          {timeline.map((row) => (
+          {rows.map((row) => (
             <tr key={row.observation_index}>
               <td>{row.observation_index}</td>
               <td>{row.cumulative_signals}</td>
@@ -165,6 +167,7 @@ export function SignalTimelineChartPanel({ title, timeline, provenance, ariaLabe
           ))}
         </tbody>
       </table>
+      )}</PagedTable>
       <ChartProvenance source={provenance.source} method={provenance.method} />
     </section>
   );

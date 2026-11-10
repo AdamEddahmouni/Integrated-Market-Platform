@@ -169,6 +169,7 @@ export function StatusBar({
         {replayControls}
         <details className="imp-status-bar-details">
           <summary>Technical details</summary>
+          <div className="imp-status-bar-disclosure">
           <dl className="imp-status-bar-details-grid">
             <div>
               <dt>UI mode</dt>
@@ -200,6 +201,7 @@ export function StatusBar({
             </div>
           </dl>
           {technicalDetails}
+          </div>
         </details>
       </section>
       {controlledReplay ? (

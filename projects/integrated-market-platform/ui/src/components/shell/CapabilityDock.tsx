@@ -1,6 +1,7 @@
 import {
   useEffect,
   useRef,
+  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -8,6 +9,9 @@ import {
 import { ImpIcon } from "../../platform/ImpIcon";
 import { SourceFreshness } from "../../platform/SourceFreshness";
 import { clampDockWidth } from "../../platform/shellCapabilities";
+import { useFocusTrap } from "../../lib/useFocusTrap";
+
+const SHEET_MEDIA_QUERY = "(max-width: 1024px)";
 
 type Props = {
   id: string;
@@ -57,6 +61,14 @@ export function CapabilityDock({
   children,
 }: Props) {
   const dockRef = useRef<HTMLElement | null>(null);
+  const [sheet, setSheet] = useState(() => window.matchMedia(SHEET_MEDIA_QUERY).matches);
+  useFocusTrap(sheet, dockRef);
+  useEffect(() => {
+    const media = window.matchMedia(SHEET_MEDIA_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setSheet(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
   const widthRef = useRef(width);
   widthRef.current = width;
 
@@ -99,15 +111,26 @@ export function CapabilityDock({
     onWidth(clampDockWidth(widthRef.current + delta, window.innerWidth));
   };
 
-  return (
+  return (<>
+    {sheet || maximized ? (
+      <div className="imp-dock-backdrop" aria-hidden="true" onClick={sheet ? onClose : onMaximize} />
+    ) : null}
     <aside
       ref={dockRef}
       className={`imp-capability-dock${maximized ? " imp-capability-dock--maximized" : ""}`}
       aria-label={`${title} panel`}
+      role={sheet ? "dialog" : undefined}
+      aria-modal={sheet || undefined}
       data-capability-panel={id}
       data-maximized={maximized ? "true" : "false"}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || (!sheet && !maximized)) return;
+        event.preventDefault();
+        if (sheet) onClose();
+        else onMaximize();
+      }}
     >
-      <div
+      {!sheet && !maximized ? <div
         className="imp-dock-resizer"
         role="separator"
         aria-orientation="vertical"
@@ -117,7 +140,7 @@ export function CapabilityDock({
         tabIndex={0}
         onPointerDown={onPointerDown}
         onKeyDown={onResizerKeyDown}
-      />
+      /> : null}
       <header className="imp-dock-header">
         <div className="imp-dock-identity">
           <div className="imp-dock-title-row">
@@ -156,7 +179,7 @@ export function CapabilityDock({
           >
             <ImpIcon name="detach" size={15} />
           </button>
-          <button
+          {!sheet ? <button
             type="button"
             className="imp-icon-button"
             aria-label={maximized ? `Restore ${title}` : `Maximize ${title}`}
@@ -165,7 +188,8 @@ export function CapabilityDock({
             onClick={onMaximize}
           >
             <ImpIcon name={maximized ? "restore" : "maximize"} size={15} />
-          </button>
+          </button> : null}
+          {sheet ? <button type="button" className="imp-shell-button" onClick={onClose}>Back to Screener</button> : (
           <button
             type="button"
             className="imp-icon-button"
@@ -174,10 +198,10 @@ export function CapabilityDock({
             onClick={onClose}
           >
             <ImpIcon name="close" size={15} />
-          </button>
+          </button>)}
         </div>
       </header>
       <div className="imp-dock-body">{children}</div>
     </aside>
-  );
+  </>);
 }

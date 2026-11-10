@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { CountBarChartPanel, SignalTimelineChartPanel } from "./ResearchChartPanels";
@@ -68,6 +68,16 @@ describe("CountBarChartPanel", () => {
 });
 
 describe("SignalTimelineChartPanel", () => {
+  it("paginates a long timeline in 50-row pages", () => {
+    render(<SignalTimelineChartPanel title="Walk forward" ariaLabel="Walk-forward chart"
+      provenance={{ source: "test" }} timeline={Array.from({ length: 51 }, (_, index) => ({
+        observation_index: index + 1, cumulative_signals: 1, outcome: `Outcome ${index + 1}`,
+      }))} />);
+    expect(screen.getAllByRole("row")).toHaveLength(51);
+    expect(screen.queryByRole("cell", { name: "Outcome 51" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next rows" }));
+    expect(screen.getByRole("cell", { name: "Outcome 51" })).toBeInTheDocument();
+  });
   it("ships a tabular summary (closes the chart text-alternative gap)", () => {
     render(
       <SignalTimelineChartPanel

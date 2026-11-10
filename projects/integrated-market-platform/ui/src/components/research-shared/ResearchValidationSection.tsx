@@ -1,3 +1,4 @@
+import { PagedTable } from "../shared/PagedTable";
 import { Link, useSearchParams } from "react-router-dom";
 import { useResearchModelsQuery } from "../../api/hooks";
 import { resolveSemanticState } from "../../state/semanticState";
@@ -156,6 +157,7 @@ export function ResearchValidationSection({ mode }: Props) {
                 No ABSTAIN_CONFLICTING_EVIDENCE rows in this window.
               </p>
             ) : (
+            <PagedTable rows={visibleInterpretations}>{(pageRows) => (
             <table className="data-table">
               <caption className="chart-data-caption">
                 Per-observation strategy interpretations at the current cutoff
@@ -169,7 +171,7 @@ export function ResearchValidationSection({ mode }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {visibleInterpretations.map((row, index) => {
+                {pageRows.map((row, index) => {
                   const outcome = resolveSemanticState(
                     "research",
                     row.outcome == null ? undefined : String(row.outcome),
@@ -210,6 +212,7 @@ export function ResearchValidationSection({ mode }: Props) {
                 })}
               </tbody>
             </table>
+            )}</PagedTable>
             )}
           </div>
         )}

@@ -275,6 +275,35 @@ describe("Lane A unified shell", () => {
     expect(portfolio).toHaveFocus();
   });
 
+  it("restores a maximized dock on Escape and opens the next panel beside the Screener", async () => {
+    await renderShell();
+    fireEvent.click(within(primaryNav()).getByRole("button", { name: "Portfolio" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Maximize Portfolio" }));
+    const restore = screen.getByRole("button", { name: "Restore Portfolio" });
+    restore.focus();
+    fireEvent.keyDown(restore, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Maximize Portfolio" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Maximize Portfolio" }));
+    fireEvent.click(within(primaryNav()).getByRole("button", { name: "Research" }));
+    expect(await screen.findByRole("button", { name: "Maximize Research" })).toBeInTheDocument();
+  });
+
+  it("focuses the narrow dock sheet and provides Back to Screener", async () => {
+    vi.mocked(window.matchMedia).mockImplementation((media) => ({
+      matches: media === "(max-width: 1024px)", media, onchange: null,
+      addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+    }));
+    await renderShell();
+    const portfolio = within(primaryNav()).getByRole("button", { name: "Portfolio" });
+    portfolio.focus();
+    fireEvent.click(portfolio);
+    const sheet = await screen.findByRole("dialog", { name: "Portfolio panel" });
+    expect(sheet).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Back to Screener" }));
+    expect(portfolio).toHaveFocus();
+    expect(screen.queryByRole("dialog", { name: "Portfolio panel" })).not.toBeInTheDocument();
+  });
+
   it("keeps an explicit Workspace symbol even when an earlier selection is saved", async () => {
     publishInstrument("NVDA");
     await renderShell("/workspace/ZZZNOTREAL");

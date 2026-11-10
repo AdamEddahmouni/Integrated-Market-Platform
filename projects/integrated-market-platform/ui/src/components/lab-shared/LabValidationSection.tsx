@@ -1,3 +1,4 @@
+import { PagedTable } from "../shared/PagedTable";
 import { Link } from "react-router-dom";
 import { useResearchModelsQuery } from "../../api/hooks";
 import { resolveSemanticState } from "../../state/semanticState";
@@ -147,6 +148,7 @@ export function LabValidationSection() {
           </p>
         ) : (
           <div className="lab-table-wrap">
+            <PagedTable rows={payload.interpretations}>{(pageRows) => (
             <table className="data-table">
               <caption className="chart-data-caption">
                 Current validation outcomes (process view). Full interpretation lives in Research.
@@ -159,7 +161,7 @@ export function LabValidationSection() {
                 </tr>
               </thead>
               <tbody>
-                {payload.interpretations.map((row, index) => {
+                {pageRows.map((row, index) => {
                   const outcome = resolveSemanticState(
                     "research",
                     row.outcome == null ? undefined : String(row.outcome),
@@ -188,6 +190,7 @@ export function LabValidationSection() {
                 })}
               </tbody>
             </table>
+            )}</PagedTable>
           </div>
         )}
       </section>

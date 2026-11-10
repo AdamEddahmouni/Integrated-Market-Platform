@@ -1,3 +1,4 @@
+import { PagedTable } from "../shared/PagedTable";
 import { Link } from "react-router-dom";
 import { useResearchSimulationQuery } from "../../api/hooks";
 import { resolveSemanticState } from "../../state/semanticState";
@@ -185,6 +186,10 @@ export function LabSimulationSection() {
           </p>
         ) : (
           <div className="lab-table-wrap">
+            <PagedTable rows={[
+              ...payload.risk_decisions.map((row) => ({ kind: "decision" as const, row })),
+              ...payload.fills.map((row) => ({ kind: "fill" as const, row })),
+            ]}>{(pageRows) => (
             <table className="data-table">
               <caption className="chart-data-caption">
                 Current simulation snapshot. Amounts stay in minor units because the contract has
@@ -199,7 +204,17 @@ export function LabSimulationSection() {
                 </tr>
               </thead>
               <tbody>
-                {payload.risk_decisions.map((row, index) => {
+                {pageRows.map(({ kind, row }, index) => {
+                  if (kind === "fill") {
+                    return (
+                      <tr key={`fill-${String(row.fill_id ?? index)}`}>
+                        <td>Fill {String(row.direction ?? "")}</td>
+                        <td>qty {String(row.fill_quantity ?? "—")} · price {String(row.fill_price_minor ?? "—")} minor</td>
+                        <td>{formatResearchTime(row.fill_time) ?? "UNKNOWN"}</td>
+                        <td>{row.fill_id ? <CopyableIdentifier value={String(row.fill_id)} chars={4} /> : "—"}</td>
+                      </tr>
+                    );
+                  }
                   const decision = resolveSemanticState(
                     "executionAuthority",
                     row.decision == null ? undefined : String(row.decision),
@@ -218,21 +233,9 @@ export function LabSimulationSection() {
                     </tr>
                   );
                 })}
-                {payload.fills.map((row, index) => (
-                  <tr key={`fill-${String(row.fill_id ?? index)}`}>
-                    <td>Fill {String(row.direction ?? "")}</td>
-                    <td>
-                      qty {String(row.fill_quantity ?? "—")} · price {String(row.fill_price_minor ?? "—")}{" "}
-                      minor
-                    </td>
-                    <td>{formatResearchTime(row.fill_time) ?? "UNKNOWN"}</td>
-                    <td>
-                      {row.fill_id ? <CopyableIdentifier value={String(row.fill_id)} chars={4} /> : "—"}
-                    </td>
-                  </tr>
-                ))}
               </tbody>
             </table>
+            )}</PagedTable>
           </div>
         )}
       </section>

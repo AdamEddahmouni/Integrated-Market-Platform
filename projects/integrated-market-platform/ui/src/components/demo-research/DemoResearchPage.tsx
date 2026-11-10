@@ -1,3 +1,4 @@
+import { CompactModeNote } from "../shared/CompactModeNote";
 import { PageHeader } from "../shared/PageHeader";
 import { ResearchSurface } from "../research-shared/ResearchSurface";
 import type { ResearchSectionKey } from "../research-shared/researchPresentation";
@@ -16,10 +17,7 @@ export function DemoResearchPage({ section }: Props) {
         meta={<span className="demo-state-badge">Read-only research</span>}
       />
 
-      <aside className="panel mode-restriction-note" role="note">
-        <strong>Demo is exploration only.</strong>
-        <p>Research surfaces never grant execution authority. Switch to Paper mode to connect findings to simulation.</p>
-      </aside>
+      <CompactModeNote>Demo is exploration only. Research never grants execution authority.</CompactModeNote>
 
       <ResearchSurface mode="DEMO" section={section} />
     </section>

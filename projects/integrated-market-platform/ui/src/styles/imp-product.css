@@ -966,18 +966,22 @@
   outline: 2px solid var(--border-focus);
 }
 
-.imp-status-bar-details-grid {
+.imp-status-bar-disclosure {
   position: absolute;
   right: 0;
   top: calc(100% + var(--imp-space-1));
   z-index: 40;
-  min-width: 260px;
+  width: min(440px, calc(100vw - 32px));
   margin: 0;
   padding: var(--imp-space-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--imp-radius-md);
   background: var(--surface-elevated);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.imp-status-bar-details-grid {
+  margin: 0;
   display: grid;
   gap: var(--imp-space-1) var(--imp-space-3);
 }

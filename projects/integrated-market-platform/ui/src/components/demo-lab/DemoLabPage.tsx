@@ -1,3 +1,4 @@
+import { CompactModeNote } from "../shared/CompactModeNote";
 import { PageHeader } from "../shared/PageHeader";
 import { LabSurface } from "../lab-shared/LabSurface";
 import type { LabSectionKey } from "../lab-shared/labPresentation";
@@ -16,13 +17,7 @@ export function DemoLabPage({ section }: Props) {
         subtitle="Inspect how validation and simulation workflows are set up and what the current snapshot contains. Lab never grants trade authority."
         meta={<span className="demo-state-badge">Read-only workbench</span>}
       />
-      <aside className="panel mode-restriction-note" role="note">
-        <strong>Demo is exploration only.</strong>
-        <p>
-          Lab workflows are inspectable here. Demo mode does not start experiments, and nothing on
-          this page is an execution authorization.
-        </p>
-      </aside>
+      <CompactModeNote>Demo is exploration only. Lab workflows are read-only.</CompactModeNote>
       <LabSurface section={section} />
     </section>
   );

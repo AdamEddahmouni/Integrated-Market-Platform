@@ -1,3 +1,4 @@
+import { PagedTable } from "../shared/PagedTable";
 import { Link, useSearchParams } from "react-router-dom";
 import { useResearchSimulationQuery } from "../../api/hooks";
 import { resolveSemanticState } from "../../state/semanticState";
@@ -157,6 +158,7 @@ export function ResearchSimulationSection({ mode }: Props) {
         />
         {payload.risk_decisions.length ? (
           <div className="research-table-wrap">
+            <PagedTable rows={payload.risk_decisions}>{(pageRows) => (
             <table className="data-table">
               <caption className="chart-data-caption">Risk decisions at the current cutoff</caption>
               <thead>
@@ -168,7 +170,7 @@ export function ResearchSimulationSection({ mode }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {payload.risk_decisions.map((row, index) => {
+                {pageRows.map((row, index) => {
                   const decision = resolveSemanticState(
                     "executionAuthority",
                     row.decision == null ? undefined : String(row.decision),
@@ -190,6 +192,7 @@ export function ResearchSimulationSection({ mode }: Props) {
                 })}
               </tbody>
             </table>
+            )}</PagedTable>
           </div>
         ) : null}
       </section>
@@ -207,6 +210,7 @@ export function ResearchSimulationSection({ mode }: Props) {
           </p>
         ) : (
           <div className="research-table-wrap">
+            <PagedTable rows={payload.fills}>{(pageRows) => (
             <table className="data-table">
               <caption className="chart-data-caption">Simulated fills at the current cutoff</caption>
               <thead>
@@ -218,7 +222,7 @@ export function ResearchSimulationSection({ mode }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {payload.fills.map((row, index) => {
+                {pageRows.map((row, index) => {
                   const fillTime = formatResearchTime(row.fill_time);
                   return (
                     <tr key={`${String(row.fill_id ?? index)}-${index}`}>
@@ -231,6 +235,7 @@ export function ResearchSimulationSection({ mode }: Props) {
                 })}
               </tbody>
             </table>
+            )}</PagedTable>
           </div>
         )}
       </section>

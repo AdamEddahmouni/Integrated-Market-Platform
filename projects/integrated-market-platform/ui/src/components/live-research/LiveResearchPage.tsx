@@ -1,3 +1,4 @@
+import { CompactModeNote } from "../shared/CompactModeNote";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../shared/PageHeader";
 import { ResearchSurface } from "../research-shared/ResearchSurface";
@@ -17,10 +18,7 @@ export function LiveResearchPage({ section }: Props) {
         actions={<Link to="/live-canary">Open live canary</Link>}
       />
 
-      <aside className="panel mode-restriction-note" role="note">
-        <strong>Live is read-only here.</strong>
-        <p>Research artifacts do not mutate broker state. Operational controls stay on the live canary.</p>
-      </aside>
+      <CompactModeNote>Live is read-only here. Research projections use recorded evidence.</CompactModeNote>
 
       <ResearchSurface mode="LIVE" section={section} />
     </section>

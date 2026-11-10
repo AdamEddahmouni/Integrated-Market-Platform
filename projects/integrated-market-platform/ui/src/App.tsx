@@ -346,6 +346,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const [assistantError, setAssistantError] = useState<string | null>(null);
   const [selectionRef, setSelectionRef] = useState<string | null>(null);
   const [shellState, setShellState] = useState<ShellCapabilities>(() => loadShellCapabilities());
+  const [maximizedPanel, setMaximizedPanel] = useState<ShellPanelId | null>(null);
   const [shellMessage, setShellMessage] = useState("");
   const [blockedDetach, setBlockedDetach] = useState<DetachedWindowSpec | null>(null);
   const [restorableCount, setRestorableCount] = useState(() => pendingDetachedCount());
@@ -360,6 +361,10 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
 
   const path = location.pathname;
   const panelId = panelForPath(path);
+  const maximized = panelId !== null && maximizedPanel === panelId;
+  useEffect(() => {
+    setMaximizedPanel((current) => current === panelId ? current : null);
+  }, [panelId]);
   const utility: "settings" | "diagnostics" | null =
     path === "/settings" ? "settings" : path === "/diagnostics/provider" ? "diagnostics" : null;
 
@@ -529,7 +534,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
 
   const dockTrigger = useRef<HTMLElement | null>(null);
   const closePanel = () => {
-    setShellState((state) => ({ ...state, maximized: false }));
+    setMaximizedPanel(null);
     const trigger = dockTrigger.current;
     (trigger?.isConnected ? trigger : document.getElementById("imp-main-content"))?.focus();
     dockTrigger.current = null;
@@ -565,7 +570,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     }
     setBlockedDetach(null);
     setShellMessage("");
-    setShellState((state) => ({ ...state, maximized: false }));
+    setMaximizedPanel(null);
     navigate("/screener");
     return true;
   };
@@ -736,26 +741,20 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 onRetryConnection={() => {
                   readiness.retry();
                   void contextQuery.refetch();
-                }} />
-            </LazyBoundary>
-            {contextQuery.data ? (
-              <LazyBoundary>
-                <ImpContextTrustLayer context={contextQuery.data} />
-              </LazyBoundary>
-            ) : null}
-            <p
+                }}
+                technicalDetails={asOf && contextQuery.data ? <>
+                  <p
               className="platform-backend-facts"
               data-backend-data-mode={asOf?.data_mode ?? ""}
               data-backend-execution-mode={asOf?.execution_mode ?? ""}
               data-backend-authority={asOf?.execution_authority ?? ""}
             >
-              {asOf
-                ? `DATA ${asOf.data_mode} · EXEC ${asOf.execution_mode} · AUTH ${asOf.execution_authority}`
-                : "Backend context unavailable"}
-            </p>
-            {replaySessionQuery.data ? (
+                    {`DATA ${asOf.data_mode} · EXEC ${asOf.execution_mode} · AUTH ${asOf.execution_authority}`}
+                  </p>
+                  <LazyBoundary><ImpContextTrustLayer context={contextQuery.data} /></LazyBoundary>
+                </> : null}
+                replayControls={asOf && replaySessionQuery.data ? (
               <div className="imp-replay-controls" role="group" aria-label="Replay controls">
-                <span className="imp-replay-label">Historical replay</span>
                 <span className="imp-replay-position">
                   Event {Math.min(cursorIndex + 1, Math.max(1, maxIndex + 1))} of {maxIndex + 1}
                 </span>
@@ -782,7 +781,8 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                   </span>
                 ) : null}
               </div>
-            ) : null}
+                ) : null} />
+            </LazyBoundary>
             {shellMessage ? (
               <div className="imp-shell-message" role="alert">
                 <span>{shellMessage}</span>
@@ -798,7 +798,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
       >
         <LegacyPathRedirect />
         <div
-          className={`imp-workspace${shellState.maximized ? " imp-workspace--maximized" : ""}${panelId === "research" ? " imp-workspace--research" : ""}`}
+          className={`imp-workspace${maximized ? " imp-workspace--maximized" : ""}${panelId === "research" ? " imp-workspace--research" : ""}`}
           id="imp-main-content"
           tabIndex={-1}
         >
@@ -829,8 +829,8 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 } : undefined}
                 width={dockWidth}
                 onWidth={(width) => setShellState((state) => ({ ...state, dockWidth: width }))}
-                maximized={shellState.maximized}
-                onMaximize={() => setShellState((state) => ({ ...state, maximized: !state.maximized }))}
+                maximized={maximized}
+                onMaximize={() => setMaximizedPanel((current) => current === panelId ? null : panelId)}
                 onClose={closePanel}
                 onDetach={detachPanel}
                 source={asOf?.data_mode}
@@ -846,6 +846,12 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 ) : capabilityBody}
               </CapabilityDock>
             </Suspense>
+          ) : null}
+        </div>
+        <div className="imp-shell-footer">
+          {!assistantOpen ? (
+            <button ref={assistantToggleRef} type="button" className="assistant-toggle"
+              onClick={() => setAssistantOpen(true)} title="Toggle research assistant (A)">Assistant</button>
           ) : null}
         </div>
         {assistantOpen ? (
@@ -886,17 +892,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
               </CapabilityFrame>
             </LazyBoundary>
           </div>
-        ) : (
-          <button
-            ref={assistantToggleRef}
-            type="button"
-            className="assistant-toggle"
-            onClick={() => setAssistantOpen(true)}
-            title="Toggle research assistant (A)"
-          >
-            Assistant
-          </button>
-        )}
+        ) : null}
         <ExplanationDrawer payload={drawerPayload} onClose={() => setDrawerPayload(null)} />
         <InspectorPanel
           payload={inspectorPayload}
