@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { humanizeEnum, resolveSemanticState, SEMANTIC_TONE_ICON } from "./semanticState";
+import {
+  humanizeEnum,
+  isRecordedDataMode,
+  resolveModeRibbon,
+  resolveSemanticState,
+  SEMANTIC_TONE_ICON,
+} from "./semanticState";
 
 describe("resolveSemanticState", () => {
   describe("mode domain", () => {
@@ -21,9 +27,79 @@ describe("resolveSemanticState", () => {
     it("maps alignment states", () => {
       expect(resolveSemanticState("mode", "compatible").tone).toBe("live");
       expect(resolveSemanticState("mode", "mismatch").tone).toBe("critical");
-      expect(resolveSemanticState("mode", "unavailable").action?.href).toBe(
-        "/control#control-authority",
+      expect(resolveSemanticState("mode", "unavailable").action?.href).toBe("/diagnostics/provider");
+      expect(resolveSemanticState("mode", "mismatch").sentence).not.toMatch(/restart/i);
+    });
+
+    it("keeps data claims out of the UI-mode table (QA-002)", () => {
+      for (const mode of ["DEMO", "PAPER", "LIVE"]) {
+        const sentence = resolveSemanticState("mode", mode).sentence ?? "";
+        expect(sentence).not.toMatch(/market data|recorded/i);
+      }
+    });
+  });
+
+  describe("dataMode domain (backend data_mode is the only source of data claims)", () => {
+    it("labels each backend data mode", () => {
+      expect(resolveSemanticState("dataMode", "FIXTURE_REPLAY")).toMatchObject({
+        tone: "replay",
+        label: "Recorded market data",
+      });
+      expect(resolveSemanticState("dataMode", "HISTORICAL_CAPTURE").tone).toBe("replay");
+      expect(
+        resolveSemanticState("dataMode", "LIVE_OBSERVATIONAL", { params: { provider: "MOOMOO" } }).label,
+      ).toBe("Live market data · MOOMOO");
+      expect(resolveSemanticState("dataMode", "LIVE_OBSERVATIONAL").label).toBe("Live market data");
+      expect(resolveSemanticState("dataMode", "BROKER_DELAYED").tone).toBe("caution");
+    });
+
+    it("identifies recorded data modes", () => {
+      expect(isRecordedDataMode("FIXTURE_REPLAY")).toBe(true);
+      expect(isRecordedDataMode("HISTORICAL_CAPTURE")).toBe(true);
+      expect(isRecordedDataMode("LIVE_OBSERVATIONAL")).toBe(false);
+      expect(isRecordedDataMode("BROKER_DELAYED")).toBe(false);
+      expect(isRecordedDataMode(undefined)).toBe(false);
+    });
+  });
+
+  describe("mode ribbon", () => {
+    it("composes compatible sentences from the backend data mode", () => {
+      expect(resolveModeRibbon("DEMO", "FIXTURE_REPLAY", "compatible").sentence).toBe(
+        "Demo replay — trading disabled. Recorded market data.",
       );
+      expect(resolveModeRibbon("LIVE", "LIVE_OBSERVATIONAL", "compatible").sentence).toBe(
+        "Live market data — read-only, execution locked.",
+      );
+      expect(resolveModeRibbon("LIVE", "BROKER_DELAYED", "compatible").sentence).toBe(
+        "Delayed broker data — read-only, execution locked.",
+      );
+      expect(resolveModeRibbon("PAPER", "LIVE_OBSERVATIONAL", "compatible").sentence).toContain(
+        "simulated fills",
+      );
+    });
+
+    it("replaces the data claim with one mismatch statement (QA-002)", () => {
+      const live = resolveModeRibbon("LIVE", "FIXTURE_REPLAY", "mismatch");
+      expect(live.tone).toBe("critical");
+      expect(live.sentence).toBe("Live view selected · backend is replaying recorded data");
+      expect(live.sentence).not.toMatch(/Live market data/);
+      const paper = resolveModeRibbon("PAPER", "FIXTURE_REPLAY", "mismatch");
+      expect(paper.sentence).toBe(
+        "Paper view selected · backend is replaying recorded data without Paper trading authority",
+      );
+      expect(resolveModeRibbon("DEMO", "LIVE_OBSERVATIONAL", "mismatch").sentence).toBe(
+        "Demo view selected · backend is serving live market data",
+      );
+    });
+
+    it("renders Session unknown while the backend context is not verified", () => {
+      for (const status of ["loading", "unavailable"] as const) {
+        const ribbon = resolveModeRibbon("DEMO", undefined, status);
+        expect(ribbon.label).toBe("Session unknown");
+        expect(ribbon.sentence).toBeUndefined();
+      }
+      // A cached data mode is not trusted once the context is unavailable.
+      expect(resolveModeRibbon("LIVE", "LIVE_OBSERVATIONAL", "unavailable").label).toBe("Session unknown");
     });
   });
 
@@ -103,6 +179,31 @@ describe("resolveSemanticState", () => {
       expect(resolveSemanticState("dataHealth", "UNAVAILABLE").tone).toBe("critical");
       expect(resolveSemanticState("dataHealth", "DISCONNECTED").tone).toBe("critical");
       expect(resolveSemanticState("dataHealth", "RESTORED").tone).toBe("caution");
+    });
+
+    it("never calls recorded data healthy, current, live, or fresh (QA-003)", () => {
+      for (const dataMode of ["FIXTURE_REPLAY", "HISTORICAL_CAPTURE"]) {
+        expect(resolveSemanticState("dataHealth", "GOOD", { dataMode })).toMatchObject({
+          tone: "replay",
+          label: "Recorded data · quality good",
+          raw: "GOOD",
+        });
+        expect(resolveSemanticState("dataHealth", "PASS", { dataMode })).toMatchObject({
+          tone: "replay",
+          label: "Marks from recording",
+        });
+        for (const raw of ["GOOD", "PASS", "LIVE", "FRESH"]) {
+          const label = resolveSemanticState("dataHealth", raw, { dataMode }).label;
+          expect(label).not.toMatch(/healthy|current|just now|live|fresh/i);
+        }
+        // Problems keep their own honest labels in recorded sessions.
+        expect(resolveSemanticState("dataHealth", "STALE", { dataMode }).tone).toBe("caution");
+        expect(resolveSemanticState("dataHealth", "UNAVAILABLE", { dataMode }).tone).toBe("critical");
+      }
+      // Current data modes keep the current-data vocabulary.
+      expect(resolveSemanticState("dataHealth", "GOOD", { dataMode: "LIVE_OBSERVATIONAL" }).label).toBe(
+        "Market data healthy",
+      );
     });
 
     it("maps discover data_status and OE freshness vocabularies", () => {

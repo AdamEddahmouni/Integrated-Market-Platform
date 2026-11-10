@@ -218,26 +218,53 @@ function dockSubtitleFor(panelId: ShellPanelId): string {
   return "Prior research-assistant conversations.";
 }
 
-function StartupRecoveryBanner() {
-  const [message, setMessage] = useState<string | null>(null);
+const RESTORE_NOTICE_DISMISSED_KEY = "imp.shell.restoreNotice.dismissed.v1";
+
+function restoreNoticeDismissed(): boolean {
+  try {
+    return window.sessionStorage.getItem(RESTORE_NOTICE_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Startup recovery notice. A restored Paper session only concerns the Paper
+ * view, so it is shown there alone, in plain language, and can be dismissed for
+ * the browser session. A failed database integrity check is shown in every mode.
+ */
+function StartupRecoveryBanner({ mode }: { mode: Mode }) {
+  const [recovery, setRecovery] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(() => restoreNoticeDismissed());
   useEffect(() => {
     void fetch("/state/startup")
       .then((response) => response.json())
       .then((payload) => {
-        if (payload?.crash_recovery === "OPEN_SESSION_DETECTED") {
-          setMessage(
-            `Previous paper session detected (${payload.restore}). Positions restore from events; live marks wait for fresh Moomoo evidence.`,
-          );
-        } else if (payload?.crash_recovery === "CORRUPT_DB") {
-          setMessage("Local state database failed integrity check. Original file was preserved.");
-        }
+        const value = payload?.crash_recovery;
+        setRecovery(value === "OPEN_SESSION_DETECTED" || value === "CORRUPT_DB" ? value : null);
       })
       .catch(() => undefined);
   }, []);
-  if (!message) return null;
+  if (recovery === "CORRUPT_DB") {
+    return (
+      <div className="startup-recovery-banner" role="status">
+        Local state database failed integrity check. Original file was preserved.
+      </div>
+    );
+  }
+  if (recovery !== "OPEN_SESSION_DETECTED" || mode !== "PAPER" || dismissed) return null;
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      window.sessionStorage.setItem(RESTORE_NOTICE_DISMISSED_KEY, "1");
+    } catch {
+      // Storage may be unavailable; the notice still closes for this mount.
+    }
+  };
   return (
-    <div className="startup-recovery-banner" role="status">
-      {message}
+    <div className="startup-recovery-banner" role="status" data-testid="paper-restore-notice">
+      <p>A previous Paper session was restored; positions update when fresh data arrives.</p>
+      <button type="button" className="imp-text-button" onClick={dismiss}>Dismiss</button>
     </div>
   );
 }
@@ -731,7 +758,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 <button type="button" className="imp-text-button" onClick={dismissShellMessage}>Dismiss</button>
               </div>
             ) : null}
-            <StartupRecoveryBanner />
+            <StartupRecoveryBanner mode={mode} />
           </>
         }
       >

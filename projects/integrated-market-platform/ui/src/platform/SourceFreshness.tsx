@@ -1,7 +1,8 @@
 import { FreshnessIndicator } from "../components/imp-ui/FreshnessIndicator";
 import { StatePill } from "../components/imp-ui/StatePill";
+import { isRecordedDataMode } from "../state/semanticState";
 
-export type SourceAvailability = "current" | "delayed" | "stale" | "unavailable";
+export type SourceAvailability = "current" | "recorded" | "delayed" | "stale" | "unavailable";
 
 export function sourceAvailability(input: {
   dataMode?: string | null;
@@ -10,12 +11,13 @@ export function sourceAvailability(input: {
   failed?: boolean;
 }): SourceAvailability {
   if (input.failed || input.timestamp == null || input.timestamp === "") return "unavailable";
+  if (isRecordedDataMode(input.dataMode)) return "recorded";
   if (input.dataMode === "BROKER_DELAYED") return "delayed";
   if ((input.quality ?? "").toUpperCase().includes("STALE")) return "stale";
   return "current";
 }
 
-const LABELS: Record<Exclude<SourceAvailability, "current">, string> = {
+const LABELS: Record<Exclude<SourceAvailability, "current" | "recorded">, string> = {
   delayed: "Delayed",
   stale: "Stale",
   unavailable: "Unavailable",
@@ -29,14 +31,22 @@ type Props = {
   failed?: boolean;
 };
 
-/** Source, timestamp, and availability. A missing quote stays unavailable. No price is invented. */
+/**
+ * Source, timestamp, and availability. A missing quote stays unavailable. No
+ * price is invented. Recorded data modes show the recording time and never a
+ * wall-clock age.
+ */
 export function SourceFreshness({ source, timestamp, dataMode, quality, failed = false }: Props) {
   const availability = sourceAvailability({ dataMode: dataMode ?? source, quality, timestamp, failed });
   const tone = availability === "current" ? "live" : availability === "unavailable" ? "neutral" : "caution";
   return (
     <span className="platform-freshness">
-      {source ? <StatePill tone="neutral" label={source} raw={source} size="sm" /> : null}
-      {availability === "current" ? (
+      {source ? (
+        <StatePill tone={availability === "recorded" ? "replay" : "neutral"} label={source} raw={source} size="sm" />
+      ) : null}
+      {availability === "recorded" ? (
+        <FreshnessIndicator asOf={timestamp ?? undefined} recorded />
+      ) : availability === "current" ? (
         <FreshnessIndicator asOf={timestamp ?? undefined} />
       ) : (
         <>

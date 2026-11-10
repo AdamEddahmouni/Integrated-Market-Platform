@@ -35,6 +35,22 @@ describe("LivePortfolioPage", () => {
     );
   });
 
+  it("marks the snapshot as recorded and drops the wall-clock age over a replay backend (QA-003)", () => {
+    render(
+      <MemoryRouter>
+        <LivePortfolioPage
+          state="ready"
+          backendDataMode="FIXTURE_REPLAY"
+          snapshot={canarySnapshot({ as_of_ns: Date.now() * 1_000_000 })}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Replay session — not real-time broker state")).toBeInTheDocument();
+    const freshness = screen.getByTestId("imp-ui-freshness");
+    expect(freshness).toHaveTextContent(/as of/);
+    expect(freshness).not.toHaveTextContent(/just now|updated|ago/);
+  });
+
   it("degrades independently when snapshot is unavailable", () => {
     render(
       <MemoryRouter>

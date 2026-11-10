@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ContextResponse } from "../../api/client";
 import { StatusBar } from "./StatusBar";
 
@@ -39,7 +39,9 @@ describe("StatusBar", () => {
 
   it("renders data health and scope in human terms", () => {
     renderBar();
-    expect(screen.getByTestId("imp-status-bar-health")).toHaveTextContent("Mark data current");
+    // The fixture backend is FIXTURE_REPLAY: recorded marks are never "current" (QA-003).
+    expect(screen.getByTestId("imp-status-bar-health")).toHaveTextContent("Marks from recording");
+    expect(screen.getByTestId("imp-status-bar-health")).not.toHaveTextContent(/current|healthy/i);
     expect(screen.getByRole("region", { name: "Session environment" })).toHaveTextContent("BIYA");
   });
 
@@ -66,10 +68,37 @@ describe("StatusBar", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("status")).toHaveTextContent(/Backend context unavailable/);
-    expect(screen.getByRole("link", { name: "Open Control" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open Diagnostics" })).toHaveAttribute(
       "href",
-      "/control#control-authority",
+      "/diagnostics/provider",
     );
+    // No static mode sentence while the session is unknown (QA-019).
+    const region = screen.getByRole("region", { name: "Session environment" });
+    expect(region).toHaveTextContent("Session unknown");
+    expect(region).not.toHaveTextContent(/Paper trading active/);
+  });
+
+  it("offers one Retry on the connection banner when the shell supplies it", () => {
+    const retry = vi.fn();
+    render(
+      <MemoryRouter>
+        <StatusBar mode="DEMO" context={baseContext} contextState="ready" connectionLost onRetryConnection={retry} />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByTestId("imp-ui-attention-banner")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the cached session claim once the context check fails", () => {
+    render(
+      <MemoryRouter>
+        <StatusBar mode="DEMO" context={baseContext} contextState="error" />
+      </MemoryRouter>,
+    );
+    const mode = screen.getByTestId("imp-status-bar-mode");
+    expect(mode).toHaveTextContent("Session unknown");
+    expect(mode).not.toHaveTextContent(/Recorded market data|trading disabled/);
   });
 
   it("alerts critically when UI mode and backend context disagree", () => {
@@ -79,6 +108,27 @@ describe("StatusBar", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent(/UI mode selection does not change/);
+    expect(screen.getByRole("alert")).toHaveTextContent("Switch the UI mode to match the backend session.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/restart/i);
+  });
+
+  it("replaces the Live data claim with the mismatch statement over a replay backend (QA-002)", () => {
+    render(
+      <MemoryRouter>
+        <StatusBar
+          mode="LIVE"
+          context={{ ...baseContext, quality_summary: { state: "GOOD" } }}
+          contextState="ready"
+        />
+      </MemoryRouter>,
+    );
+    const region = screen.getByRole("region", { name: "Session environment" });
+    expect(screen.getByTestId("imp-status-bar-mode")).toHaveTextContent(
+      "Live view selected · backend is replaying recorded data",
+    );
+    expect(region).not.toHaveTextContent(/Live market data|healthy|just now/i);
+    expect(screen.getByTestId("imp-status-bar-health")).toHaveTextContent("Recorded data · quality good");
+    expect(region).toHaveTextContent(/Recorded Aug 30, 2026/);
   });
 
   it("shows a verifying note while context loads", () => {

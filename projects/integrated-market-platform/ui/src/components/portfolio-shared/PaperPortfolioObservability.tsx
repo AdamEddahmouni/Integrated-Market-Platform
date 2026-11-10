@@ -160,10 +160,10 @@ export function PaperPortfolioObservability({
     "portfolio",
     data.reconciliation_status ?? risk.reconciliation_status,
   );
-  const dataHealth = resolveSemanticState("dataHealth", data_health.state);
+  const dataHealth = resolveSemanticState("dataHealth", data_health.state, { dataMode: account.data_mode });
   const execution = resolveSemanticState("executionAuthority", account.execution_authority);
   const executionMode = resolveSemanticState("executionAuthority", account.execution_mode);
-  const dataMode = resolveSemanticState("session", account.data_mode);
+  const dataMode = resolveSemanticState("dataMode", account.data_mode);
   const activeInstrument = data.active_instrument?.trim();
   const workspaceHref = activeInstrument
     ? `/workspace/${encodeURIComponent(activeInstrument)}`

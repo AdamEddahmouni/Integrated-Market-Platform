@@ -64,13 +64,27 @@ function utilization(raw: number, limit: number): LimitUtilization {
   return { raw, limit, available, percent: available ? Math.min(100, Math.max(0, (Math.abs(raw) / limit) * 100)) : 0 };
 }
 
+/**
+ * Total P&L as the backend states it. `null` means a position has no current mark, so no total exists:
+ * realized P&L is never shown in its place. A total is also withheld whenever a component is unavailable
+ * (unknown is not zero): a payload that carries a P&L block without an unrealized figure has no total.
+ * Only a payload with no P&L block at all (older demo shape) falls back to realized.
+ */
+export function totalPnlDisplay(data: PaperPortfolioResponse, realized: string): string | null {
+  const stated = data.pnl?.total_display;
+  if (stated === null) return null;
+  if (data.pnl && (data.pnl.unrealized_display == null || data.pnl.unrealized_display === "")) return null;
+  return stated === undefined ? realized : stated;
+}
+
 export function paperRiskMetrics(portfolio: PaperPortfolioResponse): PaperRiskMetric[] {
+  const totalPnl = totalPnlDisplay(portfolio, portfolio.account.realized_pnl_display);
   const largest = Math.max(0, ...portfolio.positions.map((position) => Math.abs(position.quantity)));
   const positionUse = utilization(largest, portfolio.risk.limits.max_position_shares);
   const orderUse = utilization(portfolio.risk.open_order_count, portfolio.risk.limits.max_open_orders);
   const buyingPower = formatMinorCurrency(portfolio.account.buying_power_minor, portfolio.account.currency);
   return [
-    { id: "total-pnl", label: "Total P&L", value: portfolio.pnl?.total_display === null ? "Unavailable" : portfolio.pnl?.total_display ?? portfolio.account.realized_pnl_display, available: portfolio.pnl?.total_display !== null },
+    { id: "total-pnl", label: "Total P&L", value: totalPnl ?? "Unavailable", available: totalPnl !== null },
     { id: "buying-power", label: "Buying power", value: buyingPower ?? "Unavailable", available: buyingPower !== null },
     { id: "gross-exposure", label: "Gross exposure", value: `${portfolio.exposure?.gross_shares ?? 0} sh`, available: true },
     { id: "largest-position", label: "Largest position", value: positionUse.available ? `${positionUse.raw} / ${positionUse.limit} sh` : "Unavailable", detail: positionUse.available ? "Position share limit" : "Position limit unavailable", available: positionUse.available, percent: positionUse.available ? positionUse.percent : undefined },

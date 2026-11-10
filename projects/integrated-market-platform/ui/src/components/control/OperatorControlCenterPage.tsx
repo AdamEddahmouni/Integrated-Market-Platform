@@ -431,6 +431,7 @@ export function OperatorControlCenterPage({ mode }: Props) {
                   const quality = resolveSemanticState(
                     "dataHealth",
                     contextQuery.data?.quality_summary.state,
+                    { dataMode: contextQuery.data?.as_of_context.data_mode },
                   );
                   return (
                     <StatePill
@@ -584,7 +585,7 @@ export function OperatorControlCenterPage({ mode }: Props) {
             tone="critical"
             affects="UI mode selection does not change backend authority."
           >
-            Selected {mode}; backend reports {evaluation.actualSummary}. Switch mode or restart the
+            Selected {mode}; backend reports {evaluation.actualSummary}. Switch the UI mode to match the
             backend session.
           </AttentionBanner>
         ) : null}

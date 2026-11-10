@@ -15,6 +15,11 @@ type Props = {
    * wall-clock age band.
    */
   decays?: boolean;
+  /**
+   * true when `asOf` is the time of a recording (backend replay / historical
+   * capture): render "Recorded {date, time}" and never a wall-clock age.
+   */
+  recorded?: boolean;
   className?: string;
 };
 
@@ -90,6 +95,21 @@ export function formatAbsoluteTime(ms: number): string {
   }
 }
 
+/** Absolute date and time (with year) for recorded data, which can be months old. */
+export function formatRecordedTime(ms: number): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toISOString();
+  }
+}
+
 export function freshnessBand(
   ageMs: number,
   cadenceSeconds: number,
@@ -103,14 +123,22 @@ export function freshnessBand(
 /**
  * One freshness presentation: backend word wins when present; otherwise a
  * relative "updated …" label banded by cadence (decaying data) or an
- * absolute "as of …" label (replay/frozen data, `decays={false}`). Tone is
+ * absolute "as of …" label (replay/frozen data, `decays={false}`), or
+ * "Recorded …" when the timestamp is a recording's own time. Tone is
  * always paired with text. Raw timestamps belong in TechnicalDetails.
  */
-export function FreshnessIndicator({ backendLabel, asOf, cadenceSeconds = 5, decays = true, className }: Props) {
+export function FreshnessIndicator({
+  backendLabel,
+  asOf,
+  cadenceSeconds = 5,
+  decays = true,
+  recorded = false,
+  className,
+}: Props) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const asOfMs = parseAsOfMs(asOf);
-  const needsTick = decays && !backendLabel && asOfMs != null;
+  const needsTick = decays && !recorded && !backendLabel && asOfMs != null;
 
   useEffect(() => {
     if (!needsTick) return;
@@ -135,6 +163,15 @@ export function FreshnessIndicator({ backendLabel, asOf, cadenceSeconds = 5, dec
     return (
       <span className={classes} data-tone="neutral" data-testid="imp-ui-freshness">
         <span aria-hidden="true">{SEMANTIC_TONE_ICON.neutral}</span> Freshness unknown
+      </span>
+    );
+  }
+
+  if (recorded) {
+    return (
+      <span className={classes} data-tone="replay" data-testid="imp-ui-freshness">
+        <span aria-hidden="true">{SEMANTIC_TONE_ICON.replay}</span> Recorded{" "}
+        {formatRecordedTime(asOfMs)}
       </span>
     );
   }

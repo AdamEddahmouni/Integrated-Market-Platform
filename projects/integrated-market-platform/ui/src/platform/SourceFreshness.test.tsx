@@ -19,4 +19,15 @@ describe("source freshness", () => {
     rerender(<SourceFreshness failed timestamp={null} />);
     expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
   });
+
+  it("labels recorded data with its recording time, never a wall-clock age (QA-038)", () => {
+    expect(sourceAvailability({ timestamp: "2026-07-21T21:01:09Z", dataMode: "FIXTURE_REPLAY" })).toBe("recorded");
+    expect(sourceAvailability({ timestamp: "2026-07-21T21:01:09Z", dataMode: "HISTORICAL_CAPTURE" })).toBe("recorded");
+    render(<SourceFreshness source="FIXTURE_REPLAY" dataMode="FIXTURE_REPLAY" timestamp="2026-07-21T21:01:09Z" />);
+    const freshness = screen.getByTestId("imp-ui-freshness");
+    expect(freshness).toHaveTextContent(/Recorded Jul 21, 2026/);
+    expect(freshness).toHaveAttribute("data-tone", "replay");
+    expect(freshness).not.toHaveTextContent(/ago|delayed|updated|just now/);
+    expect(screen.getByText("FIXTURE_REPLAY")).toBeInTheDocument();
+  });
 });

@@ -2,6 +2,12 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { ImpBullMark } from "../imp-product/ImpBullMark";
 import { ImpIcon } from "../../platform/ImpIcon";
+import { SourceFreshness } from "../../platform/SourceFreshness";
+import { useContextQuery } from "../../api/hooks";
+import { isRecordedDataMode } from "../../state/semanticState";
+import { AttentionBanner } from "../imp-ui/AttentionBanner";
+import { StatePill } from "../imp-ui/StatePill";
+import { ModeMismatchAlert } from "../mode-session/ModeMismatchAlert";
 import { ModePortfolioRoute } from "../ModePortfolioRoute";
 import { ModeResearchRoute } from "../ModeResearchRoute";
 import { ModeLabRoute } from "../ModeLabRoute";
@@ -43,7 +49,10 @@ function workspacePath(spec: DetachedWindowSpec, instrument: string | null): str
  * An independent IMP window. It shares design tokens, authentication, and the
  * selected instrument when its panel follows selection. It never carries
  * execution authority from layout state: Portfolio stays monitoring-only and
- * the workspace keeps the same Paper gates as the main window.
+ * the workspace keeps the same Paper gates as the main window. It repeats the
+ * dock's frame facts (source and data-mode chip, as-of, replay marker, and the
+ * backend mismatch alert) from its own `/context` poll, so a popped-out panel
+ * can never read as current data when the backend is replaying a recording.
  */
 export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
   const mode = useMemo(() => loadUiMode(), []);
@@ -51,6 +60,11 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
   const [closeBlocked, setCloseBlocked] = useState(false);
   const reattached = useRef(false);
   const followsSelection = spec.kind === "workspace" && !spec.pinned;
+  // The popup has no Screener to keep `/context` warm, so it polls on its own.
+  const contextQuery = useContextQuery({ refetchInterval: 5_000 });
+  const asOf = contextQuery.data?.as_of_context;
+  const contextFailed = Boolean(contextQuery.error) || (!contextQuery.isLoading && !asOf);
+  const recorded = !contextFailed && isRecordedDataMode(asOf?.data_mode);
 
   useEffect(() => {
     document.title = `IMP — ${spec.label}`;
@@ -128,9 +142,42 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
       {followsSelection ? (
         <p className="imp-detached-note" role="note">
           Following the shared IMP instrument{instrument ? ` · ${instrument}` : ""}. This window has no order-entry
-          authority; use the main window's Screener cockpit for Paper actions.
+          authority; use the main window's Workspace for Paper actions.
         </p>
       ) : null}
+      <div
+        className="imp-detached-facts"
+        role="group"
+        aria-label="Data source and session"
+        data-testid="detached-frame-facts"
+        data-backend-data-mode={contextFailed ? "" : asOf?.data_mode ?? ""}
+      >
+        <SourceFreshness
+          source={contextFailed ? null : asOf?.data_mode}
+          timestamp={contextFailed ? null : asOf?.as_of_time}
+          dataMode={asOf?.data_mode}
+          failed={contextFailed}
+        />
+        {recorded ? (
+          <StatePill
+            tone="replay"
+            label="Historical replay · recorded data"
+            raw={asOf?.data_mode}
+            size="sm"
+          />
+        ) : null}
+        {contextQuery.isLoading ? <span role="status">Verifying backend context…</span> : null}
+      </div>
+      {contextFailed ? (
+        <AttentionBanner
+          tone="caution"
+          affects="Source, as-of time, and data mode cannot be verified. Treat every value in this window as unverified."
+        >
+          Backend context unavailable.
+        </AttentionBanner>
+      ) : (
+        <ModeMismatchAlert mode={mode} asOf={asOf} />
+      )}
       {closeBlocked ? (
         <p className="imp-detached-note" role="alert">
           The browser did not close this window automatically. Close the tab, or use Reattach to return the panel to

@@ -39,6 +39,7 @@ export type SemanticState = {
 export type StateDomain =
   | "mode"
   | "session"
+  | "dataMode"
   | "executionAuthority"
   | "providerHealth"
   | "dataHealth"
@@ -53,6 +54,11 @@ export type SemanticStateParams = Record<string, string | number | null | undefi
 export type ResolveOptions = {
   /** Payload values for {placeholder} interpolation in templates. */
   params?: SemanticStateParams;
+  /**
+   * Backend `as_of_context.data_mode` the value was reported under. Recorded
+   * modes (replay, historical capture) never render "healthy"/"current" claims.
+   */
+  dataMode?: string | null;
 };
 
 type Entry = {
@@ -115,7 +121,7 @@ const MODE_TABLE: Record<string, Entry> = {
   DEMO: {
     tone: "replay",
     label: "Demo replay",
-    sentence: "Demo replay — trading disabled. Recorded market data.",
+    sentence: "Demo replay — trading disabled.",
   },
   PAPER: {
     tone: "paper",
@@ -125,7 +131,7 @@ const MODE_TABLE: Record<string, Entry> = {
   LIVE: {
     tone: "live",
     label: "Live observation",
-    sentence: "Live market data — read-only, execution locked.",
+    sentence: "Live observation — read-only, execution locked.",
   },
   REPLAY: { tone: "replay", label: "Replay" },
   SIMULATION: { tone: "paper", label: "Simulation" },
@@ -134,13 +140,41 @@ const MODE_TABLE: Record<string, Entry> = {
     tone: "critical",
     label: "UI and backend disagree",
     sentence:
-      "The selected UI mode and the backend context disagree. UI mode selection does not change backend authority. Switch mode or restart the backend session.",
+      "The selected UI mode and the backend context disagree. UI mode selection does not change backend authority. Switch the UI mode to match the backend session.",
   },
   unavailable: {
     tone: "caution",
     label: "Backend context unavailable",
     sentence: "Backend context unavailable. Execution controls remain locked.",
-    action: { label: "Open Control", href: "/control#control-authority" },
+    action: { label: "Open Diagnostics", href: "/diagnostics/provider" },
+  },
+};
+
+/**
+ * Data claims, keyed by backend `as_of_context.data_mode` only. The UI mode
+ * (MODE_TABLE) never states what kind of market data is on screen.
+ */
+const DATA_MODE_TABLE: Record<string, Entry> = {
+  FIXTURE_REPLAY: {
+    tone: "replay",
+    label: "Recorded market data",
+    sentence: "backend is replaying recorded data",
+  },
+  HISTORICAL_CAPTURE: {
+    tone: "replay",
+    label: "Recorded market data (historical capture)",
+    sentence: "backend is serving a historical capture",
+  },
+  LIVE_OBSERVATIONAL: {
+    tone: "live",
+    label: "Live market data · {provider}",
+    fallback: "Live market data",
+    sentence: "backend is serving live market data",
+  },
+  BROKER_DELAYED: {
+    tone: "caution",
+    label: "Delayed broker data",
+    sentence: "backend is serving delayed broker data",
   },
 };
 
@@ -371,6 +405,24 @@ const DATA_HEALTH_TABLE: Record<string, Entry> = {
   NOT_APPLICABLE: { tone: "neutral", label: "Not applicable" },
 };
 
+/**
+ * Recorded sessions (replay / historical capture) keep the backend quality
+ * grade but never claim the data is healthy, current, live, or fresh.
+ */
+const RECORDED_DATA_HEALTH_TABLE: Record<string, Entry> = {
+  GOOD: { tone: "replay", label: "Recorded data · quality good" },
+  PASS: { tone: "replay", label: "Marks from recording" },
+  LIVE: { tone: "replay", label: "Recorded" },
+  FRESH: { tone: "replay", label: "Recorded" },
+};
+
+const RECORDED_DATA_MODES = new Set(["FIXTURE_REPLAY", "HISTORICAL_CAPTURE"]);
+
+/** True when the backend data mode serves recorded, non-current market data. */
+export function isRecordedDataMode(dataMode: string | null | undefined): boolean {
+  return RECORDED_DATA_MODES.has(String(dataMode ?? "").toUpperCase());
+}
+
 const PORTFOLIO_OK_RECONCILIATION = new Set([
   "PASS",
   "HEALTHY",
@@ -483,6 +535,7 @@ const ERROR_TABLE: Record<string, Entry> = {
 const DOMAIN_TABLES: Record<StateDomain, Record<string, Entry>> = {
   mode: MODE_TABLE,
   session: SESSION_TABLE,
+  dataMode: DATA_MODE_TABLE,
   executionAuthority: EXECUTION_AUTHORITY_TABLE,
   providerHealth: PROVIDER_HEALTH_TABLE,
   dataHealth: DATA_HEALTH_TABLE,
@@ -524,6 +577,10 @@ export function resolveSemanticState(
   const raw = String(rawValue);
   const params = options.params ?? {};
   const table = DOMAIN_TABLES[domain];
+  if (domain === "dataHealth" && isRecordedDataMode(options.dataMode)) {
+    const recorded = RECORDED_DATA_HEALTH_TABLE[raw.toUpperCase()];
+    if (recorded) return renderEntry(recorded, raw, params);
+  }
   const entry = table[raw] ?? table[raw.toUpperCase()] ?? table[raw.toLowerCase()];
   if (entry) return renderEntry(entry, raw, params);
   if (domain === "portfolio") {
@@ -532,6 +589,54 @@ export function resolveSemanticState(
   }
   devWarn(`Unmapped ${domain} value: ${raw}`);
   return { tone: "neutral", label: humanizeEnum(raw), raw };
+}
+
+export type ModeRibbonStatus = "compatible" | "mismatch" | "unavailable" | "loading";
+
+const MODE_VIEW_LABEL: Record<string, string> = {
+  DEMO: "Demo view",
+  PAPER: "Paper view",
+  LIVE: "Live view",
+};
+
+/**
+ * The status ribbon's mode pill and sentence. The UI mode supplies the framing
+ * only; every data claim comes from backend `data_mode`. A UI/backend mismatch
+ * replaces the claim with one mismatch statement, and an unknown backend
+ * context renders "Session unknown" rather than a static mode sentence.
+ */
+export function resolveModeRibbon(
+  mode: string,
+  dataMode: string | null | undefined,
+  status: ModeRibbonStatus,
+  options: ResolveOptions = {},
+): SemanticState {
+  const base = resolveSemanticState("mode", mode);
+  if (status === "loading" || status === "unavailable" || !dataMode) {
+    return { tone: "neutral", label: "Session unknown", raw: mode };
+  }
+  const data = resolveSemanticState("dataMode", dataMode, options);
+  if (status === "mismatch") {
+    const view = MODE_VIEW_LABEL[mode] ?? base.label;
+    const backend = data.sentence ?? `backend reports ${data.label}`;
+    return {
+      tone: "critical",
+      label: `${view} selected`,
+      sentence:
+        mode === "PAPER"
+          ? `${view} selected · ${backend} without Paper trading authority`
+          : `${view} selected · ${backend}`,
+      raw: mode,
+    };
+  }
+  const claim = resolveSemanticState("dataMode", dataMode).label;
+  const sentence =
+    mode === "DEMO"
+      ? `Demo replay — trading disabled. ${claim}.`
+      : mode === "LIVE"
+        ? `${claim} — read-only, execution locked.`
+        : base.sentence;
+  return { ...base, sentence };
 }
 
 /** Tone-ordered icon glyphs — always paired with text (never color alone). */

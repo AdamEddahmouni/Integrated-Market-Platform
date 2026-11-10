@@ -290,7 +290,7 @@ export function buildAttentionItems(input: ControlAttentionInput): ControlAttent
       tone: "critical",
       title: "UI and backend disagree",
       detail:
-        "UI mode selection does not change backend authority. Switch mode or restart the backend session.",
+        "UI mode selection does not change backend authority. Switch the UI mode to match the backend session.",
       action: { label: "Review authority", href: controlSectionHref("authority") },
     });
   }
@@ -414,7 +414,7 @@ export function authoritySummary(
     return "Execution controls remain locked until the backend context is reachable.";
   }
   if (evaluation.status === "mismatch") {
-    return "UI mode selection does not change backend authority. Switch mode or restart the backend session.";
+    return "UI mode selection does not change backend authority. Switch the UI mode to match the backend session.";
   }
   if (mode === "DEMO") return "Demo replay is read-only — order entry is disabled.";
   if (mode === "PAPER") {

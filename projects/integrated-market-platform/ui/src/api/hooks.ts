@@ -70,8 +70,12 @@ export const queryKeys = {
   marketState: (instrumentId: string) => ["market-state", instrumentId] as const,
 };
 
-export function useContextQuery() {
-  return useQuery({ queryKey: queryKeys.context, queryFn: api.getContext });
+export function useContextQuery(options: { refetchInterval?: number } = {}) {
+  return useQuery({
+    queryKey: queryKeys.context,
+    queryFn: api.getContext,
+    ...(options.refetchInterval ? { refetchInterval: options.refetchInterval } : {}),
+  });
 }
 
 export function useOperatorReadinessQuery(enabled = true) {

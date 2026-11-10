@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { useLiveCanaryReconciliationQuery, useLiveCanarySnapshotQuery } from "../api/hooks";
+import { useContextQuery, useLiveCanaryReconciliationQuery, useLiveCanarySnapshotQuery } from "../api/hooks";
 
 const DemoPortfolioPage = lazy(() =>
   import("./demo-portfolio/DemoPortfolioPage").then((module) => ({
@@ -25,6 +25,7 @@ type Props = {
 function LivePortfolioRoute() {
   const snapshotQuery = useLiveCanarySnapshotQuery("portfolio");
   const reconciliationQuery = useLiveCanaryReconciliationQuery();
+  const contextQuery = useContextQuery();
 
   const state = snapshotQuery.isLoading
     ? "loading"
@@ -37,6 +38,7 @@ function LivePortfolioRoute() {
       snapshot={snapshotQuery.data}
       reconciliation={reconciliationQuery.data}
       state={state}
+      backendDataMode={contextQuery.data?.as_of_context.data_mode ?? null}
     />
   );
 }

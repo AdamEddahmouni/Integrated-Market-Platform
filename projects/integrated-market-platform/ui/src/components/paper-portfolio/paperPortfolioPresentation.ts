@@ -9,6 +9,7 @@ import type { SemanticTone } from "../../state/semanticState";
 import {
   derivePaperExceptions,
   formatMinorCurrency,
+  totalPnlDisplay,
   type PaperException,
 } from "../paper-now/paperDashboardViewModel";
 
@@ -97,14 +98,7 @@ const HEALTHY_MARK = new Set([
   "NOT_APPLICABLE",
 ]);
 
-/**
- * Total P&L as the backend states it. `null` means a position has no current mark, so no total exists:
- * realized P&L is never shown in its place. Only a payload without the field (older demo shape) falls back.
- */
-export function totalPnlDisplay(data: PaperPortfolioResponse, realized: string): string | null {
-  const stated = data.pnl?.total_display;
-  return stated === undefined ? realized : stated;
-}
+export { totalPnlDisplay };
 
 export function classifySignedDisplay(value: string | null | undefined): SignedAmountPresentation {
   if (value == null || value.trim() === "" || value === "—") {

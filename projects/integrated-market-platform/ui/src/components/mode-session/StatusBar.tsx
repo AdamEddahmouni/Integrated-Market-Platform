@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ContextResponse } from "../../api/client";
-import { resolveSemanticState } from "../../state/semanticState";
+import { isRecordedDataMode, resolveModeRibbon, resolveSemanticState } from "../../state/semanticState";
 import { StatePill } from "../imp-ui/StatePill";
 import { FreshnessIndicator } from "../imp-ui/FreshnessIndicator";
 import { AttentionBanner } from "../imp-ui/AttentionBanner";
+import { ModeMismatchAlert } from "./ModeMismatchAlert";
 import { evaluateModeContext } from "./modeAuthority";
 import type { Mode } from "./types";
 
@@ -12,14 +14,30 @@ type Props = {
   /** Parsed `/context` response; undefined while unavailable. */
   context?: ContextResponse;
   contextState: "loading" | "ready" | "error";
+  /**
+   * The platform could not be reached (readiness or context). Folded into the
+   * single connection banner so an outage never stacks several alerts.
+   */
+  connectionLost?: boolean;
+  /** One retry for the connection banner. */
+  onRetryConnection?: () => void;
+  /** Compact replay cursor controls, rendered inside the ribbon row. */
+  replayControls?: ReactNode;
+  /** Extra technical facts (capabilities, raw backend line) for the disclosure. */
+  technicalDetails?: ReactNode;
 };
 
-function formatAsOfTime(iso: string | undefined, timezone: string | undefined): string {
+function formatAsOfTime(
+  iso: string | undefined,
+  timezone: string | undefined,
+  withDate: boolean,
+): string {
   if (!iso) return "unknown time";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "unknown time";
   try {
     return new Intl.DateTimeFormat(undefined, {
+      ...(withDate ? { year: "numeric", month: "short", day: "numeric" } : {}),
       hour: "numeric",
       minute: "2-digit",
       timeZone: timezone || undefined,
@@ -31,37 +49,56 @@ function formatAsOfTime(iso: string | undefined, timezone: string | undefined): 
 }
 
 /**
- * The one status bar: ModeBadge + execution authority + data health +
- * as-of/scope, with raw enums and timestamps behind the L4 details
- * disclosure. Replaces the stacked ModeEnvironmentBar + ContextBar pair.
- * Fail-closed messaging (mismatch / unavailable context) is preserved as a
- * banner row beneath the bar.
+ * The one status ribbon: mode + execution authority + data health + as-of/scope
+ * + replay cursor, with raw enums, capabilities and timestamps behind the L4
+ * details disclosure. Every data claim derives from backend `data_mode`; the UI
+ * mode only frames it. Fail-closed messaging (mismatch / unavailable context)
+ * is preserved as one banner row beneath the bar.
  */
-export function StatusBar({ mode, context, contextState }: Props) {
+export function StatusBar({
+  mode,
+  context,
+  contextState,
+  connectionLost = false,
+  onRetryConnection,
+  replayControls,
+  technicalDetails,
+}: Props) {
   const navigate = useNavigate();
   const asOf = context?.as_of_context;
   const evaluation = evaluateModeContext(mode, asOf);
-  const modeState = resolveSemanticState("mode", mode);
+  const unavailable =
+    contextState === "error" || (contextState !== "loading" && evaluation.status === "unavailable");
+  // A failed poll can leave the last payload in the cache. It is no longer a
+  // verified session, so the ribbon stops making claims from it.
+  const known = contextState === "ready" && Boolean(asOf);
+  const recorded = isRecordedDataMode(asOf?.data_mode);
+  const ribbon = resolveModeRibbon(
+    mode,
+    known ? asOf?.data_mode : undefined,
+    contextState === "loading" ? "loading" : unavailable ? "unavailable" : evaluation.status,
+  );
   const authorityState = resolveSemanticState(
     "executionAuthority",
     asOf?.execution_authority ?? (contextState === "ready" ? "BLOCKED" : undefined),
   );
-  const healthState = resolveSemanticState("dataHealth", context?.quality_summary.state);
-  const dataState = resolveSemanticState("session", asOf?.data_mode, {
+  const healthState = resolveSemanticState("dataHealth", context?.quality_summary.state, {
+    dataMode: asOf?.data_mode,
+  });
+  const dataState = resolveSemanticState("dataMode", asOf?.data_mode, {
     params: { provider: asOf?.data_provider },
   });
   const scope = context?.scope_symbols ?? [];
   const scopeLabel = scope.length
-    ? `${mode === "DEMO" ? "Replay scope: " : ""}${scope.join(", ")}`
+    ? `${mode === "DEMO" || recorded ? "Replay scope: " : ""}${scope.join(", ")}`
     : "No instrument selected";
-  // Replay/frozen data does not decay (semantic-state-system §6): show the
-  // as-of time only. Freshness banding applies to live/delayed data.
+  // Recorded data does not decay (semantic-state-system §6): show when it was
+  // recorded. Freshness banding applies to live/delayed data only.
   const isLiveData =
     asOf?.data_mode === "LIVE_OBSERVATIONAL" || asOf?.data_mode === "BROKER_DELAYED";
 
   const showMismatch = contextState === "ready" && evaluation.status === "mismatch";
-  const showUnavailable =
-    contextState === "error" || (contextState !== "loading" && evaluation.status === "unavailable");
+  const showUnavailable = unavailable || connectionLost;
   const controlledReplay =
     Boolean(context?.controlled_replay) ||
     Boolean(asOf?.controlled_replay) ||
@@ -75,11 +112,12 @@ export function StatusBar({ mode, context, contextState }: Props) {
         data-mode={mode}
         data-testid="imp-status-bar"
         data-controlled-replay={controlledReplay ? "true" : "false"}
+        data-ribbon-state={known ? evaluation.status : "unknown"}
       >
         <span className="imp-status-bar-mode" data-testid="imp-status-bar-mode">
-          <StatePill tone={modeState.tone} label={modeState.label} raw={mode} />
-          {modeState.sentence ? (
-            <span className="imp-status-bar-mode-sentence">{modeState.sentence}</span>
+          <StatePill tone={ribbon.tone} label={ribbon.label} raw={mode} />
+          {ribbon.sentence ? (
+            <span className="imp-status-bar-mode-sentence">{ribbon.sentence}</span>
           ) : null}
         </span>
         <span className="imp-status-bar-item" data-testid="imp-status-bar-authority">
@@ -107,20 +145,27 @@ export function StatusBar({ mode, context, contextState }: Props) {
           ) : null}
           {!asOf ? <FreshnessIndicator backendLabel="UNKNOWN" /> : null}
         </button>
-        <span className="imp-status-bar-item imp-status-bar-data">
-          {dataState.label}
-          {asOf ? (
-            <>
-              {" · "}
+        {asOf ? (
+          <span className="imp-status-bar-item imp-status-bar-data">
+            {recorded ? (
               <time dateTime={asOf.as_of_time}>
-                as of {formatAsOfTime(asOf.as_of_time, asOf.timezone)}
+                Recorded {formatAsOfTime(asOf.as_of_time, asOf.timezone, true)}
               </time>
-            </>
-          ) : null}
-        </span>
+            ) : (
+              <>
+                {dataState.label}
+                {" · "}
+                <time dateTime={asOf.as_of_time}>
+                  as of {formatAsOfTime(asOf.as_of_time, asOf.timezone, false)}
+                </time>
+              </>
+            )}
+          </span>
+        ) : null}
         <span className="imp-status-bar-item imp-status-bar-scope" title={scopeLabel}>
           {scopeLabel}
         </span>
+        {replayControls}
         <details className="imp-status-bar-details">
           <summary>Technical details</summary>
           <dl className="imp-status-bar-details-grid">
@@ -153,6 +198,7 @@ export function StatusBar({ mode, context, contextState }: Props) {
               <dd>{asOf?.as_of_time ?? "UNAVAILABLE"}</dd>
             </div>
           </dl>
+          {technicalDetails}
         </details>
       </section>
       {controlledReplay ? (
@@ -163,7 +209,7 @@ export function StatusBar({ mode, context, contextState }: Props) {
           CONTROLLED REPLAY · NOT LIVE MARKET DATA
         </AttentionBanner>
       ) : null}
-      {contextState === "loading" ? (
+      {contextState === "loading" && !connectionLost ? (
         <p className="imp-status-bar-note" role="status">
           Verifying backend context…
         </p>
@@ -171,18 +217,18 @@ export function StatusBar({ mode, context, contextState }: Props) {
       {showUnavailable ? (
         <AttentionBanner
           tone="caution"
-          affects="Execution controls remain locked."
-          action={{ label: "Open Control", href: "/control#control-authority" }}
+          className="imp-connection-banner"
+          affects="Execution controls remain locked. The workspace stays open and reconnects automatically."
+          action={
+            onRetryConnection
+              ? { label: "Retry", onClick: onRetryConnection }
+              : { label: "Open Diagnostics", href: "/diagnostics/provider" }
+          }
         >
           Backend context unavailable.
         </AttentionBanner>
       ) : null}
-      {showMismatch ? (
-        <AttentionBanner tone="critical" affects="UI mode selection does not change backend authority.">
-          Selected {mode}; backend reports {evaluation.actualSummary}. Switch mode or restart the
-          backend session.
-        </AttentionBanner>
-      ) : null}
+      {showMismatch && !showUnavailable ? <ModeMismatchAlert mode={mode} asOf={asOf} /> : null}
     </div>
   );
 }

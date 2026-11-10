@@ -45,6 +45,15 @@ describe("paperPortfolioPresentation", () => {
     expect(buildPortfolioSummaryMetrics(stated).find((row) => row.id === "total-pnl")?.value).toBe("-1.59");
   });
 
+  it("withholds the total when unrealized P&L is unavailable, even if the backend states one (QA-017)", () => {
+    // Demo replay: no positions, so unrealized is null while the stated total was "0".
+    const data = paperPortfolio({ pnl: { realized_display: "0", unrealized_display: null, total_display: "0" } });
+    for (const metrics of [buildPortfolioSummaryMetrics(data), buildPortfolioGlanceMetrics(data)]) {
+      expect(metrics.find((row) => row.id === "unrealized")).toMatchObject({ value: "Unavailable", available: false });
+      expect(metrics.find((row) => row.id === "total-pnl")).toMatchObject({ value: "Unavailable", available: false });
+    }
+  });
+
   it("does not invent unrealized P&L when the contract omits it", () => {
     const data = paperPortfolio({ pnl: { realized_display: "1.00" } });
     const unrealized = buildPortfolioSummaryMetrics(data).find((row) => row.id === "unrealized");

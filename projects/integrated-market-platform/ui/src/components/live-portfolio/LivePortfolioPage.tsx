@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { humanizeEnum, resolveSemanticState } from "../../state/semanticState";
+import { humanizeEnum, isRecordedDataMode, resolveSemanticState } from "../../state/semanticState";
 import { AttentionBanner } from "../imp-ui/AttentionBanner";
 import { CopyableIdentifier } from "../imp-ui/CopyableIdentifier";
 import { EmptyState, ErrorState } from "../imp-ui/FeedbackStates";
@@ -25,9 +25,12 @@ type Props = {
   snapshot?: LiveCanarySnapshot;
   reconciliation?: ReconciliationPayload;
   state: "loading" | "ready" | "error";
+  /** Backend `as_of_context.data_mode`; recorded modes never show a wall-clock age. */
+  backendDataMode?: string | null;
 };
 
-export function LivePortfolioPage({ snapshot, reconciliation, state }: Props) {
+export function LivePortfolioPage({ snapshot, reconciliation, state, backendDataMode }: Props) {
+  const recorded = isRecordedDataMode(backendDataMode);
   const positions = livePortfolioPositions(snapshot);
   const orders = livePortfolioOrders(snapshot);
   const ambiguous = reconciliation?.ambiguous_states ?? snapshot?.ambiguous_states ?? [];
@@ -109,7 +112,12 @@ export function LivePortfolioPage({ snapshot, reconciliation, state }: Props) {
               ))}
             </dl>
             {snapshot.as_of_ns ? (
-              <FreshnessIndicator backendLabel={undefined} asOf={snapshot.as_of_ns} decays />
+              <p className="live-portfolio-as-of">
+                {recorded ? (
+                  <StatePill tone="replay" label="Replay session — not real-time broker state" size="sm" />
+                ) : null}{" "}
+                <FreshnessIndicator backendLabel={undefined} asOf={snapshot.as_of_ns} decays={!recorded} />
+              </p>
             ) : null}
           </section>
 

@@ -9,8 +9,8 @@ type Props = {
   children: ReactNode;
   /** 3-question rule, Q2: what it affects. */
   affects?: ReactNode;
-  /** 3-question rule, Q3: what to do — link or explicit action node. */
-  action?: { label: string; href: string };
+  /** 3-question rule, Q3: what to do — a link, or a button when `onClick` is given. */
+  action?: { label: string; href: string } | { label: string; onClick: () => void };
   className?: string;
 };
 
@@ -35,7 +35,11 @@ export function AttentionBanner({ tone, children, affects, action, className }: 
         <p className="imp-ui-attention-banner-what">{children}</p>
         {affects ? <p className="imp-ui-attention-banner-affects">{affects}</p> : null}
       </div>
-      {action ? (
+      {action && "onClick" in action ? (
+        <button type="button" className="imp-ui-attention-banner-action" onClick={action.onClick}>
+          {action.label}
+        </button>
+      ) : action ? (
         <Link className="imp-ui-attention-banner-action" to={action.href}>
           {action.label}
         </Link>

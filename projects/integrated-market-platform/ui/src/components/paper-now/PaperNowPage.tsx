@@ -197,8 +197,8 @@ export function PaperNowPage({ items, attentionState, portfolio, portfolioState,
           <dd>
             {portfolio?.data_health.state ? (
               <StatePill
-                tone={resolveSemanticState("dataHealth", portfolio.data_health.state).tone}
-                label={resolveSemanticState("dataHealth", portfolio.data_health.state).label}
+                tone={resolveSemanticState("dataHealth", portfolio.data_health.state, { dataMode: portfolio.account.data_mode }).tone}
+                label={resolveSemanticState("dataHealth", portfolio.data_health.state, { dataMode: portfolio.account.data_mode }).label}
                 raw={portfolio.data_health.state}
                 size="sm"
               />

@@ -1201,6 +1201,22 @@ body.imp-resizing-dock {
   font-size: var(--imp-text-xs);
 }
 
+.imp-detached-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 7px 16px;
+  border-bottom: 1px solid rgba(73, 99, 132, 0.32);
+  background: rgba(12, 23, 40, 0.72);
+  color: var(--text-secondary);
+  font-size: var(--imp-text-xs);
+}
+
+.imp-detached-shell > .imp-ui-attention-banner {
+  margin: 8px 16px 0;
+}
+
 .imp-detached-body {
   flex: 1;
   min-height: 0;
