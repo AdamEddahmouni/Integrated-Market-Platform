@@ -180,6 +180,13 @@ const etClock = new Intl.DateTimeFormat("en-US", {
   hour12: false,
 });
 
+const etClockCompact = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 function buildSessionStatus(asOf: SessionFacts): SessionStatus {
   const dataMode = asOf?.data_mode ?? "";
   const label = SESSION_LABELS[dataMode] ?? (dataMode ? dataMode.replace(/_/g, " ").toLowerCase() : "Session unavailable");
@@ -189,8 +196,10 @@ function buildSessionStatus(asOf: SessionFacts): SessionStatus {
         : dataMode === "FIXTURE_REPLAY" ? "replay"
           : dataMode ? "unknown" : "closed";
   const time = asOf?.as_of_time ? new Date(asOf.as_of_time) : null;
-  const detail = time && !Number.isNaN(time.getTime()) ? `NYSE ${etClock.format(time)} ET` : null;
-  return { label, tone, detail };
+  const valid = time && !Number.isNaN(time.getTime()) ? time : null;
+  const detail = valid ? `NYSE ${etClock.format(valid)} ET` : null;
+  const compactDetail = valid ? `${etClockCompact.format(valid)} ET` : null;
+  return { label, tone, detail, compactDetail };
 }
 
 const PANEL_TITLES: Record<ShellPanelId, string> = {

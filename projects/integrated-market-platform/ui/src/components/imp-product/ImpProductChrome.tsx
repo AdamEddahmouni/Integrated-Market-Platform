@@ -14,6 +14,8 @@ export const IMP_MAIN_CONTENT_ID = "imp-main-content";
 export type SessionStatus = {
   label: string;
   detail: string | null;
+  /** Short clock ("17:01 ET") shown in the pill where the header is too narrow for `detail`. */
+  compactDetail?: string | null;
   tone: "live" | "replay" | "delayed" | "closed" | "unknown";
 };
 
@@ -139,10 +141,14 @@ export function ImpProductChrome({
             data-tone={session.tone}
             role="status"
             aria-label="Market and session status"
+            title={session.detail ? `${session.label} · ${session.detail}` : session.label}
           >
             <span className="imp-status-dot" aria-hidden="true" />
             <span className="imp-session-label">{session.label}</span>
             {session.detail ? <time className="imp-session-time">{session.detail}</time> : null}
+            {session.compactDetail ? (
+              <time className="imp-session-time imp-session-time--compact">{session.compactDetail}</time>
+            ) : null}
           </div>
           <ImpExecutionPosture mode={mode} />
           <div className="imp-mode-control" role="group" aria-label="UI operating mode">
