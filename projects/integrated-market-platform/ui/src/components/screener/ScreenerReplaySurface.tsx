@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import noData from "../../assets/imp/no-data.svg";
 import { SCREENER_SEARCH_INPUT_ID } from "../../platform/shortcuts";
 import type { ScreenerUniverse } from "../../api/screener";
+import { fetchScreenerHistory, type ScreenerHistoryRow } from "../../api/screenerHistory";
 
 export type ScreenerSessionGate = {
   state: "checking" | "replay" | "error";
@@ -14,13 +16,22 @@ export type ScreenerSessionGate = {
   onRetry?: () => void;
 };
 
-const UNIVERSES: ReadonlyArray<{ id: ScreenerUniverse; label: string; short: string }> = [
-  { id: "US_EQUITIES", label: "Stocks", short: "US equities" },
-  { id: "US_ETFS", label: "ETFs", short: "US funds" },
-  { id: "FUTURES", label: "Futures", short: "Contracts" },
-  { id: "BONDS", label: "Bonds", short: "Fixed income" },
-  { id: "CRYPTO", label: "Crypto", short: "Pairs" },
+const UNIVERSES: ReadonlyArray<{ id: ScreenerUniverse; label: string }> = [
+  { id: "US_EQUITIES", label: "Stocks" },
+  { id: "US_ETFS", label: "ETFs" },
+  { id: "FUTURES", label: "Futures" },
+  { id: "BONDS", label: "Bonds" },
+  { id: "CRYPTO", label: "Crypto" },
 ];
+
+const EMPTY_REASON: Record<string, string> = {
+  NO_BARS_AT_REPLAY_CURSOR: "No admitted bars are visible at this replay cursor.",
+  REPLAY_UNIVERSE_NOT_ADMITTED: "The active replay source has no admitted rows for this universe.",
+  NO_MATCHING_REPLAY_INSTRUMENT: "No recorded instrument in the active replay source matches this search.",
+};
+
+const price = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const volume = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 
 function formatAsOf(value: string | null | undefined): string {
   if (!value) return "Unavailable";
@@ -37,19 +48,69 @@ function formatAsOf(value: string | null | undefined): string {
   }).format(date) + " ET";
 }
 
+function formatSessionDate(value: string): string {
+  const date = new Date(`${value}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+function changeText(value: number | null): string {
+  if (value == null) return "—";
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+function Row({ row }: { row: ScreenerHistoryRow }) {
+  return (
+    <tr>
+      <td className="screener-replay-cell screener-replay-symbol">{row.symbol}</td>
+      <td className="screener-replay-cell">{row.company ?? "—"}</td>
+      <td className="screener-replay-cell screener-replay-session">
+        <span>{formatSessionDate(row.session_date)}</span>
+        <small title={row.as_of}>{formatAsOf(row.as_of)}</small>
+      </td>
+      <td className="screener-replay-cell">{row.last == null ? "—" : `$${price.format(row.last)}`}</td>
+      <td className={`screener-replay-cell ${row.change_pct != null && row.change_pct > 0 ? "screener-replay-positive"
+        : row.change_pct != null && row.change_pct < 0 ? "screener-replay-negative" : ""}`}>
+        {changeText(row.change_pct)}
+      </td>
+      <td className="screener-replay-cell">{row.volume == null ? "—" : volume.format(row.volume)}</td>
+      <td className="screener-replay-cell screener-replay-source" title={row.source.id}>{row.source.provider}</td>
+    </tr>
+  );
+}
+
 /**
- * Replay-safe Main Screener. The backend refuses current-market `/screener`
- * during controlled replay and exposes no historical screener projection, so
- * this surface never mounts the live grid or issues a market query. It keeps
- * the Screener's navigation, universe scope, search, and the exact limitation
- * visible; no current quote is substituted for history.
+ * Replay-safe Main Screener. The current-market `/screener` route stays refused
+ * during replay; this surface reads only the separate historical projection
+ * backed by admitted bars visible at the replay cursor. It never mounts the live
+ * grid or substitutes a current quote for history.
  */
 export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
   const [universe, setUniverse] = useState<ScreenerUniverse>("US_EQUITIES");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search.trim());
   const isError = gate.state === "error";
   const badge = isError ? "UNAVAILABLE" : gate.state === "checking" ? "VERIFYING" : "REPLAY";
   const scope = gate.scope?.length ? gate.scope.join(", ") : "No instrument scope reported";
+  const history = useQuery({
+    queryKey: ["main-screener-history", gate.dataMode ?? "UNKNOWN", universe, deferredSearch, gate.asOf ?? ""],
+    queryFn: ({ signal }) => fetchScreenerHistory(universe, deferredSearch, signal),
+    enabled: gate.state === "replay",
+    staleTime: 5_000,
+    refetchInterval: gate.state === "replay" ? 5_000 : false,
+    retry: 1,
+  });
+  const projection = gate.state === "replay" ? history.data : undefined;
+  const loading = gate.state === "replay" && history.isPending;
+  const failed = gate.state === "replay" && history.isError;
+  const recorded = failed ? undefined : projection;
+  const rows = recorded?.rows ?? [];
+  const emptyReason = recorded?.unavailable_reason;
 
   return (
     <section className="screener-page screener-replay-page" aria-label="Screener" data-session-gate={gate.state}>
@@ -65,7 +126,7 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
             id={SCREENER_SEARCH_INPUT_ID}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search is retained until a historical source exists /"
+            placeholder="Search recorded replay rows /"
             autoComplete="off"
           />
         </label>
@@ -105,20 +166,24 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
 
       <div className="screener-replay-scope" aria-label="Replay session facts">
         <span><small>Data mode</small><strong>{gate.dataMode ?? "UNAVAILABLE"}</strong></span>
-        <span><small>As of</small><strong>{formatAsOf(gate.asOf)}</strong></span>
+        <span><small>Recorded as of</small><strong>{formatAsOf(recorded?.as_of ?? gate.asOf)}</strong></span>
         <span><small>Scope</small><strong>{scope}</strong></span>
         <span><small>Search</small><strong>{search.trim() ? search.trim() : "Not applied"}</strong></span>
+        <span><small>Source</small><strong title={recorded?.source?.id}>{recorded?.source?.id ?? "Unavailable"}</strong></span>
       </div>
 
       <div className="screener-replay-grid">
         <table className="screener-replay-table">
           <caption className="sr-only">
-            Historical Screener rows are unavailable; no values are shown.
+            {rows.length
+              ? `Recorded historical Screener rows at ${formatAsOf(recorded?.as_of)}; not current-market data.`
+              : "Historical Screener projection; no current-market values are shown."}
           </caption>
           <thead>
             <tr>
               <th scope="col">Symbol</th>
               <th scope="col">Name</th>
+              <th scope="col">Session / as of</th>
               <th scope="col">Last</th>
               <th scope="col">Change</th>
               <th scope="col">Volume</th>
@@ -126,37 +191,57 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td colSpan={6}>
-                <div className="screener-replay-empty">
-                  <img src={noData} alt="" aria-hidden="true" />
-                  <div>
-                    <strong>No historical Screener rows in this session</strong>
-                    <p>
-                      Current-market quotes are withheld. The installed contract refuses
-                      <code> /screener </code>
-                      during controlled replay and does not expose a historical screener projection.
-                      Nothing is substituted for it.
-                    </p>
-                    <ul aria-label="Universe availability">
-                      {UNIVERSES.map((item) => (
-                        <li key={item.id} data-selected={item.id === universe}>
-                          <span>{item.label}</span>
-                          <small>{item.short}</small>
-                          <strong>Unavailable</strong>
-                        </li>
-                      ))}
-                    </ul>
+            {rows.length ? rows.map((row) => <Row key={row.instrument.instrument_id} row={row} />) : (
+              <tr>
+                <td colSpan={7}>
+                  <div className="screener-replay-empty">
+                    <img src={noData} alt="" aria-hidden="true" />
+                    <div>
+                      {loading ? (
+                        <>
+                          <strong>Loading recorded replay rows</strong>
+                          <p>The Screener is reading the admitted historical projection at the current replay cursor.</p>
+                        </>
+                      ) : failed ? (
+                        <>
+                          <strong>Historical projection unavailable</strong>
+                          <p>
+                            The replay backend did not return a historical projection. Current-market rows remain
+                            withheld; nothing is substituted.
+                          </p>
+                          <button type="button" className="screener-control" onClick={() => { void history.refetch(); }}>
+                            Retry historical rows
+                          </button>
+                        </>
+                      ) : gate.state !== "replay" ? (
+                        <>
+                          <strong>{isError ? "Historical projection withheld" : "Historical projection pending"}</strong>
+                          <p>
+                            {isError
+                              ? "The session check failed, so no historical rows are requested."
+                              : "Rows are requested only after the backend confirms a replay session."}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <strong>No recorded Screener rows at this cursor</strong>
+                          <p>
+                            {EMPTY_REASON[emptyReason ?? ""] ?? "The active replay source has no matching admitted rows."}
+                            {" "}Current-market quotes are withheld and nothing is substituted.
+                          </p>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </td>
-            </tr>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
       <footer className="screener-footer">
-        <span>No market request issued</span>
-        <span>Historical projection unavailable</span>
+        <span>{gate.state === "replay" ? "Replay-only /screener/history" : "No market request issued"}</span>
+        <span>{recorded ? `${recorded.row_count} recorded row${recorded.row_count === 1 ? "" : "s"}` : "Current-market rows withheld"}</span>
         <span>Live trading remains off</span>
       </footer>
     </section>

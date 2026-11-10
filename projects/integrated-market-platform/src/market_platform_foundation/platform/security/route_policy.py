@@ -94,6 +94,9 @@ def policy_for_route(method: str, path: str) -> RoutePolicy:
     if path.startswith("/evaluation/evidence/") and method_upper == "GET":
         # Stored news, the inference dry-run plan, the decision journal and the as-of replay. Reads only.
         return RoutePolicy(capability="audit.read", account_scope=AccountScopeKind.PAPER_LEDGER)
+    if path == "/screener/history" and method_upper == "GET":
+        # Replay-only projection of admitted historical bars; it carries no current-market or provider demand.
+        return RoutePolicy(capability="state.read")
     if path == "/screener/action-decisions" and method_upper == "GET":
         return RoutePolicy(capability="audit.read", account_scope=AccountScopeKind.PAPER_LEDGER)
     if path == "/screener/action-decision/preview" and method_upper == "POST":

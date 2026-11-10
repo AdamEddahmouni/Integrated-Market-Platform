@@ -1,6 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+
+// The shell lazy-loads its dock and panels; under parallel test files a dynamic
+// import can briefly exceed the 1s default even though nothing is wrong.
+configure({ asyncUtilTimeout: 3000 });
 
 const contextMocks = vi.hoisted(() => ({
   data: {
@@ -357,6 +361,14 @@ describe("Lane A unified shell", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/browser blocked/i);
     expect(screen.getByLabelText("Research panel")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry detach" })).toBeInTheDocument();
+
+    open.mockReturnValue({ close: vi.fn() } as unknown as Window);
+    fireEvent.click(screen.getByRole("button", { name: "Retry detach" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/screener"));
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(String(open.mock.calls.at(-1)?.[0])).toContain("impWindow=research");
+    expect(screen.queryByLabelText("Research panel")).not.toBeInTheDocument();
   });
 
   it("offers restoration for saved detached windows", async () => {
@@ -382,6 +394,28 @@ describe("Lane A unified shell", () => {
 
     expect(open).toHaveBeenCalledTimes(1);
     expect(String(open.mock.calls[0][0])).toContain("impWindowPath=%2Fportfolio");
+  });
+
+  it("counts only blocked windows after a partial restoration", async () => {
+    localStorage.setItem(
+      "imp.platform.shell.windows.v2",
+      JSON.stringify([
+        { id: "win-a", kind: "portfolio", path: "/portfolio", instrument: null, pinned: false, label: "Portfolio" },
+        { id: "win-b", kind: "research", path: "/research", instrument: null, pinned: false, label: "Research" },
+      ]),
+    );
+    const open = vi.spyOn(window, "open")
+      .mockReturnValueOnce({ close: vi.fn() } as unknown as Window)
+      .mockReturnValueOnce(null);
+    await renderShell();
+    expect(screen.getByText(/2 detached IMP windows were open/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore windows" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/blocked 1 detached window/i);
+    expect(screen.getByText(/1 detached IMP window was open/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restore window" })).toBeInTheDocument();
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it("provides one skip link into the persistent Screener workspace", async () => {

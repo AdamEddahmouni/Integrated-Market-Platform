@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { ImpBullMark } from "../imp-product/ImpBullMark";
 import { ImpIcon } from "../../platform/ImpIcon";
@@ -49,11 +49,16 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
   const mode = useMemo(() => loadUiMode(), []);
   const [instrument, setInstrument] = useState<string | null>(spec.instrument);
   const [closeBlocked, setCloseBlocked] = useState(false);
+  const reattached = useRef(false);
   const followsSelection = spec.kind === "workspace" && !spec.pinned;
 
   useEffect(() => {
     document.title = `IMP — ${spec.label}`;
-    const close = () => notifyDetachedClosed(spec);
+    const close = () => {
+      // Reattach already removes the saved record and returns the panel to the
+      // main window. Do not let the subsequent pagehide look like a second close.
+      if (!reattached.current) notifyDetachedClosed(spec);
+    };
     window.addEventListener("pagehide", close);
     return () => window.removeEventListener("pagehide", close);
   }, [spec]);
@@ -69,11 +74,25 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
     [pathname, spec.id],
   );
 
-  const reattach = () => {
-    notifyReattach(spec);
-    window.opener?.focus?.();
-    window.close();
+  const closeCurrentWindow = () => {
+    try {
+      window.close();
+    } catch {
+      setCloseBlocked(true);
+      return;
+    }
     window.setTimeout(() => setCloseBlocked(true), 120);
+  };
+
+  const reattach = () => {
+    reattached.current = true;
+    notifyReattach(spec);
+    try {
+      window.opener?.focus?.();
+    } catch {
+      // The opener may have gone away; reattachment still uses the bridge.
+    }
+    closeCurrentWindow();
   };
 
   return (
@@ -100,10 +119,7 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
             className="imp-icon-button"
             aria-label="Close this window"
             title="Close this window"
-            onClick={() => {
-              window.close();
-              window.setTimeout(() => setCloseBlocked(true), 120);
-            }}
+            onClick={closeCurrentWindow}
           >
             <ImpIcon name="close" size={16} />
           </button>

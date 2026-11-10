@@ -56,7 +56,7 @@ export function ScreenerEntry() {
           state: "replay",
           title: "Replay session · Screener boundary",
           detail:
-            "This is a historical or controlled-replay context. Current-market quotes, live order entry, and panel-demand effects are unavailable; the installed backend exposes no historical screener rows.",
+            "This is a historical or controlled-replay context. Current-market quotes, live order entry, and panel-demand effects are unavailable. Only rows recorded in the active replay source are shown; nothing current is substituted.",
           dataMode: session?.data_mode ?? null,
           asOf: session?.as_of_time ?? null,
           scope,

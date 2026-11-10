@@ -37,22 +37,26 @@ const ExitPlatformButton = lazy(() =>
 import {
   clampDockWidth,
   detachedKindForPanel,
-  loadDetachedWindows,
   loadShellCapabilities,
   panelForPath,
   saveShellCapabilities,
+  type DetachedWindowSpec,
   type ShellCapabilities,
   type ShellPanelId,
 } from "./platform/shellCapabilities";
 import {
+  clearShellClosing,
   closeDetachedWindows,
   createDetachedSpec,
   dismissDetachedWindows,
   loadUiMode,
+  markShellClosing,
   openDetachedWindow,
   parseDetachedSpec,
+  pendingDetachedCount,
   restoreDetachedWindows,
   saveUiMode,
+  subscribeDetachedCount,
   subscribeWindowMessages,
 } from "./platform/windowBridge";
 import type { PrimaryNavId } from "./components/NavShell";
@@ -305,7 +309,8 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const [selectionRef, setSelectionRef] = useState<string | null>(null);
   const [shellState, setShellState] = useState<ShellCapabilities>(() => loadShellCapabilities());
   const [shellMessage, setShellMessage] = useState("");
-  const [restorableCount, setRestorableCount] = useState(() => loadDetachedWindows().length);
+  const [blockedDetach, setBlockedDetach] = useState<DetachedWindowSpec | null>(null);
+  const [restorableCount, setRestorableCount] = useState(() => pendingDetachedCount());
   const returnPanelRef = useRef("/screener");
 
   const contextQuery = useContextQuery();
@@ -378,20 +383,26 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     return () => { cancelled = true; };
   }, [assistantOpen, conversationId]);
 
+  useEffect(() => {
+    clearShellClosing();
+  }, []);
+
+  useEffect(() => subscribeDetachedCount((count) => setRestorableCount(count)), []);
+
   useEffect(() => subscribeWindowMessages((message) => {
-    if (message.type === "closed") {
-      setRestorableCount((count) => Math.max(0, count - 1));
-      return;
-    }
     if (message.type === "reattach") {
-      setRestorableCount((count) => Math.max(0, count - 1));
       setShellMessage("");
+      setBlockedDetach(null);
       navigate(message.spec.path);
     }
   }), [navigate]);
 
   useEffect(() => {
-    const onPageHide = () => closeDetachedWindows();
+    const onPageHide = () => {
+      // Keep saved records for restoration while this shell closes its popups.
+      markShellClosing();
+      closeDetachedWindows();
+    };
     window.addEventListener("pagehide", onPageHide);
     return () => window.removeEventListener("pagehide", onPageHide);
   }, []);
@@ -478,6 +489,22 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     else selectNav(target);
   };
 
+  const openDetachedPanel = (spec: DetachedWindowSpec): boolean => {
+    const handle = openDetachedWindow(spec);
+    if (!handle) {
+      setBlockedDetach(spec);
+      setShellMessage(
+        "The browser blocked the detached window. Allow pop-ups for this IMP origin, then retry. The panel stayed open here.",
+      );
+      return false;
+    }
+    setBlockedDetach(null);
+    setShellMessage("");
+    setShellState((state) => ({ ...state, maximized: false }));
+    navigate("/screener");
+    return true;
+  };
+
   const detachPanel = () => {
     if (!panelId) return;
     const kind = path === "/lab" || path.startsWith("/lab/") ? "lab" : detachedKindForPanel(panelId);
@@ -488,16 +515,16 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
       pinned: Boolean(pin),
       label: dockTitle,
     });
-    const handle = openDetachedWindow(spec);
-    if (!handle) {
-      setShellMessage(
-        "The browser blocked the detached window. Allow pop-ups for this IMP origin, then use Detach again. The panel stayed open here.",
-      );
-      return;
-    }
+    openDetachedPanel(spec);
+  };
+
+  const retryDetach = () => {
+    if (blockedDetach) openDetachedPanel(blockedDetach);
+  };
+
+  const dismissShellMessage = () => {
     setShellMessage("");
-    setShellState((state) => ({ ...state, maximized: false }));
-    navigate("/screener");
+    setBlockedDetach(null);
   };
 
   const restoreWindows = () => {
@@ -507,12 +534,12 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
         `The browser blocked ${result.blocked} detached ${result.blocked === 1 ? "window" : "windows"}. Allow pop-ups for this IMP origin, then try Restore again.`,
       );
     }
-    setRestorableCount(result.blocked > 0 ? loadDetachedWindows().length : 0);
+    // Restored windows are tracked, so the pending count drops to exactly the
+    // number the browser blocked; the bridge subscription updates it.
   };
 
   const dismissRestore = () => {
     dismissDetachedWindows();
-    setRestorableCount(0);
   };
 
   const capabilityBody = panelId ? (
@@ -698,7 +725,10 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
             {shellMessage ? (
               <div className="imp-shell-message" role="alert">
                 <span>{shellMessage}</span>
-                <button type="button" className="imp-text-button" onClick={() => setShellMessage("")}>Dismiss</button>
+                {blockedDetach ? (
+                  <button type="button" className="imp-text-button" onClick={retryDetach}>Retry detach</button>
+                ) : null}
+                <button type="button" className="imp-text-button" onClick={dismissShellMessage}>Dismiss</button>
               </div>
             ) : null}
             <StartupRecoveryBanner />

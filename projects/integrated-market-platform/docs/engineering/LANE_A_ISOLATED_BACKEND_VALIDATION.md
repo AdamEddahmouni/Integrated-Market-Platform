@@ -1,7 +1,7 @@
 # Lane A v1.4 — isolated backend validation
 
 **Date:** 2026-11-10
-**Candidate:** `8242b073baeee79643030e0f8ced6da65b32471a` on `integration/radar-on-installed-8357`
+**Candidate base:** `8242b073baeee79643030e0f8ced6da65b32471a` on `integration/radar-on-installed-8357`; the Screener-history and detached-window follow-ups were committed and pushed on 2026-11-10.
 **Candidate UI:** `D:\IMP\rel-radar-8357\projects\integrated-market-platform\ui`
 **Backend:** read-only installed source under `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform`
 **Environment:** isolated development/replay only. Production, release, and H-1a stay untouched.
@@ -40,7 +40,24 @@ All requests below were sent to `127.0.0.1:8777` with `Origin: http://127.0.0.1:
 | Assistant prompt | `POST /assistant/conversations/{id}/prompt` | **500 FAIL** | `UI_SECRET_LEAK_BLOCKED` for the BIYA/replay prompt and for two simpler grounded prompts. No assistant answer was returned. |
 | Assistant messages | `GET /assistant/conversations/{id}/messages` | **500 FAIL** | The same response audit blocks the stored message read. |
 
-### AI failure detail
+## Historical Screener projection follow-up (2026-11-10)
+
+The table above is the installed-backend baseline. The new replay-only projection was validated against the candidate source (committed 2026-11-10) and the installed BIYA fixture. A one-shot isolated harness loaded collection `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects` at cursor `2837/2838`, as of `2026-07-21T21:01:09Z`, and started no persistent process.
+
+| Contract | Request | Result | Observed |
+|---|---|---|---|
+| Historical Screener | `GET /screener/history?universe=US_EQUITIES` | **200 PASS** | `screener-history/1.0.0`; `HISTORICAL_REPLAY`; one BIYA row; `last=3.01`; prior-session change `-8.787878787878789%`; cumulative volume `1753933`; session `2026-07-21`; source `ADMITTED-SHORTSQ-BIYA-BARS-001` / `yahoo-chart`; `execution_authority=BLOCKED`; `not_current_market=true`. |
+| Historical empty universe | `GET /screener/history?universe=FUTURES` | **200 PASS** | `row_count=0`; `REPLAY_UNIVERSE_NOT_ADMITTED`. |
+| Historical empty search | `GET /screener/history?universe=US_EQUITIES&search=AAPL` | **200 PASS** | `row_count=0`; `NO_MATCHING_REPLAY_INSTRUMENT`. |
+| Current Screener regression | `GET /screener?refresh=1` | **403 PASS (fail-closed)** | `MODE_BLOCKED`. |
+| Current preview regression | `GET /screener/preview?instrument=BIYA` | **403 PASS (fail-closed)** | `MODE_BLOCKED`. |
+| Discovery regression | `GET /discover/run` | **403 PASS (fail-closed)** | `MODE_BLOCKED`. |
+| Foreign origin | `GET /screener/history?universe=US_EQUITIES` with `Origin: http://evil.example` | **403 PASS (fail-closed)** | `ORIGIN_NOT_ALLOWED`. |
+| Non-read method | `POST /screener/history` | **403 PASS (fail-closed)** | `CAPABILITY_DENIED`. |
+
+Evidence: `D:\IMP\lane-a-isolated-runtime-8357\screener-history-validation.json`. No new browser screenshot was taken for this follow-up. The replay rendering is covered by the 12 focused `ScreenerEntry` tests; the screenshot above remains the pre-projection browser baseline.
+
+## AI failure detail
 
 The assistant produced a grounded answer and stored it in the isolated audit, but the UI API's secret-leak audit rejected the response before sending it. The audit failure is structural, not a real credential:
 
@@ -57,7 +74,7 @@ This was not patched: the installed source is read-only for this validation, and
 
 The candidate UI ran on `127.0.0.1:5189` against the isolated API on `8777`.
 
-- **Screener:** permanent primary view; exactly Screener, Portfolio, Research; Demo selected; replay controls at event `2838/2838`; `FIXTURE_REPLAY`, BIYA scope; honest no-historical-row state; "No trading authority"; "Live trading remains off". No current quotes were substituted.
+- **Screener:** permanent primary view; exactly Screener, Portfolio, Research; Demo selected; replay controls at event `2838/2838`; `FIXTURE_REPLAY`, BIYA scope; honest no-historical-row state; "No trading authority"; "Live trading remains off". No current quotes were substituted. This is the pre-projection browser baseline; the historical-row rendering was not re-run in a browser after the new contract.
 - **Portfolio:** opened as a docked complementary panel while Screener stayed mounted; `Demo Portfolio`, zero positions, zero working orders, no execution, `PAPER_OBSERVABILITY`. The route and panel are real, not the mock transport.
 - **Research:** opened as a docked panel while Screener stayed mounted; real 2,763-fold walk-forward and 500-entry simulation projection, with the unavailable squeeze bridge explicitly labeled. Research-only; no execution authority.
 - Four transient `502` responses occurred only while the isolated API was deliberately restarted; after restart the final `/context`, `/paper/portfolio`, `/research/models`, `/research/simulation`, and `/research/analytics` requests returned `200`. No final console error remained.
@@ -73,7 +90,7 @@ Screenshots:
 | Area | Verdict |
 |---|---|
 | Session/auth/origin isolation | **PASS** for isolated loopback replay |
-| Screener replay safety | **PASS** (fail-closed; no historical rows exposed) |
+| Screener replay safety | **PASS** — current routes fail closed; `/screener/history` returned the admitted dated BIYA projection with explicit empties. Historical-row browser rendering not re-run. |
 | Portfolio contract | **PASS** for isolated replay fixture; live/Paper mutation not tested |
 | Research contract | **PASS** for isolated replay fixture; live/provider data not tested |
 | Assistant contract | **FAIL** — valid grounded responses are blocked by backend leak audit |

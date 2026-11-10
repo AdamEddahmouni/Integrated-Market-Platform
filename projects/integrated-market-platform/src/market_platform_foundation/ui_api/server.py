@@ -247,8 +247,11 @@ class UiApiHandler(BaseHTTPRequestHandler):
         # Current-market Screener/discovery has no admitted replay implementation.
         # Refuse before imports, singleton caches, provider demand, or mutations;
         # serving store authority outranks browser state and configured credentials.
+        # The separate replay-only historical projection is the sole Screener
+        # exception; it reads admitted bars and carries no provider demand.
+        historical_screener = method.upper() == "GET" and path == "/screener/history"
         current_market_route = (
-            path == "/screener" or path.startswith("/screener/")
+            (path == "/screener" or path.startswith("/screener/")) and not historical_screener
             or path == "/discover" or path.startswith("/discover/")
         )
         if current_market_route and (
@@ -353,6 +356,26 @@ class UiApiHandler(BaseHTTPRequestHandler):
                 from .screener_config import read_config
 
                 self._send_json(read_config())
+                return
+            if path == "/screener/history":
+                from .screener_history import build_screener_history
+
+                try:
+                    payload = build_screener_history(
+                        self.store,
+                        universe=(query.get("universe") or ["US_EQUITIES"])[0],
+                        search=(query.get("search") or [""])[0],
+                    )
+                except PermissionError:
+                    self._send_error_json(
+                        "MODE_BLOCKED", "Historical Screener is available only in replay.",
+                        status=HTTPStatus.FORBIDDEN,
+                    )
+                    return
+                except ValueError as exc:
+                    self._send_error_json("SCREENER_HISTORY_INVALID", str(exc), status=HTTPStatus.BAD_REQUEST)
+                    return
+                self._send_json(payload)
                 return
             if path == "/screener/preview":
                 from .screener_preview import read_preview

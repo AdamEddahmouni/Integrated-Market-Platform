@@ -13,6 +13,7 @@ import {
   loadDetachedWindows,
   saveDetachedWindows,
   SHELL_UI_MODE_KEY,
+  SHELL_WINDOWS_KEY,
   type DetachedKind,
   type DetachedWindowSpec,
 } from "./shellCapabilities";
@@ -22,6 +23,7 @@ export const WINDOW_ID_QUERY_KEY = "impWindowId";
 export const INSTRUMENT_CHANNEL = "imp.platform.instrument.v2";
 export const WINDOW_CHANNEL = "imp.platform.windows.v2";
 export const INSTRUMENT_STORAGE_KEY = "imp.platform.instrument.v2";
+export const SHELL_CLOSING_KEY = "imp.platform.shell.closing.v1";
 const DETACHED_EVENT = "imp:detached-windows-changed";
 
 const INSTRUMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,31}$/;
@@ -114,10 +116,25 @@ function emitDetachedChanged(): void {
   }
 }
 
+/**
+ * Saved windows that this presentation window is not currently displaying.
+ * Those are the only ones a restore prompt should offer.
+ */
+export function pendingDetachedCount(): number {
+  return loadDetachedWindows().filter((spec) => !openWindows.has(spec.id)).length;
+}
+
 export function subscribeDetachedCount(handler: (count: number) => void): () => void {
-  const listener = (event: Event) => handler((event as CustomEvent<number>).detail ?? loadDetachedWindows().length);
-  window.addEventListener(DETACHED_EVENT, listener);
-  return () => window.removeEventListener(DETACHED_EVENT, listener);
+  const update = () => handler(pendingDetachedCount());
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SHELL_WINDOWS_KEY) update();
+  };
+  window.addEventListener(DETACHED_EVENT, update);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(DETACHED_EVENT, update);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 export function detachedCount(): number {
@@ -139,6 +156,12 @@ export function openDetachedWindow(spec: DetachedWindowSpec): Window | null {
     handle = null;
   }
   if (!handle) return null;
+  try {
+    // Some popup policies return a closed placeholder instead of null.
+    if (handle.closed) return null;
+  } catch {
+    // Access to the handle is best-effort; proceed only when it did not say closed.
+  }
   openWindows.set(spec.id, handle);
   const saved = loadDetachedWindows().filter((item) => item.id !== spec.id);
   saveDetachedWindows([...saved, spec]);
@@ -174,14 +197,17 @@ export function closeDetachedWindows(): void {
   openWindows.clear();
 }
 
-export function removeDetachedWindow(id: string): void {
+export function removeDetachedWindow(id: string): boolean {
   openWindows.delete(id);
-  saveDetachedWindows(loadDetachedWindows().filter((spec) => spec.id !== id));
+  const saved = loadDetachedWindows();
+  const remaining = saved.filter((spec) => spec.id !== id);
+  if (remaining.length !== saved.length) saveDetachedWindows(remaining);
   emitDetachedChanged();
+  return remaining.length !== saved.length;
 }
 
 type WindowMessage =
-  | { type: "opened" | "closed" | "reattach"; spec: DetachedWindowSpec }
+  | { type: "opened" | "closed" | "reattach"; spec: DetachedWindowSpec; removed?: boolean }
   | { type: "close-main" };
 
 function broadcastWindow(message: WindowMessage): void {
@@ -199,7 +225,16 @@ export function subscribeWindowMessages(
     const data = event.data;
     if (!data || typeof data !== "object" || !("type" in data)) return;
     if (data.type === "closed" || data.type === "reattach") {
-      removeDetachedWindow(data.spec.id);
+      // A reattach can race the detached page's pagehide close notice. A close
+      // notice that explicitly preserved the record (main shell shutting down)
+      // must not be undone here.
+      if (data.type === "closed" && data.removed === false) {
+        handler(data);
+        return;
+      }
+      const removedHere = removeDetachedWindow(data.spec.id);
+      handler({ ...data, removed: removedHere || data.removed === true });
+      return;
     }
     handler(data);
   };
@@ -211,7 +246,51 @@ export function subscribeWindowMessages(
 }
 
 export function notifyDetachedClosed(spec: DetachedWindowSpec): void {
-  broadcastWindow({ type: "closed", spec });
+  // The popup's pagehide is the last chance to update shared state: a
+  // BroadcastChannel message posted while the window tears down is not
+  // guaranteed to be delivered. Remove the record synchronously instead, but
+  // only when the main shell is not itself closing and closing its popups for
+  // later restoration.
+  let shellClosing = false;
+  try {
+    // Shared storage survives the opener's teardown better than reading a
+    // property across windows during pagehide.
+    shellClosing =
+      localStorage.getItem(SHELL_CLOSING_KEY) === "1" ||
+      Boolean((window.opener as (Window & { __impShellClosing?: boolean }) | null)?.__impShellClosing);
+  } catch {
+    shellClosing = false;
+  }
+  const removed = shellClosing ? false : removeDetachedWindow(spec.id);
+  broadcastWindow({ type: "closed", spec, removed });
+}
+
+/** Marks the main shell as shutting down so popups keep their saved records. */
+export function markShellClosing(): void {
+  try {
+    localStorage.setItem(SHELL_CLOSING_KEY, "1");
+  } catch {
+    // Presentation-only state; closing still proceeds.
+  }
+  try {
+    (window as Window & { __impShellClosing?: boolean }).__impShellClosing = true;
+  } catch {
+    // Presentation-only state; closing still proceeds.
+  }
+}
+
+/** Clears a shutdown marker left by an interrupted or completed close. */
+export function clearShellClosing(): void {
+  try {
+    localStorage.removeItem(SHELL_CLOSING_KEY);
+  } catch {
+    // Presentation-only state.
+  }
+  try {
+    delete (window as Window & { __impShellClosing?: boolean }).__impShellClosing;
+  } catch {
+    // Presentation-only state.
+  }
 }
 
 export function notifyReattach(spec: DetachedWindowSpec): void {

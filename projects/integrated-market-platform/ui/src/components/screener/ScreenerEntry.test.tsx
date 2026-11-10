@@ -36,13 +36,32 @@ const currentRows = { schema_version: "screener/1.0.0", universe: "US_EQUITIES",
 };
 const windowResponse = { schema_version: "screener/1.0.0", generated_at: "2026-10-10T13:00:00Z",
   market_session: "REGULAR", quotes: {}, active: 0, cap: 32 };
+const historyResponse = {
+  schema_version: "screener-history/1.0.0", mode: "HISTORICAL_REPLAY", universe: "US_EQUITIES",
+  replay_session_id: "session-bi-ya", as_of: "2026-07-21T21:01:09Z", event_index: 2837, event_count: 2838,
+  visible_event_count: 2838, row_count: 1,
+  source: { id: "ADMITTED-SHORTSQ-BIYA-BARS-001", provider: "yahoo-chart", kind: "ADMITTED_REPLAY_BARS" },
+  rows: [{
+    instrument: { instrument_id: "BIYA", venue_id: "NCM", asset_class: "EQUITY", instrument_kind: "TRADABLE_SECURITY" },
+    symbol: "BIYA", company: null, last: 3.01, change_pct: -1.2, volume: 370151, market_session: "AFTER_HOURS",
+    session_date: "2026-07-21", as_of: "2026-07-21T21:01:09Z",
+    source: { id: "ADMITTED-SHORTSQ-BIYA-BARS-001", provider: "yahoo-chart", kind: "ADMITTED_REPLAY_BARS" },
+    row_basis: "RECORDED_1M_BAR", change_basis: "PRIOR_SESSION_CLOSE", volume_basis: "CURRENT_SESSION_CUMULATIVE",
+    provenance: { event_id: "bar-1", source_record_id: "biya-1" },
+  }],
+  unavailable_reason: null, execution_authority: "BLOCKED", not_current_market: true,
+};
 
 let context: unknown;
 let contextError: boolean;
 let pendingContext: Promise<unknown> | null;
 let requests: string[];
 let client: QueryClient;
-const marketReads = () => requests.filter((path) => path.startsWith("/screener") && !path.endsWith("/release"));
+let recordedHistory: typeof historyResponse;
+let historyError: boolean;
+const marketReads = () => requests.filter((path) => path.startsWith("/screener")
+  && !path.startsWith("/screener/history") && !path.endsWith("/release"));
+const historyReads = () => requests.filter((path) => path.startsWith("/screener/history"));
 
 function mount() {
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/screener"]}>
@@ -55,16 +74,22 @@ beforeEach(() => {
   contextError = false;
   pendingContext = null;
   requests = [];
+  recordedHistory = historyResponse;
+  historyError = false;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const path = String(input);
     requests.push(path);
+    const url = new URL(path, "http://imp.local");
     let payload: unknown;
     if (path === "/context") {
       if (contextError) throw new Error("Context unavailable");
       payload = pendingContext ? await pendingContext : context;
     } else if (path === "/screener/config") payload = config;
-    else if (path.startsWith("/screener?")) payload = currentRows;
+    else if (url.pathname === "/screener/history") {
+      if (historyError) throw new Error("History unavailable");
+      payload = { ...recordedHistory, universe: url.searchParams.get("universe") ?? "US_EQUITIES" };
+    } else if (path.startsWith("/screener?")) payload = currentRows;
     else if (path === "/screener/window") payload = windowResponse;
     else if (path.endsWith("/release")) payload = { released: true };
     else throw new Error(`Unexpected request: ${path}`);
@@ -96,12 +121,40 @@ describe("Main Screener session boundary", () => {
       mount();
       await screen.findByText(/Replay session · Screener boundary/);
       expect(screen.getByRole("heading", { name: "Screener" })).toBeInTheDocument();
-      expect(screen.getByText(/No historical Screener rows in this session/)).toBeInTheDocument();
+      expect(await screen.findByText("BIYA", { selector: ".screener-replay-symbol" })).toBeInTheDocument();
+      expect(screen.getByText("$3.01")).toBeInTheDocument();
+      expect(screen.getByText("-1.20%")).toBeInTheDocument();
+      expect(screen.getByText("Jul 21, 2026")).toBeInTheDocument();
       expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+      expect(historyReads()).toHaveLength(1);
       expect(marketReads()).toEqual([]);
     },
   );
+
+  it("shows the recorded-empty reason without borrowing current-market rows", async () => {
+    context = replayContext;
+    recordedHistory = { ...historyResponse, row_count: 0, rows: [], source: null, unavailable_reason: "NO_BARS_AT_REPLAY_CURSOR" };
+    mount();
+    await screen.findByText("No recorded Screener rows at this cursor");
+    expect(screen.getByText(/No admitted bars are visible at this replay cursor/)).toBeInTheDocument();
+    expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
+    expect(marketReads()).toEqual([]);
+  });
+
+  it("withholds rows when the historical projection fails, then retries it", async () => {
+    context = replayContext;
+    historyError = true;
+    mount();
+    await screen.findByText("Historical projection unavailable", {}, { timeout: 3_000 });
+    expect(screen.queryByText("BIYA")).not.toBeInTheDocument();
+    expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
+    expect(marketReads()).toEqual([]);
+    historyError = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry historical rows" }));
+    await screen.findByText("BIYA", { selector: ".screener-replay-symbol" });
+    expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
+  });
 
   it("keeps universe selection and search usable in replay without issuing a market query", async () => {
     context = replayContext;
@@ -114,6 +167,8 @@ describe("Main Screener session boundary", () => {
     fireEvent.change(search, { target: { value: "NVDA" } });
     expect(search).toHaveValue("NVDA");
     expect(screen.getByText("NVDA", { selector: ".screener-replay-scope strong" })).toBeInTheDocument();
+    await waitFor(() => expect(historyReads().at(-1)).toContain("search=NVDA"));
+    expect(historyReads().at(-1)).toContain("universe=FUTURES");
     expect(marketReads()).toEqual([]);
   });
 

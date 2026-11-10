@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearShellClosing,
   createDetachedSpec,
   detachedWindowUrl,
   loadUiMode,
+  markShellClosing,
+  notifyDetachedClosed,
   openDetachedWindow,
   parseDetachedSpec,
+  pendingDetachedCount,
   publishInstrument,
+  removeDetachedWindow,
   restoreDetachedWindows,
   saveUiMode,
   subscribeInstrument,
@@ -75,6 +80,14 @@ describe("detached window bridge", () => {
     expect(loadDetachedWindows().map((item) => item.id)).toEqual(["win-1"]);
   });
 
+  it("treats a closed popup placeholder as a blocked popup", () => {
+    const spec = createDetachedSpec({ kind: "research", path: "/research", label: "Research", id: "win-closed" });
+    vi.spyOn(window, "open").mockReturnValue({ close: vi.fn(), closed: true } as unknown as Window);
+
+    expect(openDetachedWindow(spec)).toBeNull();
+    expect(loadDetachedWindows()).toEqual([]);
+  });
+
   it("reports how many saved windows the browser blocked on restore", () => {
     const make = (id: string, kind: "portfolio" | "research") =>
       ({ id, kind, path: kind === "portfolio" ? "/portfolio" : "/research", instrument: null, pinned: false, label: kind });
@@ -82,6 +95,49 @@ describe("detached window bridge", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     expect(restoreDetachedWindows()).toEqual({ opened: 0, blocked: 2 });
     expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it("removes a saved window once and reports whether it was present", () => {
+    const spec = createDetachedSpec({ kind: "portfolio", path: "/portfolio", label: "Portfolio", id: "win-race" });
+    saveDetachedWindows([spec]);
+
+    expect(removeDetachedWindow("win-race")).toBe(true);
+    expect(removeDetachedWindow("win-race")).toBe(false);
+    expect(loadDetachedWindows()).toEqual([]);
+  });
+
+  it("durably forgets a window that reports its own close", () => {
+    const spec = createDetachedSpec({ kind: "portfolio", path: "/portfolio", label: "Portfolio", id: "win-self-close" });
+    saveDetachedWindows([spec]);
+    expect(pendingDetachedCount()).toBe(1);
+
+    notifyDetachedClosed(spec);
+    expect(loadDetachedWindows()).toEqual([]);
+    expect(pendingDetachedCount()).toBe(0);
+    expect(() => notifyDetachedClosed(spec)).not.toThrow();
+  });
+
+  it("preserves saved windows while the main shell is closing", () => {
+    const spec = createDetachedSpec({ kind: "portfolio", path: "/portfolio", label: "Portfolio", id: "win-shutdown" });
+    saveDetachedWindows([spec]);
+
+    markShellClosing();
+    notifyDetachedClosed(spec);
+    expect(loadDetachedWindows()).toEqual([spec]);
+
+    clearShellClosing();
+    notifyDetachedClosed(spec);
+    expect(loadDetachedWindows()).toEqual([]);
+  });
+
+  it("counts only saved windows this window is not already showing", () => {
+    const spec = createDetachedSpec({ kind: "research", path: "/research", label: "Research", id: "win-pending" });
+    saveDetachedWindows([spec]);
+    expect(pendingDetachedCount()).toBe(1);
+
+    vi.spyOn(window, "open").mockReturnValue({ close: vi.fn() } as unknown as Window);
+    openDetachedWindow(spec);
+    expect(pendingDetachedCount()).toBe(0);
   });
 
   it("broadcasts a shared instrument to other windows and local subscribers", async () => {

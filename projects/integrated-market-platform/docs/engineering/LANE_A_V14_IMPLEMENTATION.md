@@ -1,6 +1,6 @@
 # Lane A v1.4 — Unified Screener Implementation
 
-**Status:** implementation candidate; not deployed. H-1a was active and was not bypassed.
+**Status:** implementation candidate; committed and pushed to `origin/integration/radar-on-installed-8357` on 2026-11-10; not deployed. H-1a was active and was not bypassed.
 **Date:** 2026-11-10
 **Worktree:** `D:\IMP\rel-radar-8357`
 **Branch:** `integration/radar-on-installed-8357`
@@ -17,8 +17,8 @@
 - Settings and Diagnostics open as focus-trapped header utility drawers; `/control` is a thin adapter to provider diagnostics.
 - Legacy `/radar`, `/workspace/*`, `/portfolio/evaluation`, `/assistant/history` and Live Canary are routed into the same shell or a detached window.
 - 14 specialist panel IDs and `/screener/config` version 1 remain intact. Capability layout, dock width, mode, and detached-window records are browser-local presentation state only.
-- Detached windows use `window.open` with a validated query specification, share design tokens/presentation mode and instrument-follow messages, and carry no execution authority. Popup blocking leaves the dock in place.
-- Main window stores detached identities and offers an explicit restoration action when browser policy prevents automatic reopening. Closing the main UI requests dependent window closure; backend Paper services are untouched.
+- Detached windows use `window.open` with a validated query specification, share design tokens/presentation mode and instrument-follow messages, and carry no execution authority. Popup blocking leaves the dock in place, retains the exact pending spec, and renders an explicit `Retry detach` action.
+- Main window stores detached identities and offers an explicit restoration action when browser policy prevents automatic reopening. A detached window that closes removes its record synchronously from shared storage; the main shell marks `imp.platform.shell.closing.v1` before closing dependents on unload so those records survive for restoration, then clears the marker on mount. The prompt counts only records this shell is not already showing, so a partial restore offers exactly the blocked remainder. Closing the main UI requests dependent window closure; backend Paper services are untouched.
 
 ## 2. Replay-safe Screener
 
@@ -29,9 +29,9 @@
 3. first successful current-session verification not yet latched → checking shell;
 4. current session verified → live Screener grid.
 
-The successful check is latched across the five-second context poll; replay or error clears it immediately. Checking/replay/error render `ScreenerReplaySurface`, which keeps the title, universe selector, search field and honest scope/timestamp facts but issues no `/screener` request and shows `no-data.svg`. It never substitutes current quotes for historical data.
+The successful check is latched across the five-second context poll; replay or error clears it immediately. Checking/replay/error render `ScreenerReplaySurface`, which keeps the title, universe selector, search field and honest scope/timestamp facts. It never requests current-market `/screener` and never substitutes current quotes for historical data.
 
-**Limitation:** the installed backend exposes no historical screener-row projection. The replay surface therefore states that rows are unavailable; it does not fabricate them. A full historical Screener requires a new, separately authorized backend contract.
+Replay uses a separate contract, `GET /screener/history` (`screener-history/1.0.0`). The projection reads only admitted bars visible at the replay cursor: the current bar close is `last`, the prior session close is the change base, same-session volumes are cumulative, and every row carries its session date, as-of time, source ID/provider, and explicit derivation bases. It returns an explicit empty projection for an unadmitted universe or nonmatching search; it performs no provider request and grants no execution authority. The installed BIYA fixture yields one row for 2026-07-21; this is a one-instrument replay projection, not a market-wide historical screen.
 
 ## 3. Design-system and asset mapping
 
@@ -59,13 +59,13 @@ Files under `docs/engineering/evidence/lane-a-v14/`:
 | `04-research-lab-docked.png` | Screener still mounted beside Research, with Research/Lab navigation and projection-only unavailable evidence | PASS (integration); data unavailable |
 | `05-settings-drawer.png` | Settings as a header drawer with Screener behind it | PASS |
 | `06-diagnostics-drawer.png` | Diagnostics as a header drawer with source-backed mock status | PASS (mock status) |
-| `07-detached-research.png` | Dedicated detached Research shell: no primary nav, Reattach/Close controls, merged Research/Lab links, honest mock evidence | PASS (detached URL); button-driven popup is PARTIAL |
-| `08-isolated-screener.png` | Real isolated backend: replay boundary, BIYA scope, no historical rows, live trading off | PASS |
+| `07-detached-research.png` | Dedicated detached Research shell: no primary nav, Reattach/Close controls, merged Research/Lab links, honest mock evidence | PASS (detached URL); live button-driven detach/reattach/recovery re-verified PASS on 2026-11-10 |
+| `08-isolated-screener.png` | Real isolated backend: replay boundary, BIYA scope, live trading off (pre-projection baseline; no historical rows shown) | PASS (baseline) |
 | `09-isolated-portfolio.png` | Real isolated backend: docked Demo Portfolio beside Screener, zero positions, no execution | PASS (replay fixture) |
 | `10-isolated-research.png` | Real isolated backend: docked Research beside Screener, real walk-forward/simulation projection | PASS (replay fixture) |
 | `references/01…06` | Supplied visual targets | reference only |
 
-The dedicated `impWindow` URL was loaded in Chromium and verified by DOM and screenshot: `.imp-detached-shell` present, primary navigation absent, title “Research”, Research/Lab navigation present. A controlled click on the live Research launcher did not open a tracked panel at the oversized test viewport, so button-driven detachment and reattachment are **not** claimed as browser-passed; they remain covered by `App.test.tsx` and `windowBridge.test.ts`, with browser popup policy documented as the limitation. A replay screenshot was not captured; replay behaviour is covered by the focused unit suite and the explicit historical-contract limitation above.
+The dedicated `impWindow` URL was loaded in Chromium and verified by DOM and screenshot: `.imp-detached-shell` present, primary navigation absent, title “Research”, Research/Lab navigation present. The earlier live-launcher attempt did not open a tracked panel at the oversized mock viewport, so that session left button-driven detachment as PARTIAL. A later isolated candidate session on 2026-11-10 (API `127.0.0.1:8777`, Vite `127.0.0.1:5189`, installed BIYA replay fixture) re-verified the full path with a real tracked `window.open` popup: detach, blocked-popup retry, reattach, reload-with-popup preservation, restore, close, and dismiss all passed. That session also found and fixed a close-notice gap where a popup's saved record survived its own `pagehide`; see the follow-up below. A replay screenshot was not captured; replay behaviour is covered by the focused unit suite and the explicit historical-contract limitation above.
 
 ## 5. Acceptance matrix
 
@@ -83,15 +83,15 @@ The dedicated `impWindow` URL was loaded in Chromium and verified by DOM and scr
 | 10 | Filters, sorting, columns, saved screens | PASS in Screener suites; not separately driven in browser |
 | 11 | Specialist panels operate | PASS in specialist suites; panel errors contained by tests |
 | 12 | Chart dock/float/maximize/restore | PARTIAL — existing Dockview/floating tests pass; not all driveable against loopback data |
-| 13 | Independent detach | PARTIAL — detached shell PASS from dedicated URL; live button-driven popup not confirmed in this browser session |
-| 14 | Detached reattach | PARTIAL — implementation/bridge tests; not observed in a visible browser |
+| 13 | Independent detach | PASS (browser, isolated fixture) — live Portfolio detach opened a real tracked popup; blocked `window.open` kept the dock and exposed `Retry detach` |
+| 14 | Detached reattach | PASS (browser, isolated fixture) — Reattach returned `/portfolio`, removed the saved record once, and closed the popup |
 | 15 | Multi-monitor positioning | PARTIAL — `screen.availWidth/availHeight` placement implementation; physical multi-monitor display not available |
 | 16 | Layout restoration | PARTIAL — persistence/corrupt-state tests pass; real restart not observed |
 | 17 | Instrument follow and pin | PASS in focused shell/instrument tests |
 | 18 | Paper cockpit gated | PASS in existing Paper/authority suites; no live action taken |
 | 19 | Portfolio uses actual backend state | **PASS** in isolated replay — fixture account, zero positions, no execution; live/Paper mutation not tested |
 | 20 | Research evidence genuine or unavailable | **PASS** in isolated replay — real walk-forward and simulation data; unavailable squeeze bridge labeled |
-| 21 | Demo/replay keeps Screener and supported history | **PASS** for mounted safe shell and fail-closed refusal; historical screener rows remain an unsupported contract |
+| 21 | Demo/replay keeps Screener and supported history | **PASS** — mounted safe shell, current `/screener` still `403 MODE_BLOCKED`, separate `/screener/history` returned the admitted 2026-07-21 BIYA row; unadmitted universe/search returned explicit empties |
 | 22 | Paper/Live boundaries preserved | PASS in authority suites |
 | 23 | Mode changes preserve layout | PASS (browser: dock and Screener remained mounted through mode change) |
 | 24 | AI displays existing results without inference | **FAIL** — isolated grounded prompt and message reads return `500 UI_SECRET_LEAK_BLOCKED`; no answer is displayed |
@@ -123,6 +123,33 @@ Budget:    123.73 KiB initial JavaScript gzip / 130 KiB
 ```
 
 Test warnings printed by unrelated legacy suites are warnings, not failures. No failure is hidden.
+
+### Historical Screener projection follow-up (2026-11-10)
+
+Focused verification for the replay-only contract:
+
+```text
+Python test_screener_history.py:                         6 passed
+Python test_portable_replay_isolation.py:               13 passed
+UI ScreenerEntry.test.tsx:                              12 passed
+Typecheck:                                               exit 0
+Build:                                                   exit 0
+Budget:                                                  123.72 KiB initial JavaScript gzip / 130 KiB
+```
+
+An isolated HTTP run used the candidate source and the installed 8 MB BIYA fixture at cursor `2837/2838`, as of `2026-07-21T21:01:09Z`. `GET /screener/history?universe=US_EQUITIES` returned `200`, schema `screener-history/1.0.0`, one BIYA row: `last=3.01`, prior-session change `-8.787878787878789%`, cumulative volume `1753933`, source `ADMITTED-SHORTSQ-BIYA-BARS-001` / `yahoo-chart`, session `2026-07-21`. `FUTURES` and `AAPL` search returned `200` with explicit empty reasons. `GET /screener` and `/screener/preview` returned `403 MODE_BLOCKED`; `/discover/run` returned `403 MODE_BLOCKED`; foreign origin returned `403 ORIGIN_NOT_ALLOWED`; `POST /screener/history` returned `403`. Evidence: `D:\IMP\lane-a-isolated-runtime-8357\screener-history-validation.json`.
+
+### Detached-window recovery follow-up (2026-11-10)
+
+```text
+UI windowBridge.test.ts:                              11 passed
+UI App.test.tsx:                                      13 passed
+Typecheck:                                            exit 0
+Build:                                                exit 0
+Budget:                                               124.03 KiB initial JavaScript gzip / 130 KiB
+```
+
+Browser run on the isolated candidate (API `127.0.0.1:8777`, installed BIYA fixture at cursor `2837/2838`, `FIXTURE_REPLAY`; Vite `127.0.0.1:5189`). Production `127.0.0.1:8766` was not contacted. A detach opened a real tracked popup at `/?impWindow=portfolio&impWindowId=…&impWindowPath=%2Fportfolio` titled `IMP — Portfolio` while the main window returned to `/screener` with one saved record. Overriding `window.open` to return `null` kept the dock, showed the blocked-popup alert plus `Retry detach`, and saved nothing; restoring `window.open` and clicking `Retry detach` opened the popup and cleared the alert. `Reattach` returned the main window to `/portfolio`, removed the saved record once, and closed the popup. Reloading the main window with a popup open preserved the record and showed `1 detached IMP window was open at last close`; `Restore window` reopened the correct popup and cleared the bar. Closing that popup removed the record immediately, and a separate detach/reload/`Dismiss` cycle cleared both the prompt and the record. The first browser pass exposed a real defect: the popup's close notice was lost during `pagehide`, leaving a phantom saved record. The fix removes the record synchronously on self-close and uses `imp.platform.shell.closing.v1` so main-shell shutdown preserves records for restoration.
 
 ## 7. Release and production safety
 
