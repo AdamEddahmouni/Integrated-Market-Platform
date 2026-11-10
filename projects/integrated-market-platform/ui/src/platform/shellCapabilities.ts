@@ -14,12 +14,13 @@ export const DOCK_WIDTH_DEFAULT = 560;
 export const DOCK_WIDTH_MIN = 380;
 export const DOCK_WIDTH_MAX = 960;
 export const SCREENER_MIN_WIDTH = 420;
+const DOCK_WIDTH_INTERMEDIATE_MIN = 340;
 
 export type ResearchView = "research" | "lab";
 
 export type ShellCapabilities = {
   version: 2;
-  dockWidth: number;
+  dockWidth: number | null;
   maximized: boolean;
   researchView: ResearchView;
   researchPath?: string;
@@ -27,7 +28,7 @@ export type ShellCapabilities = {
 
 export const DEFAULT_SHELL_CAPABILITIES: ShellCapabilities = {
   version: 2,
-  dockWidth: DOCK_WIDTH_DEFAULT,
+  dockWidth: null,
   maximized: false,
   researchView: "research",
 };
@@ -64,9 +65,15 @@ function finite(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-export function clampDockWidth(width: number, viewport: number): number {
-  const available = Math.max(DOCK_WIDTH_MIN, finite(viewport, 1440) - SCREENER_MIN_WIDTH);
-  return Math.round(Math.max(DOCK_WIDTH_MIN, Math.min(DOCK_WIDTH_MAX, available, finite(width, DOCK_WIDTH_DEFAULT))));
+export function clampDockWidth(width: number | null, viewport: number): number {
+  const viewportWidth = finite(viewport, 1440);
+  const intermediate = viewportWidth >= 1025 && viewportWidth <= 1180;
+  const minimum = intermediate ? DOCK_WIDTH_INTERMEDIATE_MIN : DOCK_WIDTH_MIN;
+  // Reserve 640px for the Screener, plus workspace padding and the gap.
+  const available = viewportWidth - (intermediate ? 676 : SCREENER_MIN_WIDTH);
+  const automatic = Math.max(DOCK_WIDTH_DEFAULT, Math.min(820, viewportWidth * 0.38));
+  const preferred = width === null ? automatic : finite(width, DOCK_WIDTH_DEFAULT);
+  return Math.round(Math.max(minimum, Math.min(DOCK_WIDTH_MAX, available, preferred)));
 }
 
 export function parseShellCapabilities(raw: string | null): ShellCapabilities {
@@ -78,7 +85,9 @@ export function parseShellCapabilities(raw: string | null): ShellCapabilities {
     if (record.version !== 2) return { ...DEFAULT_SHELL_CAPABILITIES };
     return {
       version: 2,
-      dockWidth: Math.round(Math.max(DOCK_WIDTH_MIN, Math.min(DOCK_WIDTH_MAX, finite(record.dockWidth, DOCK_WIDTH_DEFAULT)))),
+      dockWidth: typeof record.dockWidth === "number" && Number.isFinite(record.dockWidth)
+        ? Math.round(record.dockWidth < DOCK_WIDTH_INTERMEDIATE_MIN ? DOCK_WIDTH_MIN : Math.min(DOCK_WIDTH_MAX, record.dockWidth))
+        : null,
       maximized: record.maximized === true,
       researchView: record.researchView === "lab" ? "lab" : "research",
       ...(typeof record.researchPath === "string" && isResearchSectionPath(record.researchPath)

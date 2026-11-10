@@ -36,7 +36,6 @@ const ExitPlatformButton = lazy(() =>
   import("./components/shared/ExitPlatformButton").then((module) => ({ default: module.ExitPlatformButton })),
 );
 import {
-  clampDockWidth,
   detachedKindForPanel,
   loadShellCapabilities,
   isResearchSectionPath,
@@ -399,7 +398,6 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     ? pin ?? (workspaceSymbol || platform.instrumentId)
     : null;
   const dockTitle = panelId ? dockTitleFor(panelId, path) : "";
-  const dockWidth = clampDockWidth(shellState.dockWidth, typeof window === "undefined" ? 1440 : window.innerWidth);
   const routeLocation = pin && workspaceMatch
     ? { ...location, pathname: path.replace(/^\/workspace\/[^/]+/, `/workspace/${encodeURIComponent(pin)}`) }
     : undefined;
@@ -853,7 +851,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 onPin={panelId === "workspace" && dockInstrument ? () => {
                   platform.setPin("workspace", pin ? null : dockInstrument);
                 } : undefined}
-                width={dockWidth}
+                preferredWidth={shellState.dockWidth}
                 onWidth={(width) => setShellState((state) => ({ ...state, dockWidth: width }))}
                 maximized={maximized}
                 onMaximize={() => setMaximizedPanel((current) => current === panelId ? null : panelId)}

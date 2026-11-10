@@ -78,6 +78,18 @@ describe("shell capabilities persistence", () => {
     expect(clampDockWidth(700, 1024)).toBe(604);
     expect(clampDockWidth(Number.NaN, 1440)).toBe(560);
   });
+
+  it("keeps the default responsive without changing a previously saved width", () => {
+    const storage = memoryStorage();
+    saveShellCapabilities(DEFAULT_SHELL_CAPABILITIES, storage);
+    expect(loadShellCapabilities(storage).dockWidth).toBeNull();
+    expect(clampDockWidth(null, 1440)).toBe(560);
+    expect(clampDockWidth(null, 1920)).toBe(730);
+    expect(clampDockWidth(null, 2500)).toBe(820);
+    expect(clampDockWidth(560, 1920)).toBe(560);
+    expect(clampDockWidth(null, 1100)).toBe(424);
+    expect(clampDockWidth(380, 1025)).toBe(349);
+  });
 });
 
 describe("shell panel routing", () => {

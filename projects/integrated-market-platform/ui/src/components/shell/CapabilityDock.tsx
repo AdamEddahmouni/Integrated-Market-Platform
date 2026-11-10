@@ -8,7 +8,7 @@ import {
 } from "react";
 import { ImpIcon } from "../../platform/ImpIcon";
 import { SourceFreshness } from "../../platform/SourceFreshness";
-import { clampDockWidth } from "../../platform/shellCapabilities";
+import { clampDockWidth, DOCK_WIDTH_MAX } from "../../platform/shellCapabilities";
 import { useFocusTrap } from "../../lib/useFocusTrap";
 import { EmbeddedPage } from "../shared/PageTitle";
 
@@ -21,8 +21,8 @@ type Props = {
   instrument?: string | null;
   pinned?: boolean;
   onPin?: () => void;
-  width: number;
-  onWidth: (width: number) => void;
+  preferredWidth: number | null;
+  onWidth: (width: number | null) => void;
   maximized: boolean;
   onMaximize: () => void;
   onClose: () => void;
@@ -48,7 +48,7 @@ export function CapabilityDock({
   instrument,
   pinned = false,
   onPin,
-  width,
+  preferredWidth,
   onWidth,
   maximized,
   onMaximize,
@@ -63,12 +63,19 @@ export function CapabilityDock({
 }: Props) {
   const dockRef = useRef<HTMLElement | null>(null);
   const [sheet, setSheet] = useState(() => window.matchMedia(SHEET_MEDIA_QUERY).matches);
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const width = clampDockWidth(preferredWidth, viewportWidth);
   useFocusTrap(sheet, dockRef);
   useEffect(() => {
     const media = window.matchMedia(SHEET_MEDIA_QUERY);
     const onChange = (event: MediaQueryListEvent) => setSheet(event.matches);
+    const onResize = () => setViewportWidth(window.innerWidth);
     media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
+    window.addEventListener("resize", onResize);
+    return () => {
+      media.removeEventListener("change", onChange);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
   const widthRef = useRef(width);
   widthRef.current = width;
@@ -105,7 +112,7 @@ export function CapabilityDock({
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
     event.preventDefault();
     if (event.key === "Home") {
-      onWidth(clampDockWidth(560, window.innerWidth));
+      if (preferredWidth !== null) onWidth(null);
       return;
     }
     const delta = event.key === "ArrowLeft" ? 32 : -32;
@@ -137,7 +144,8 @@ export function CapabilityDock({
         aria-orientation="vertical"
         aria-label={`Resize ${title} panel`}
         aria-valuenow={Math.round(width)}
-        aria-valuemin={380}
+        aria-valuemin={clampDockWidth(0, viewportWidth)}
+        aria-valuemax={clampDockWidth(DOCK_WIDTH_MAX, viewportWidth)}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onKeyDown={onResizerKeyDown}
