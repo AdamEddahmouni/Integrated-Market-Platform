@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
-from market_platform_foundation.ui_api.screener_config import validate_screen  # noqa: E402
+from market_platform_foundation.ui_api.screener_config import ScreenerConfigRepository, validate_screen  # noqa: E402
 from market_platform_foundation.ui_api.screener_filters import filter_catalog  # noqa: E402
 from market_platform_foundation.ui_api.screener_multi import MultiUniverseScreener  # noqa: E402
 from market_platform_foundation.ui_api.screener_projections import ScreenerService  # noqa: E402
@@ -377,6 +377,34 @@ class SavedScreenCompatibilityTests(unittest.TestCase):
                                          "columns": {**columns, "visible": ["symbol"], "order": ["symbol"]}})
         self.assertEqual(window_sorted["sort"]["field"], "price",
                          "an S5 window-only sort stays saved configuration; the UI orders by the universe default")
+
+    def test_screen_sorted_by_a_quote_snapshot_field_round_trips(self) -> None:
+        """A quote sort the grid offers must survive the last-screen save and restore."""
+
+        class Store:
+            def __init__(self) -> None:
+                self.values: dict[str, object] = {}
+
+            def get_preferences(self) -> dict[str, object]:
+                return dict(self.values)
+
+            def set_preference(self, key: str, value: object) -> None:
+                self.values[key] = value
+
+        columns = {"visible": ["symbol", "bid", "ask", "spread_pct"],
+                   "order": ["symbol", "bid", "ask", "spread_pct"], "widths": {}, "pinned": ["symbol"]}
+        repository = ScreenerConfigRepository(Store())
+        for field in ("bid", "ask", "spread_pct"):
+            screen = {"name": f"Tight {field}", "universe": US_EQUITIES, "view": "Overview", "filters": [],
+                      "sort": {"field": field, "descending": False}, "columns": columns}
+            self.assertEqual(parse_query(universe=US_EQUITIES, sort=field).sort, field,
+                             "the query already orders the whole universe by this field")
+            self.assertEqual(repository.save_last(screen)["sort"], {"field": field, "descending": False})
+            self.assertEqual(repository.get_last()["sort"]["field"], field)
+            self.assertEqual(repository.get_last_by_universe()[US_EQUITIES]["sort"]["field"], field)
+        # Descriptive text stays refused: only the quote fields were added, not every column.
+        with self.assertRaisesRegex(ValueError, "INVALID_SCREEN_SORT"):
+            validate_screen({**screen, "sort": {"field": "country", "descending": False}})
 
 
 class TransportSnapshotTests(unittest.TestCase):

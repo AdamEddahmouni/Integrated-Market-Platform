@@ -32,7 +32,10 @@ SCHEMA_VERSION = 2
 VIEWS = ("Overview", "Performance", "Technical", "Volume", "Short Squeeze", "Fundamentals", "Custom")
 COLUMNS = frozenset((*FIELD_NAMES, "symbol", "company", "sector", "industry", "country",
                      "earnings_date", "recommendation", "bid", "ask", "spread_pct"))
-SORTS = frozenset((*FIELD_NAMES, "symbol", "company"))
+# Bid/ask/spread order the universe through the market snapshot (screener_query.is_sortable), so
+# a screen saved while the grid was ordered by one of them must restore that same order.
+QUOTE_SORTS = ("bid", "ask", "spread_pct")
+SORTS = frozenset((*FIELD_NAMES, "symbol", "company", *QUOTE_SORTS))
 
 
 def validate_screen(raw: Any, *, identity: str | None = None) -> dict[str, Any]:
