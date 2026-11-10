@@ -32,8 +32,48 @@ def journal_path(state_path):
     return Path(str(state_path) + SUFFIX)
 
 
+#: One journal per state path per process. Producers stage into one bounded buffer and one
+#: group-commit thread, so the fenced owner drains receipts from every producer in the process
+#: instead of only the ones that happen to share its own staging memory.
+_JOURNALS: dict[str, "IngressJournal"] = {}
+_JOURNALS_LOCK = threading.Lock()
+_JOURNAL_INIT_LOCKS: dict[str, threading.Lock] = {}
+
+
 class IngressJournal:
+    def __new__(cls, state_path, *, memory_rows, batch_bytes, max_bytes=DEFAULT_JOURNAL_BYTES):
+        key = str(journal_path(state_path).resolve())
+        with _JOURNALS_LOCK:
+            shared = _JOURNALS.get(key)
+            if shared is not None and not shared._closed:
+                shared._users += 1
+                return shared
+            init_lock = _JOURNAL_INIT_LOCKS.setdefault(key, threading.Lock())
+        init_lock.acquire()
+        with _JOURNALS_LOCK:
+            shared = _JOURNALS.get(key)
+            if shared is not None and not shared._closed:
+                shared._users += 1
+                init_lock.release()
+                return shared
+        journal = super().__new__(cls)
+        journal._key, journal._init_lock = key, init_lock
+        return journal
+
     def __init__(self, state_path, *, memory_rows, batch_bytes, max_bytes=DEFAULT_JOURNAL_BYTES):
+        if getattr(self, "_initialised", False):
+            return  # a live journal for this path is shared, never reopened
+        try:
+            self._open(state_path, memory_rows=memory_rows, batch_bytes=batch_bytes, max_bytes=max_bytes)
+        finally:
+            self._init_lock.release()
+        self._users = 1
+        self._initialised = True
+        with _JOURNALS_LOCK:
+            _JOURNALS[self._key] = self
+            _JOURNAL_INIT_LOCKS.pop(self._key, None)
+
+    def _open(self, state_path, *, memory_rows, batch_bytes, max_bytes=DEFAULT_JOURNAL_BYTES):
         if type(max_bytes) is not int or not 4096 <= max_bytes <= MAX_JOURNAL_BYTES:
             raise ValueError('MARKET_INGRESS_LIMIT_INVALID')
         self.path = journal_path(state_path)
@@ -312,6 +352,13 @@ class IngressJournal:
             self._refresh()
 
     def close(self):
+        if self._closed:
+            return
+        with _JOURNALS_LOCK:
+            self._users = max(0, self._users - 1)
+            still_shared = self._users > 0
+        if still_shared:
+            return  # another writer in this process still produces into the same journal
         self._stop.set()
         self._wake.set()
         if self._thread is not threading.current_thread():
@@ -327,3 +374,6 @@ class IngressJournal:
                     with self._stage_lock:
                         self._closed = True
                     self.db.close()
+        with _JOURNALS_LOCK:
+            if _JOURNALS.get(self._key) is self:
+                del _JOURNALS[self._key]
