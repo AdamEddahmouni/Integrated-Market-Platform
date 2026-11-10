@@ -6,6 +6,7 @@
 **Branch:** `integration/radar-on-installed-8357`
 **Design input:** IMP Lane A Final Verified Design & Asset Kit v1.4 (six concept references, `DESIGN.md`, tokens, assets and acceptance specifications).
 **Evidence environment:** loopback-only mock transport on `127.0.0.1:8799` plus Vite on `127.0.0.1:5188`. This is not an IMP backend, not market data, and not a trading service. Production port `8766` was never called or modified.
+**Isolated backend validation (2026-11-10):** the candidate was also exercised against a separate read-only installed backend on `127.0.0.1:8777` with isolated state and UI on `127.0.0.1:5189`. Session, portfolio, research and browser routing passed; the grounded assistant path failed closed with `UI_SECRET_LEAK_BLOCKED`. Exact results, root cause and screenshots: `docs/engineering/LANE_A_ISOLATED_BACKEND_VALIDATION.md`.
 
 ## 1. Implemented architecture
 
@@ -59,6 +60,9 @@ Files under `docs/engineering/evidence/lane-a-v14/`:
 | `05-settings-drawer.png` | Settings as a header drawer with Screener behind it | PASS |
 | `06-diagnostics-drawer.png` | Diagnostics as a header drawer with source-backed mock status | PASS (mock status) |
 | `07-detached-research.png` | Dedicated detached Research shell: no primary nav, Reattach/Close controls, merged Research/Lab links, honest mock evidence | PASS (detached URL); button-driven popup is PARTIAL |
+| `08-isolated-screener.png` | Real isolated backend: replay boundary, BIYA scope, no historical rows, live trading off | PASS |
+| `09-isolated-portfolio.png` | Real isolated backend: docked Demo Portfolio beside Screener, zero positions, no execution | PASS (replay fixture) |
+| `10-isolated-research.png` | Real isolated backend: docked Research beside Screener, real walk-forward/simulation projection | PASS (replay fixture) |
 | `references/01…06` | Supplied visual targets | reference only |
 
 The dedicated `impWindow` URL was loaded in Chromium and verified by DOM and screenshot: `.imp-detached-shell` present, primary navigation absent, title “Research”, Research/Lab navigation present. A controlled click on the live Research launcher did not open a tracked panel at the oversized test viewport, so button-driven detachment and reattachment are **not** claimed as browser-passed; they remain covered by `App.test.tsx` and `windowBridge.test.ts`, with browser popup policy documented as the limitation. A replay screenshot was not captured; replay behaviour is covered by the focused unit suite and the explicit historical-contract limitation above.
@@ -85,13 +89,13 @@ The dedicated `impWindow` URL was loaded in Chromium and verified by DOM and scr
 | 16 | Layout restoration | PARTIAL — persistence/corrupt-state tests pass; real restart not observed |
 | 17 | Instrument follow and pin | PASS in focused shell/instrument tests |
 | 18 | Paper cockpit gated | PASS in existing Paper/authority suites; no live action taken |
-| 19 | Portfolio uses actual backend state | **UNVERIFIED** — only loopback mock available |
-| 20 | Research evidence genuine or unavailable | PASS for honest unavailable projection; real backend result **UNVERIFIED** |
-| 21 | Demo/replay keeps Screener and supported history | PASS for mounted safe shell; historical rows **UNVERIFIED/unsupported contract** |
+| 19 | Portfolio uses actual backend state | **PASS** in isolated replay — fixture account, zero positions, no execution; live/Paper mutation not tested |
+| 20 | Research evidence genuine or unavailable | **PASS** in isolated replay — real walk-forward and simulation data; unavailable squeeze bridge labeled |
+| 21 | Demo/replay keeps Screener and supported history | **PASS** for mounted safe shell and fail-closed refusal; historical screener rows remain an unsupported contract |
 | 22 | Paper/Live boundaries preserved | PASS in authority suites |
 | 23 | Mode changes preserve layout | PASS (browser: dock and Screener remained mounted through mode change) |
-| 24 | AI displays existing results without inference | PASS by existing tests; mock has no AI run |
-| 25 | Freshness/source accurate | PASS for loopback labels; real provider **UNVERIFIED** |
+| 24 | AI displays existing results without inference | **FAIL** — isolated grounded prompt and message reads return `500 UI_SECRET_LEAK_BLOCKED`; no answer is displayed |
+| 25 | Freshness/source accurate | PASS for replay labels; live providers not probed |
 | 26 | Deep links resolve into integrated panels | PASS in App tests |
 | 27 | Panel errors do not destroy Screener | PASS in panel tests |
 | 28 | Corrupt layouts recover | PASS in shell capability tests |
@@ -126,3 +130,4 @@ Test warnings printed by unrelated legacy suites are warnings, not failures. No 
 - No production deployment, installation, order placement, controller rearm, credential change or policy change was performed.
 - H-1a remains active; this is a reviewed development candidate only.
 - The loopback mock is test-only and deliberately labeled `MOCK_TRANSPORT`/`DEGRADED`. Its quotes, portfolio numbers and research responses are controlled fixtures, not evidence of production data.
+- The isolated replay run did not establish live-provider, executable Paper, or release readiness. The grounded assistant currently fails before response delivery because the installed backend's leak audit misclassifies numeric `tokens_prompt`/`tokens_completion` counters; see `LANE_A_ISOLATED_BACKEND_VALIDATION.md`.
