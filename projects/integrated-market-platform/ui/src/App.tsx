@@ -342,6 +342,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantError, setAssistantError] = useState<string | null>(null);
   const [selectionRef, setSelectionRef] = useState<string | null>(null);
   const [shellState, setShellState] = useState<ShellCapabilities>(() => loadShellCapabilities());
   const [shellMessage, setShellMessage] = useState("");
@@ -410,14 +411,15 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     }
   }, [replaySessionQuery.data]);
 
+  // Opening the assistant is a read: no conversation is created until the
+  // first message is sent (see `submitAssistantPrompt`).
+  const assistantToggleRef = useRef<HTMLButtonElement | null>(null);
+  const assistantWasOpen = useRef(false);
   useEffect(() => {
-    if (!assistantOpen || conversationId) return;
-    let cancelled = false;
-    api.createAssistantConversation("Replay research session").then((conversation) => {
-      if (!cancelled) setConversationId(conversation.conversation_id);
-    });
-    return () => { cancelled = true; };
-  }, [assistantOpen, conversationId]);
+    // Closing the assistant returns focus to the control that opens it.
+    if (assistantWasOpen.current && !assistantOpen) assistantToggleRef.current?.focus();
+    assistantWasOpen.current = assistantOpen;
+  }, [assistantOpen]);
 
   useEffect(() => {
     clearShellClosing();
@@ -487,15 +489,29 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     }
   };
   const submitAssistantPrompt = async (prompt: string) => {
-    if (!conversationId) return;
     setAssistantBusy(true);
+    setAssistantError(null);
     try {
-      await api.submitAssistantPrompt(conversationId, prompt, selectionRef ?? undefined);
-      await client.invalidateQueries({ queryKey: queryKeys.assistantMessages(conversationId) });
+      let id = conversationId;
+      if (!id) {
+        // Lazily created on the first sent message, never on open.
+        const conversation = await api.createAssistantConversation("Research session");
+        id = conversation.conversation_id;
+        setConversationId(id);
+      }
+      await api.submitAssistantPrompt(id, prompt, selectionRef ?? undefined);
+      await client.invalidateQueries({ queryKey: queryKeys.assistantMessages(id) });
       await client.invalidateQueries({ queryKey: queryKeys.assistantConversations });
+    } catch {
+      setAssistantError("The message could not be sent. Nothing was recorded for it; try again.");
     } finally {
       setAssistantBusy(false);
     }
+  };
+  const openAssistantConversation = (id: string) => {
+    setAssistantError(null);
+    setConversationId(id);
+    setAssistantOpen(true);
   };
   const openAttentionWorkspace = (item: AttentionItem) => {
     if (!item.instrument_id) return;
@@ -668,7 +684,10 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
               }
             />
             <Route path="/live-canary" element={<LiveCanaryRoute mode={mode} />} />
-            <Route path="/assistant/history" element={<AssistantHistoryPage />} />
+            <Route
+              path="/assistant/history"
+              element={<AssistantHistoryPage onOpenConversation={openAssistantConversation} />}
+            />
             <Route path="*" element={null} />
           </Routes>
         </LazyBoundary>
@@ -840,9 +859,13 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                     open
                     status={assistantStatusQuery.data}
                     messages={assistantMessagesQuery.data?.messages ?? []}
-                    loading={assistantBusy || assistantMessagesQuery.isLoading}
+                    loading={assistantBusy || (Boolean(conversationId) && assistantMessagesQuery.isLoading)}
                     conversationId={conversationId}
                     selectionRef={selectionRef}
+                    messagesError={Boolean(conversationId) && Boolean(assistantMessagesQuery.isError)}
+                    onRetryMessages={() => void assistantMessagesQuery.refetch?.()}
+                    submitError={assistantError}
+                    embedded
                     onClose={() => setAssistantOpen(false)}
                     onSubmit={submitAssistantPrompt}
                     onCitationClick={async (ref) => {
@@ -859,6 +882,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
           </div>
         ) : (
           <button
+            ref={assistantToggleRef}
             type="button"
             className="assistant-toggle"
             onClick={() => setAssistantOpen(true)}

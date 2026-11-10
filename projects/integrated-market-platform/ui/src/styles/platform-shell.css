@@ -1045,6 +1045,99 @@ body.imp-resizing-dock {
   border-color: var(--border-focus);
 }
 
+/* The assistant frame is narrow: its header wraps instead of letting the
+ * source chip overprint the title. */
+.imp-assistant-layer .capability-frame-header {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.imp-assistant-layer .capability-frame-title {
+  flex: 0 0 auto;
+}
+
+.imp-assistant-layer .platform-freshness {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.imp-assistant-layer .assistant-sidecar {
+  width: auto;
+  min-height: 0;
+  border-left: 0;
+}
+
+.imp-assistant-layer .assistant-sidecar > header:empty,
+.imp-assistant-layer .assistant-sidecar > header > div:empty {
+  display: none;
+}
+
+.assistant-history-list li {
+  display: grid;
+  gap: 8px;
+  max-width: none;
+}
+
+.assistant-history-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.assistant-history-main span,
+.assistant-history-times {
+  color: var(--text-secondary);
+  font-size: var(--imp-text-xs);
+}
+
+.assistant-history-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+}
+
+.assistant-history-times div {
+  display: flex;
+  gap: 6px;
+}
+
+.assistant-history-times dt {
+  color: var(--text-muted);
+}
+
+.assistant-history-times dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.assistant-history-list li > button {
+  justify-self: start;
+}
+
+.assistant-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--imp-state-critical-border);
+  border-radius: var(--imp-radius-md);
+  background: var(--imp-state-critical-bg);
+  color: var(--text-primary);
+  font-size: var(--imp-text-sm);
+}
+
+.assistant-error p {
+  margin: 0 0 8px;
+}
+
+.assistant-empty {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--imp-text-sm);
+}
+
 /* ------------------------------------------------------- shared frame pieces */
 
 .capability-frame {

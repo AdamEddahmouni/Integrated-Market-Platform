@@ -53,9 +53,16 @@ vi.mock("./platform/useShellReadiness", () => ({
   useShellReadiness: () => ({ state: "READY", retry: vi.fn() }),
 }));
 
+const apiMocks = vi.hoisted(() => ({
+  createAssistantConversation: vi.fn(),
+  submitAssistantPrompt: vi.fn(),
+}));
+
 vi.mock("./api/endpoints", () => ({
   api: {
     getContext: vi.fn(async () => screenerMocks.context),
+    createAssistantConversation: apiMocks.createAssistantConversation,
+    submitAssistantPrompt: apiMocks.submitAssistantPrompt,
   },
 }));
 
@@ -416,6 +423,60 @@ describe("Lane A unified shell", () => {
     expect(screen.getByText(/1 detached IMP window was open/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restore window" })).toBeInTheDocument();
     expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it("creates an assistant conversation on the first sent message, never on open (QA-022)", async () => {
+    apiMocks.createAssistantConversation.mockReset().mockResolvedValue({ conversation_id: "conv-new" });
+    apiMocks.submitAssistantPrompt.mockReset().mockResolvedValue({ conversation_id: "conv-new" });
+    await renderShell();
+    const fetchMock = vi.mocked(globalThis.fetch);
+
+    const toggle = screen.getByRole("button", { name: "Assistant" });
+    fireEvent.click(toggle);
+    const input = await screen.findByLabelText("Ask about visible context");
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(apiMocks.createAssistantConversation).not.toHaveBeenCalled();
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => String((init as RequestInit | undefined)?.method ?? "GET") !== "GET"),
+    ).toEqual([]);
+
+    // Closing returns focus to the control that opened it (QA-013).
+    fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Assistant" })).toHaveFocus());
+    expect(apiMocks.createAssistantConversation).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Assistant" }));
+    const reopened = await screen.findByLabelText("Ask about visible context");
+    fireEvent.change(reopened, { target: { value: "What changed?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(apiMocks.submitAssistantPrompt).toHaveBeenCalledWith("conv-new", "What changed?", undefined));
+    expect(apiMocks.createAssistantConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the restored-session notice only in the Paper view, in plain language, dismissible (QA-025)", async () => {
+    sessionStorage.clear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ crash_recovery: "OPEN_SESSION_DETECTED", restore: "RESTORED_AWAITING_FRESH_DATA" }),
+      })),
+    );
+    await renderShell();
+    // Demo and Live never show it.
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    expect(screen.queryByTestId("paper-restore-notice")).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole("group", { name: "UI operating mode" })).getByRole("button", { name: "Paper" }));
+    const notice = await screen.findByTestId("paper-restore-notice");
+    expect(notice).toHaveTextContent(
+      "A previous Paper session was restored; positions update when fresh data arrives.",
+    );
+    expect(notice).not.toHaveTextContent(/RESTORED_AWAITING_FRESH_DATA|Moomoo/);
+
+    fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByTestId("paper-restore-notice")).not.toBeInTheDocument();
+    expect(sessionStorage.getItem("imp.shell.restoreNotice.dismissed.v1")).toBe("1");
   });
 
   it("provides one skip link into the persistent Screener workspace", async () => {

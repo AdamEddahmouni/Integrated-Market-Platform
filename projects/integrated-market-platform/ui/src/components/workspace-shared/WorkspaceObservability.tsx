@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ADMITTED_REPLAY_INSTRUMENT_ID,
   FROZEN_DEMO_REFERENCE_SYMBOL,
@@ -82,24 +82,12 @@ export function WorkspaceObservability({
     return projectWorkspaceEvidenceMarkers(evidence.what_matters_now, impBars);
   }, [evidence, impBars]);
 
-  useEffect(() => {
-    void fetch("/operator/workspace", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        layout: {
-          collapsed: {},
-          layout_schema_version: 1,
-          open_panels: ["what-matters", "live-market", "paper-ticket"],
-          panel_order: ["what-matters", "live-market", "paper-ticket"],
-          research_lane: "overview",
-          selected_instrument: instrumentId,
-          timeframe: isLive ? "live" : "replay-cursor",
-        },
-        name: "Active",
-      }),
-    }).catch(() => undefined);
-  }, [instrumentId, isLive]);
+  // Opening a Workspace is a read. It never persists a layout record: Demo
+  // performs no mutations, Live is observational, and a typed or unknown
+  // symbol must not become saved state. This surface has no layout control,
+  // so there is nothing to save; a future explicit layout change must go
+  // through `api/endpoints.ts`, under Paper authority, for a backend-resolved
+  // instrument only.
 
   return (
     <>

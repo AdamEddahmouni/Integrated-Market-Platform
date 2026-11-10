@@ -169,6 +169,61 @@
   color: var(--imp-state-replay-fg);
 }
 
+/* ---- Button ---- */
+/* The one button primitive for docks and drawers. Variants: secondary
+ * (default surface), primary (accent), text (inline action). */
+.imp-ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(73, 99, 132, 0.62);
+  border-radius: var(--imp-radius-md);
+  background: rgba(26, 44, 71, 0.9);
+  color: var(--text-primary);
+  font: 600 var(--imp-text-xs) / 1.2 var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.imp-ui-button:hover:not(:disabled) {
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
+}
+
+.imp-ui-button--primary {
+  border-color: rgba(245, 166, 35, 0.6);
+  background: rgba(245, 166, 35, 0.16);
+}
+
+.imp-ui-button--primary:hover:not(:disabled) {
+  background: rgba(245, 166, 35, 0.26);
+  border-color: var(--border-focus);
+}
+
+.imp-ui-button--text {
+  min-height: 24px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-primary-bright);
+}
+
+.imp-ui-button:disabled {
+  cursor: not-allowed;
+  /* Disabled stays legible: muted text on the same surface, not grey on grey. */
+  color: var(--text-muted);
+  border-color: rgba(73, 99, 132, 0.34);
+  background: rgba(16, 27, 45, 0.6);
+}
+
+.imp-ui-button:focus-visible {
+  outline: var(--imp-focus-ring) solid var(--border-focus);
+  outline-offset: 2px;
+}
+
 /* ---- EmptyState ---- */
 .imp-ui-empty-state {
   padding: var(--imp-space-5);
