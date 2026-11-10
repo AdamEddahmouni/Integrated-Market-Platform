@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceFundEtfResponse } from "../../api/schemas";
 
 type Props = {
@@ -23,7 +24,7 @@ export function FundEtfWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Fund / ETF Cross-Asset</h2>
-        <p>UNAVAILABLE — {fundEtf?.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(fundEtf?.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           Fund/ETF fixture is entitled for NVDA only within replay PIT cutoff.
         </p>

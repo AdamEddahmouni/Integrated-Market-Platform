@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceOptionsResponse } from "../../api/schemas";
 import {
   ADMITTED_OPTIONS_RESEARCH_INSTRUMENT_ID,
@@ -54,7 +55,7 @@ export function OptionsWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Options / Unusual Activity</h2>
-        <p>UNAVAILABLE — {options.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(options.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           Options whale fixture is entitled for {ADMITTED_REPLAY_INSTRUMENT_ID} only within replay PIT
           cutoff. Cooperative O6–O9 research path uses {ADMITTED_OPTIONS_RESEARCH_INSTRUMENT_ID}.

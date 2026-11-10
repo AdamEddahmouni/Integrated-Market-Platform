@@ -525,6 +525,9 @@ const RESEARCH_TABLE: Record<string, Entry> = {
 };
 
 const ERROR_TABLE: Record<string, Entry> = {
+  WHALE_NO_ENTITLED_SOURCE: { tone: "neutral", label: "No entitled evidence source" },
+  WHALE_NO_PIT_ELIGIBLE_OR_UNSUPPORTED: { tone: "neutral", label: "No eligible point-in-time evidence" },
+  WHALE_NO_PIT_ELIGIBLE_ORDER_FLOW: { tone: "neutral", label: "No eligible point-in-time order flow" },
   STALE_DATA: { tone: "caution", label: "The data is stale — refresh before acting" },
   RATE_LIMITED: { tone: "caution", label: "Rate limited — retry shortly" },
   TIMEOUT: { tone: "caution", label: "The request timed out — retry" },
@@ -573,6 +576,11 @@ function resolvePortfolioRule(raw: string): Entry | undefined {
  * Unknown values render `neutral` with the raw string preserved and a dev-mode
  * warning — never a guessed sentence, never a throw.
  */
+export function formatEvidenceReason(reason: string): string {
+  if (!reason.startsWith("WHALE_")) return reason;
+  return ERROR_TABLE[reason]?.label ?? humanizeEnum(reason.slice("WHALE_".length));
+}
+
 export function resolveSemanticState(
   domain: StateDomain,
   rawValue: string | undefined | null,

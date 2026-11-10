@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceOrderBookResponse } from "../../api/schemas";
 
 type Props = {
@@ -23,7 +24,7 @@ export function OrderBookWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Order Book / Depth</h2>
-        <p>UNAVAILABLE — {orderBook?.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(orderBook?.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           Order-book fixture is entitled for NVDA only within replay PIT cutoff.
         </p>

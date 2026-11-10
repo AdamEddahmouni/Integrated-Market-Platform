@@ -53,7 +53,7 @@ export function ImpVelaChartLabPage() {
           aria-pressed={liveSim}
           onClick={() => setLiveSim((on) => !on)}
         >
-          {liveSim ? "Stop live tick sim" : "Start live tick sim"}
+          {liveSim ? "Stop synthetic tick sim" : "Start synthetic tick sim"}
         </button>
         <button
           type="button"
@@ -62,7 +62,10 @@ export function ImpVelaChartLabPage() {
           Backfill +50 bars
         </button>
       </div>
-      <ImpVelaChartAdapter bars={feed.bars} markers={markers} theme="dark" />
+      <figure aria-label="Synthetic data">
+        <figcaption>Synthetic data</figcaption>
+        <ImpVelaChartAdapter bars={feed.bars} markers={markers} theme="dark" />
+      </figure>
       <p className="imp-vela-chart-lab-meta" role="status">
         {feed.bars.length} governed bars · instrument {feed.instrumentId} · timeframe {feed.timeframe}
       </p>

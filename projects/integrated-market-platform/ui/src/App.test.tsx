@@ -407,6 +407,22 @@ describe("Lane A unified shell", () => {
     expect(screen.getByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
   });
 
+  it("shows a dismissible notice after an unknown path", async () => {
+    await renderShell("/this_path_does_not_exist");
+    expect(window.location.pathname).toBe("/screener");
+    expect(await screen.findByText(/Page not found/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/Page not found/)).not.toBeInTheDocument();
+  });
+
+  it("restores the last Research subsection from primary navigation", async () => {
+    await renderShell("/research/validation");
+    await screen.findByLabelText("Research panel");
+    fireEvent.click(within(primaryNav()).getByRole("button", { name: "Screener" }));
+    fireEvent.click(within(primaryNav()).getByRole("button", { name: "Research" }));
+    expect(window.location.pathname).toBe("/research/validation");
+  });
+
   it("closes a docked capability without touching the Screener", async () => {
     await renderShell();
     const probe = screen.getByLabelText("Screener probe");
@@ -425,7 +441,9 @@ describe("Lane A unified shell", () => {
     fireEvent.click(within(primaryNav()).getByRole("button", { name: "Research" }));
     await screen.findByLabelText("Research panel");
 
-    const open = vi.spyOn(window, "open").mockReturnValue({ close: vi.fn() } as unknown as Window);
+    const focus = vi.fn();
+    const close = vi.fn();
+    const open = vi.spyOn(window, "open").mockReturnValue({ close, focus } as unknown as Window);
     fireEvent.click(screen.getByRole("button", { name: "Detach Research into a separate window" }));
 
     expect(open).toHaveBeenCalledTimes(1);
@@ -433,6 +451,14 @@ describe("Lane A unified shell", () => {
     expect(url).toContain("impWindow=research");
     expect(window.location.pathname).toBe("/screener");
     expect(screen.queryByLabelText("Research panel")).not.toBeInTheDocument();
+
+    const stub = screen.getByLabelText("Detached windows");
+    expect(stub).toHaveTextContent("Research is open in another window");
+    fireEvent.click(within(stub).getByRole("button", { name: "Focus" }));
+    expect(focus).toHaveBeenCalledOnce();
+    fireEvent.click(within(stub).getByRole("button", { name: "Reattach" }));
+    expect(close).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText("Detached windows")).not.toBeInTheDocument();
 
     fireEvent.click(within(primaryNav()).getByRole("button", { name: "Research" }));
     await screen.findByLabelText("Research panel");

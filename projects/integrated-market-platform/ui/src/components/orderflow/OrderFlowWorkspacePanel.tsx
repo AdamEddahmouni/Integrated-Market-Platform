@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import { Link } from "react-router-dom";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
 import type { WorkspaceOrderFlowResponse } from "../../api/schemas";
@@ -25,7 +26,7 @@ export function OrderFlowWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Order Flow / CVD</h2>
-        <p>UNAVAILABLE — {orderFlow?.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(orderFlow?.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           Order-flow fixture is entitled for NVDA only within replay PIT cutoff.
         </p>

@@ -67,7 +67,7 @@ export function LaneModeContextPanel({ mode, moduleId, instrumentId, queryState,
 
       {queryState.stale ? (
         <p className="lane-mode-stale-note">
-          Evidence may be stale — {mode === "LIVE" ? "verify provider freshness before relying on this lane." : "re-fetch before drafting."}
+          Evidence may be stale. {mode === "PAPER" ? "Refresh the evidence before drafting." : "Check the source timestamp before relying on this lane."}
         </p>
       ) : null}
 

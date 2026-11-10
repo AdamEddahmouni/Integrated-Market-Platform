@@ -11,6 +11,8 @@ import type {
   WorkspaceSqueezeResponse,
 } from "../../api/schemas";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
+import { formatEvidenceReason } from "../../state/semanticState";
+import { ADMITTED_CATALYST_INSTRUMENT_ID, ADMITTED_FUND_ETF_INSTRUMENT_ID, ADMITTED_FUTURES_INSTRUMENT_ID, ADMITTED_ORDER_FLOW_INSTRUMENT_ID } from "../../api/schemas";
 import type { Mode } from "../mode-session/types";
 import type { WorkspaceLaneModuleId, WorkspaceModuleId } from "./laneRegistry";
 import type {
@@ -28,8 +30,7 @@ function unavailableSummary(queryState: LaneQueryState, mode: Mode): string {
       ? "Operational lane fetch failed — check provider health and live canary."
       : queryState.message ?? "Evidence request failed.";
   }
-  if (queryState.degraded) return queryState.message ?? "Lane bridge unavailable.";
-  return queryState.message ?? "No evidence returned.";
+  return formatEvidenceReason(queryState.message ?? (queryState.degraded ? "Lane bridge unavailable." : "No evidence returned."));
 }
 
 function demoReplaySections(
@@ -830,7 +831,33 @@ const BUILDERS: Record<WorkspaceLaneModuleId, (args: BuildLaneModeContentArgs) =
   "fund-etf": buildFundEtfContent,
 };
 
+const referenceExamples: Partial<Record<WorkspaceLaneModuleId, string>> = {
+  "order-flow": ADMITTED_ORDER_FLOW_INSTRUMENT_ID,
+  "order-book": ADMITTED_ORDER_FLOW_INSTRUMENT_ID,
+  "large-transactions": ADMITTED_ORDER_FLOW_INSTRUMENT_ID,
+  futures: ADMITTED_FUTURES_INSTRUMENT_ID,
+  catalyst: ADMITTED_CATALYST_INSTRUMENT_ID,
+  "fund-etf": ADMITTED_FUND_ETF_INSTRUMENT_ID,
+};
+
+export function laneInstrumentMismatch(args: BuildLaneModeContentArgs): string | undefined {
+  if (!args.data || typeof args.data !== "object") return undefined;
+  const data = args.data as { instrument_id?: unknown; symbol?: unknown; available?: unknown };
+  const reported = data.instrument_id ?? data.symbol;
+  if (typeof reported === "string" && reported.toUpperCase() !== args.instrumentId.toUpperCase()) return reported;
+  return undefined;
+}
+
 export function buildLaneModeContent(args: BuildLaneModeContentArgs): LaneModeContent {
+  const mismatch = laneInstrumentMismatch(args);
+  const example = mismatch ?? (args.queryState.degraded ? referenceExamples[args.moduleId] : undefined);
+  if (example && example.toUpperCase() !== args.instrumentId.toUpperCase()) {
+    return {
+      headline: laneModuleTitle(args.moduleId),
+      summary: `No ${args.instrumentId} evidence in this source. The admitted fixture covers ${example} as an example.`,
+      sections: [],
+    };
+  }
   return BUILDERS[args.moduleId](args);
 }
 

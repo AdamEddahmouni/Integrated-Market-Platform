@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Mode } from "../mode-session/types";
 import type { WorkspaceLaneModuleId } from "./laneRegistry";
-import { buildLaneModeContent } from "./buildLaneModeContent";
+import { buildLaneModeContent, laneInstrumentMismatch } from "./buildLaneModeContent";
 import { LaneModeContextPanel } from "./LaneModeContextPanel";
 import type { BuildLaneModeContentArgs, LaneQueryState } from "./laneModeContentTypes";
 import { LiveLaneOperationalStrip } from "./LiveLaneOperationalStrip";
@@ -49,7 +49,7 @@ export function ModeAwareWorkspaceLane({
       <div className="workspace-lane-evidence">
         {queryState.phase === "error" ? (
           <ErrorState title="Lane evidence could not be loaded" onRetry={queryState.onRetry} />
-        ) : children}
+        ) : laneInstrumentMismatch(contentArgs) ? null : children}
       </div>
     </div>
   );

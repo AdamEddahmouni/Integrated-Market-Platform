@@ -1108,6 +1108,11 @@ body.imp-resizing-dock {
   padding: 0 12px 4px;
 }
 
+.imp-detached-stubs { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 12px; }
+.imp-detached-stub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+
+.imp-screener-surface .screener-search kbd { color: var(--text-muted); margin-inline-start: 6px; }
+
 .imp-shell-footer .assistant-toggle {
   position: static;
   min-height: 34px;

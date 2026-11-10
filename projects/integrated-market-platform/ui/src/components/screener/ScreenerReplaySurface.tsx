@@ -7,6 +7,7 @@ import { usePublishScreenerInstrument } from "../../platform/instrumentSelection
 import type { ScreenerUniverse } from "../../api/screener";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
 import { fetchScreenerHistory, type ScreenerHistoryRow } from "../../api/screenerHistory";
+import { priceText, universeText } from "./screenerText";
 
 export type ScreenerSessionGate = {
   state: "checking" | "replay" | "error";
@@ -20,7 +21,7 @@ export type ScreenerSessionGate = {
 };
 
 const UNIVERSES: ReadonlyArray<{ id: ScreenerUniverse; label: string }> = [
-  { id: "US_EQUITIES", label: "Stocks" },
+  { id: "US_EQUITIES", label: universeText("US_EQUITIES") },
   { id: "US_ETFS", label: "ETFs" },
   { id: "FUTURES", label: "Futures" },
   { id: "BONDS", label: "Bonds" },
@@ -33,18 +34,15 @@ const EMPTY_REASON: Record<string, string> = {
   NO_MATCHING_REPLAY_INSTRUMENT: "No recorded instrument in the active replay source matches this search.",
 };
 
-const price = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const volume = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 
-function formatAsOf(value: string | null | undefined): string {
+function formatAsOf(value: string | null | undefined, withDate = true): string {
   if (!value) return "Unavailable";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
+    ...(withDate ? { month: "short", day: "2-digit", year: "numeric" } : {}),
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -87,9 +85,9 @@ function Row({ row, selected, onSelect, onOpen }: {
       <td className="screener-replay-cell">{row.company ?? "—"}</td>
       <td className="screener-replay-cell screener-replay-session">
         <span>{formatSessionDate(row.session_date)}</span>
-        <small title={row.as_of}>{formatAsOf(row.as_of)}</small>
+        <small title={row.as_of}>{formatAsOf(row.as_of, false)}</small>
       </td>
-      <td className="screener-replay-cell">{row.last == null ? "—" : `$${price.format(row.last)}`}</td>
+      <td className="screener-replay-cell">{row.last == null ? "—" : `$${priceText(row.last)}`}</td>
       <td className={`screener-replay-cell ${row.change_pct != null && row.change_pct > 0 ? "screener-replay-positive"
         : row.change_pct != null && row.change_pct < 0 ? "screener-replay-negative" : ""}`}>
         {changeText(row.change_pct)}
@@ -160,9 +158,10 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
               setSearch(event.target.value);
               setSelectedId(null);
             }}
-            placeholder="Search recorded replay rows /"
+            placeholder="Search recorded rows"
             autoComplete="off"
           />
+          <kbd aria-hidden="true">/</kbd>
         </label>
         <span className="screener-market-badge" data-tone={gate.state}>{badge}</span>
       </header>
@@ -291,7 +290,7 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
         </table>
       </div>
       <footer className="screener-footer">
-        <span>{gate.state === "replay" ? "Replay-only /screener/history" : "No market request issued"}</span>
+        <span>{gate.state === "replay" ? "Recorded data" : "No market request issued"}</span>
         <span>{recorded ? `${recorded.row_count} recorded row${recorded.row_count === 1 ? "" : "s"}` : "Current-market rows withheld"}</span>
         <span>Live trading remains off</span>
       </footer>

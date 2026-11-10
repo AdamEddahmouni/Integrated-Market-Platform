@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { InstitutionalFlowWorkspacePanel } from "./InstitutionalFlowWorkspacePanel";
@@ -71,7 +71,9 @@ describe("InstitutionalFlowWorkspacePanel", () => {
     renderWithClient(
       <InstitutionalFlowWorkspacePanel instrumentId="BIYA" payload={flowFixture} />,
     );
-    expect(screen.getByText("WHALE_NO_PIT_ELIGIBLE_OR_UNSUPPORTED")).toBeInTheDocument();
+    expect(screen.getByText("No eligible point-in-time evidence")).toHaveAttribute("title", "WHALE_NO_PIT_ELIGIBLE_OR_UNSUPPORTED");
     expect(screen.getByText("UNAVAILABLE")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Order Flow/ }));
+    expect(screen.getByText(/No BIYA evidence in this source/)).toBeInTheDocument();
   });
 });

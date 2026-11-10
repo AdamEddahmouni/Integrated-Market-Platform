@@ -46,7 +46,14 @@ describe("buildLaneModeContent", () => {
       queryState: { phase: "ready", degraded: true, message: "WHALE_NO_ENTITLED_SOURCE" },
       data: { ...squeezeFixture, available: false, reason: "WHALE_NO_ENTITLED_SOURCE" },
     });
-    expect(content.summary).toContain("WHALE_NO_ENTITLED_SOURCE");
+    expect(content.summary).toBe("No entitled evidence source");
+  });
+
+  it("names a different instrument as an example instead of presenting it as BIYA evidence", () => {
+    const content = buildLaneModeContent({ mode: "DEMO", moduleId: "order-flow", instrumentId: "BIYA",
+      queryState: { phase: "ready" }, data: { symbol: "NVDA", available: true, bars: [] } });
+    expect(content.summary).toBe("No BIYA evidence in this source. The admitted fixture covers NVDA as an example.");
+    expect(content.sections).toEqual([]);
   });
 
   it("builds order-flow paper decision hint from bar delta", () => {

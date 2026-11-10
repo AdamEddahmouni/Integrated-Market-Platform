@@ -251,7 +251,7 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
             />
             <Route
               path="/radar"
-              element={<ModeRadarRoute mode={mode} paperActionsPermitted={false} onExplain={noop} onInspect={noop} onOpenWorkspace={noop} />}
+              element={<ModeRadarRoute mode={mode} paperActionsPermitted={false} persistSelection={false} onExplain={noop} onInspect={noop} onOpenWorkspace={noop} />}
             />
             <Route
               path="/live-canary"

@@ -8,6 +8,7 @@ export type RadarFeedTruthStripProps = {
   itemCount: number;
   feed?: OperatorBriefFeedContext | null;
   qualityState?: string;
+  allowAcknowledgements?: boolean;
 };
 
 type TruthClass = {
@@ -94,6 +95,7 @@ export function RadarFeedTruthStrip({
   itemCount,
   feed = null,
   qualityState,
+  allowAcknowledgements = false,
 }: RadarFeedTruthStripProps) {
   const truth = resolveFeedTruthClass(feed);
   const statusLabel = feedStatus ? humanizeEnum(feedStatus) : "Unknown";
@@ -149,7 +151,7 @@ export function RadarFeedTruthStrip({
         ) : null}
       </div>
       <p className="imp-radar-feed-truth-hint imp-radar-muted">
-        Keyboard: ↑/↓ or j/k select · w watch · d dismiss · Enter opens detail on narrow layouts.
+        Keyboard: ↑/↓ or j/k select{allowAcknowledgements ? " · w watch · d dismiss" : ""} · Enter opens detail on narrow layouts.
       </p>
     </aside>
   );

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceInstitutionalFlowResponse } from "../../api/schemas";
 import { CatalystWorkspacePanel } from "../catalyst/CatalystWorkspacePanel";
 import { DisclosureWorkspacePanel } from "../disclosure/DisclosureWorkspacePanel";
@@ -40,7 +41,7 @@ function FamilyStatusRow({
       <td>{family.label}</td>
       <td>{family.entitled_symbol}</td>
       <td>{family.available ? "AVAILABLE" : "UNAVAILABLE"}</td>
-      <td>{family.reason ?? "—"}</td>
+      <td title={family.reason ?? undefined}>{family.reason ? formatEvidenceReason(family.reason) : "—"}</td>
       <td>
         <Link to={family.route_path}>Open</Link>
         {onExplain ? (
@@ -68,8 +69,10 @@ export function InstitutionalFlowWorkspacePanel({
   const selectedFamily = families.some((family) => family.family_id === activeFamily)
     ? activeFamily
     : families[0]?.family_id ?? "";
+  const selected = families.find((family) => family.family_id === selectedFamily);
+  const example = selected && selected.entitled_symbol.toUpperCase() !== instrumentId.toUpperCase() ? selected : null;
   const familySymbol = (familyId: string) =>
-    families.find((family) => family.family_id === familyId)?.entitled_symbol ?? "";
+    !example && selected?.family_id === familyId && selected.available ? selected.entitled_symbol : "";
 
   const disclosureSymbol = familySymbol("regulatory_disclosure");
   const orderFlowSymbol = familySymbol("order_flow");
@@ -162,6 +165,11 @@ export function InstitutionalFlowWorkspacePanel({
 
       <section className="institutional-family-detail" aria-label={`${activeLabel} detail`}>
         <h3>{activeLabel}</h3>
+        {example ? (
+          <p>No {instrumentId} evidence in this source. The admitted fixture covers <Link to={example.route_path}>{example.entitled_symbol}</Link> as an example.</p>
+        ) : !selected?.available ? (
+          <p>{selected?.reason ? formatEvidenceReason(selected.reason) : "Evidence unavailable"}</p>
+        ) : <>
         {selectedFamily === "regulatory_disclosure" ? (
           <DisclosureWorkspacePanel
             instrumentId={disclosureSymbol}
@@ -207,7 +215,7 @@ export function InstitutionalFlowWorkspacePanel({
             onInspect={onInspect}
           />
         ) : null}
-        {selectedFamily === "futures_positioning" ? (
+        {selectedFamily === "futures_positioning" || selectedFamily === "futures_depth" ? (
           <FuturesWorkspacePanel
             instrumentId={futuresSymbol}
             futures={futuresQuery.data ?? null}
@@ -234,6 +242,7 @@ export function InstitutionalFlowWorkspacePanel({
             onInspect={onInspect}
           />
         ) : null}
+        </>}
       </section>
     </section>
   );

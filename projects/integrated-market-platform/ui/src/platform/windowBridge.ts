@@ -124,6 +124,20 @@ export function pendingDetachedCount(): number {
   return loadDetachedWindows().filter((spec) => !openWindows.has(spec.id)).length;
 }
 
+export function trackedDetachedSpecs(): DetachedWindowSpec[] {
+  return loadDetachedWindows().filter((spec) => openWindows.has(spec.id));
+}
+
+export function focusDetachedWindow(id: string): void {
+  openWindows.get(id)?.focus();
+}
+
+export function reattachTrackedWindow(id: string): void {
+  const handle = openWindows.get(id);
+  removeDetachedWindow(id);
+  handle?.close();
+}
+
 export function subscribeDetachedCount(handler: (count: number) => void): () => void {
   const update = () => handler(pendingDetachedCount());
   const onStorage = (event: StorageEvent) => {

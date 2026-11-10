@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceDisclosureResponse } from "../../api/schemas";
 
 type Props = {
@@ -49,7 +50,7 @@ export function DisclosureWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Regulatory Disclosure</h2>
-        <p>UNAVAILABLE — {disclosure?.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(disclosure?.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           SEC EDGAR disclosure fixture is entitled for BIYA within replay PIT cutoff.
         </p>

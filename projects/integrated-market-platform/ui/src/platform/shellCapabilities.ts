@@ -22,6 +22,7 @@ export type ShellCapabilities = {
   dockWidth: number;
   maximized: boolean;
   researchView: ResearchView;
+  researchPath?: string;
 };
 
 export const DEFAULT_SHELL_CAPABILITIES: ShellCapabilities = {
@@ -80,6 +81,8 @@ export function parseShellCapabilities(raw: string | null): ShellCapabilities {
       dockWidth: Math.round(Math.max(DOCK_WIDTH_MIN, Math.min(DOCK_WIDTH_MAX, finite(record.dockWidth, DOCK_WIDTH_DEFAULT)))),
       maximized: record.maximized === true,
       researchView: record.researchView === "lab" ? "lab" : "research",
+      ...(typeof record.researchPath === "string" && isResearchSectionPath(record.researchPath)
+        ? { researchPath: record.researchPath } : {}),
     };
   } catch {
     return { ...DEFAULT_SHELL_CAPABILITIES };
@@ -106,6 +109,7 @@ export function saveShellCapabilities(
       dockWidth: state.dockWidth,
       maximized: state.maximized,
       researchView: state.researchView,
+      researchPath: state.researchPath,
     }));
   } catch {
     // Storage can be full or disabled; the open session keeps its arrangement.
@@ -195,6 +199,10 @@ export function panelForPath(pathname: string): ShellPanelId | null {
 
 export function researchViewForPath(pathname: string): ResearchView {
   return pathname === "/lab" || pathname.startsWith("/lab/") ? "lab" : "research";
+}
+
+export function isResearchSectionPath(path: string): boolean {
+  return /^\/(research(\/(evidence|validation|simulation))?|lab(\/(validation|simulation|chart-lab))?)$/.test(path);
 }
 
 export function detachedKindForPanel(panel: ShellPanelId): DetachedKind {

@@ -145,9 +145,12 @@ export function OpportunityDetailCard({
   const provisionalOrder = hasProvisionalOrder(row);
   const quality = row.data_quality ?? {};
   const linkageWarnings = readProviderLinkageWarnings(row);
-  const nextAction = resolveSemanticState("research", model.actionReadiness.nextSafeAction);
+  const nextAction = model.actionReadiness.nextSafeAction === "UNAVAILABLE"
+    ? resolveSemanticState("action", "UNAVAILABLE") : resolveSemanticState("research", model.actionReadiness.nextSafeAction);
   const eligibility = row.eligibility_state
-    ? resolveSemanticState("research", row.eligibility_state)
+    ? row.eligibility_state === "UNAVAILABLE"
+      ? { tone: "neutral" as const, label: "Eligibility unavailable", raw: row.eligibility_state }
+      : resolveSemanticState("research", row.eligibility_state)
     : null;
   const canPreviewInPaper = Boolean(onPreviewInPaper && model.actionReadiness.canPreviewInPaper);
   const radarActions = radarOpportunityActions({

@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceFuturesResponse } from "../../api/schemas";
 
 type Props = {
@@ -23,7 +24,7 @@ export function FuturesWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Futures / ES Depth</h2>
-        <p>UNAVAILABLE — {futures?.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(futures?.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           Futures depth fixture is entitled for ES only within replay PIT cutoff.
         </p>

@@ -13,6 +13,7 @@ export type RadarPageProps = {
   mode: Mode;
   /** From `canUsePaperActions` at the shell — authority-gated, not mode-only. */
   paperActionsPermitted?: boolean;
+  persistSelection?: boolean;
   onExplain: (item: AttentionItem) => void;
   onInspect: (item: AttentionItem) => void;
   onOpenWorkspace: (item: AttentionItem) => void;
@@ -69,6 +70,7 @@ const CONTROLLED_REPLAY_COPY = {
 export function RadarPage({
   mode,
   paperActionsPermitted = false,
+  persistSelection = true,
   onExplain,
   onInspect,
   onOpenWorkspace,
@@ -94,7 +96,7 @@ export function RadarPage({
   const paperPreviewPermitted = Boolean(
     paper && paperActionsPermitted && portfolioQuery.data?.account.paper_account_id,
   );
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Deep link from the Command signal→opportunity bridge: `/radar?selected=<id>`
   // preselects the ranked row (and opens the detail sheet on narrow layouts).
   const selectedParam = searchParams.get("selected");
@@ -129,6 +131,11 @@ export function RadarPage({
         paperAccountId={paperAccountId}
         paperActions={paperActions}
         initialSelectedKey={selectedParam}
+        onSelectedKey={persistSelection ? (key) => {
+          const next = new URLSearchParams(searchParams);
+          next.set("selected", key);
+          setSearchParams(next, { replace: true });
+        } : undefined}
         onExplain={onExplain}
         onInspect={onInspect}
         onOpenWorkspace={onOpenWorkspace}

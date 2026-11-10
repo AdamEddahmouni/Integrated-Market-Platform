@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceLargeTransactionsResponse } from "../../api/schemas";
 
 type Props = {
@@ -23,7 +24,7 @@ export function LargeTransactionsWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Large Transactions</h2>
-        <p>UNAVAILABLE — {largeTransactions?.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(largeTransactions?.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           Large-print fixture is entitled for NVDA only within replay PIT cutoff.
         </p>

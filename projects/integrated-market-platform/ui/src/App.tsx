@@ -39,6 +39,7 @@ import {
   clampDockWidth,
   detachedKindForPanel,
   loadShellCapabilities,
+  isResearchSectionPath,
   panelForPath,
   saveShellCapabilities,
   type DetachedWindowSpec,
@@ -50,15 +51,18 @@ import {
   closeDetachedWindows,
   createDetachedSpec,
   dismissDetachedWindows,
+  focusDetachedWindow,
   loadUiMode,
   markShellClosing,
   openDetachedWindow,
   parseDetachedSpec,
   pendingDetachedCount,
   restoreDetachedWindows,
+  reattachTrackedWindow,
   saveUiMode,
   subscribeDetachedCount,
   subscribeWindowMessages,
+  trackedDetachedSpecs,
 } from "./platform/windowBridge";
 import type { PrimaryNavId } from "./components/NavShell";
 import type { GlobalSearchTarget } from "./components/imp-product/ImpCommandSearch";
@@ -284,7 +288,7 @@ function StartupRecoveryBanner({ mode }: { mode: Mode }) {
  * render a second application and never reintroduce Command/Radar/Workspace/
  * Lab/Control as primary destinations.
  */
-function LegacyPathRedirect() {
+function LegacyPathRedirect({ onUnknownPath }: { onUnknownPath: (message: string) => void }) {
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => {
@@ -312,8 +316,9 @@ function LegacyPathRedirect() {
       return;
     }
     if (path === "/" || path === "/screener" || path === "/settings" || path === "/diagnostics/provider") return;
+    onUnknownPath("Page not found. The Main Screener is open.");
     navigate("/screener", { replace: true });
-  }, [location.hash, location.pathname, location.search, navigate]);
+  }, [location.hash, location.pathname, location.search, navigate, onUnknownPath]);
   return null;
 }
 
@@ -350,6 +355,9 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const [shellMessage, setShellMessage] = useState("");
   const [blockedDetach, setBlockedDetach] = useState<DetachedWindowSpec | null>(null);
   const [restorableCount, setRestorableCount] = useState(() => pendingDetachedCount());
+  const [detachedSpecs, setDetachedSpecs] = useState(trackedDetachedSpecs);
+  const detachedSpecsRef = useRef(detachedSpecs);
+  const reattachingId = useRef<string | null>(null);
   const returnPanelRef = useRef("/screener");
 
   const contextQuery = useContextQuery({ refetchInterval: 5_000 });
@@ -405,9 +413,9 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   }, [location.search, panelId, path]);
 
   useEffect(() => {
-    if (panelId !== "research") return;
+    if (panelId !== "research" || !isResearchSectionPath(path)) return;
     const view = path === "/lab" || path.startsWith("/lab/") ? "lab" : "research";
-    setShellState((state) => (state.researchView === view ? state : { ...state, researchView: view }));
+    setShellState((state) => state.researchPath === path ? state : { ...state, researchView: view, researchPath: path });
   }, [panelId, path]);
 
   useEffect(() => {
@@ -431,7 +439,15 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     clearShellClosing();
   }, []);
 
-  useEffect(() => subscribeDetachedCount((count) => setRestorableCount(count)), []);
+  useEffect(() => subscribeDetachedCount((count) => {
+    setRestorableCount(count);
+    const next = trackedDetachedSpecs();
+    const closed = detachedSpecsRef.current.find((item) => item.id !== reattachingId.current &&
+      !next.some((open) => open.id === item.id));
+    if (closed) setShellMessage(`${closed.label} window closed.`);
+    detachedSpecsRef.current = next;
+    setDetachedSpecs(next);
+  }), []);
 
   useEffect(() => subscribeWindowMessages((message) => {
     if (message.type === "reattach") {
@@ -550,7 +566,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     dockTrigger.current = id !== "screener" && active instanceof HTMLElement && active.closest(".imp-app-header") ? active : null;
     if (id === "screener") navigate("/screener");
     else if (id === "portfolio") navigate("/portfolio");
-    else navigate(shellState.researchView === "lab" ? "/lab" : "/research");
+    else navigate(shellState.researchPath ?? (shellState.researchView === "lab" ? "/lab" : "/research"));
   };
 
   const openSearchTarget = (target: GlobalSearchTarget) => {
@@ -586,6 +602,16 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
       label: dockTitle,
     });
     openDetachedPanel(spec);
+  };
+
+  const reattachPanel = (spec: DetachedWindowSpec) => {
+    reattachingId.current = spec.id;
+    try {
+      reattachTrackedWindow(spec.id);
+      navigate(spec.path);
+    } finally {
+      reattachingId.current = null;
+    }
   };
 
   const retryDetach = () => {
@@ -796,7 +822,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
           </>
         }
       >
-        <LegacyPathRedirect />
+        <LegacyPathRedirect onUnknownPath={setShellMessage} />
         <div
           className={`imp-workspace${maximized ? " imp-workspace--maximized" : ""}${panelId === "research" ? " imp-workspace--research" : ""}`}
           id="imp-main-content"
@@ -848,6 +874,17 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
             </Suspense>
           ) : null}
         </div>
+        {detachedSpecs.length ? (
+          <aside className="imp-detached-stubs" aria-label="Detached windows">
+            {detachedSpecs.map((spec) => (
+              <div className="imp-detached-stub" key={spec.id}>
+                <span>{spec.label} is open in another window</span>
+                <button type="button" className="imp-text-button" onClick={() => focusDetachedWindow(spec.id)}>Focus</button>
+                <button type="button" className="imp-text-button" onClick={() => reattachPanel(spec)}>Reattach</button>
+              </div>
+            ))}
+          </aside>
+        ) : null}
         <div className="imp-shell-footer">
           {!assistantOpen ? (
             <button ref={assistantToggleRef} type="button" className="assistant-toggle"

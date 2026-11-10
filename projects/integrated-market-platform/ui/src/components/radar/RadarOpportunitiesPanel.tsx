@@ -39,6 +39,7 @@ type Props = {
   paperActions?: boolean;
   /** Deep-link selection (`/radar?selected=<stable key>`) from the Command bridge. */
   initialSelectedKey?: string | null;
+  onSelectedKey?: (key: string) => void;
   onExplain: (item: AttentionItem) => void;
   onInspect: (item: AttentionItem) => void;
   onOpenWorkspace: (item: AttentionItem) => void;
@@ -68,6 +69,7 @@ export function RadarOpportunitiesPanel({
   paperAccountId,
   paperActions = false,
   initialSelectedKey = null,
+  onSelectedKey,
   onExplain,
   onInspect,
   onOpenWorkspace,
@@ -90,9 +92,8 @@ export function RadarOpportunitiesPanel({
   const queueRegionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!initialSelectedKey) return;
     setSelectedKey(initialSelectedKey);
-    if (sheetLayout) setSheetOpen(true);
+    if (initialSelectedKey && sheetLayout) setSheetOpen(true);
   }, [initialSelectedKey, sheetLayout]);
 
   const selectedRow = useMemo(() => {
@@ -134,10 +135,12 @@ export function RadarOpportunitiesPanel({
 
   const handleSelectRow = useCallback(
     (row: OpportunityReviewRow) => {
-      setSelectedKey(stableOpportunityKey(row));
+      const key = stableOpportunityKey(row);
+      setSelectedKey(key);
+      onSelectedKey?.(key);
       if (sheetLayout) setSheetOpen(true);
     },
-    [sheetLayout],
+    [onSelectedKey, sheetLayout],
   );
 
   useEffect(() => {
@@ -241,14 +244,13 @@ export function RadarOpportunitiesPanel({
       const nextIndex = Math.min(items.length - 1, Math.max(0, (currentIndex < 0 ? 0 : currentIndex) + delta));
       const next = items[nextIndex];
       if (!next) return;
-      setSelectedKey(stableOpportunityKey(next));
-      if (sheetLayout) setSheetOpen(true);
+      handleSelectRow(next);
       const el = queueRegionRef.current?.querySelector(
         `[data-stable-key="${stableOpportunityKey(next).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`,
       );
       if (el instanceof HTMLElement) el.focus();
     },
-    [items, selectedRow, sheetLayout],
+    [handleSelectRow, items, selectedRow],
   );
 
   useEffect(() => {
@@ -351,6 +353,7 @@ export function RadarOpportunitiesPanel({
             itemCount={items.length}
             feed={query.data?.as_of_context ?? null}
             qualityState={query.data?.quality_summary?.state}
+            allowAcknowledgements={acksEnabled}
           />
           <section className="imp-radar-queue-section" aria-label="Ranked opportunity queue">
             <RadarQueueTable

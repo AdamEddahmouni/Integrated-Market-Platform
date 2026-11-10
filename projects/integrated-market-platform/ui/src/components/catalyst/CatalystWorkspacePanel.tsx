@@ -1,3 +1,4 @@
+import { formatEvidenceReason } from "../../state/semanticState";
 import type { WorkspaceCatalystResponse } from "../../api/schemas";
 
 type Props = {
@@ -23,7 +24,7 @@ export function CatalystWorkspacePanel({
     return (
       <aside className="capability-panel unavailable">
         <h2>Public Catalyst</h2>
-        <p>UNAVAILABLE — {catalyst?.reason ?? "WHALE_NO_ENTITLED_SOURCE"}</p>
+        <p>UNAVAILABLE — {formatEvidenceReason(catalyst?.reason ?? "WHALE_NO_ENTITLED_SOURCE")}</p>
         <p className="workspace-hint">
           Catalyst fixture is entitled for BOXL only within replay PIT cutoff.
         </p>
