@@ -19,7 +19,9 @@ try:
         CLASS_EXPLICIT_SAFE_IGNORE,
         CLASS_FAIL_SAFE,
         CLASS_OWNING_SUITE_SELECTION,
+        ValidationSelection,
         ValidationSelectionError,
+        _run_cheap_checks,
         canonicalize_changed_path,
         changed_paths_from_baseline,
         changed_paths_from_file,
@@ -449,6 +451,37 @@ class RealManifestSelectionTests(unittest.TestCase):
         evidence = select_changed(self.manifest, ["evidence/participant/report.json"])
         self.assertEqual(evidence.cheap_checks, ("evidence-json", "secret-redaction"))
         self.assertFalse(evidence.core_checkpoint_required)
+
+
+class DocumentationCheapCheckTests(unittest.TestCase):
+    """Screenshots under docs/ carry no UTF-8 contract; text documents still do."""
+
+    def test_binary_documentation_paths_are_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs" / "evidence").mkdir(parents=True)
+            (root / "docs" / "evidence" / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\xff")
+            selection = ValidationSelection(
+                mode="changed",
+                changed_files=("docs/evidence/shot.png",),
+                cheap_checks=("documentation",),
+            )
+            results = _run_cheap_checks(root, selection)
+        self.assertEqual(results, [{"check": "documentation", "status": "passed", "detail": ""}])
+
+    def test_non_utf8_text_documentation_still_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs").mkdir()
+            (root / "docs" / "page.md").write_bytes(b"caf\xe9")
+            selection = ValidationSelection(
+                mode="changed",
+                changed_files=("docs/page.md",),
+                cheap_checks=("documentation",),
+            )
+            results = _run_cheap_checks(root, selection)
+        self.assertEqual(results[0]["status"], "failed")
+        self.assertIn("utf-8", results[0]["detail"])
 
 
 if __name__ == "__main__":

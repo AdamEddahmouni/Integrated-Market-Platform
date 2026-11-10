@@ -267,6 +267,19 @@ def _is_documentation(path: str) -> bool:
     return path.startswith("docs/") or path in {"README.md", "CONTRIBUTING.md", "AGENTS.md"}
 
 
+#: Screenshots and other binary evidence live under ``docs/`` as well. They carry no
+#: UTF-8 contract, so the documentation cheap check skips these suffixes instead of
+#: decoding image bytes.
+_BINARY_DOCUMENTATION_SUFFIXES = frozenset({
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".pdf",
+    ".zip", ".gz", ".mp4", ".mov", ".woff", ".woff2",
+})
+
+
+def _is_binary_documentation(path: str) -> bool:
+    return PurePosixPath(path).suffix.lower() in _BINARY_DOCUMENTATION_SUFFIXES
+
+
 def _is_evidence(path: str) -> bool:
     return path.startswith("evidence/") or path.startswith("reports/")
 
@@ -1240,7 +1253,7 @@ def _run_cheap_checks(repository_root: Path, selection: ValidationSelection) -> 
         try:
             if check == "documentation":
                 for relative in selection.changed_files:
-                    if _is_documentation(relative):
+                    if _is_documentation(relative) and not _is_binary_documentation(relative):
                         path = repository_root / relative
                         if path.exists() and path.is_file():
                             path.read_text(encoding="utf-8")

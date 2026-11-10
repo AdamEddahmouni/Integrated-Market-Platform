@@ -48,15 +48,16 @@ class ObservationAccountingTests(unittest.TestCase):
         self.assertEqual(self.count(), 38)
         self.assertFalse(self.venue.connections[0].inbox)
 
-    def test_selected_receipts_reconcile_overflow_duplicates_and_pending(self):
-        self.writer.queue_limit = 1
+    def test_selected_receipts_reconcile_backpressure_duplicates_and_pending(self):
+        self.writer.queue_limit = 1  # backpressure signal only; the journal still admits every receipt
         for _ in range(3):
             self.venue.push_trade('BTC/USD')
             self.runtime.step()
         status = self.writer.status()
         self.assertEqual(status.get('selected_received'), 3)
-        self.assertEqual(status.get('accepted'), 1)
-        self.assertEqual((status['rejected'], status['backlog']), (2, 1))
+        self.assertEqual(status.get('accepted'), 3)
+        self.assertEqual((status['rejected'], status['backlog']), (0, 3))
+        self.assertTrue(status['backpressure'])
         self.assertEqual(status.get('unreconciled'), 0)
         self.writer.stop()
         status = self.writer.status()

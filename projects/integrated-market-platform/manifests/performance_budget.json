@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "telemetry_schema_version": "1.0",
-  "budget_version": "p7-bl-0910-2",
+  "budget_version": "p7-bl-1110-1",
   "parent_scheduler_version": "p2-bl-0901-1",
   "parent_selector_version": "p3-bl-0801-1",
-  "baseline_date": "2026-09-11",
+  "baseline_date": "2026-11-10",
   "maturity_status": "PROVISIONAL",
   "gating_policy": "OBSERVE_ONLY",
   "comparison_policy": "RATIO_AGAINST_COMPATIBLE_BASELINE",
@@ -37,7 +37,7 @@
     "p2_baseline_source": "docs/audits/performance-engineering-p2/P2_AFTER_BASELINE.json",
     "reconciliation_source": "docs/audits/performance-engineering-p7/P2_P7_TIMING_RECONCILIATION.json",
     "measurement_claim": "MEASURED",
-    "repository_sha": "6e44948cf9cd3b28b7a21c1f07a26c91370ad84a",
+    "repository_sha": "2a4e7008f0bdff230f09457643f8f828e51b3f27",
     "baseline_promotion_policy": {
       "requires_explicit_provenance": true,
       "preserves_inherited_comparison": true,
@@ -116,22 +116,32 @@
       "validation_mode": "changed",
       "execution_profile": "parallel",
       "reference_workers": 2,
-      "baseline_wall_seconds": 173.199,
-      "baseline_median_seconds": 173.199,
+      "baseline_wall_seconds": 707.817,
+      "baseline_median_seconds": 707.817,
       "baseline_sample_count": 1,
-      "baseline_compatibility": "INHERITED",
-      "measurement_claim": "INHERITED",
-      "reference_test_count": 2812,
-      "reference_skipped": 38,
+      "baseline_compatibility": "MEASURED_COMPATIBLE",
+      "measurement_claim": "MEASURED",
+      "reference_test_count": 9302,
+      "reference_skipped": 44,
       "workload_identity": {
         "selected_suite_count": null,
         "manifest_hash": null,
-        "note": "Representative product-path changed validation; comparisons require matching test count within tolerance"
+        "note": "Merge-base changed selection for this branch (736 paths); reference counts are a snapshot of that diff, so a different working-tree diff will legitimately report INSUFFICIENT_DATA."
       },
       "serial_reference_seconds": 266.113,
       "environment_class": "local_windows_warm_venv",
       "confidence": "LOW",
-      "workload_identity_required": true
+      "workload_identity_required": true,
+      "superseded_measurements": [
+        {
+          "baseline_median_seconds": 173.199,
+          "baseline_compatibility": "INHERITED",
+          "reference_test_count": 2812,
+          "reference_skipped": 38,
+          "repository_sha": "6e44948cf9cd3b28b7a21c1f07a26c91370ad84a",
+          "note": "Inherited P2 changed-validation baseline: 2812 tests / 38 skipped at 173.199 s. Superseded because the merge-base changed selection now runs 9302 tests with 44 skips."
+        }
+      ]
     },
     "full": {
       "workload_id": "full",

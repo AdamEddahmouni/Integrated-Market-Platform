@@ -54,15 +54,21 @@ class PF01IntegrationHardeningTests(unittest.TestCase):
         writer.stop()
         self.assertFalse(first.is_alive())
 
-    def test_queue_overflow_counter_agrees_with_durable_gap(self):
+    def test_queue_limit_pressure_agrees_with_durable_accounting(self):
+        # The durable ingress journal replaced the bounded in-memory drop: queue_limit now
+        # signals backpressure, so every selected receipt is admitted and reconciled.
         writer = self.writer()
-        self.assertEqual(sum(writer.submit(self.record(i)) for i in range(513)), 512)
-        self.assertEqual(writer.status()['rejected'], 1)
+        self.assertEqual(sum(writer.submit(self.record(i)) for i in range(513)), 513)
+        status = writer.status()
+        self.assertEqual((status['rejected'], status['backlog']), (0, 513))
+        self.assertEqual(status['accepted'], status['selected_received'])
+        self.assertTrue(status['backpressure'])
+        self.assertIsNone(self.connection.execute(
+            "SELECT observations FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'").fetchone())
         writer.flush()
-        gap = self.connection.execute(
-            "SELECT observations FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'").fetchone()
-        self.assertEqual(gap['observations'], 1)
-        self.assertEqual(writer.status()['backlog'], 512 - writer.batch_limit)  # one bounded batch committed
+        status = writer.status()
+        self.assertEqual(status['committed'], status['batch_limit'])  # one bounded batch committed
+        self.assertEqual(status['accepted'], status['committed'] + status['duplicates'] + status['backlog'])
 
     def test_closed_writer_reports_stopped_and_refuses_restart(self):
         writer = self.writer()
@@ -180,17 +186,17 @@ class PF01IntegrationHardeningTests(unittest.TestCase):
 
         window = [bar(index) for index in range(600)]
         writer.submit_bars('AAPL', window, base + 700 * minute)
-        # The bounded queue keeps the newest bars; the older remainder is counted, not hidden.
-        self.assertEqual(writer.status()['backlog'], 512)
-        self.assertEqual(writer.status()['rejected'], 88)
+        # The durable journal admits the whole window; queue pressure displaces no bar.
+        self.assertEqual(writer.status()['backlog'], 600)
+        self.assertEqual(writer.status()['rejected'], 0)
         while writer.status()['backlog']:
             writer.flush()
         newest = self.connection.execute('SELECT MAX(event_ns) FROM market_stream_records').fetchone()[0]
         self.assertEqual(newest, window[-1].end_ns)
-        # The provider returns the same rolling window on the next refresh.
+        # The provider returns the same rolling window on the next refresh; every bar is known.
         writer.submit_bars('AAPL', window, base + 701 * minute)
-        self.assertEqual(writer.status()['backlog'], 88)
-        self.assertEqual(writer.status()['rejected'], 88)
+        self.assertEqual(writer.status()['backlog'], 0)
+        self.assertEqual(writer.status()['rejected'], 0)
         while writer.status()['backlog']:
             writer.flush()
         writer.submit_bars('AAPL', window + [bar(600)], base + 702 * minute)
