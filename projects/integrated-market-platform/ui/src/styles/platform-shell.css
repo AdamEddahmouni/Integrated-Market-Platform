@@ -736,8 +736,8 @@ body.imp-resizing-dock {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-start;
-  gap: 3px 12px;
-  padding: 6px 12px 6px 16px;
+  gap: 2px 12px;
+  padding: 2px 12px 2px 16px;
   border-bottom: 1px solid rgba(73, 99, 132, 0.4);
   background: linear-gradient(180deg, rgba(39, 59, 94, 0.3), rgba(12, 23, 40, 0.18));
   border-radius: var(--imp-radius-panel) var(--imp-radius-panel) 0 0;
@@ -788,7 +788,7 @@ body.imp-resizing-dock {
 }
 
 .imp-dock-subtitle {
-  margin: 3px 0 0;
+  margin: 1px 0 0;
   color: var(--text-muted);
   font-size: var(--imp-text-xs);
   line-height: 1.35;
@@ -820,7 +820,7 @@ body.imp-resizing-dock {
 
 /* Existing pages keep their own internals; the dock only supplies the frame. */
 .imp-dock-body .page-header {
-  padding: 8px 16px;
+  padding: 4px 16px;
 }
 
 .imp-dock-body .page-header h2 {
@@ -996,7 +996,7 @@ body.imp-resizing-dock {
   align-items: center;
   justify-content: space-between;
   gap: 2px 12px;
-  padding: 2px 16px;
+  padding: 1px 16px;
   margin-block: 0;
   font-size: var(--imp-text-xs);
 }
@@ -1006,12 +1006,12 @@ body.imp-resizing-dock {
 }
 
 .imp-dock-body :is(.research-page, .lab-page) > .page-header {
-  padding-block: 8px;
+  padding-block: 2px;
 }
 
 .imp-dock-body .imp-research-capability > :is(.research-page, .lab-page) {
   padding-inline: 16px;
-  gap: 8px;
+  gap: 6px;
 }
 
 .imp-dock-body .imp-research-capability .page-header-main,
@@ -1090,17 +1090,17 @@ body.imp-resizing-dock {
   top: 0;
   z-index: 3;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 2px;
   margin: 0;
-  padding: 4px 10px;
+  padding: 2px 10px;
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(12, 23, 40, 0.96);
   backdrop-filter: blur(8px);
 }
 
 .imp-research-lab-nav .imp-ui-link-tab {
-  min-height: 28px;
-  padding: 4px 6px;
+  min-height: 24px;
+  padding: 2px 6px;
   border-radius: var(--imp-radius-pill);
   border: 1px solid transparent;
   color: var(--text-secondary);
