@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadShellLayout, saveShellLayout, type ShellGeometry, type ShellLayoutV1, type ShellPanelRecord } from "./shellLayout";
+import { currentInstrumentId, publishInstrument, subscribeInstrument } from "./windowBridge";
 
 const DEFAULT_GEOMETRY: ShellGeometry = { width: 560, height: 420, x: 24, y: 24, maximized: false };
 
@@ -40,7 +41,7 @@ function upsert(layout: ShellLayoutV1, panelId: string, patch: Partial<ShellPane
 
 export function PlatformStateProvider({ children }: { children: ReactNode }) {
   const [layout, setLayout] = useState<ShellLayoutV1>(() => loadShellLayout());
-  const [instrumentId, setInstrument] = useState<string | null>(null);
+  const [instrumentId, setInstrument] = useState<string | null>(() => currentInstrumentId());
   const [cleared, setCleared] = useState(false);
 
   const commit = useCallback((next: ShellLayoutV1 | ((current: ShellLayoutV1) => ShellLayoutV1)) => {
@@ -58,7 +59,16 @@ export function PlatformStateProvider({ children }: { children: ReactNode }) {
       else if (id != null) setCleared(false);
       return id;
     });
+    // Detached windows follow the shared selection. Layout and pins stay local.
+    publishInstrument(id);
   }, []);
+
+  // A selection made in another IMP window reaches this one without granting
+  // any authority; it only changes which instrument eligible panels display.
+  useEffect(() => subscribeInstrument((id) => {
+    setInstrument(id);
+    if (id != null) setCleared(false);
+  }), []);
 
   const value = useMemo<PlatformState>(() => ({
     instrumentId,

@@ -33,6 +33,7 @@ import { exitIntelUpdates, INTEL_LABELS, intelView, resetIntelUpdates, type Inte
 import { ExitPlatformButton } from "../shared/ExitPlatformButton";
 import { csvFileName, csvText, downloadCsv } from "./screenerCsv";
 import { useDismiss } from "../../lib/useDismiss";
+import { ScreenerReplaySurface, type ScreenerSessionGate } from "./ScreenerReplaySurface";
 import "./screener.css";
 
 // Dockview and the specialist panels load only when a panel is first opened.
@@ -267,7 +268,18 @@ function valueText(field: ScreenerField | undefined, format: (typeof definitions
 }
 const helper = createColumnHelper<ScreenerRow>();
 
-export function ScreenerPage() {
+/**
+ * The permanent Screener mount. The live current-market grid is only mounted
+ * after `/context` confirms a current session; replay, verification, and
+ * context failures render the replay-safe Screener shell instead. This keeps
+ * the Screener present without reusing a current quote as historical data.
+ */
+export function ScreenerPage({ sessionGate }: { sessionGate?: ScreenerSessionGate } = {}) {
+  if (sessionGate) return <ScreenerReplaySurface gate={sessionGate} />;
+  return <ScreenerCurrentMarketPage />;
+}
+
+function ScreenerCurrentMarketPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();

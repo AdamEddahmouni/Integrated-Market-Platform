@@ -1,10 +1,17 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { api } from "../../api/endpoints";
 import { queryKeys } from "../../api/hooks";
 import { ScreenerPage } from "./ScreenerPage";
+import type { ScreenerSessionGate } from "./ScreenerReplaySurface";
 
-/** Current markets have no replay dataset; verify the backend session before mounting any Screener effects. */
+/**
+ * The Main Screener is mounted for every admitted session. The live grid is
+ * only mounted after `/context` confirms a current data mode; controlled
+ * replay, verification, and context failures render the replay-safe Screener
+ * shell. No current quote is ever substituted for historical data, and the
+ * backend's session policy remains the authority.
+ */
 export function ScreenerEntry() {
   const context = useQuery({
     queryKey: queryKeys.context,
@@ -15,23 +22,63 @@ export function ScreenerEntry() {
     retry: false,
   });
   const session = context.data?.as_of_context;
-  const currentMarket = (session?.data_mode === "LIVE_OBSERVATIONAL" || session?.data_mode === "BROKER_DELAYED")
+  const modeIsCurrent = (session?.data_mode === "LIVE_OBSERVATIONAL" || session?.data_mode === "BROKER_DELAYED")
     && session.mode !== "REPLAY" && !session.controlled_replay && !session.not_live_market_data
     && !context.data?.controlled_replay && !context.data?.not_live_market_data;
+  // `/context` can hand back a cached value while its mount revalidation is
+  // still in flight. The grid is only mounted after a successful check in this
+  // mount; a later background poll keeps the verified latch (it must not
+  // remount the Screener every five seconds), while replay or an error clears
+  // it immediately.
+  const [verified, setVerified] = useState(false);
+  useEffect(() => {
+    if (context.isError || !context.data || !modeIsCurrent) setVerified(false);
+    else if (context.isSuccess && !context.isFetching) setVerified(true);
+  }, [context.data, context.isError, context.isFetching, context.isSuccess, modeIsCurrent]);
 
-  if (!context.isError && context.isFetchedAfterMount && currentMarket) return <ScreenerPage />;
+  const scope = context.data?.scope_symbols ?? [];
+  // Errors and replay take priority over any retained success payload. Current
+  // rows require a current payload verified in this mount; otherwise the
+  // replay-safe shell is shown.
+  const gate: ScreenerSessionGate | undefined = context.isError
+    ? {
+          state: "error",
+          title: "Session check unavailable",
+          detail:
+            "The authoritative session could not be verified. The Screener stays open, but current-market rows are withheld until the check succeeds.",
+          dataMode: session?.data_mode ?? null,
+          asOf: session?.as_of_time ?? null,
+          scope,
+          onRetry: () => { void context.refetch(); },
+        }
+    : !modeIsCurrent && context.data
+      ? {
+          state: "replay",
+          title: "Replay session · Screener boundary",
+          detail:
+            "This is a historical or controlled-replay context. Current-market quotes, live order entry, and panel-demand effects are unavailable; the installed backend exposes no historical screener rows.",
+          dataMode: session?.data_mode ?? null,
+          asOf: session?.as_of_time ?? null,
+          scope,
+        }
+      : verified && modeIsCurrent
+        ? undefined
+        : {
+            state: "checking",
+            title: "Verifying authoritative session",
+            detail:
+              "The Screener is open. Current-market rows stay withheld until the backend confirms a current data mode and execution authority.",
+            dataMode: session?.data_mode ?? null,
+            asOf: session?.as_of_time ?? null,
+            scope,
+          };
 
-  const checking = !context.isError && (!context.isFetchedAfterMount || context.isPending);
-  return <section className="mode-session mode-session-startup platform-data">
-    <section className="mode-progress-surface" aria-labelledby="screener-session-heading">
-      <p className="mode-session-eyebrow">Screener</p>
-      <h1 id="screener-session-heading">{context.isError ? "Could not verify the Screener session"
-        : checking ? "Checking Screener session" : "Screener unavailable in this session"}</h1>
-      <p role={checking ? "status" : undefined}>{context.isError ? "The platform session could not be checked. Retry to verify it."
-        : checking ? "Checking the platform session before loading current markets."
-        : "The Screener needs a current-market session. Replay data is available in the Demo workstation."}</p>
-      {context.isError && <button type="button" onClick={() => { void context.refetch(); }}>Retry session check</button>}
-      <Link to="/">Return to workstation</Link>
-    </section>
-  </section>;
+  return (
+    <div
+      className="imp-screener-entry"
+      data-screener-session={gate ? gate.state : "current"}
+    >
+      <ScreenerPage sessionGate={gate} />
+    </div>
+  );
 }

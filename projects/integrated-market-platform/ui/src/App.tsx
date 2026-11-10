@@ -1,19 +1,9 @@
-import { lazy, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import {
-  BrowserRouter,
-  Link,
-  Navigate,
-  Route,
-  Routes,
-  useNavigate,
-  useLocation,
-  useSearchParams,
-} from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, type AttentionItem } from "./api/client";
 import {
   queryKeys,
-  useAttentionQuery,
   useAssistantMessagesQuery,
   useAssistantStatusQuery,
   useContextQuery,
@@ -23,19 +13,53 @@ import { ExplanationDrawer } from "./components/ExplanationDrawer";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { LazyBoundary } from "./components/LazyBoundary";
 import { ModeRadarRoute } from "./components/ModeRadarRoute";
-import { ModeNowRoute } from "./components/ModeNowRoute";
 import { ModePortfolioRoute } from "./components/ModePortfolioRoute";
-import type { LoadState, ScrubState } from "./components/demo-now/DemoNowPage";
-import type { NowDeskVariant } from "./components/now/nowDeskVariant";
+import { ModeResearchRoute } from "./components/ModeResearchRoute";
+import { ModeLabRoute } from "./components/ModeLabRoute";
 import { AuthProvider, useOptionalAuth } from "./auth/AuthProvider";
 import { OperatorLoginGate } from "./auth/OperatorLoginGate";
 import { evaluateModeContext } from "./components/mode-session/modeAuthority";
 import type { Mode } from "./components/mode-session/types";
 import { CapabilityErrorBoundary } from "./platform/capabilityBoundary";
-import { describeCapability, preservedQuery, redirectLocation } from "./platform/capabilityModel";
+import { redirectLocation } from "./platform/capabilityModel";
 import { PlatformStateProvider, usePlatformState } from "./platform/instrumentSelection";
 import { ShellLocationMarker } from "./platform/ShellLocationMarker";
 import { useShellReadiness, type ShellReadiness } from "./platform/useShellReadiness";
+const CapabilityDock = lazy(() =>
+  import("./components/shell/CapabilityDock").then((module) => ({ default: module.CapabilityDock })),
+);
+const UtilityDrawer = lazy(() =>
+  import("./components/shell/UtilityDrawer").then((module) => ({ default: module.UtilityDrawer })),
+);
+const ExitPlatformButton = lazy(() =>
+  import("./components/shared/ExitPlatformButton").then((module) => ({ default: module.ExitPlatformButton })),
+);
+import {
+  clampDockWidth,
+  detachedKindForPanel,
+  loadDetachedWindows,
+  loadShellCapabilities,
+  panelForPath,
+  saveShellCapabilities,
+  type ShellCapabilities,
+  type ShellPanelId,
+} from "./platform/shellCapabilities";
+import {
+  closeDetachedWindows,
+  createDetachedSpec,
+  dismissDetachedWindows,
+  loadUiMode,
+  openDetachedWindow,
+  parseDetachedSpec,
+  restoreDetachedWindows,
+  saveUiMode,
+  subscribeWindowMessages,
+} from "./platform/windowBridge";
+import type { PrimaryNavId } from "./components/NavShell";
+import type { GlobalSearchTarget } from "./components/imp-product/ImpCommandSearch";
+import type { SessionStatus } from "./components/imp-product/ImpProductChrome";
+import type { LoadState, ScrubState } from "./components/demo-now/DemoNowPage";
+import { ResearchLabNav } from "./components/shell/ResearchLabNav";
 import "./styles/tokens.css";
 import "./styles/layout.css";
 import "./styles/mode-session.css";
@@ -60,99 +84,43 @@ import "./styles/platform-shell.css";
 
 const EvaluationPage = lazy(() => import("./components/evaluation/EvaluationPage"));
 const AssistantHistoryPage = lazy(() =>
-  import("./components/AssistantHistoryPage").then((module) => ({
-    default: module.AssistantHistoryPage,
-  })),
+  import("./components/AssistantHistoryPage").then((module) => ({ default: module.AssistantHistoryPage })),
 );
-const ScreenerPage = lazy(() =>
-  import("./components/screener/ScreenerEntry").then((module) => ({
-    default: module.ScreenerEntry,
-  })),
+const ScreenerEntry = lazy(() =>
+  import("./components/screener/ScreenerEntry").then((module) => ({ default: module.ScreenerEntry })),
 );
 const AssistantSidecar = lazy(() =>
-  import("./components/AssistantSidecar").then((module) => ({
-    default: module.AssistantSidecar,
-  })),
+  import("./components/AssistantSidecar").then((module) => ({ default: module.AssistantSidecar })),
 );
 const ModeSqueezeWorkspaceRoute = lazy(() =>
-  import("./components/squeeze/ModeSqueezeWorkspaceRoute").then((module) => ({
-    default: module.ModeSqueezeWorkspaceRoute,
-  })),
+  import("./components/squeeze/ModeSqueezeWorkspaceRoute").then((module) => ({ default: module.ModeSqueezeWorkspaceRoute })),
 );
 const ModeOrderFlowWorkspaceRoute = lazy(() =>
-  import("./components/orderflow/ModeOrderFlowWorkspaceRoute").then((module) => ({
-    default: module.ModeOrderFlowWorkspaceRoute,
-  })),
+  import("./components/orderflow/ModeOrderFlowWorkspaceRoute").then((module) => ({ default: module.ModeOrderFlowWorkspaceRoute })),
 );
 const ModeOptionsWorkspaceRoute = lazy(() =>
-  import("./components/options/ModeOptionsWorkspaceRoute").then((module) => ({
-    default: module.ModeOptionsWorkspaceRoute,
-  })),
+  import("./components/options/ModeOptionsWorkspaceRoute").then((module) => ({ default: module.ModeOptionsWorkspaceRoute })),
 );
 const ModeLargeTransactionsWorkspaceRoute = lazy(() =>
-  import("./components/largetransactions/ModeLargeTransactionsWorkspaceRoute").then((module) => ({
-    default: module.ModeLargeTransactionsWorkspaceRoute,
-  })),
+  import("./components/largetransactions/ModeLargeTransactionsWorkspaceRoute").then((module) => ({ default: module.ModeLargeTransactionsWorkspaceRoute })),
 );
 const ModeOrderBookWorkspaceRoute = lazy(() =>
-  import("./components/orderbook/ModeOrderBookWorkspaceRoute").then((module) => ({
-    default: module.ModeOrderBookWorkspaceRoute,
-  })),
+  import("./components/orderbook/ModeOrderBookWorkspaceRoute").then((module) => ({ default: module.ModeOrderBookWorkspaceRoute })),
 );
 const ModeFuturesWorkspaceRoute = lazy(() =>
-  import("./components/futures/ModeFuturesWorkspaceRoute").then((module) => ({
-    default: module.ModeFuturesWorkspaceRoute,
-  })),
+  import("./components/futures/ModeFuturesWorkspaceRoute").then((module) => ({ default: module.ModeFuturesWorkspaceRoute })),
 );
 const ModeCatalystWorkspaceRoute = lazy(() =>
-  import("./components/catalyst/ModeCatalystWorkspaceRoute").then((module) => ({
-    default: module.ModeCatalystWorkspaceRoute,
-  })),
+  import("./components/catalyst/ModeCatalystWorkspaceRoute").then((module) => ({ default: module.ModeCatalystWorkspaceRoute })),
 );
 const ModeFundEtfWorkspaceRoute = lazy(() =>
-  import("./components/fundetf/ModeFundEtfWorkspaceRoute").then((module) => ({
-    default: module.ModeFundEtfWorkspaceRoute,
-  })),
+  import("./components/fundetf/ModeFundEtfWorkspaceRoute").then((module) => ({ default: module.ModeFundEtfWorkspaceRoute })),
 );
 const ModeDisclosureWorkspaceRoute = lazy(() =>
-  import("./components/disclosure/ModeDisclosureWorkspaceRoute").then((module) => ({
-    default: module.ModeDisclosureWorkspaceRoute,
-  })),
+  import("./components/disclosure/ModeDisclosureWorkspaceRoute").then((module) => ({ default: module.ModeDisclosureWorkspaceRoute })),
 );
 const ModeInstitutionalFlowWorkspaceRoute = lazy(() =>
-  import("./components/institutional/ModeInstitutionalFlowWorkspaceRoute").then((module) => ({
-    default: module.ModeInstitutionalFlowWorkspaceRoute,
-  })),
-);
-const OperatorSettingsPage = lazy(() =>
-  import("./components/OperatorSettingsPage").then((module) => ({
-    default: module.OperatorSettingsPage,
-  })),
-);
-const ImpContextTrustLayer = lazy(() =>
-  import("./components/imp-product/ImpContextTrustLayer").then((module) => ({
-    default: module.ImpContextTrustLayer,
-  })),
-);
-const ImpProductChrome = lazy(() =>
-  import("./components/imp-product/ImpProductChrome").then((module) => ({
-    default: module.ImpProductChrome,
-  })),
-);
-const OperatorControlCenterPage = lazy(() =>
-  import("./components/control/OperatorControlCenterPage").then((module) => ({
-    default: module.OperatorControlCenterPage,
-  })),
-);
-const ProviderHealthPanel = lazy(() =>
-  import("./components/live/ProviderHealthPanel").then((module) => ({
-    default: module.ProviderHealthPanel,
-  })),
-);
-const LiveCanaryControlPlanePage = lazy(() =>
-  import("./components/live/LiveCanaryControlPlanePage").then((module) => ({
-    default: module.LiveCanaryControlPlanePage,
-  })),
+  import("./components/institutional/ModeInstitutionalFlowWorkspaceRoute").then((module) => ({ default: module.ModeInstitutionalFlowWorkspaceRoute })),
 );
 const WorkspaceRoute = lazy(() =>
   import("./components/WorkspaceRoute").then((module) => ({ default: module.WorkspaceRoute })),
@@ -160,71 +128,90 @@ const WorkspaceRoute = lazy(() =>
 const WorkspaceIndex = lazy(() =>
   import("./components/WorkspaceIndex").then((module) => ({ default: module.WorkspaceIndex })),
 );
-const ModeResearchRoute = lazy(() =>
-  import("./components/ModeResearchRoute").then((module) => ({
-    default: module.ModeResearchRoute,
-  })),
+const OperatorSettingsPage = lazy(() =>
+  import("./components/OperatorSettingsPage").then((module) => ({ default: module.OperatorSettingsPage })),
 );
-const ModeLabRoute = lazy(() =>
-  import("./components/ModeLabRoute").then((module) => ({
-    default: module.ModeLabRoute,
-  })),
+const ImpContextTrustLayer = lazy(() =>
+  import("./components/imp-product/ImpContextTrustLayer").then((module) => ({ default: module.ImpContextTrustLayer })),
 );
-/* StatusBar is lazy like the rest of the product chrome (ImpProductChrome is
- * lazy): the 203 KiB entry budget has ~2 KiB headroom, so the semantic-state
- * adapter and imp-ui primitives load with the shell chunk, not the entry. */
-const CapabilityFrame = lazy(() => import("./platform/CapabilityFrame").then((module) => ({ default: module.CapabilityFrame })));
+const ImpProductChrome = lazy(() =>
+  import("./components/imp-product/ImpProductChrome").then((module) => ({ default: module.ImpProductChrome })),
+);
+const ProviderHealthPanel = lazy(() =>
+  import("./components/live/ProviderHealthPanel").then((module) => ({ default: module.ProviderHealthPanel })),
+);
+const LiveCanaryControlPlanePage = lazy(() =>
+  import("./components/live/LiveCanaryControlPlanePage").then((module) => ({ default: module.LiveCanaryControlPlanePage })),
+);
+const CapabilityFrame = lazy(() =>
+  import("./platform/CapabilityFrame").then((module) => ({ default: module.CapabilityFrame })),
+);
 const StatusBar = lazy(() =>
-  import("./components/mode-session/StatusBar").then((module) => ({
-    default: module.StatusBar,
-  })),
+  import("./components/mode-session/StatusBar").then((module) => ({ default: module.StatusBar })),
 );
+const DetachedWindow = lazy(() =>
+  import("./components/shell/DetachedWindow").then((module) => ({ default: module.DetachedWindow })),
+);
+
 const queryClient = new QueryClient();
 
-/** `/signals` merged into Command as a desk tab; old deep links land on the tab. */
-function SignalsRedirect() {
-  const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const next = preservedQuery(searchParams);
-  next.set("desk", "signals");
-  return <Navigate to={`/?${next.toString()}${location.hash}`} replace />;
+type SessionFacts = {
+  data_mode?: string | null;
+  as_of_time?: string | null;
+  mode?: string | null;
+} | null | undefined;
+
+const SESSION_LABELS: Record<string, string> = {
+  LIVE_OBSERVATIONAL: "Live market data",
+  BROKER_DELAYED: "Delayed market data",
+  FIXTURE_REPLAY: "Replay session",
+  INTERNAL_SIMULATION: "Simulation context",
+};
+
+const etClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+function buildSessionStatus(asOf: SessionFacts): SessionStatus {
+  const dataMode = asOf?.data_mode ?? "";
+  const label = SESSION_LABELS[dataMode] ?? (dataMode ? dataMode.replace(/_/g, " ").toLowerCase() : "Session unavailable");
+  const tone: SessionStatus["tone"] =
+    dataMode === "LIVE_OBSERVATIONAL" ? "live"
+      : dataMode === "BROKER_DELAYED" ? "delayed"
+        : dataMode === "FIXTURE_REPLAY" ? "replay"
+          : dataMode ? "unknown" : "closed";
+  const time = asOf?.as_of_time ? new Date(asOf.as_of_time) : null;
+  const detail = time && !Number.isNaN(time.getTime()) ? `NYSE ${etClock.format(time)} ET` : null;
+  return { label, tone, detail };
 }
 
-/** Legacy Markets route — donor bridge screeners removed; search lands on Main Screener. */
-function ExploreRedirect() {
-  const [searchParams] = useSearchParams();
-  const location = useLocation();
-  return <Navigate to={redirectLocation("/screener", searchParams, location.hash)} replace />;
+const PANEL_TITLES: Record<ShellPanelId, string> = {
+  portfolio: "Portfolio",
+  evaluation: "Portfolio Evaluation",
+  research: "Research",
+  workspace: "Workspace",
+  radar: "Opportunities",
+  "live-canary": "Live Canary",
+  "assistant-history": "Assistant History",
+};
+
+function dockTitleFor(panelId: ShellPanelId, path: string): string {
+  if (panelId === "research" && (path === "/lab" || path.startsWith("/lab/"))) return "Research · Lab";
+  return PANEL_TITLES[panelId];
 }
 
-/** Retired Radar Screeners tab — text search to Main Screener; bare links to Opportunities. */
-function RadarScreenersRedirect() {
-  const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const base = searchParams.get("q") ? "/screener" : "/radar";
-  return <Navigate to={redirectLocation(base, searchParams, location.hash)} replace />;
-}
-
-/** Command desk tabs: Overview and Signals are two desks of one page (`?desk=`). */
-function CommandDeskTabs({ desk }: { desk: NowDeskVariant }) {
-  return (
-    <nav className="imp-ui-link-tabs imp-command-desk-tabs" aria-label="Command desks">
-      <Link
-        to="/"
-        className={desk === "overview" ? "imp-ui-link-tab imp-ui-link-tab--active" : "imp-ui-link-tab"}
-        aria-current={desk === "overview" ? "page" : undefined}
-      >
-        Overview
-      </Link>
-      <Link
-        to="/?desk=signals"
-        className={desk === "signals" ? "imp-ui-link-tab imp-ui-link-tab--active" : "imp-ui-link-tab"}
-        aria-current={desk === "signals" ? "page" : undefined}
-      >
-        Signals
-      </Link>
-    </nav>
-  );
+function dockSubtitleFor(panelId: ShellPanelId): string {
+  if (panelId === "portfolio") return "Positions, balances, orders, and performance. Monitoring only.";
+  if (panelId === "evaluation") return "Portfolio evaluation from the existing backend contract.";
+  if (panelId === "research") return "Models, forecasts, backtests, evidence, and the integrated Lab.";
+  if (panelId === "workspace") return "Instrument workspace beside the permanent Screener.";
+  if (panelId === "radar") return "Opportunity ranking preserved as a Screener-side panel.";
+  if (panelId === "live-canary") return "Existing Live Canary gates; Live remains observational.";
+  return "Prior research-assistant conversations.";
 }
 
 function StartupRecoveryBanner() {
@@ -251,27 +238,43 @@ function StartupRecoveryBanner() {
   );
 }
 
-/** Command route: one page, two desks. The desk lives in `?desk=` (deep-linkable). */
-function CommandRoute({
-  nowRouteProps,
-}: {
-  nowRouteProps: Omit<React.ComponentProps<typeof ModeNowRoute>, "desk">;
-}) {
-  const [searchParams] = useSearchParams();
-  const desk: NowDeskVariant = searchParams.get("desk") === "signals" ? "signals" : "overview";
-  return (
-    <>
-      <CommandDeskTabs desk={desk} />
-      <ModeNowRoute {...nowRouteProps} desk={desk} />
-    </>
-  );
+/**
+ * Legacy deep links keep their meaning inside the unified shell. They never
+ * render a second application and never reintroduce Command/Radar/Workspace/
+ * Lab/Control as primary destinations.
+ */
+function LegacyPathRedirect() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => {
+    const path = location.pathname.replace(/\/+$/, "") || "/";
+    const params = new URLSearchParams(location.search);
+    if (panelForPath(path)) return;
+    if (path === "/signals") {
+      navigate("/screener", { replace: true });
+      return;
+    }
+    if (path === "/control") {
+      navigate("/diagnostics/provider", { replace: true });
+      return;
+    }
+    if (path === "/discover") {
+      navigate("/radar", { replace: true });
+      return;
+    }
+    if (path === "/explore") {
+      navigate(redirectLocation("/screener", params, location.hash), { replace: true });
+      return;
+    }
+    if (path === "/radar/screeners") {
+      navigate(params.get("q") ? redirectLocation("/screener", params, location.hash) : "/radar", { replace: true });
+      return;
+    }
+    if (path === "/" || path === "/screener" || path === "/settings" || path === "/diagnostics/provider") return;
+    navigate("/screener", { replace: true });
+  }, [location.hash, location.pathname, location.search, navigate]);
+  return null;
 }
-
-type WorkstationShellProps = {
-  mode: Mode;
-  onUiMode: (mode: Mode) => void;
-  readiness: ShellReadiness;
-};
 
 function LiveCanaryRoute({ mode }: { mode: Mode }) {
   if (mode !== "LIVE") {
@@ -280,8 +283,15 @@ function LiveCanaryRoute({ mode }: { mode: Mode }) {
   return <LiveCanaryControlPlanePage mode={mode} />;
 }
 
+type WorkstationShellProps = {
+  mode: Mode;
+  onUiMode: (mode: Mode) => void;
+  readiness: ShellReadiness;
+};
+
 export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShellProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const client = useQueryClient();
   const [drawerPayload, setDrawerPayload] = useState<Record<string, unknown> | null>(null);
   const [inspectorPayload, setInspectorPayload] = useState<Record<string, unknown> | null>(null);
@@ -293,32 +303,64 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [selectionRef, setSelectionRef] = useState<string | null>(null);
+  const [shellState, setShellState] = useState<ShellCapabilities>(() => loadShellCapabilities());
+  const [shellMessage, setShellMessage] = useState("");
+  const [restorableCount, setRestorableCount] = useState(() => loadDetachedWindows().length);
+  const returnPanelRef = useRef("/screener");
+
   const contextQuery = useContextQuery();
-  const attentionQuery = useAttentionQuery();
   const replaySessionQuery = useReplaySessionQuery();
   const assistantStatusQuery = useAssistantStatusQuery(assistantOpen);
   const assistantMessagesQuery = useAssistantMessagesQuery(conversationId);
-  const contextState = contextQuery.isLoading
+  const auth = useOptionalAuth();
+  const platform = usePlatformState();
+
+  const path = location.pathname;
+  const panelId = panelForPath(path);
+  const utility: "settings" | "diagnostics" | null =
+    path === "/settings" ? "settings" : path === "/diagnostics/provider" ? "diagnostics" : null;
+
+  const contextState: LoadState = contextQuery.isLoading
     ? "loading"
     : contextQuery.error || !contextQuery.data
       ? "error"
       : "ready";
   const modeEvaluation = evaluateModeContext(mode, contextQuery.data?.as_of_context);
-  const paperActionsPermitted =
-    contextState === "ready" && modeEvaluation.paperActionsPermitted;
-  const auth = useOptionalAuth();
+  const paperActionsPermitted = contextState === "ready" && modeEvaluation.paperActionsPermitted;
   const operatorPaperSubmitPermitted =
     paperActionsPermitted && (auth?.permitsCapability("paper.order.submit") ?? true);
-  const attentionState: LoadState = attentionQuery.isLoading
-    ? "loading"
-    : attentionQuery.error || !attentionQuery.data
-      ? "error"
-      : "ready";
-  const replayState: LoadState = replaySessionQuery.isLoading
-    ? "loading"
-    : replaySessionQuery.error || !replaySessionQuery.data
-      ? "error"
-      : "ready";
+
+  const asOf = contextQuery.data?.as_of_context;
+  const session = buildSessionStatus(asOf as SessionFacts);
+  const activeNav: PrimaryNavId =
+    panelId === "portfolio" || panelId === "evaluation" ? "portfolio" : panelId === "research" ? "research" : "screener";
+
+  const pin = panelId === "workspace" ? platform.pinFor("workspace") : null;
+  const workspaceMatch = path.match(/^\/workspace\/([^/]+)/);
+  const workspaceSymbol = workspaceMatch ? decodeURIComponent(workspaceMatch[1]) : "";
+  const workspaceCleared = panelId === "workspace" && platform.cleared && !pin;
+  const dockInstrument = panelId === "workspace" && !workspaceCleared
+    ? pin ?? platform.instrumentId ?? workspaceSymbol
+    : null;
+  const dockTitle = panelId ? dockTitleFor(panelId, path) : "";
+  const dockWidth = clampDockWidth(shellState.dockWidth, typeof window === "undefined" ? 1440 : window.innerWidth);
+  const routeLocation = pin && workspaceMatch
+    ? { ...location, pathname: path.replace(/^\/workspace\/[^/]+/, `/workspace/${encodeURIComponent(pin)}`) }
+    : undefined;
+
+  useEffect(() => {
+    saveShellCapabilities(shellState);
+  }, [shellState]);
+
+  useEffect(() => {
+    if (panelId) returnPanelRef.current = `${path}${location.search}`;
+  }, [location.search, panelId, path]);
+
+  useEffect(() => {
+    if (panelId !== "research") return;
+    const view = path === "/lab" || path.startsWith("/lab/") ? "lab" : "research";
+    setShellState((state) => (state.researchView === view ? state : { ...state, researchView: view }));
+  }, [panelId, path]);
 
   useEffect(() => {
     if (replaySessionQuery.data) {
@@ -328,16 +370,38 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   }, [replaySessionQuery.data]);
 
   useEffect(() => {
-    if (!assistantOpen) return;
-    if (conversationId) return;
+    if (!assistantOpen || conversationId) return;
     let cancelled = false;
     api.createAssistantConversation("Replay research session").then((conversation) => {
       if (!cancelled) setConversationId(conversation.conversation_id);
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [assistantOpen, conversationId]);
+
+  useEffect(() => subscribeWindowMessages((message) => {
+    if (message.type === "closed") {
+      setRestorableCount((count) => Math.max(0, count - 1));
+      return;
+    }
+    if (message.type === "reattach") {
+      setRestorableCount((count) => Math.max(0, count - 1));
+      setShellMessage("");
+      navigate(message.spec.path);
+    }
+  }), [navigate]);
+
+  useEffect(() => {
+    const onPageHide = () => closeDetachedWindows();
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, []);
+
+  useEffect(() => {
+    if (panelId !== "workspace" || pin || platform.cleared || !platform.instrumentId || !workspaceMatch) return;
+    if (decodeURIComponent(workspaceMatch[1]) === platform.instrumentId) return;
+    const rest = path.slice(workspaceMatch[0].length);
+    navigate(`/workspace/${encodeURIComponent(platform.instrumentId)}${rest}${location.search}${location.hash}`, { replace: true });
+  }, [location.hash, location.search, navigate, panelId, path, pin, platform.cleared, platform.instrumentId, workspaceMatch]);
 
   const refreshAll = async () => {
     await Promise.all([
@@ -352,26 +416,17 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     setSelectionRef(ref);
     setDrawerPayload(await api.getExplain(ref));
   };
-
   const openInspectRef = async (ref: string) => {
     setInspectorPayload(await api.getInspect(ref));
     setInspectorTab(null);
   };
-
   const openSqueezeHistory = async (symbol: string) => {
     const ref = `inspect:squeeze:timeline:${symbol.toUpperCase()}`;
     setInspectorPayload(await api.getInspect(ref));
     setInspectorTab("TIMELINE");
   };
-
-  const openExplain = async (item: AttentionItem) => {
-    await openExplainRef(item.explanation_ref);
-  };
-
-  const openInspect = async (item: AttentionItem) => {
-    await openInspectRef(item.explanation_ref.replace("explain:", "inspect:"));
-  };
-
+  const openExplain = async (item: AttentionItem) => openExplainRef(item.explanation_ref);
+  const openInspect = async (item: AttentionItem) => openInspectRef(item.explanation_ref.replace("explain:", "inspect:"));
   const scrub = async (index: number) => {
     setScrubState("pending");
     try {
@@ -384,98 +439,97 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
       setScrubState("error");
     }
   };
-
   const submitAssistantPrompt = async (prompt: string) => {
     if (!conversationId) return;
     setAssistantBusy(true);
     try {
       await api.submitAssistantPrompt(conversationId, prompt, selectionRef ?? undefined);
-      await client.invalidateQueries({
-        queryKey: queryKeys.assistantMessages(conversationId),
-      });
+      await client.invalidateQueries({ queryKey: queryKeys.assistantMessages(conversationId) });
       await client.invalidateQueries({ queryKey: queryKeys.assistantConversations });
     } finally {
       setAssistantBusy(false);
     }
   };
-
   const openAttentionWorkspace = (item: AttentionItem) => {
-    if (item.instrument_id) {
-      const query = new URLSearchParams({ attention: item.attention_id });
-      if (item.opportunity_id) query.set("opportunity", item.opportunity_id);
-      navigate(`/workspace/${encodeURIComponent(item.instrument_id)}?${query.toString()}`);
+    if (!item.instrument_id) return;
+    const query = new URLSearchParams({ attention: item.attention_id });
+    if (item.opportunity_id) query.set("opportunity", item.opportunity_id);
+    navigate(`/workspace/${encodeURIComponent(item.instrument_id)}?${query.toString()}`);
+  };
+
+  const closePanel = () => {
+    setShellState((state) => ({ ...state, maximized: false }));
+    navigate("/screener");
+  };
+
+  const openSettings = () => navigate("/settings");
+  const openDiagnostics = () => navigate("/diagnostics/provider");
+  const closeUtility = () => navigate(returnPanelRef.current || "/screener");
+
+  const selectNav = (id: PrimaryNavId) => {
+    if (id === "screener") navigate("/screener");
+    else if (id === "portfolio") navigate("/portfolio");
+    else navigate(shellState.researchView === "lab" ? "/lab" : "/research");
+  };
+
+  const openSearchTarget = (target: GlobalSearchTarget) => {
+    if (target === "settings") openSettings();
+    else if (target === "diagnostics") openDiagnostics();
+    else selectNav(target);
+  };
+
+  const detachPanel = () => {
+    if (!panelId) return;
+    const kind = path === "/lab" || path.startsWith("/lab/") ? "lab" : detachedKindForPanel(panelId);
+    const spec = createDetachedSpec({
+      kind,
+      path: `${path}${location.search}`,
+      instrument: dockInstrument,
+      pinned: Boolean(pin),
+      label: dockTitle,
+    });
+    const handle = openDetachedWindow(spec);
+    if (!handle) {
+      setShellMessage(
+        "The browser blocked the detached window. Allow pop-ups for this IMP origin, then use Detach again. The panel stayed open here.",
+      );
+      return;
     }
+    setShellMessage("");
+    setShellState((state) => ({ ...state, maximized: false }));
+    navigate("/screener");
   };
 
-  const nowRouteProps = {
-    mode,
-    paperActionsPermitted: operatorPaperSubmitPermitted,
-    items: attentionQuery.data?.items ?? [],
-    tierSummary: attentionQuery.data?.tier_summary,
-    attentionState,
-    replayState,
-    cursorIndex,
-    eventCount: replaySessionQuery.data?.event_count,
-    scrubState,
-    onScrub: (index: number) => {
-      void scrub(index);
-    },
-    onWhy: openExplain,
-    onExplain: openExplain,
-    onInspect: openInspect,
-    onOpenWorkspace: openAttentionWorkspace,
-    onAttentionRetry: () => void client.invalidateQueries({ queryKey: queryKeys.attention }),
+  const restoreWindows = () => {
+    const result = restoreDetachedWindows();
+    if (result.blocked > 0) {
+      setShellMessage(
+        `The browser blocked ${result.blocked} detached ${result.blocked === 1 ? "window" : "windows"}. Allow pop-ups for this IMP origin, then try Restore again.`,
+      );
+    }
+    setRestorableCount(result.blocked > 0 ? loadDetachedWindows().length : 0);
   };
 
-  const commandRoute = <CommandRoute nowRouteProps={nowRouteProps} />;
-  const location = useLocation();
-  const platform = usePlatformState();
-  const described = describeCapability(location.pathname, location.search);
-  const pin = described.id ? platform.pinFor(described.id) : null;
-  const routeLocation = pin
-    ? { ...location, pathname: location.pathname.replace(/^\/workspace\/[^/]+/, `/workspace/${encodeURIComponent(pin)}`) }
-    : undefined;
-  const selectionCleared = platform.cleared && !pin && Boolean(described.instrumentId);
-  useEffect(() => {
-    if (!described.id || pin || platform.cleared || !platform.instrumentId) return;
-    const match = location.pathname.match(/^\/workspace\/([^/]+)(\/.*)?$/);
-    if (!match || decodeURIComponent(match[1]) === platform.instrumentId) return;
-    const rest = match[2] ?? "";
-    navigate(`/workspace/${encodeURIComponent(platform.instrumentId)}${rest}${location.search}${location.hash}`, { replace: true });
-  }, [described.id, described.instrumentId, pin, platform.cleared, platform.instrumentId, location.hash, location.pathname, location.search, navigate]);
-  useEffect(() => {
-    if (described.id) platform.rememberPanel(described.id);
-    // Record the open capability once per id. The recorder closes over the latest layout.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [described.id]);
+  const dismissRestore = () => {
+    dismissDetachedWindows();
+    setRestorableCount(0);
+  };
 
-  const asOf = contextQuery.data?.as_of_context;
-  const capabilityBody = selectionCleared ? (
-    <p className="empty-state">No instrument selected.</p>
-  ) : (
-    <CapabilityErrorBoundary label={described.title || "Panel"} resetKey={described.id ?? location.pathname}>
-      <LazyBoundary>
-        <Routes {...(routeLocation ? { location: routeLocation } : {})}>
-            <Route path="/" element={commandRoute} />
-            <Route path="/screener" element={null} />
-            <Route path="/signals" element={<SignalsRedirect />} />
-            <Route path="/explore" element={<ExploreRedirect />} />
-            <Route path="/discover" element={<Navigate to="/radar" replace />} />
-            <Route path="/radar/screeners" element={<RadarScreenersRedirect />} />
+  const capabilityBody = panelId ? (
+    workspaceCleared ? (
+      <p className="imp-empty-state">No instrument selected. Pinned panels keep their own instrument.</p>
+    ) : (
+      <CapabilityErrorBoundary label={dockTitle} resetKey={panelId}>
+        <LazyBoundary>
+          <Routes {...(routeLocation ? { location: routeLocation } : {})}>
+            <Route path="/portfolio/evaluation" element={<EvaluationPage mode={mode} />} />
             <Route
-              path="/radar"
-              element={
-                <ModeRadarRoute
-                  mode={mode}
-                  paperActionsPermitted={operatorPaperSubmitPermitted}
-                  onExplain={openExplain}
-                  onInspect={openInspect}
-                  onOpenWorkspace={openAttentionWorkspace}
-                />
-              }
+              path="/portfolio"
+              element={<ModePortfolioRoute mode={mode} paperActionsPermitted={operatorPaperSubmitPermitted} />}
             />
-            <Route path="/workspace" element={<WorkspaceIndex />} />
+            <Route path="/research/*" element={<ModeResearchRoute mode={mode} />} />
             <Route path="/lab/*" element={<ModeLabRoute mode={mode} />} />
+            <Route path="/workspace" element={<WorkspaceIndex />} />
             <Route
               path="/workspace/:symbol"
               element={
@@ -504,248 +558,320 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
             />
             <Route
               path="/workspace/:symbol/order-flow"
-              element={
-                <ModeOrderFlowWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeOrderFlowWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/order-book"
-              element={
-                <ModeOrderBookWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeOrderBookWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/futures"
-              element={
-                <ModeFuturesWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeFuturesWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/catalyst"
-              element={
-                <ModeCatalystWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeCatalystWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/fund-etf"
-              element={
-                <ModeFundEtfWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeFundEtfWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/options"
-              element={
-                <ModeOptionsWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeOptionsWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/large-transactions"
-              element={
-                <ModeLargeTransactionsWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeLargeTransactionsWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/disclosure"
-              element={
-                <ModeDisclosureWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeDisclosureWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
             <Route
               path="/workspace/:symbol/institutional-flow"
-              element={
-                <ModeInstitutionalFlowWorkspaceRoute
-                  mode={mode}
-                  onExplain={openExplainRef}
-                  onInspect={openInspectRef}
-                />
-              }
+              element={<ModeInstitutionalFlowWorkspaceRoute mode={mode} onExplain={openExplainRef} onInspect={openInspectRef} />}
             />
-            <Route path="/portfolio/evaluation" element={<EvaluationPage mode={mode} />} />
-            <Route path="/research/*" element={<ModeResearchRoute mode={mode} />} />
             <Route
-              path="/portfolio"
+              path="/radar"
               element={
-                <ModePortfolioRoute
+                <ModeRadarRoute
                   mode={mode}
                   paperActionsPermitted={operatorPaperSubmitPermitted}
+                  onExplain={openExplain}
+                  onInspect={openInspect}
+                  onOpenWorkspace={openAttentionWorkspace}
                 />
               }
             />
             <Route path="/live-canary" element={<LiveCanaryRoute mode={mode} />} />
-            <Route path="/settings" element={<OperatorSettingsPage mode={mode} />} />
-            <Route path="/control" element={<OperatorControlCenterPage mode={mode} />} />
-            <Route path="/diagnostics/provider" element={<ProviderHealthPanel />} />
             <Route path="/assistant/history" element={<AssistantHistoryPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </LazyBoundary>
-    </CapabilityErrorBoundary>
-  );
+            <Route path="*" element={null} />
+          </Routes>
+        </LazyBoundary>
+      </CapabilityErrorBoundary>
+    )
+  ) : null;
 
   return (
     <LazyBoundary label="Loading workstation…">
-    <ImpProductChrome
-      mode={mode}
-      onUiMode={onUiMode}
-      onEscape={() => {
-        setDrawerPayload(null);
-        setInspectorPayload(null);
-        setAssistantOpen(false);
-      }}
-      onToggleAssistant={() => setAssistantOpen((open) => !open)}
-      topStack={
-        <>
-          <LazyBoundary>
-            <StatusBar mode={mode} context={contextQuery.data} contextState={contextState} />
-          </LazyBoundary>
-          {contextQuery.data ? (
-            <LazyBoundary>
-              <ImpContextTrustLayer context={contextQuery.data} />
-            </LazyBoundary>
-          ) : null}
-          <p className="platform-backend-facts" data-backend-data-mode={asOf?.data_mode ?? ""} data-backend-execution-mode={asOf?.execution_mode ?? ""} data-backend-authority={asOf?.execution_authority ?? ""}>
-            {asOf ? `DATA ${asOf.data_mode} · EXEC ${asOf.execution_mode} · AUTH ${asOf.execution_authority}` : "Backend context unavailable"}
-          </p>
-          {readiness.state === "ERROR" ? (
-            <div className="startup-recovery-banner" role="alert">
-              <p>Could not connect to the platform. The workspace stays open.</p>
-              <button type="button" onClick={readiness.retry}>Retry readiness</button>
-            </div>
-          ) : null}
-          {contextState === "error" ? (
-            <div className="startup-recovery-banner" role="alert">
-              <p>Platform context is unavailable. The workspace stays open.</p>
-              <button type="button" onClick={() => void contextQuery.refetch()}>Retry context</button>
-            </div>
-          ) : null}
-          <StartupRecoveryBanner />
-        </>
-      }
-    >
-      <div className="app-shell imp-product-embedded">
-      <div className="app-body">
-        <main className="main-content platform-stage" id="imp-main-content" tabIndex={-1}>
-          <ShellLocationMarker />
-          <section className="platform-screener platform-data" aria-label="Main Screener" data-market-paint="true">
-            <LazyBoundary label="Loading Screener…"><ScreenerPage /></LazyBoundary>
-          </section>
-          {described.id ? (
-            <LazyBoundary label="Loading panel…">
-            <CapabilityFrame
-              id={described.id}
-              title={described.title}
-              instrumentId={platform.instrumentFor(described.id) ?? described.instrumentId}
-              pinned={Boolean(pin)}
-              maximized={platform.geometryFor(described.id).maximized}
-              source={asOf?.data_mode}
-              timestamp={asOf?.as_of_time}
-              dataMode={asOf?.data_mode}
-              failed={contextState === "error"}
-              onMaximize={() => {
-                if (!described.id) return;
-                platform.rememberPanel(described.id, { maximized: !platform.geometryFor(described.id).maximized });
-              }}
-              onPin={described.instrumentId || platform.instrumentId ? () => {
-                if (!described.id) return;
-                const current = pin ?? described.instrumentId ?? platform.instrumentId;
-                if (!current) return;
-                platform.setPin(described.id, pin ? null : current);
-              } : undefined}
-              onClose={() => navigate("/screener")}
-            >
-              {capabilityBody}
-            </CapabilityFrame>
-            </LazyBoundary>
-          ) : capabilityBody}
-        </main>
-        {assistantOpen ? (
-          <LazyBoundary label="Loading assistant…">
-          <CapabilityFrame id="assistant" title="Assistant" onClose={() => setAssistantOpen(false)} failed={contextState === "error"} source={asOf?.data_mode} timestamp={asOf?.as_of_time} dataMode={asOf?.data_mode}>
-            <LazyBoundary label="Loading assistant…">
-              <AssistantSidecar
-                open
-                status={assistantStatusQuery.data}
-                messages={assistantMessagesQuery.data?.messages ?? []}
-                loading={assistantBusy || assistantMessagesQuery.isLoading}
-                conversationId={conversationId}
-                selectionRef={selectionRef}
-                onClose={() => setAssistantOpen(false)}
-                onSubmit={submitAssistantPrompt}
-                onCitationClick={async (ref) => {
-                  if (ref.startsWith("inspect:")) {
-                    await openInspectRef(ref);
-                    return;
-                  }
-                  await openExplainRef(ref);
-                }}
-              />
-            </LazyBoundary>
-          </CapabilityFrame>
-          </LazyBoundary>
-        ) : null}
-      </div>
-      {!assistantOpen ? (
-        <button type="button" className="assistant-toggle" onClick={() => setAssistantOpen(true)} title="Toggle research assistant (A)">
-          Assistant
-        </button>
-      ) : null}
-      <ExplanationDrawer payload={drawerPayload} onClose={() => setDrawerPayload(null)} />
-      <InspectorPanel
-        payload={inspectorPayload}
-        preferredTab={inspectorTab}
-        onClose={() => {
+      <ImpProductChrome
+        mode={mode}
+        onUiMode={onUiMode}
+        activeNav={activeNav}
+        onSelectNav={selectNav}
+        onOpenPanel={openSearchTarget}
+        session={session}
+        restoration={{ count: restorableCount, onRestore: restoreWindows, onDismiss: dismissRestore }}
+        utilityOpen={utility}
+        onOpenSettings={openSettings}
+        onOpenDiagnostics={openDiagnostics}
+        onCloseUtility={closeUtility}
+        onToggleAssistant={() => setAssistantOpen((open) => !open)}
+        onEscape={() => {
+          setDrawerPayload(null);
           setInspectorPayload(null);
-          setInspectorTab(null);
+          setAssistantOpen(false);
         }}
-      />
-      </div>
-    </ImpProductChrome>
+        topStack={
+          <>
+            <LazyBoundary>
+              <StatusBar mode={mode} context={contextQuery.data} contextState={contextState} />
+            </LazyBoundary>
+            {contextQuery.data ? (
+              <LazyBoundary>
+                <ImpContextTrustLayer context={contextQuery.data} />
+              </LazyBoundary>
+            ) : null}
+            <p
+              className="platform-backend-facts"
+              data-backend-data-mode={asOf?.data_mode ?? ""}
+              data-backend-execution-mode={asOf?.execution_mode ?? ""}
+              data-backend-authority={asOf?.execution_authority ?? ""}
+            >
+              {asOf
+                ? `DATA ${asOf.data_mode} · EXEC ${asOf.execution_mode} · AUTH ${asOf.execution_authority}`
+                : "Backend context unavailable"}
+            </p>
+            {replaySessionQuery.data ? (
+              <div className="imp-replay-controls" role="group" aria-label="Replay controls">
+                <span className="imp-replay-label">Historical replay</span>
+                <span className="imp-replay-position">
+                  Event {Math.min(cursorIndex + 1, Math.max(1, maxIndex + 1))} of {maxIndex + 1}
+                </span>
+                <button
+                  type="button"
+                  className="imp-text-button"
+                  disabled={scrubState === "pending" || cursorIndex <= 0}
+                  onClick={() => void scrub(cursorIndex - 1)}
+                >
+                  Previous event
+                </button>
+                <button
+                  type="button"
+                  className="imp-text-button"
+                  disabled={scrubState === "pending" || cursorIndex >= maxIndex}
+                  onClick={() => void scrub(cursorIndex + 1)}
+                >
+                  Next event
+                </button>
+                {scrubState === "pending" ? <span role="status">Moving replay…</span> : null}
+                {scrubState === "error" ? (
+                  <span role="status" className="imp-replay-error">
+                    Replay could not move. The last confirmed event remains visible.
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            {readiness.state === "ERROR" ? (
+              <div className="startup-recovery-banner" role="alert">
+                <p>Could not connect to the platform. The workspace stays open.</p>
+                <button type="button" onClick={readiness.retry}>Retry readiness</button>
+              </div>
+            ) : null}
+            {contextState === "error" ? (
+              <div className="startup-recovery-banner" role="alert">
+                <p>Platform context is unavailable. The workspace stays open.</p>
+                <button type="button" onClick={() => void contextQuery.refetch()}>Retry context</button>
+              </div>
+            ) : null}
+            {shellMessage ? (
+              <div className="imp-shell-message" role="alert">
+                <span>{shellMessage}</span>
+                <button type="button" className="imp-text-button" onClick={() => setShellMessage("")}>Dismiss</button>
+              </div>
+            ) : null}
+            <StartupRecoveryBanner />
+          </>
+        }
+      >
+        <LegacyPathRedirect />
+        <div
+          className={`imp-workspace${shellState.maximized ? " imp-workspace--maximized" : ""}${panelId === "research" ? " imp-workspace--research" : ""}`}
+          id="imp-main-content"
+          tabIndex={-1}
+        >
+          <section className="imp-screener-surface" aria-label="Main Screener" data-testid="main-screener-surface">
+            <ShellLocationMarker />
+            <CapabilityErrorBoundary label="Main Screener" resetKey="screener">
+              <LazyBoundary label="Loading Screener…">
+                <ScreenerEntry />
+              </LazyBoundary>
+            </CapabilityErrorBoundary>
+          </section>
+          {panelId && capabilityBody ? (
+            <Suspense
+              fallback={
+                <aside className="imp-capability-dock" aria-label={`${dockTitle} panel`}>
+                  <p className="imp-empty-state" role="status">Loading {dockTitle}…</p>
+                </aside>
+              }
+            >
+              <CapabilityDock
+                id={panelId}
+                title={dockTitle}
+                subtitle={dockSubtitleFor(panelId)}
+                instrument={dockInstrument}
+                pinned={Boolean(pin)}
+                onPin={panelId === "workspace" && dockInstrument ? () => {
+                  platform.setPin("workspace", pin ? null : dockInstrument);
+                } : undefined}
+                width={dockWidth}
+                onWidth={(width) => setShellState((state) => ({ ...state, dockWidth: width }))}
+                maximized={shellState.maximized}
+                onMaximize={() => setShellState((state) => ({ ...state, maximized: !state.maximized }))}
+                onClose={closePanel}
+                onDetach={detachPanel}
+                source={asOf?.data_mode}
+                timestamp={asOf?.as_of_time}
+                dataMode={asOf?.data_mode}
+                failed={contextState === "error"}
+              >
+                {panelId === "research" ? (
+                  <div className="imp-research-capability">
+                    <ResearchLabNav />
+                    {capabilityBody}
+                  </div>
+                ) : capabilityBody}
+              </CapabilityDock>
+            </Suspense>
+          ) : null}
+        </div>
+        {assistantOpen ? (
+          <div className="imp-assistant-layer">
+            <LazyBoundary label="Loading assistant…">
+              <CapabilityFrame
+                id="assistant"
+                title="Assistant"
+                onClose={() => setAssistantOpen(false)}
+                failed={contextState === "error"}
+                source={asOf?.data_mode}
+                timestamp={asOf?.as_of_time}
+                dataMode={asOf?.data_mode}
+              >
+                <LazyBoundary label="Loading assistant…">
+                  <AssistantSidecar
+                    open
+                    status={assistantStatusQuery.data}
+                    messages={assistantMessagesQuery.data?.messages ?? []}
+                    loading={assistantBusy || assistantMessagesQuery.isLoading}
+                    conversationId={conversationId}
+                    selectionRef={selectionRef}
+                    onClose={() => setAssistantOpen(false)}
+                    onSubmit={submitAssistantPrompt}
+                    onCitationClick={async (ref) => {
+                      if (ref.startsWith("inspect:")) {
+                        await openInspectRef(ref);
+                        return;
+                      }
+                      await openExplainRef(ref);
+                    }}
+                  />
+                </LazyBoundary>
+              </CapabilityFrame>
+            </LazyBoundary>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="assistant-toggle"
+            onClick={() => setAssistantOpen(true)}
+            title="Toggle research assistant (A)"
+          >
+            Assistant
+          </button>
+        )}
+        <ExplanationDrawer payload={drawerPayload} onClose={() => setDrawerPayload(null)} />
+        <InspectorPanel
+          payload={inspectorPayload}
+          preferredTab={inspectorTab}
+          onClose={() => {
+            setInspectorPayload(null);
+            setInspectorTab(null);
+          }}
+        />
+        {utility ? (
+          <Suspense fallback={<p role="status">Loading {utility}…</p>}>
+            <UtilityDrawer
+              open={utility}
+              title={utility === "settings" ? "Settings" : "Diagnostics"}
+              subtitle={utility === "settings"
+                ? "Providers, preferences, and saved-screen behavior from the existing configuration contract."
+                : "Service health, provider connectivity, and data freshness from the existing monitoring routes."}
+              onClose={closeUtility}
+            >
+              <Suspense fallback={<p role="status">Loading {utility}…</p>}>
+                {utility === "settings" ? <OperatorSettingsPage mode={mode} /> : <ProviderHealthPanel />}
+              </Suspense>
+              {utility === "settings" ? (
+                <div className="imp-utility-footer">
+                  <p>Stopping the platform does not change its trading policy or account state.</p>
+                  <Suspense fallback={null}>
+                    <ExitPlatformButton className="imp-shell-button" />
+                  </Suspense>
+                </div>
+              ) : null}
+            </UtilityDrawer>
+          </Suspense>
+        ) : null}
+      </ImpProductChrome>
     </LazyBoundary>
   );
 }
 
 function ProductEntry() {
-  const [uiMode, setUiMode] = useState<Mode>("DEMO");
+  const [uiMode, setUiMode] = useState<Mode>(() => loadUiMode());
   const readiness = useShellReadiness();
+  const changeMode = (mode: Mode) => {
+    setUiMode(mode);
+    saveUiMode(mode);
+  };
   return (
     <PlatformStateProvider>
-      <div className="platform-shell-root platform-atmosphere" data-testid="platform-shell" data-platform-shell="open" data-ui-mode={uiMode} data-readiness={readiness.state} data-shell-epoch="1">
-        <WorkstationShell mode={uiMode} onUiMode={setUiMode} readiness={readiness} />
+      <div
+        className="platform-shell-root platform-atmosphere"
+        data-testid="platform-shell"
+        data-platform-shell="open"
+        data-ui-mode={uiMode}
+        data-readiness={readiness.state}
+        data-shell-epoch="1"
+      >
+        <WorkstationShell mode={uiMode} onUiMode={changeMode} readiness={readiness} />
       </div>
     </PlatformStateProvider>
   );
+}
+
+function AppEntry() {
+  const spec = parseDetachedSpec(typeof window === "undefined" ? "" : window.location.search);
+  if (spec) {
+    return (
+      <Suspense fallback={<p role="status">Loading detached IMP window…</p>}>
+        <DetachedWindow spec={spec} />
+      </Suspense>
+    );
+  }
+  return <ProductEntry />;
 }
 
 export default function App() {
@@ -754,7 +880,7 @@ export default function App() {
       <OperatorLoginGate>
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
-            <ProductEntry />
+            <AppEntry />
           </BrowserRouter>
         </QueryClientProvider>
       </OperatorLoginGate>

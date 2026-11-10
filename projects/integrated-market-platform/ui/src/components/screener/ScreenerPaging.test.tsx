@@ -251,7 +251,9 @@ describe("Screener S6 server paging", () => {
     expect(within(screen.getByLabelText("Preview")).getByText("Preview E0010")).toBeInTheDocument();
     const window = mocks.window.mock.calls.at(-1)![1] as string[];
     expect(window[0]).toBe("US_ETFS-E0010");
-  });
+  // 300 virtualized rows plus a deliberate unresolved page; under the full
+  // 202-file suite this exceeds 5s on CPU contention but is ~2s in isolation.
+  }, 10_000);
 
   it("clears a selection the new query no longer matches", async () => {
     const all = symbols(5).map((symbol) => row(symbol));

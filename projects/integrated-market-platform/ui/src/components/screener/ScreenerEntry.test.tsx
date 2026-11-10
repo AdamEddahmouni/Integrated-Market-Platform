@@ -77,35 +77,57 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("current-market Screener session boundary", () => {
-  it("does not request current markets while authoritative context is loading", async () => {
+describe("Main Screener session boundary", () => {
+  it("keeps the Screener shell mounted without a market request while context is loading", async () => {
     pendingContext = new Promise(() => undefined);
     mount();
     await waitFor(() => expect(requests).toContain("/context"));
+    expect(screen.getByRole("heading", { name: "Screener" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Verifying authoritative session/);
     expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(marketReads()).toEqual([]);
   });
 
-  it.each(["FIXTURE_REPLAY", "HISTORICAL_CAPTURE", undefined])("withholds current markets when data mode is %s", async (dataMode) => {
-    context = { ...replayContext, as_of_context: { ...replayContext.as_of_context, data_mode: dataMode } };
+  it.each(["FIXTURE_REPLAY", "HISTORICAL_CAPTURE", undefined])(
+    "withholds current markets and keeps the Screener shell when data mode is %s",
+    async (dataMode) => {
+      context = { ...replayContext, as_of_context: { ...replayContext.as_of_context, data_mode: dataMode } };
+      mount();
+      await screen.findByText(/Replay session · Screener boundary/);
+      expect(screen.getByRole("heading", { name: "Screener" })).toBeInTheDocument();
+      expect(screen.getByText(/No historical Screener rows in this session/)).toBeInTheDocument();
+      expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+      expect(marketReads()).toEqual([]);
+    },
+  );
+
+  it("keeps universe selection and search usable in replay without issuing a market query", async () => {
+    context = replayContext;
     mount();
-    await waitFor(() => expect(requests).toContain("/context"));
-    await screen.findByRole("heading", { name: /Screener unavailable/i });
-    expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+    await screen.findByText(/Replay session · Screener boundary/);
+    const universe = screen.getByRole("combobox", { name: "Screener universe" });
+    fireEvent.change(universe, { target: { value: "FUTURES" } });
+    expect(universe).toHaveValue("FUTURES");
+    const search = screen.getByRole("textbox", { name: "Search instruments" });
+    fireEvent.change(search, { target: { value: "NVDA" } });
+    expect(search).toHaveValue("NVDA");
+    expect(screen.getByText("NVDA", { selector: ".screener-replay-scope strong" })).toBeInTheDocument();
     expect(marketReads()).toEqual([]);
   });
 
-  it("fails closed on context failure and retries verification before showing current rows", async () => {
+  it("fails closed on context failure, explains the boundary, then retries verification before exposing rows", async () => {
     contextError = true;
     mount();
-    await screen.findByRole("heading", { name: /Could not verify/i });
+    await screen.findByText("Session check unavailable");
+    expect(screen.getByRole("heading", { name: "Screener" })).toBeInTheDocument();
     expect(marketReads()).toEqual([]);
     contextError = false;
-    fireEvent.click(screen.getByRole("button", { name: /Retry/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry session check" }));
     await screen.findByText("AAPL");
     expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
+    expect(marketReads().some((path) => path.startsWith("/screener?"))).toBe(true);
   });
 
   it("revalidates a fresh cached Live context before exposing cached current rows or export", async () => {
@@ -119,22 +141,23 @@ describe("current-market Screener session boundary", () => {
     pendingContext = new Promise((resolve) => { resolveContext = resolve; });
     mount();
     await waitFor(() => expect(requests).toContain("/context"));
+    expect(screen.getByRole("status")).toHaveTextContent(/Verifying authoritative session/);
     expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(marketReads()).toEqual([]);
     await act(async () => { resolveContext(replayContext); });
-    await screen.findByRole("heading", { name: /Screener unavailable/i });
+    await screen.findByText(/Replay session · Screener boundary/);
     expect(marketReads()).toEqual([]);
   });
 
-  it("removes current rows and export immediately when authoritative context changes to replay", async () => {
+  it("removes current rows immediately when authoritative context changes to replay and stops market polling", async () => {
     mount();
     await screen.findByText("AAPL");
     expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
     const readsBeforeReplay = marketReads().length;
     context = replayContext;
     await act(async () => { client.setQueryData(queryKeys.context, replayContext); });
-    await screen.findByRole("heading", { name: /Screener unavailable/i });
+    await screen.findByText(/Replay session · Screener boundary/);
     expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(client.getQueryCache().findAll({ queryKey: ["main-screener"] })).not.toHaveLength(0);
@@ -143,12 +166,25 @@ describe("current-market Screener session boundary", () => {
     expect(marketReads()).toHaveLength(readsBeforeReplay);
   });
 
+  it("keeps a verified grid mounted across an equivalent context refresh", async () => {
+    mount();
+    await screen.findByText("AAPL");
+    const refreshed = {
+      ...currentContext,
+      as_of_context: { ...currentContext.as_of_context },
+    };
+    await act(async () => { client.setQueryData(queryKeys.context, refreshed); });
+    expect(screen.getByText("AAPL")).toBeInTheDocument();
+    expect(screen.queryByText("Verifying authoritative session")).not.toBeInTheDocument();
+  });
+
   it("removes cached current rows when context revalidation fails", async () => {
     mount();
     await screen.findByText("AAPL");
     contextError = true;
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.context }); });
-    await screen.findByRole("heading", { name: /Could not verify/i });
+    await screen.findByText("Session check unavailable");
+    expect(screen.getByRole("heading", { name: "Screener" })).toBeInTheDocument();
     expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
   });

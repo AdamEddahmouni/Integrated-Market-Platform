@@ -1,96 +1,118 @@
 /*
- * IMP design tokens — single frozen layer.
+ * IMP design tokens — single frozen layer for Lane A v1.4.
  *
- * Design guidance: docs/ui-redesign-v2/component-system.md §2 (token layer) and
- * docs/ui-redesign-v2/semantic-state-system.md §1 (7 semantic tones).
+ * Source of truth: the approved IMP Lane A concept kit (tokens.json) reconciled
+ * with the shipped IMP UI. There is one dark graphite/navy theme. The `--imp-color-*`
+ * names are the v1.4 semantic aliases used by the unified shell; legacy names below
+ * map to the same values so no second theme can drift into the application.
  *
- * Breakpoint scale (CSS media queries cannot read custom properties; the JS
- * mirror lives in ui/src/lib/breakpoints.ts):
- *   BP_SM = 720px   below: handset/small window, everything overlays
- *   BP_MD = 1024px  below: sidebar + drawers are overlays
- *   BP_LG = 1440px  above: full-density operator layout
+ * Breakpoint scale (CSS media queries cannot read custom properties):
+ *   BP_SM = 720px, BP_MD = 1024px, BP_LG = 1440px.
  */
 :root {
+  color-scheme: dark;
+
   /* Surfaces — one graphite/navy system. No theme switcher. */
-  --surface-0: #0c0e12;
-  --surface-1: #13161c;
-  --surface-2: #1a1f28;
-  --surface-3: #10141a;
-  --surface-elevated: #20262f;
-  --navy-950: #0b1220;
+  --surface-0: #070f1e;
+  --surface-1: #0c1728;
+  --surface-2: #14243b;
+  --surface-3: #091729;
+  --surface-elevated: #1a2c47;
+  --navy-950: #070f1e;
   --navy-800: #152238;
-  --graphite-900: #121418;
-  --data-surface: #14181f;
-  --atmosphere-highlight: rgba(176, 196, 222, 0.16);
-  --frame-blur: 16px;
+  --graphite-900: #091729;
+  --data-surface: #0c1728;
+  --atmosphere-highlight: rgba(69, 109, 168, 0.45);
+  --frame-blur: 18px;
+
+  /* v1.4 semantic colour aliases (approved pack). */
+  --imp-color-bg-app: var(--surface-0);
+  --imp-color-bg-canvas: var(--surface-3);
+  --imp-color-bg-panel: var(--surface-2);
+  --imp-color-bg-panel-raised: var(--surface-elevated);
+  --imp-color-bg-data: var(--data-surface);
+  --imp-color-bg-data-alt: #111e31;
+  --imp-color-glass-panel: rgba(29, 48, 72, 0.85);
+  --imp-color-glass-top: rgba(39, 59, 94, 0.66);
+  --imp-color-overlay-backdrop: rgba(3, 9, 20, 0.72);
+  --imp-color-accent-primary: #f5a623;
+  --imp-color-accent-primary-hover: #ffc05a;
+  --imp-color-accent-soft: rgba(245, 166, 35, 0.15);
+  --imp-color-accent-violet: #9583e5;
+  --imp-color-accent-blue: #5f9bee;
+  --imp-color-positive: #23d184;
+  --imp-color-negative: #f05b6d;
+  --imp-color-warning: #f4b54a;
+  --imp-color-info: #73b7ff;
+  --imp-color-neutral: #aab7cc;
+  --imp-color-chart-grid: #2c3950;
+  --imp-color-chart-plot: #0a1628;
 
   /* Borders */
-  --border-subtle: #2c323c;
-  --border-focus: #ff7a1a;
+  --border-subtle: #2a3d58;
+  --border-strong: #496384;
+  --border-focus: #f5a623;
   --color-border: var(--border-subtle); /* legacy alias (was undefined) */
 
-  /* Brand accent — warm orange/lava IMP identity */
-  --accent-primary: #ff6a00;
-  --accent-primary-bright: #ff8a00;
-  --accent-glow: rgba(255, 106, 0, 0.22);
+  /* Brand accent — warm orange IMP identity with the approved amber focus tone */
+  --accent-primary: #f5a623;
+  --accent-primary-bright: #ffc05a;
+  --accent-glow: rgba(245, 166, 35, 0.22);
   --accent: var(--accent-primary); /* legacy alias (was undefined) */
 
-  /* Text — --text-muted is AA-fixed (was #6b7280, ~4.0:1 on surface-0) */
-  --text-primary: #e8ecf4;
-  --text-secondary: #9aa3b5;
-  --text-muted: #8b94a5;
+  /* Text */
+  --text-primary: #f0f5fc;
+  --text-secondary: #b8c8dd;
+  --text-muted: #91a3bc;
   --muted: var(--text-muted); /* legacy alias (was undefined) */
   --color-text-muted: var(--text-muted); /* legacy alias (was undefined) */
 
-  /* Market direction — direction is NOT state (a down price is not a failure).
-     --direction-short is AA-fixed (was #c44e52, ~4.2:1 borderline). */
-  --direction-long: #3d9970;
-  --direction-short: #d96368;
+  /* Market direction — direction is NOT state (a down price is not a failure). */
+  --direction-long: #23d184;
+  --direction-short: #f05b6d;
 
   /*
    * Semantic state tones — 7 tones × (fg, bg, border).
    * Color is never the sole encoder: every tone pairs with text and/or icon.
-   * -bg is for badges/pills/banners; -border for card/row accents; -fg for
-   * text and icons. Do not use state colors for non-state decoration.
    */
-  --imp-state-live-fg: #3dd68c;
-  --imp-state-live-bg: rgba(61, 214, 140, 0.1);
-  --imp-state-live-border: rgba(61, 214, 140, 0.35);
+  --imp-state-live-fg: #23d184;
+  --imp-state-live-bg: rgba(35, 209, 132, 0.1);
+  --imp-state-live-border: rgba(35, 209, 132, 0.35);
 
-  --imp-state-paper-fg: #ff8a00;
-  --imp-state-paper-bg: rgba(255, 138, 0, 0.1);
-  --imp-state-paper-border: rgba(255, 138, 0, 0.35);
+  --imp-state-paper-fg: #f5a623;
+  --imp-state-paper-bg: rgba(245, 166, 35, 0.1);
+  --imp-state-paper-border: rgba(245, 166, 35, 0.35);
 
-  --imp-state-replay-fg: #a78bfa;
-  --imp-state-replay-bg: rgba(167, 139, 250, 0.1);
-  --imp-state-replay-border: rgba(167, 139, 250, 0.35);
+  --imp-state-replay-fg: #73b7ff;
+  --imp-state-replay-bg: rgba(115, 183, 255, 0.1);
+  --imp-state-replay-border: rgba(115, 183, 255, 0.35);
 
-  --imp-state-research-fg: #8ba3c7;
-  --imp-state-research-bg: rgba(139, 163, 199, 0.1);
-  --imp-state-research-border: rgba(139, 163, 199, 0.3);
+  --imp-state-research-fg: #b1a2f0;
+  --imp-state-research-bg: rgba(149, 131, 229, 0.12);
+  --imp-state-research-border: rgba(149, 131, 229, 0.35);
 
-  --imp-state-caution-fg: #d4a017;
-  --imp-state-caution-bg: rgba(212, 160, 23, 0.1);
-  --imp-state-caution-border: rgba(212, 160, 23, 0.35);
+  --imp-state-caution-fg: #f4b54a;
+  --imp-state-caution-bg: rgba(244, 181, 74, 0.1);
+  --imp-state-caution-border: rgba(244, 181, 74, 0.35);
 
-  --imp-state-critical-fg: #e36d77;
-  --imp-state-critical-bg: rgba(227, 109, 119, 0.1);
-  --imp-state-critical-border: rgba(227, 109, 119, 0.35);
+  --imp-state-critical-fg: #f05b6d;
+  --imp-state-critical-bg: rgba(240, 91, 109, 0.1);
+  --imp-state-critical-border: rgba(240, 91, 109, 0.35);
 
-  --imp-state-neutral-fg: #9aa3b5;
-  --imp-state-neutral-bg: rgba(154, 163, 181, 0.08);
-  --imp-state-neutral-border: rgba(154, 163, 181, 0.25);
+  --imp-state-neutral-fg: #aab7cc;
+  --imp-state-neutral-bg: rgba(170, 183, 204, 0.08);
+  --imp-state-neutral-border: rgba(170, 183, 204, 0.25);
 
   /* Legacy state aliases (migration aids) */
   --warning: var(--imp-state-caution-fg);
   --danger: var(--imp-state-critical-fg); /* legacy alias (was undefined) */
   --replay-bg: var(--imp-state-replay-bg);
 
-  /* Typography — deliberate system stack, no webfonts (Inter/JetBrains Mono
-     were declared but never loaded; system stack keeps the entry budget and
-     the offline workstation packaging intact) */
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  /* Typography — deliberate system stack, no webfonts. */
+  --font-ui: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --imp-font-ui: var(--font-ui);
+  --imp-font-mono: var(--font-mono);
 
   /* Type scale — fixed steps; nothing below the 11px floor ships */
   --imp-text-micro: 0.6875rem;
@@ -100,6 +122,15 @@
   --imp-text-lg: 1rem;
   --imp-text-xl: 1.25rem;
   --imp-text-display: 1.75rem;
+
+  /* v1.4 size scale */
+  --imp-font-size-micro: 11px;
+  --imp-font-size-caption: 12px;
+  --imp-font-size-data: 13px;
+  --imp-font-size-body: 14px;
+  --imp-font-size-subtitle: 16px;
+  --imp-font-size-panel-title: 18px;
+  --imp-font-size-page-title: 24px;
 
   /* Spacing scale — the only allowed gap/padding steps */
   --imp-space-1: 4px;
@@ -113,17 +144,37 @@
   --imp-radius-sm: 4px;
   --imp-radius-md: 6px;
   --imp-radius-lg: 10px;
+  --imp-radius-panel: 12px;
+  --imp-radius-pill: 999px;
   --radius-sm: var(--imp-radius-sm); /* legacy alias (was undefined) */
   --radius-md: var(--imp-radius-md);
   --radius-lg: var(--imp-radius-lg); /* legacy alias (was undefined) */
 
-  /* Layout constants — chrome geometry derives from these so drawer/sticky
-     offsets cannot drift again */
+  /* Layout constants */
   --imp-topbar-height: 48px;
+  --imp-header-height: 56px;
   --imp-statusbar-height: 40px;
-  --imp-sidebar-width: 188px;
+  --imp-sidebar-width: 188px; /* legacy; the Lane A shell has no sidebar */
   --imp-drawer-width: 360px;
-  --imp-drawer-max-width: 420px; /* overlay drawers: min(420px, 100vw) */
+  --imp-drawer-max-width: 420px;
+  --imp-dock-header-height: 52px;
+  --imp-dock-width: 560px;
+  --imp-focus-ring: 2px;
+
+  /* Elevation and gradients from the approved pack, restrained for data surfaces */
+  --imp-elevation-panel: 0 8px 24px rgba(1, 6, 16, 0.24);
+  --imp-elevation-floating: 0 18px 64px rgba(0, 5, 15, 0.58);
+  --imp-elevation-focus: 0 0 0 1px rgba(245, 166, 35, 0.4), 0 0 16px rgba(245, 166, 35, 0.15);
+  --imp-gradient-shell: linear-gradient(135deg, #0d1729 0%, #122541 55%, #0b182e 100%);
+  --imp-gradient-atmosphere: radial-gradient(ellipse at 65% 5%, rgba(65, 111, 189, 0.23), transparent 64%);
+  --imp-gradient-panel: linear-gradient(155deg, rgba(48, 70, 107, 0.34), rgba(10, 24, 42, 0.2));
+
+  /* Motion */
+  --imp-motion-fast: 110ms;
+  --imp-motion-standard: 180ms;
+  --imp-motion-panel: 220ms;
+  --imp-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --imp-easing-enter: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Table containment */
   --imp-table-min-compact: 640px;
@@ -136,8 +187,15 @@
   --imp-chart-grid: var(--border-subtle);
   --imp-chart-text: var(--text-secondary);
 
-  /* Legacy layout aliases — retained for shell/drawer CSS that still reads
-     them; new work uses the --imp-* layout tokens */
+  /* Legacy layout aliases */
   --inspector-width: 360px;
   --drawer-width: 360px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --imp-motion-fast: 0ms;
+    --imp-motion-standard: 0ms;
+    --imp-motion-panel: 0ms;
+  }
 }

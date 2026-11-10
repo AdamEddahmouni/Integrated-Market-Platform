@@ -1,82 +1,76 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImpBullMark } from "./ImpBullMark";
-import { ImpCommandSearch, IMP_COMMAND_SEARCH_INPUT_ID } from "./ImpCommandSearch";
+import { ImpCommandSearch, IMP_COMMAND_SEARCH_INPUT_ID, type GlobalSearchTarget } from "./ImpCommandSearch";
 import { ImpExecutionPosture } from "./ImpExecutionPosture";
 import { ImpKeyboardShortcuts } from "./ImpKeyboardShortcuts";
-import { NavShell } from "../NavShell";
+import { NavShell, type PrimaryNavId } from "../NavShell";
+import { ImpIcon } from "../../platform/ImpIcon";
 import { isTypingTarget } from "../../lib/isTypingTarget";
 import { SCREENER_SEARCH_INPUT_ID } from "../../platform/shortcuts";
-import { ExitPlatformButton } from "../shared/ExitPlatformButton";
-import { useFocusTrap } from "../../lib/useFocusTrap";
 import type { Mode } from "../mode-session/types";
 
 export const IMP_MAIN_CONTENT_ID = "imp-main-content";
-const MOBILE_NAV_MAX_PX = 900;
+
+export type SessionStatus = {
+  label: string;
+  detail: string | null;
+  tone: "live" | "replay" | "delayed" | "closed" | "unknown";
+};
+
+export type WindowRestoration = {
+  count: number;
+  onRestore: () => void;
+  onDismiss: () => void;
+};
 
 type Props = {
   mode: Mode;
   onUiMode: (mode: Mode) => void;
+  activeNav: PrimaryNavId;
+  onSelectNav: (id: PrimaryNavId) => void;
+  onOpenPanel: (target: GlobalSearchTarget) => void;
+  session: SessionStatus;
+  restoration?: WindowRestoration | null;
+  utilityOpen?: "settings" | "diagnostics" | null;
+  onOpenSettings: () => void;
+  onOpenDiagnostics: () => void;
+  onCloseUtility?: () => void;
   onToggleAssistant?: () => void;
   onEscape?: () => void;
+  topStack?: ReactNode;
   children: ReactNode;
-  topStack: ReactNode;
 };
 
-function mediaQuery(): string {
-  return `(max-width: ${MOBILE_NAV_MAX_PX}px)`;
-}
-
-export function ImpProductChrome({ mode, onUiMode, onToggleAssistant, onEscape, children, topStack }: Props) {
-  const [navOpen, setNavOpen] = useState(false);
+/**
+ * One compact, premium shell header. No permanent sidebar and no page menu:
+ * Screener, Portfolio and Research are the only primary destinations, and
+ * Portfolio/Research open panels around a Screener that stays mounted.
+ */
+export function ImpProductChrome({
+  mode,
+  onUiMode,
+  activeNav,
+  onSelectNav,
+  onOpenPanel,
+  session,
+  restoration,
+  utilityOpen = null,
+  onOpenSettings,
+  onOpenDiagnostics,
+  onCloseUtility,
+  onToggleAssistant,
+  onEscape,
+  topStack,
+  children,
+}: Props) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [isNarrow, setIsNarrow] = useState(() => window.matchMedia(mediaQuery()).matches);
-  const sidebarRef = useRef<HTMLElement>(null);
-  const mainRef = useRef<HTMLDivElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreNavFocusRef = useRef(true);
-  const skipTrapRestoreRef = useRef(false);
-  const hadMobileNavRef = useRef(false);
-  const onToggleAssistantRef = useRef(onToggleAssistant);
+  const shortcutsButtonRef = useRef<HTMLButtonElement>(null);
   const onEscapeRef = useRef(onEscape);
-  onToggleAssistantRef.current = onToggleAssistant;
+  const onToggleAssistantRef = useRef(onToggleAssistant);
+  const onCloseUtilityRef = useRef(onCloseUtility);
   onEscapeRef.current = onEscape;
-  const mobileNavActive = isNarrow && navOpen;
-
-  useFocusTrap(mobileNavActive, sidebarRef, skipTrapRestoreRef);
-
-  useEffect(() => {
-    const media = window.matchMedia(mediaQuery());
-    const onChange = () => {
-      setIsNarrow(media.matches);
-      if (!media.matches) setNavOpen(false);
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
-  useEffect(() => {
-    const sidebar = sidebarRef.current;
-    const main = mainRef.current;
-    if (sidebar) sidebar.toggleAttribute("inert", isNarrow && !navOpen);
-    if (main) main.toggleAttribute("inert", mobileNavActive);
-    if (mobileNavActive) {
-      hadMobileNavRef.current = true;
-      return;
-    }
-    if (hadMobileNavRef.current && restoreNavFocusRef.current) {
-      menuButtonRef.current?.focus();
-    }
-    hadMobileNavRef.current = false;
-  }, [isNarrow, navOpen, mobileNavActive]);
-
-  useEffect(() => {
-    if (!mobileNavActive) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [mobileNavActive]);
+  onToggleAssistantRef.current = onToggleAssistant;
+  onCloseUtilityRef.current = onCloseUtility;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -86,13 +80,13 @@ export function ImpProductChrome({ mode, onUiMode, onToggleAssistant, onEscape, 
           event.preventDefault();
           event.stopImmediatePropagation();
           setShortcutsOpen(false);
+          shortcutsButtonRef.current?.focus();
           return;
         }
-        if (mobileNavActive) {
+        if (utilityOpen) {
           event.preventDefault();
           event.stopImmediatePropagation();
-          restoreNavFocusRef.current = true;
-          setNavOpen(false);
+          onCloseUtilityRef.current?.();
           return;
         }
         onEscapeRef.current?.();
@@ -122,87 +116,35 @@ export function ImpProductChrome({ mode, onUiMode, onToggleAssistant, onEscape, 
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [shortcutsOpen, mobileNavActive]);
-
-  const openNav = () => {
-    restoreNavFocusRef.current = true;
-    setNavOpen(true);
-  };
-
-  const closeNav = (restoreFocus: boolean) => {
-    restoreNavFocusRef.current = restoreFocus;
-    setNavOpen(false);
-  };
+  }, [shortcutsOpen, utilityOpen]);
 
   return (
-    <div
-      className={`imp-product-shell${navOpen ? " imp-sidebar-open" : " imp-sidebar-collapsed"}`}
-      data-nav-open={navOpen ? "true" : "false"}
-    >
+    <div className="imp-product-shell" data-shell-chrome="lane-a">
       <a className="imp-skip-link" href={`#${IMP_MAIN_CONTENT_ID}`}>
         Skip to main content
       </a>
-      <button
-        type="button"
-        className="imp-sidebar-backdrop"
-        aria-hidden="true"
-        tabIndex={-1}
-        onClick={() => closeNav(true)}
-      />
-      <aside
-        ref={sidebarRef}
-        id="imp-product-sidebar-nav"
-        className="imp-product-sidebar"
-        aria-label="Product navigation"
-        aria-hidden={isNarrow && !navOpen ? true : undefined}
-        role={mobileNavActive ? "dialog" : undefined}
-        aria-modal={mobileNavActive ? true : undefined}
-        onClick={(event) => {
-          if (!isNarrow) return;
-          const target = event.target as HTMLElement | null;
-          if (target?.closest("a")) closeNav(false);
-        }}
-      >
+      <header className="imp-app-header" role="banner">
         <div className="imp-brand-block">
           <ImpBullMark className="imp-bull-mark" />
           <div className="imp-wordmark">
             <span className="imp-wordmark-title">IMP</span>
             <span className="imp-wordmark-tag">Integrated Market Platform</span>
           </div>
-          {isNarrow ? (
-            <button type="button" className="imp-sidebar-close" onClick={() => closeNav(true)}>
-              Close menu
-            </button>
-          ) : null}
         </div>
-        <NavShell mode={mode} />
-      </aside>
-      <div className="imp-product-main" ref={mainRef}>
-        <header className="imp-top-bar">
-          <button
-            type="button"
-            ref={menuButtonRef}
-            className="imp-nav-toggle"
-            aria-expanded={navOpen}
-            aria-controls="imp-product-sidebar-nav"
-            aria-label={navOpen ? "Close menu" : "Menu"}
-            onClick={() => (navOpen ? closeNav(true) : openNav())}
+        <NavShell active={activeNav} onSelect={onSelectNav} />
+        <ImpCommandSearch onOpenPanel={onOpenPanel} />
+        <div className="imp-header-utilities">
+          <div
+            className="imp-session-status"
+            data-tone={session.tone}
+            role="status"
+            aria-label="Market and session status"
           >
-            Menu
-          </button>
-          <ImpCommandSearch />
+            <span className="imp-status-dot" aria-hidden="true" />
+            <span className="imp-session-label">{session.label}</span>
+            {session.detail ? <time className="imp-session-time">{session.detail}</time> : null}
+          </div>
           <ImpExecutionPosture mode={mode} />
-          <button
-            type="button"
-            className="imp-shortcuts-toggle"
-            aria-expanded={shortcutsOpen}
-            aria-controls="imp-shortcuts-dialog"
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts (?)"
-            onClick={() => setShortcutsOpen((open) => !open)}
-          >
-            ?
-          </button>
           <div className="imp-mode-control" role="group" aria-label="UI operating mode">
             {(["DEMO", "PAPER", "LIVE"] as const).map((item) => (
               <button
@@ -216,11 +158,57 @@ export function ImpProductChrome({ mode, onUiMode, onToggleAssistant, onEscape, 
               </button>
             ))}
           </div>
-          <ExitPlatformButton className="imp-switch-mode imp-exit-button" />
-        </header>
-        {topStack}
-        {children}
-      </div>
+          <button
+            type="button"
+            className="imp-icon-button"
+            aria-label="Settings"
+            aria-expanded={utilityOpen === "settings"}
+            title="Settings"
+            onClick={onOpenSettings}
+          >
+            <ImpIcon name="settings" size={17} />
+          </button>
+          <button
+            type="button"
+            className="imp-icon-button"
+            aria-label="Diagnostics"
+            aria-expanded={utilityOpen === "diagnostics"}
+            title="Diagnostics and system health"
+            onClick={onOpenDiagnostics}
+          >
+            <ImpIcon name="diagnostics" size={17} />
+          </button>
+          <button
+            ref={shortcutsButtonRef}
+            type="button"
+            className="imp-icon-button imp-shortcuts-toggle"
+            aria-expanded={shortcutsOpen}
+            aria-controls="imp-shortcuts-dialog"
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (?)"
+            onClick={() => setShortcutsOpen((open) => !open)}
+          >
+            ?
+          </button>
+        </div>
+      </header>
+      {restoration && restoration.count > 0 ? (
+        <div className="imp-restoration-bar" role="status">
+          <ImpIcon name="multi-window" size={15} />
+          <span>
+            {restoration.count} detached IMP {restoration.count === 1 ? "window was" : "windows were"} open at last close.
+          </span>
+          <button type="button" className="imp-shell-button" onClick={restoration.onRestore}>
+            Restore {restoration.count === 1 ? "window" : "windows"}
+          </button>
+          <button type="button" className="imp-text-button" onClick={restoration.onDismiss}>
+            Dismiss
+          </button>
+          <small>Your browser may ask to allow pop-ups.</small>
+        </div>
+      ) : null}
+      {topStack ? <div className="imp-shell-topstack">{topStack}</div> : null}
+      <div className="imp-app-body">{children}</div>
       <ImpKeyboardShortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );

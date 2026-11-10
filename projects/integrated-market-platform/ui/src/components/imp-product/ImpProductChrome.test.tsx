@@ -7,26 +7,24 @@ vi.mock("../../api/hooks", () => ({
   usePaperPortfolioQuery: () => ({ data: undefined }),
 }));
 
-function stubMatchMedia(matches: boolean) {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-}
-
-function renderChrome() {
-  return render(
+function renderChrome(overrides: Partial<Parameters<typeof ImpProductChrome>[0]> = {}) {
+  const onSelectNav = vi.fn();
+  const onOpenSettings = vi.fn();
+  const onOpenDiagnostics = vi.fn();
+  render(
     <MemoryRouter>
-      <ImpProductChrome mode="DEMO" onUiMode={() => undefined} topStack={<div>stack</div>}>
+      <ImpProductChrome
+        mode="DEMO"
+        onUiMode={() => undefined}
+        activeNav="screener"
+        onSelectNav={onSelectNav}
+        onOpenPanel={() => undefined}
+        session={{ label: "Replay session", detail: "NYSE 09:31 ET", tone: "replay" }}
+        onOpenSettings={onOpenSettings}
+        onOpenDiagnostics={onOpenDiagnostics}
+        topStack={<div>stack</div>}
+        {...overrides}
+      >
         <main id="imp-main-content" tabIndex={-1}>
           <input id="screener-search-input" aria-label="Search instruments" />
           Workstation
@@ -34,113 +32,108 @@ function renderChrome() {
       </ImpProductChrome>
     </MemoryRouter>,
   );
+  return { onSelectNav, onOpenSettings, onOpenDiagnostics };
 }
 
-describe("ImpProductChrome", () => {
+describe("ImpProductChrome unified header", () => {
   beforeEach(() => {
-    stubMatchMedia(false);
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
   });
 
-  it("exposes a skip link, Live-off posture, and the keyboard hint", () => {
+  it("renders exactly three primary destinations and no legacy sidebar", () => {
     renderChrome();
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(nav).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Screener",
+      "Portfolio",
+      "Research",
+    ]);
+    expect(document.querySelector(".imp-product-sidebar")).toBeNull();
+    expect(screen.queryByText("Command")).not.toBeInTheDocument();
+    expect(screen.queryByText("Control")).not.toBeInTheDocument();
+  });
+
+  it("delegates primary navigation and header utilities", () => {
+    const { onSelectNav, onOpenSettings, onOpenDiagnostics } = renderChrome();
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Portfolio" }));
+    expect(onSelectNav).toHaveBeenCalledWith("portfolio");
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(onOpenSettings).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Diagnostics" }));
+    expect(onOpenDiagnostics).toHaveBeenCalled();
+  });
+
+  it("shows session status and a Live-off execution posture", () => {
+    renderChrome();
+    expect(screen.getByRole("status", { name: "Market and session status" })).toHaveTextContent(
+      "Replay session",
+    );
+    expect(screen.getByLabelText("Execution posture")).toHaveTextContent("Live off");
+  });
+
+  it("exposes a skip link, restoration affordance, and keyboard help", () => {
+    const onRestore = vi.fn();
+    renderChrome({
+      restoration: { count: 2, onRestore, onDismiss: vi.fn() },
+    });
     expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveAttribute(
       "href",
       "#imp-main-content",
     );
-    expect(screen.getByLabelText("Execution posture")).toHaveTextContent("Live off");
-    expect(screen.getByRole("button", { name: "Keyboard shortcuts" })).toBeInTheDocument();
-  });
+    fireEvent.click(screen.getByRole("button", { name: "Restore windows" }));
+    expect(onRestore).toHaveBeenCalled();
 
-  it("opens keyboard shortcuts from ? and the header control, then closes on Escape", () => {
-    renderChrome();
     fireEvent.keyDown(window, { key: "?" });
     const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
     expect(within(dialog).getByRole("row", { name: /Ctrl\/Cmd\+K/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("row", { name: /^\/ / })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Keyboard shortcuts" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
-    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
   });
 
-  it("focuses Screener search from / and command search from Ctrl+K, and ignores those keys while typing", () => {
+  it("focuses Screener search from / and global search from Ctrl+K, ignoring typing targets", () => {
     renderChrome();
     const screenerSearch = screen.getByRole("textbox", { name: "Search instruments" });
-    const commandSearch = screen.getByRole("searchbox", { name: "Search symbols, ideas, research" });
+    const commandSearch = screen.getByRole("searchbox", {
+      name: "Search symbols, panels, or tools",
+    });
+
     fireEvent.keyDown(window, { key: "/" });
     expect(screenerSearch).toHaveFocus();
-
-    fireEvent.keyDown(screenerSearch, { key: "/" });
-    expect(screenerSearch).toHaveFocus();
-    expect(commandSearch).not.toHaveFocus();
 
     screenerSearch.blur();
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(commandSearch).toHaveFocus();
 
-    fireEvent.keyDown(commandSearch, { key: "k", ctrlKey: true });
+    fireEvent.keyDown(commandSearch, { key: "/" });
     expect(commandSearch).toHaveFocus();
+    expect(screenerSearch).not.toHaveFocus();
   });
 
-  it("offers local destinations from command search", () => {
+  it("offers panel and symbol actions from the utility search without a Command page", () => {
     renderChrome();
     const search = screen.getByRole("searchbox");
     fireEvent.focus(search);
-    expect(screen.getByRole("option", { name: /Radar/ })).toBeInTheDocument();
-    fireEvent.keyDown(search, { key: "ArrowDown" });
-    expect(screen.getByRole("option", { name: /Radar/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("option", { name: /Workspace/ })).toHaveAttribute("aria-selected", "false");
-    fireEvent.keyDown(search, { key: "Escape" });
-    expect(screen.queryByRole("listbox", { name: "Command destinations" })).not.toBeInTheDocument();
-    fireEvent.focus(search);
-    fireEvent.change(search, { target: { value: "portfolio" } });
+    const list = screen.getByRole("listbox", { name: "Search suggestions" });
+    expect(within(list).getByRole("option", { name: /Portfolio/ })).toBeInTheDocument();
+    expect(within(list).getByRole("option", { name: /Research/ })).toBeInTheDocument();
 
-    expect(screen.getByRole("option", { name: /Portfolio/ })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /Workspace/ })).not.toBeInTheDocument();
-  });
-
-  it("does not open shortcuts from a select", () => {
-    renderChrome();
-    const select = document.createElement("select");
-    document.body.appendChild(select);
-    fireEvent.keyDown(select, { key: "?" });
-    expect(screen.queryByRole("dialog", { name: "Keyboard shortcuts" })).not.toBeInTheDocument();
-    select.remove();
-  });
-});
-
-describe("ImpProductChrome mobile navigation", () => {
-  beforeEach(() => {
-    stubMatchMedia(true);
-  });
-
-  it("opens a modal menu, traps focus, and closes on Escape", () => {
-    renderChrome();
-    const menu = screen.getByRole("button", { name: "Menu" });
-    fireEvent.click(menu);
-
-    const dialog = screen.getByRole("dialog", { name: "Product navigation" });
-    const close = within(dialog).getByRole("button", { name: "Close menu" });
-    expect(close).toHaveFocus();
-
-    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
-    const links = within(dialog).getAllByRole("link");
-    expect(links[links.length - 1]).toHaveFocus();
-    fireEvent.keyDown(dialog, { key: "Tab" });
-    expect(close).toHaveFocus();
-
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Product navigation" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Menu" })).toHaveFocus();
-  });
-
-  it("keeps the dimming backdrop out of the accessibility tree while the menu is open", () => {
-    renderChrome();
-    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    expect(screen.getByRole("dialog", { name: "Product navigation" })).toBeInTheDocument();
-    const unnamedButtons = screen.queryAllByRole("button").filter((button) => !button.textContent?.trim());
-    expect(unnamedButtons).toHaveLength(0);
-    expect(document.querySelector(".imp-sidebar-backdrop")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.change(search, { target: { value: "NVDA" } });
+    expect(within(list).getByRole("option", { name: /Screen NVDA/ })).toBeInTheDocument();
+    expect(within(list).getByRole("option", { name: /Open NVDA workspace/ })).toBeInTheDocument();
   });
 });

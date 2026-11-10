@@ -1,6 +1,14 @@
 # Frontend Guide
 
-**Status:** Authoritative UI patterns for IMP.
+**Status:** Authoritative UI patterns for IMP. **Lane A v1.4 is the current shell.** The historical sidebar-era descriptions below are retained for feature internals only; where they conflict with this note, this note wins.
+
+## Lane A v1.4 shell (current)
+
+After authentication there is one permanent Main Screener. The primary header has exactly **Screener**, **Portfolio**, and **Research**; Portfolio and Research open or focus a docked capability beside a Screener that remains mounted. Settings and Diagnostics are focus-trapped header utility drawers. Command, Radar, Workspace, Lab, and Control are not primary destinations; legacy paths are compatibility adapters into the integrated shell or detached windows. Research contains the merged Lab navigation.
+
+`ScreenerEntry` verifies authoritative `/context` before mounting current-market rows. Checking, controlled replay, and context failure keep a replay-safe Screener shell (universe/search retained, no `/screener` read); a successful current-session check is latched across the 5-second poll so the grid is not remounted. No current quote is substituted for replay history. The installed backend exposes no historical screener projection, so replay reports that limitation.
+
+The 14 specialist panel IDs and `/screener/config` version 1 remain unchanged. Shell capability state is browser-local (`imp.platform.shell.capabilities.v2`) and detached-window records are safe presentation data (`imp.platform.shell.windows.v2`); neither carries execution authority. Detached panels use browser `window.open`; blocked popups leave the dock intact and restoration requires an explicit action where the runtime forbids automatic reopening.
 
 ## Stack
 
@@ -275,7 +283,7 @@ Workspace Paper submit, Live authority, Lab execution, and Controlled Replay are
 
 ## Bundle budget
 
-`npm run build` enforces 200 KiB gzip initial. See [PERFORMANCE.md](PERFORMANCE.md).
+`npm run build` enforces the Lane A 130 KiB gzip initial budget. Do not raise it to absorb unrelated imports. See [PERFORMANCE.md](PERFORMANCE.md).
 
 ---
 
