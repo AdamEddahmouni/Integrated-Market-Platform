@@ -56,16 +56,25 @@ const reliabilityPayload = {
 };
 
 let canaryBroker = "tradier.paper";
+let dataMode = "LIVE_OBSERVATIONAL";
 
 describe("LiveCanaryControlPlanePage", () => {
   beforeEach(() => {
     canaryBroker = "tradier.paper";
+    dataMode = "LIVE_OBSERVATIONAL";
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation(async (path: string) => ({
         ok: true,
-        json: async () =>
-          path.includes("/canary/reliability") ? reliabilityPayload : { ...snapshotPayload, snapshot: { ...snapshotPayload.snapshot, broker: canaryBroker } },
+        json: async () => {
+          if (path === "/context") return {
+            as_of_context: { mode: "REPLAY", data_mode: dataMode, as_of_time: "2026-07-21T21:01:09Z", timezone: "America/New_York" },
+            capability_states: [], quality_summary: { state: "GOOD" },
+          };
+          if (path.includes("/canary/reliability")) return reliabilityPayload;
+          return { ...snapshotPayload, snapshot: { ...snapshotPayload.snapshot, broker: canaryBroker,
+            as_of_ns: Date.parse("2026-07-21T21:01:09Z") * 1_000_000 } };
+        },
       })),
     );
   });
@@ -78,6 +87,16 @@ describe("LiveCanaryControlPlanePage", () => {
     </MemoryRouter></QueryClientProvider>);
     expect(await screen.findByTestId("live-canary-control-plane")).toBeInTheDocument();
     expect(screen.getByText(/REAL MONEY.*HUMAN CONFIRMATION REQUIRED/i)).toBeInTheDocument();
+  });
+
+  it("formats snapshot nanoseconds and withholds live broker health in replay", async () => {
+    dataMode = "FIXTURE_REPLAY";
+    canaryBroker = "fixture.live";
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><MemoryRouter><LiveCanaryControlPlanePage mode="LIVE" /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("Replay session · Canary observation only")).toBeInTheDocument();
+    expect(screen.getByText("Jul 21, 2026, 17:01 ET")).toBeInTheDocument();
+    expect(screen.queryByText(/REAL MONEY|healthy/i)).not.toBeInTheDocument();
   });
 
   it.each(["DEMO", "PAPER", "LIVE"] as const)(

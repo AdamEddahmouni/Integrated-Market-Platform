@@ -40,9 +40,26 @@ COLLECTION_ROOT = ROOT.parent
 
 
 class StartupRecoveryProjectionTests(unittest.TestCase):
+    def test_replay_startup_does_not_probe_opend(self):
+        from market_platform_foundation.ui_api import operator_projections
+
+        for data_mode in ("FIXTURE_REPLAY", "HISTORICAL_CAPTURE", "CAPTURE_REPLAY"):
+            with self.subTest(data_mode=data_mode), mock.patch(
+                "market_platform_foundation.local_state.startup.diagnose_opend"
+            ) as diagnose, mock.patch(
+                "market_platform_foundation.local_state.startup.open_local_state", return_value=None
+            ), mock.patch(
+                "market_platform_foundation.local_state.startup.forward_test_restore_summary", return_value={}
+            ):
+                store = SimpleNamespace(data_mode=data_mode, paper_ledger=SimpleNamespace(session_id="replay"))
+                result = operator_projections.build_startup_payload(store)
+                diagnose.assert_not_called()
+                self.assertEqual(result["opend"]["status"], "NOT_PROBED")
+                self.assertFalse(result["opend"]["ready_for_live_observational"])
+
     def test_restored_active_session_reports_current_recovery_without_operator_pending(self):
         from market_platform_foundation.ui_api import operator_projections
-        store = SimpleNamespace(restore_details=dict(same_session=True, session_id='restored'),
+        store = SimpleNamespace(data_mode="LIVE_OBSERVATIONAL", restore_details=dict(same_session=True, session_id='restored'),
             execution_deferred=False, paper_ledger=SimpleNamespace(session_id='restored',
                 project_positions=lambda: [dict(mark_quality='PASS')]))
         with mock.patch.object(operator_projections, 'startup_report', return_value=dict(
@@ -56,7 +73,7 @@ class StartupRecoveryProjectionTests(unittest.TestCase):
 
     def test_restored_deferred_session_keeps_fresh_data_wait_visible(self):
         from market_platform_foundation.ui_api import operator_projections
-        store = SimpleNamespace(restore_details=dict(same_session=True, session_id='restored'),
+        store = SimpleNamespace(data_mode="LIVE_OBSERVATIONAL", restore_details=dict(same_session=True, session_id='restored'),
             execution_deferred=True, paper_ledger=SimpleNamespace(session_id='restored',
                 project_positions=lambda: [dict(mark_quality='RESTORED')]))
         with mock.patch.object(operator_projections, 'startup_report', return_value=dict(

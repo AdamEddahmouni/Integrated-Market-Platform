@@ -17,6 +17,7 @@ describe("capabilityPresentation", () => {
       { capability_id: "paper.order.submit", state: "READY" },
     ]);
     expect(rows[0].tone).toBe("ok");
-    expect(rows[0].label).toContain("paper.order.submit");
+    expect(rows[0].label).toBe("Paper order submit");
+    expect(rows[0].capability.capability_id).toBe("paper.order.submit");
   });
 });

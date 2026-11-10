@@ -34,7 +34,7 @@ export function ImpCapabilityStrip({ capabilityStates, onOpenProviderMatrix }: P
             <span className="imp-capability-icon" aria-hidden="true">
               {tone === "ok" ? "●" : tone === "warn" ? "◐" : "○"}
             </span>
-            <span className="imp-capability-name">{label}</span>
+            <span className="imp-capability-name" title={capability.capability_id}>{label}</span>
             <span className="imp-capability-state">{capability.state}</span>
             {capability.reason ? (
               <span className="imp-capability-reason">{capability.reason}</span>

@@ -28,9 +28,9 @@
   --demo-line: rgba(128, 161, 188, 0.2);
 }
 
-.demo-workspace-module-header h1,
-.paper-workspace-module-header h1,
-.live-workspace-module-header h1 {
+.demo-workspace-module-header :is(h1, h2),
+.paper-workspace-module-header :is(h1, h2),
+.live-workspace-module-header :is(h1, h2) {
   margin: 4px 0 8px;
   font-size: clamp(1.65rem, 3vw, 2.35rem);
   letter-spacing: -0.035em;

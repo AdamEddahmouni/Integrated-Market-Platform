@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PageTitle } from "./PageTitle";
 
 type Props = {
   eyebrow?: string;
@@ -23,7 +24,7 @@ export function PageHeader({
     <header className={className ? `page-header ${className}` : "page-header"}>
       <div className="page-header-main">
         {eyebrow ? <span className="page-header-eyebrow">{eyebrow}</span> : null}
-        <h1>{title}</h1>
+        <PageTitle>{title}</PageTitle>
         {subtitle ? <p className="page-header-subtitle">{subtitle}</p> : null}
         {meta ? <div className="page-header-meta">{meta}</div> : null}
       </div>

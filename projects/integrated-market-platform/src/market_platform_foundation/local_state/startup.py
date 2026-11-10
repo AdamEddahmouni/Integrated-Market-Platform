@@ -284,12 +284,16 @@ def forward_test_restore_summary() -> dict[str, Any]:
     return summary
 
 
-def startup_report(*, live_healthy: bool = False) -> dict[str, Any]:
+def startup_report(*, live_healthy: bool = False, probe_opend: bool = True) -> dict[str, Any]:
     report: dict[str, Any] = {
         "crash_recovery": "NONE",
         "execution_deferred": True,
         "forward_tests": forward_test_restore_summary(),
-        "opend": diagnose_opend(),
+        "opend": diagnose_opend() if probe_opend else {
+            "status": "NOT_PROBED",
+            "ready_for_live_observational": False,
+            "operator_message": "Replay session — live providers are not probed",
+        },
         "persistence_enabled": persistence_enabled(),
         "previous_session": None,
         "restore": "NONE",
@@ -303,7 +307,6 @@ def startup_report(*, live_healthy: bool = False) -> dict[str, Any]:
     except CorruptStateError as exc:
         report["crash_recovery"] = "CORRUPT_DB"
         report["state_error"] = str(exc)
-        report["opend"] = diagnose_opend()
         return report
     if repo is None:
         return report

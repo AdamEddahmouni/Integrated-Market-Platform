@@ -845,6 +845,8 @@ export const WorkspaceSqueezeResponseSchema = z.object({
 export const ReplaySessionSchema = z.object({
   cursor_index: z.number(),
   event_count: z.number(),
+  instrument_id: z.string().optional(),
+  as_of_context: AsOfContextSchema.optional(),
 });
 
 export const AssistantMessageSchema = z.object({

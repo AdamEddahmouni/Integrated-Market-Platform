@@ -1,3 +1,4 @@
+import { PageTitle } from "./shared/PageTitle";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { workspacePathForInstrument } from "../api/instrumentIdentity";
@@ -35,7 +36,7 @@ export function WorkspaceIndex() {
     <header className="workspace-resume-header">
       <div>
         <p className="imp-section-eyebrow">Your work</p>
-        <h1 id="workspace-resume-title">Workspace</h1>
+        <PageTitle id="workspace-resume-title">Workspace</PageTitle>
         <p>Resume an investigation, or find an instrument through Radar or search.</p>
       </div>
       <Link className="workspace-resume-primary" to="/radar">Explore Radar</Link>

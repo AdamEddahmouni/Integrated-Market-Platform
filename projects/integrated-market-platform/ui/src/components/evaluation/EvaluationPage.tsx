@@ -1,3 +1,4 @@
+import { PageTitle } from "../shared/PageTitle";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -43,7 +44,7 @@ export function EvaluationView({ report, records, onDetail, onFilter }: { report
   const rows = label ? records.filter(r => (r.segments?.[dimension] ?? "UNAVAILABLE") === label) : records;
   const dd = report.portfolio_metrics.drawdown;
   return <>
-    <h1>Prospective outcome evaluation</h1>
+    <PageTitle>Prospective outcome evaluation</PageTitle>
     <div className="evaluation-boundary"><strong>{report.evidence_class}</strong><span>USD · N decisions {report.metrics.decisions} · N completed {report.metrics.completed_trades}</span><span>Cutoff <time>{report.cutoff}</time></span></div>
     <p className="evaluation-warning">{report.conclusion}: Insufficient sample for strong performance conclusions. Paper uses simulated fills. This view grants no live capital, model promotion, or FTEP authority.</p>
     <div className="evaluation-toolbar"><label>Group by <select value={dimension} onChange={e => { setDimension(e.target.value); setLabel(""); onFilter?.(e.target.value, ""); }}>{Object.keys(report.segments).map(d => <option key={d}>{d}</option>)}</select></label><label>Segment <select value={label} onChange={e => {setLabel(e.target.value);onFilter?.(dimension,e.target.value);}}><option value="">All admitted</option>{group.map(g => <option key={g.label}>{g.label}</option>)}</select></label></div>

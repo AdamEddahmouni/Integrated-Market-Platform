@@ -1,9 +1,10 @@
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ImpIcon } from "../../platform/ImpIcon";
 import { useFocusTrap } from "../../lib/useFocusTrap";
 
 type Props = {
-  open: "settings" | "diagnostics" | null;
+  open: "settings" | "diagnostics" | "providers" | null;
   title: string;
   subtitle?: string;
   onClose: () => void;
@@ -16,12 +17,13 @@ type Props = {
  */
 export function UtilityDrawer({ open, title, subtitle, onClose, children }: Props) {
   const panelRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
   const isOpen = open !== null;
   useFocusTrap(isOpen, panelRef);
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="imp-utility-layer">
       <button
         type="button"
@@ -35,13 +37,19 @@ export function UtilityDrawer({ open, title, subtitle, onClose, children }: Prop
         className="imp-utility-drawer"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="imp-utility-title"
+        aria-labelledby={titleId}
         data-utility={open}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }}
       >
         <header className="imp-utility-header">
           <div>
             <p className="imp-eyebrow">{open === "settings" ? "SYSTEM" : "MONITORING"}</p>
-            <h2 id="imp-utility-title">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
             {subtitle ? <p className="imp-utility-subtitle">{subtitle}</p> : null}
           </div>
           <button
@@ -55,6 +63,6 @@ export function UtilityDrawer({ open, title, subtitle, onClose, children }: Prop
         </header>
         <div className="imp-utility-body">{children}</div>
       </aside>
-    </div>
+    </div>, document.body,
   );
 }

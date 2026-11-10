@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Route, Routes } from "react-router-dom";
+import { EmbeddedPage } from "../shared/PageTitle";
 import { ImpBullMark } from "../imp-product/ImpBullMark";
 import { ImpIcon } from "../../platform/ImpIcon";
 import { SourceFreshness } from "../../platform/SourceFreshness";
@@ -185,6 +186,7 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
         </p>
       ) : null}
       <main className="imp-detached-body" id="imp-main-content" tabIndex={-1}>
+        <EmbeddedPage.Provider value>
         {spec.kind === "research" || spec.kind === "lab" ? <ResearchLabNav /> : null}
         <Suspense fallback={<p role="status">Loading {spec.label}…</p>}>
           <Routes location={location}>
@@ -268,6 +270,7 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
             <Route path="*" element={<p role="status">This detached panel has no supported view.</p>} />
           </Routes>
         </Suspense>
+        </EmbeddedPage.Provider>
       </main>
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageTitle } from "../shared/PageTitle";
 import { WorkspaceModuleNav } from "../WorkspaceModuleNav";
 import {
   WorkspaceObservability,
@@ -16,7 +17,7 @@ export function DemoWorkspacePage(props: Props) {
       <header className="demo-workspace-header">
         <div>
           <span className="demo-eyebrow">Demo · Historical research</span>
-          <h1>{instrumentId}</h1>
+          <PageTitle>{instrumentId}</PageTitle>
           <p className="workspace-health-line">
             {dataLabel} · {healthState}
             {evidence?.evidence_mix_summary && evidence.evidence_mix_summary !== "UNKNOWN"

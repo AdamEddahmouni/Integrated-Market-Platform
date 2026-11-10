@@ -1,3 +1,4 @@
+import { PageTitle } from "../shared/PageTitle";
 import { usePaperForwardTestsQuery, usePaperPortfolioQuery } from "../../api/hooks";
 import { canUsePaperActions } from "../mode-session/modeAuthority";
 import type { PaperOrderDraft } from "../paper-now/paperOrderDraft";
@@ -67,7 +68,7 @@ export function PaperWorkspacePage({
       <header className="paper-workspace-header">
         <div>
           <span className="paper-eyebrow">Paper-only simulation</span>
-          <h1>{instrumentId}</h1>
+          <PageTitle>{instrumentId}</PageTitle>
           <p className="workspace-health-line">
             {dataLabel} · {healthState}
             {evidence?.evidence_mix_summary && evidence.evidence_mix_summary !== "UNKNOWN"

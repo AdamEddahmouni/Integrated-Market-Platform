@@ -1,3 +1,4 @@
+import { PageTitle } from "../shared/PageTitle";
 import { Link } from "react-router-dom";
 import { WorkspaceModuleNav } from "../WorkspaceModuleNav";
 import {
@@ -17,7 +18,7 @@ export function LiveWorkspacePage(props: Props) {
       <header className="live-workspace-header">
         <div>
           <span className="live-eyebrow">Live · Read-only observational</span>
-          <h1>{instrumentId}</h1>
+          <PageTitle>{instrumentId}</PageTitle>
           <p className="workspace-health-line">
             {dataLabel} · {healthState}
             {evidence?.evidence_mix_summary && evidence.evidence_mix_summary !== "UNKNOWN"

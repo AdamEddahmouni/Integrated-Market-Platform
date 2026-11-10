@@ -30,14 +30,17 @@ def build_startup_payload(store: ReplayStore) -> dict[str, Any]:
     from ..market_data.live_runtime import get_live_runtime
     from ..market_data.provider_lifecycle import ProviderConnectionState
 
-    runtime = get_live_runtime(create=False)
+    replay = str(store.data_mode).upper() in {"FIXTURE_REPLAY", "HISTORICAL_CAPTURE", "CAPTURE_REPLAY"} or bool(
+        getattr(store, "controlled_replay", False)
+    )
+    runtime = None if replay else get_live_runtime(create=False)
     live_healthy = False
     if runtime is not None:
         live_healthy = runtime.lifecycle.connection_state in {
             ProviderConnectionState.CONNECTED,
             ProviderConnectionState.CONNECTED_DEGRADED,
         } and int(getattr(runtime, "_fresh_event_count", 0)) > 0
-    report = startup_report(live_healthy=live_healthy)
+    report = startup_report(live_healthy=live_healthy, probe_opend=not replay)
     report["restore_details"] = getattr(store, "restore_details", {})
     report["execution_deferred"] = getattr(store, "execution_deferred", False)
     report["active_session_id"] = store.paper_ledger.session_id

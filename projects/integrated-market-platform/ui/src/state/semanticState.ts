@@ -197,6 +197,13 @@ const SESSION_TABLE: Record<string, Entry> = {
     sentence:
       "A previous paper session was restored. Positions rebuild from events; live marks wait for fresh data. No action needed.",
   },
+  RESTORED_AWAITING_FRESH_DATA: { tone: "caution", label: "Session restored, awaiting fresh data" },
+  RESTORED: { tone: "paper", label: "Session restored" },
+  RESTORED_SESSION: { tone: "paper", label: "Restored session" },
+  PENDING_OPERATOR: { tone: "caution", label: "Waiting for operator review" },
+  FRESH: { tone: "neutral", label: "No previous session" },
+  CLEAN: { tone: "neutral", label: "No recovery needed" },
+  NONE: { tone: "neutral", label: "None" },
   CORRUPT_DB: {
     tone: "critical",
     label: "Local state database failed integrity check",

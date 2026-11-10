@@ -578,6 +578,10 @@
 }
 
 .imp-screener-surface .screener-brand > a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 24px;
   font-size: 11px;
   letter-spacing: 0.12em;
   color: var(--imp-color-accent-primary);
@@ -754,7 +758,7 @@ body.imp-resizing-dock {
 .imp-dock-title {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 650;
   letter-spacing: -0.015em;
   color: var(--text-primary);
@@ -803,6 +807,7 @@ body.imp-resizing-dock {
   border-radius: 0 0 var(--imp-radius-panel) var(--imp-radius-panel);
   background: rgba(9, 22, 40, 0.62);
   scrollbar-color: #394b61 #0b1729;
+  font-size: 14px;
 }
 
 .imp-dock-body > * {
@@ -814,9 +819,31 @@ body.imp-resizing-dock {
   padding: 12px 16px;
 }
 
-.imp-dock-body .page-header h1 {
-  font-size: var(--imp-text-xl);
+.imp-dock-body .page-header h2 {
+  font-size: 18px;
 }
+
+:is(.imp-dock-body, .imp-detached-body) > .page,
+.imp-dock-body > .evaluation-page,
+.imp-detached-body > .evaluation-page {
+  padding-inline: 16px;
+}
+
+:is(.imp-dock-body, .imp-detached-body, .imp-utility-body) a:not([class]) {
+  color: var(--accent-primary-bright);
+  text-underline-offset: 3px;
+}
+
+:is(.imp-dock-body, .imp-detached-body, .imp-utility-drawer, .imp-product-shell) :focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.imp-operator-card { padding: 16px; }
+.imp-operator-card :is(h2, h3) { margin-top: 0; font-size: 18px; }
+.live-canary-control-plane { display: grid; gap: 12px; padding: 16px; }
+.live-canary-control-plane .health-matrix-table { width: 100%; }
+.live-canary-control-plane .health-matrix-table :is(td, th) { padding: 6px; text-align: start; }
 
 .imp-dock-body :where(.mode-notice, .mode-session-note) {
   margin: 8px 12px;
@@ -873,7 +900,7 @@ body.imp-resizing-dock {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  font-size: 10px;
+  font-size:11px;
 }
 
 .imp-replay-position {
@@ -996,7 +1023,7 @@ body.imp-resizing-dock {
 .imp-eyebrow {
   margin: 0;
   color: var(--imp-color-accent-primary);
-  font-size: 10px;
+  font-size:11px;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1347,7 +1374,7 @@ body.imp-resizing-dock {
 }
 
 .imp-detached-wordmark .imp-wordmark-tag {
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-muted);

@@ -10,6 +10,7 @@ import { ImpIcon } from "../../platform/ImpIcon";
 import { SourceFreshness } from "../../platform/SourceFreshness";
 import { clampDockWidth } from "../../platform/shellCapabilities";
 import { useFocusTrap } from "../../lib/useFocusTrap";
+import { EmbeddedPage } from "../shared/PageTitle";
 
 const SHEET_MEDIA_QUERY = "(max-width: 1024px)";
 
@@ -144,7 +145,7 @@ export function CapabilityDock({
       <header className="imp-dock-header">
         <div className="imp-dock-identity">
           <div className="imp-dock-title-row">
-            <h1 className="imp-dock-title">{title}</h1>
+            <h2 className="imp-dock-title">{title}</h2>
             {instrument ? <span className="imp-dock-instrument">{instrument}</span> : null}
             {pinned ? <span className="imp-dock-pin-state">Pinned</span> : null}
           </div>
@@ -201,7 +202,7 @@ export function CapabilityDock({
           </button>)}
         </div>
       </header>
-      <div className="imp-dock-body">{children}</div>
+      <div className="imp-dock-body"><EmbeddedPage.Provider value>{children}</EmbeddedPage.Provider></div>
     </aside>
   </>);
 }

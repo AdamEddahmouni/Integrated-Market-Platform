@@ -1,4 +1,6 @@
 import type { CapabilityState } from "../../api/schemas";
+import { humanizeEnum } from "../../state/semanticState";
+import { WORKSPACE_LANE_REGISTRY } from "../workspace-module-shared/laneRegistry";
 
 export type CapabilityTone = "ok" | "warn" | "blocked";
 
@@ -15,7 +17,11 @@ export function capabilityTone(state: string | undefined): CapabilityTone {
 }
 
 export function formatCapabilityId(capabilityId: string): string {
-  return capabilityId.replace(/_/g, " ");
+  const lane = capabilityId.replace(/^whale\./, "").replace(/_/g, "-");
+  const match = WORKSPACE_LANE_REGISTRY.find((item) => lane === item.id || lane.startsWith(`${item.id}-`));
+  if (match && lane === match.id) return match.label;
+  if (match) return `${match.label} · ${humanizeEnum(lane.slice(match.id.length + 1).replace(/-/g, "_"))}`;
+  return humanizeEnum(capabilityId.replace(/[.-]/g, "_"));
 }
 
 export type CapabilityPresentation = {

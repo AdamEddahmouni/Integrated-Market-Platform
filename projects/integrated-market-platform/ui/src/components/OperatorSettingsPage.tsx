@@ -7,6 +7,9 @@ import {
   settingsPaperAction,
 } from "./operator-settings/operatorSettingsMode";
 import { OperatorActionButton } from "./operator-action/OperatorActionButton";
+import { FactRows } from "./imp-ui/FactRows";
+import { ErrorState } from "./imp-ui/FeedbackStates";
+import { resolveSemanticState } from "../state/semanticState";
 import { JsonDetailPanel } from "./shared/JsonDetailPanel";
 import { PageHeader } from "./shared/PageHeader";
 
@@ -34,13 +37,15 @@ type StartupState = {
 
 type Props = {
   mode: Mode;
+  embedded?: boolean;
 };
 
-export function OperatorSettingsPage({ mode }: Props) {
+export function OperatorSettingsPage({ mode, embedded = false }: Props) {
   const [startup, setStartup] = useState<StartupState | null>(null);
   const [state, setState] = useState<OperatorState | null>(null);
   const [watchInput, setWatchInput] = useState("AAPL");
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const context = useContextQuery();
   const mutationsEnabled = canMutateOperatorSettings(mode, context.isError ? undefined : context.data?.as_of_context);
   const restrictionNote = operatorSettingsRestrictionNote(mode);
@@ -61,8 +66,17 @@ export function OperatorSettingsPage({ mode }: Props) {
   }
 
   useEffect(() => {
-    void refresh().catch(() => setError("Settings state unavailable. Retry after the local platform is ready."));
+    void reload();
   }, []);
+
+  async function reload() {
+    try {
+      await refresh();
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
+  }
 
   async function addWatch() {
     if (!mutationsEnabled) return;
@@ -116,7 +130,7 @@ export function OperatorSettingsPage({ mode }: Props) {
 
   return (
     <section className="page settings-page">
-      <PageHeader title="Settings" eyebrow="Operator" subtitle="Persistence, provider readiness, watchlists, and replay controls." />
+      {!embedded ? <PageHeader title="Settings" eyebrow="Operator" subtitle="Persistence, provider readiness, watchlists, and replay controls." /> : null}
       {restrictionNote ? (
         <aside className="panel mode-restriction-note" role="note">
           <strong>Operator settings are read-only in {mode} mode.</strong>
@@ -124,52 +138,35 @@ export function OperatorSettingsPage({ mode }: Props) {
         </aside>
       ) : null}
       {error ? <p className="order-ticket-error">{error}</p> : null}
+      {loadError ? <ErrorState title="Settings state unavailable" onRetry={() => void reload()} /> : null}
 
-      <section className="panel">
+      <section className="panel imp-operator-card">
         <h2>Provider</h2>
         {startup?.opend?.operator_message ? (
           <p>{startup.opend.operator_message}</p>
         ) : (
-          <dl className="metric-list">
-            <div>
-              <dt>OpenD status</dt>
-              <dd>{startup?.opend?.status ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>Ready for live observational</dt>
-              <dd>{startup?.opend?.ready_for_live_observational ? "Yes" : "No"}</dd>
-            </div>
-          </dl>
+          <FactRows rows={[
+            ["OpenD status", resolveSemanticState("providerHealth", startup?.opend?.status).label],
+            ["Ready for live observation", startup?.opend?.ready_for_live_observational == null
+              ? "Unavailable" : startup.opend.ready_for_live_observational ? "Yes" : "No"],
+          ]} />
         )}
-        {startup?.opend ? <JsonDetailPanel title="OpenD technical details" value={startup.opend} /> : null}
       </section>
 
-      <section className="panel">
+      <section className="panel imp-operator-card">
         <h2>State</h2>
-        <dl className="metric-list">
-          <div>
-            <dt>Persistence</dt>
-            <dd>{state?.persistence_enabled ? "ON" : "OFF"}</dd>
-          </div>
-          <div>
-            <dt>State dir</dt>
-            <dd>{state?.state_dir ?? "—"}</dd>
-          </div>
-          <div>
-            <dt>Schema</dt>
-            <dd>{state?.schema_version ?? "—"}</dd>
-          </div>
-          <div>
-            <dt>Restore</dt>
-            <dd>
-              {startup?.restore ?? "—"} · {startup?.crash_recovery ?? "NONE"}
-            </dd>
-          </div>
-          <div>
-            <dt>Execution deferred</dt>
-            <dd>{startup?.execution_deferred ? "YES" : "NO"}</dd>
-          </div>
-        </dl>
+        <FactRows rows={[
+          ["Persistence", state?.persistence_enabled == null ? "Unavailable" : state.persistence_enabled ? "On" : "Off"],
+          ["Schema", state?.schema_version ?? "Unavailable"],
+          ["Restore", resolveSemanticState("session", startup?.restore).label],
+          ["Recovery", resolveSemanticState("session", startup?.crash_recovery).label],
+          ["Execution deferred", startup?.execution_deferred == null ? "Unavailable" : startup.execution_deferred ? "Yes" : "No"],
+        ]} />
+        <details>
+          <summary>Technical details</summary>
+          <FactRows rows={[["State directory", state?.state_dir ?? "Unavailable"]]} />
+          {startup?.opend ? <JsonDetailPanel title="OpenD details" value={startup.opend} /> : null}
+        </details>
       </section>
 
       <section className="panel">

@@ -1,4 +1,7 @@
-import { useProviderHealthQuery } from "../../api/hooks";
+import { useContextQuery, useProviderHealthQuery, useReplaySessionQuery } from "../../api/hooks";
+import { formatEt } from "../../lib/formatEt";
+import { isRecordedDataMode, resolveSemanticState } from "../../state/semanticState";
+import { FactRows } from "../imp-ui/FactRows";
 import { ErrorState } from "../imp-ui/FeedbackStates";
 import { JsonDetailPanel } from "../shared/JsonDetailPanel";
 import { LoadingState } from "../shared/LoadingState";
@@ -8,8 +11,12 @@ function channelState(entitled: boolean, verified: boolean): string {
   return verified ? "HEALTHY" : "DEGRADED";
 }
 
-export function ProviderHealthPanel() {
+export function ProviderHealthPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const healthQuery = useProviderHealthQuery();
+  const contextQuery = useContextQuery();
+  const session = contextQuery.isError ? undefined : contextQuery.data?.as_of_context;
+  const replay = isRecordedDataMode(session?.data_mode ?? healthQuery.data?.data_mode);
+  const replayQuery = useReplaySessionQuery(replay);
   const health = healthQuery.data;
   if (healthQuery.isLoading) {
     return <LoadingState label="Loading provider diagnostics…" />;
@@ -17,7 +24,7 @@ export function ProviderHealthPanel() {
   if (healthQuery.isError) {
     return (
       <section className="provider-health-panel page">
-        <h1>Provider diagnostics</h1>
+        {!embedded ? <h1>Provider diagnostics</h1> : null}
         <ErrorState
           title="Provider diagnostics could not be loaded."
           affects="Connection, entitlement, and lag figures are unavailable until this request succeeds."
@@ -29,10 +36,29 @@ export function ProviderHealthPanel() {
     );
   }
   if (!health?.available) {
+    const recorded = replayQuery.isError ? undefined : replayQuery.data;
     return (
-      <section className="provider-health-panel capability-panel unavailable page">
-        <h1>Provider diagnostics</h1>
+      <section className="provider-health-panel page">
+        {!embedded ? <h1>Provider diagnostics</h1> : null}
         <p>{health?.reason ?? "Live observational mode disabled."}</p>
+        {replay ? <>
+          <section className="panel imp-operator-card">
+            <h3>Replay session</h3>
+            <FactRows rows={[
+              ["Local API", health ? "Reachable" : "Unavailable"],
+              ["Session readiness", session ? "Context verified" : "Context unavailable"],
+              ["Replay store", recorded ? recorded.instrument_id ? `Loaded · ${recorded.instrument_id}` : "Loaded" : "Unavailable"],
+              ["Data mode", resolveSemanticState("dataMode", session?.data_mode ?? health?.data_mode).label],
+              ["Recorded as of", formatEt(recorded?.as_of_context?.as_of_time ?? session?.as_of_time)],
+              ["Cursor", recorded ? `Event ${recorded.cursor_index + 1} of ${recorded.event_count}` : "Unavailable"],
+            ]} />
+            {replayQuery.isError ? <ErrorState title="Replay cursor unavailable" onRetry={() => void replayQuery.refetch()} /> : null}
+          </section>
+          <section className="panel imp-operator-card">
+            <h3>Live provider checks</h3>
+            <FactRows rows={[["Moomoo OpenD", "Not probed in replay"], ["Finviz", "Not probed in replay"]]} />
+          </section>
+        </> : null}
       </section>
     );
   }
@@ -47,7 +73,7 @@ export function ProviderHealthPanel() {
     lifecycle.execution_use === "INTERNAL_PAPER_ELIGIBLE" ? "INTERNAL_PAPER_ELIGIBLE" : "DISPLAY_ONLY";
   return (
     <section className="provider-health-panel page">
-      <h1>Provider diagnostics</h1>
+      {!embedded ? <h1>Provider diagnostics</h1> : null}
       <h2>MOOMOO · {String(lifecycle.connection_state ?? "UNKNOWN")}</h2>
       <dl className="metric-list">
         <div>

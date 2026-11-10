@@ -20,6 +20,7 @@ export function ImpContextTrustLayer({ context }: Props) {
         open={providerMatrixOpen}
         onClose={() => setProviderMatrixOpen(false)}
         capabilityStates={context.capability_states}
+        dataMode={context.as_of_context.data_mode}
       />
     </>
   );

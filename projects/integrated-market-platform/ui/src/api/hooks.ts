@@ -209,8 +209,8 @@ export function useWorkspaceFundEtfQuery(instrumentId: string) {
   });
 }
 
-export function useReplaySessionQuery() {
-  return useQuery({ queryKey: queryKeys.replaySession, queryFn: api.getReplaySession });
+export function useReplaySessionQuery(enabled = true) {
+  return useQuery({ queryKey: queryKeys.replaySession, queryFn: api.getReplaySession, enabled });
 }
 
 export function useResearchAnalyticsQuery() {

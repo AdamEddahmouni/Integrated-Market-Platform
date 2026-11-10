@@ -49,7 +49,7 @@
 }
 
 .imp-wordmark-tag {
-  font-size: 0.62rem;
+  font-size:11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -182,7 +182,7 @@
   background: rgba(255, 106, 0, 0.1);
   color: var(--accent-primary-bright);
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size:11px;
 }
 
 .imp-switch-mode,
@@ -220,7 +220,7 @@
   z-index: 1;
   padding: 0.75rem 0.35rem 0;
   border-top: 1px solid var(--border-subtle);
-  font-size: 0.65rem;
+  font-size:11px;
   color: var(--text-muted);
   font-family: var(--font-mono);
 }
@@ -302,7 +302,7 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.workspace-resume-header h1 {
+.workspace-resume-header :is(h1, h2) {
   margin: 0;
   font-size: clamp(1.5rem, 2.2vw, 2rem);
   line-height: 1.2;
@@ -392,7 +392,7 @@
 
 .imp-section-eyebrow {
   margin: 0 0 0.25rem;
-  font-size: 0.65rem;
+  font-size:11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-primary-bright);
@@ -451,7 +451,7 @@
 }
 
 .imp-overview-kpi-label {
-  font-size: 0.65rem;
+  font-size:11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -494,7 +494,7 @@
 }
 
 .imp-overview-kpi-detail {
-  font-size: 0.68rem;
+  font-size:11px;
   color: var(--text-muted);
 }
 
@@ -689,7 +689,7 @@
 }
 
 .imp-capability-strip-label {
-  font-size: 10px;
+  font-size:11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -729,7 +729,7 @@
 }
 
 .imp-capability-icon {
-  font-size: 10px;
+  font-size:11px;
 }
 
 .imp-capability-name {
@@ -738,7 +738,7 @@
 
 .imp-capability-state {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size:11px;
   color: var(--text-secondary);
 }
 
@@ -760,9 +760,15 @@
   cursor: pointer;
 }
 
-.imp-provider-matrix-drawer .imp-provider-matrix-body {
+.imp-provider-matrix-body {
   display: grid;
   gap: 18px;
+}
+
+.imp-provider-matrix-body :is(.imp-capability-name, .imp-capability-reason, .imp-provider-matrix-row) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  max-width: 100%;
 }
 
 .imp-provider-matrix-list {

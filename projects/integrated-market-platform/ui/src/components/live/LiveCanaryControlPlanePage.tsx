@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLiveCanarySnapshotQuery } from "../../api/hooks";
+import { useContextQuery, useLiveCanarySnapshotQuery } from "../../api/hooks";
+import { formatEt } from "../../lib/formatEt";
+import { humanizeEnum, isRecordedDataMode, resolveSemanticState, type StateDomain } from "../../state/semanticState";
+import { FactRows } from "../imp-ui/FactRows";
+import { ErrorState } from "../imp-ui/FeedbackStates";
+import { StatePill } from "../imp-ui/StatePill";
 import type { Mode } from "../mode-session/types";
 import { LoadingState } from "../shared/LoadingState";
 
@@ -38,44 +43,50 @@ type Props = {
 };
 
 export function LiveCanaryControlPlanePage({ mode }: Props) {
-  const { data: snap, isLoading, error } = useLiveCanarySnapshotQuery("canary-plane");
-  const { data: reliability } = useQuery({
+  const context = useContextQuery();
+  const replay = !context.isError && isRecordedDataMode(context.data?.as_of_context?.data_mode);
+  const snapshotQuery = useLiveCanarySnapshotQuery("canary-plane");
+  const { data: snap, isLoading, error } = snapshotQuery;
+  const reliabilityQuery = useQuery({
     queryKey: ["canary-reliability"],
     queryFn: () => fetchJson<ReliabilityPayload>("/canary/reliability"),
     refetchInterval: 15000,
   });
+  const reliability = reliabilityQuery.isError ? undefined : reliabilityQuery.data;
   if (isLoading) {
     return <LoadingState label="Loading live canary control plane…" />;
   }
   if (error || !snap) {
-    return <p className="error">Failed to load operator control plane.</p>;
+    return <ErrorState title="Canary snapshot unavailable" onRetry={() => void snapshotQuery.refetch()} />;
   }
 
-  const canaryWarning = snap.broker?.endsWith(".paper")
+  const canaryWarning = replay ? "Replay session · Canary observation only" : snap.broker?.endsWith(".paper")
     ? "BROKER PAPER CANARY — SANDBOX — READ-ONLY"
     : "LIVE CANARY — REAL MONEY — HUMAN CONFIRMATION REQUIRED";
   const programCapRemaining = snap.program_cap_remaining ?? {};
   const actionQueue = (snap as { action_queue?: Array<Record<string, unknown>> }).action_queue ?? [];
+  const stampLabel = replay ? "Recorded as of" : "Snapshot as of";
+  const state = (domain: StateDomain, value: string | null | undefined) => {
+    const result = resolveSemanticState(domain, value);
+    return <StatePill label={result.label} raw={result.raw} tone={result.tone} size="sm" />;
+  };
 
   return (
     <div className="live-canary-control-plane" data-testid="live-canary-control-plane">
-      <header className="live-safety-header" role="banner">
+      <header className="panel imp-operator-card">
         <div className="live-banner-critical">
           <strong>{canaryWarning}</strong>
         </div>
-        <div className="live-mode-row">
-          <span className="mode-label">EXECUTION MODE:</span>
-          <strong className="mode-live">{snap.execution_mode_label}</strong>
-          <span className="mode-separator">|</span>
-          <span className="mode-label">PAPER TERMINAL:</span>
-          <strong className="mode-paper">PAPER — INTERNAL SIMULATION ONLY</strong>
-        </div>
+        <FactRows rows={[
+          ["Canary execution mode", replay ? <StatePill tone="replay" label="Recorded snapshot" /> : state("executionAuthority", snap.execution_mode_label)],
+          ["Paper terminal", <StatePill tone="paper" label="Paper — internal simulation only" />],
+        ]} />
         <p className="live-observability-boundary">
           {mode} workstation · Read-only operational observability
         </p>
       </header>
 
-      <section className="control-section">
+      <section className="panel imp-operator-card">
         <h2>Safety State</h2>
         <p>
           Live blocked: <strong>{snap.live_blocked ? "YES" : "NO"}</strong>
@@ -83,60 +94,41 @@ export function LiveCanaryControlPlanePage({ mode }: Props) {
         {snap.block_reasons.length > 0 ? (
           <ul>
             {snap.block_reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
+              <li key={reason} title={reason}>{humanizeEnum(reason)}</li>
             ))}
           </ul>
         ) : null}
-        <dl className="status-grid">
-          <dt>Broker</dt>
-          <dd>{snap.broker ?? "—"}</dd>
-          <dt>Environment</dt>
-          <dd>{snap.account_environment ?? "—"}</dd>
-          <dt>Account fingerprint</dt>
-          <dd>{snap.account_fingerprint ?? "—"}</dd>
-          <dt>Broker health</dt>
-          <dd>{snap.broker_health}</dd>
-          <dt>Reconciliation</dt>
-          <dd>{snap.reconciliation_health}</dd>
-          <dt>As of</dt>
-          <dd>{snap.as_of_ns ?? "—"}</dd>
-        </dl>
+        <FactRows rows={[
+          ["Broker", snap.broker ?? "Unavailable"],
+          ["Account environment", replay ? "Replay" : humanizeEnum(snap.account_environment ?? "Unavailable")],
+          ["Account fingerprint", snap.account_fingerprint ?? "Unavailable"],
+          ["Broker health", replay ? "Not probed in replay" : state("providerHealth", snap.broker_health)],
+          ["Reconciliation", state("platform", snap.reconciliation_health)],
+          [stampLabel, formatEt(snap.as_of_ns)],
+        ]} />
       </section>
 
-      <section className="control-section">
+      <section className="panel imp-operator-card">
         <h2>Kill Switches</h2>
-        <dl className="status-grid">
-          <dt>Global</dt>
-          <dd>{snap.kill_switch_global}</dd>
-          <dt>Program</dt>
-          <dd>{snap.kill_switch_program}</dd>
-          <dt>Session</dt>
-          <dd>{snap.kill_switch_session}</dd>
-        </dl>
+        <FactRows rows={[["Global", state("platform", snap.kill_switch_global)],
+          ["Program", state("platform", snap.kill_switch_program)], ["Session", state("platform", snap.kill_switch_session)]]} />
         <p className="hint">
           Reported state only. Execution controls are unavailable in the mode-aware workstation.
         </p>
       </section>
 
-      <section className="control-section">
+      <section className="panel imp-operator-card">
         <h2>Program / Session</h2>
-        <dl className="status-grid">
-          <dt>Program state</dt>
-          <dd>{snap.program_state ?? "—"}</dd>
-          <dt>Session state</dt>
-          <dd>{snap.session_state ?? "—"}</dd>
-          <dt>Authorization</dt>
-          <dd>{snap.authorization_status ?? "NONE"}</dd>
-          <dt>Remaining sessions</dt>
-          <dd>{programCapRemaining.sessions ?? 0}</dd>
-          <dt>Remaining orders</dt>
-          <dd>{programCapRemaining.orders ?? 0}</dd>
-          <dt>Remaining notional (minor)</dt>
-          <dd>{programCapRemaining.notional_minor ?? 0}</dd>
-        </dl>
+        <FactRows rows={[
+          ["Program state", state("platform", snap.program_state)], ["Session state", state("session", snap.session_state)],
+          ["Authorization", state("executionAuthority", snap.authorization_status ?? "NONE")],
+          ["Remaining sessions", programCapRemaining.sessions ?? "Unavailable"],
+          ["Remaining orders", programCapRemaining.orders ?? "Unavailable"],
+          ["Remaining notional (minor units)", programCapRemaining.notional_minor ?? "Unavailable"],
+        ]} />
       </section>
 
-      <section className="control-section">
+      <section className="panel imp-operator-card">
         <h2>Incidents</h2>
         <p>
           Open: {snap.incident_summary.open ?? 0} | Critical open:{" "}
@@ -153,20 +145,18 @@ export function LiveCanaryControlPlanePage({ mode }: Props) {
         )}
       </section>
 
-      <section className="control-section" data-testid="operational-reliability">
+      <section className="panel imp-operator-card" data-testid="operational-reliability">
         <h2>Operational Reliability (BUILD 32)</h2>
         {reliability ? (
           <>
-            <p>
-              Observability: <strong>{reliability.observability_state}</strong> | SLO:{" "}
-              <strong>{reliability.slo_summary.overall_status}</strong> | Persistence:{" "}
-              <strong>{reliability.persistence_health.disposition}</strong>
-            </p>
-            <p>As of: {reliability.as_of_ns}</p>
-            <p>Backup integrity: {reliability.backup_status.integrity_status}</p>
-            <p>
-              Alert delivery configured: {reliability.alert_delivery_configured ? "yes (console)" : "no"}
-            </p>
+            <FactRows rows={[
+              ["Observability", replay ? "Recorded snapshot" : state("platform", reliability.observability_state)],
+              ["Service objectives", replay ? "Not probed in replay" : state("platform", reliability.slo_summary.overall_status)],
+              ["Persistence", replay ? "Recorded snapshot" : state("platform", reliability.persistence_health.disposition)],
+              [stampLabel, formatEt(reliability.as_of_ns)],
+              ["Backup integrity", state("platform", reliability.backup_status.integrity_status)],
+              ["Alert delivery configured", reliability.alert_delivery_configured ? "Yes (console)" : "No"],
+            ]} />
             <table className="health-matrix-table">
               <thead>
                 <tr>
@@ -179,13 +169,15 @@ export function LiveCanaryControlPlanePage({ mode }: Props) {
                 {reliability.health_matrix.entries.map((entry) => (
                   <tr key={entry.component}>
                     <td>{entry.component}</td>
-                    <td>{entry.state}</td>
+                    <td>{replay ? "Recorded" : state("platform", entry.state)}</td>
                     <td>{entry.blocking_live ? "YES" : "NO"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </>
+        ) : reliabilityQuery.isError ? (
+          <ErrorState title="Operational reliability unavailable" onRetry={() => void reliabilityQuery.refetch()} />
         ) : (
           <p className="loading">Loading operational reliability state…</p>
         )}
@@ -195,7 +187,7 @@ export function LiveCanaryControlPlanePage({ mode }: Props) {
         </p>
       </section>
 
-      <section className="control-section">
+      <section className="panel imp-operator-card">
         <h2>Action Queue</h2>
         {actionQueue.length === 0 ? (
           <p>No pending operator decisions.</p>

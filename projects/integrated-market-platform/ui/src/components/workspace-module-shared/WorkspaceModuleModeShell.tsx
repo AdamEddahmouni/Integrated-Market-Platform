@@ -1,3 +1,4 @@
+import { PageTitle } from "../shared/PageTitle";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
@@ -38,9 +39,9 @@ function DemoModuleHeader({
     <header className="demo-workspace-module-header">
       <div>
         <span className="demo-eyebrow">Demo · Historical research</span>
-        <h1>
+        <PageTitle>
           {instrumentId} — {moduleTitle}
-        </h1>
+        </PageTitle>
         <p className="workspace-module-description">{description}</p>
         {headerExtra}
       </div>
@@ -65,9 +66,9 @@ function PaperModuleHeader({
     <header className="paper-workspace-module-header">
       <div>
         <span className="paper-eyebrow">Paper · Simulation context</span>
-        <h1>
+        <PageTitle>
           {instrumentId} — {moduleTitle}
-        </h1>
+        </PageTitle>
         <p className="workspace-module-description">{description}</p>
         {headerExtra}
       </div>
@@ -92,9 +93,9 @@ function LiveModuleHeader({
     <header className="live-workspace-module-header">
       <div>
         <span className="live-eyebrow">Live · Read-only observational</span>
-        <h1>
+        <PageTitle>
           {instrumentId} — {moduleTitle}
-        </h1>
+        </PageTitle>
         <p className="workspace-module-description">{description}</p>
         {headerExtra}
       </div>

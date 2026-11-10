@@ -913,7 +913,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
               onClose={closeUtility}
             >
               <Suspense fallback={<p role="status">Loading {utility}…</p>}>
-                {utility === "settings" ? <OperatorSettingsPage mode={mode} /> : <ProviderHealthPanel />}
+                {utility === "settings" ? <OperatorSettingsPage mode={mode} embedded /> : <ProviderHealthPanel embedded />}
               </Suspense>
               {utility === "settings" ? (
                 <div className="imp-utility-footer">

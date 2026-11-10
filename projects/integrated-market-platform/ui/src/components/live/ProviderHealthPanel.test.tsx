@@ -13,6 +13,11 @@ const healthMock = vi.hoisted(() => ({
 
 vi.mock("../../api/hooks", () => ({
   useProviderHealthQuery: () => healthMock,
+  useContextQuery: () => ({ data: undefined, isError: false }),
+  useReplaySessionQuery: (enabled: boolean) => ({
+    data: enabled ? { instrument_id: "BIYA", cursor_index: 2, event_count: 5 } : undefined,
+    isError: false,
+  }),
 }));
 
 const connectedHealth = {
@@ -84,6 +89,14 @@ describe("ProviderHealthPanel", () => {
     renderPanel();
     expect(screen.getByRole("heading", { name: "Provider diagnostics" })).toBeInTheDocument();
     expect(screen.getByText("IMP_LIVE_OBSERVATIONAL not enabled")).toBeInTheDocument();
+  });
+
+  it("shows replay-store facts and marks live provider checks as unprobed", () => {
+    healthMock.data = { available: false, data_mode: "FIXTURE_REPLAY", reason: "Replay does not probe live providers" };
+    renderPanel();
+    expect(screen.getByText("Loaded · BIYA")).toBeInTheDocument();
+    expect(screen.getByText("Event 3 of 5")).toBeInTheDocument();
+    expect(screen.getAllByText("Not probed in replay")).toHaveLength(2);
   });
 
   it("surfaces reconnecting state, generation, last error, and reconnect count", () => {
