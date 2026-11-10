@@ -89,7 +89,7 @@ describe("PaperExperimentPanel", () => {
   });
 
   it("requires an explicit action to create the $100,000 experiment", () => {
-    render(<PaperExperimentCreate />);
+    render(<PaperExperimentCreate canAct />);
     expect(screen.getByRole("heading", { name: "No active Paper experiment" })).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Create $100,000 Paper experiment" }));
@@ -98,7 +98,7 @@ describe("PaperExperimentPanel", () => {
   });
 
   it("creates a short-enabled account only when the owner ticks the box", () => {
-    render(<PaperExperimentCreate />);
+    render(<PaperExperimentCreate canAct />);
     const box = screen.getByRole("checkbox", { name: "Allow short selling (Paper only)" });
     expect(box).not.toBeChecked();
     fireEvent.click(box);
@@ -133,7 +133,7 @@ describe("PaperExperimentPanel", () => {
 
   it("shows the backend refusal when Paper simulation is not authorized", () => {
     mocks.createError = new Error("PAPER_EXECUTION_NOT_AUTHORIZED: internal Paper simulation is not enabled for this backend");
-    render(<PaperExperimentCreate />);
+    render(<PaperExperimentCreate canAct />);
     expect(screen.getByRole("alert")).toHaveTextContent("Experiment was not created: PAPER_EXECUTION_NOT_AUTHORIZED");
   });
 

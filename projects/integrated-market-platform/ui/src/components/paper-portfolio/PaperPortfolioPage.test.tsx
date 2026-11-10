@@ -364,6 +364,13 @@ describe("PaperPortfolioPage", () => {
     expect(screen.getByRole("button", { name: "New Paper Session" })).toBeInTheDocument();
   });
 
+  it("disables experiment creation and explains the missing authority", () => {
+    renderPage(false);
+    const create = screen.getByRole("button", { name: "Create $100,000 Paper experiment" });
+    expect(create).toBeDisabled();
+    expect(create).toHaveAccessibleDescription(/Paper authority is unavailable/);
+  });
+
   it("shows the experiment account and removes the legacy session controls that could replace it", () => {
     portfolio = experimentPortfolio() as unknown as typeof portfolio;
     renderPage(true);

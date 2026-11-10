@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryKeys } from "../api/hooks";
 import { OperatorSettingsPage } from "./OperatorSettingsPage";
+import type { Mode } from "./mode-session/types";
 
 const operatorState = {
   persistence_enabled: true,
@@ -18,6 +21,15 @@ const startupState = {
   crash_recovery: "NONE",
   execution_deferred: false,
 };
+
+function renderSettings(mode: Mode, paperAuthority = mode === "PAPER") {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(queryKeys.context, { as_of_context: {
+    execution_mode: paperAuthority ? "INTERNAL_SIMULATION" : "NONE",
+    execution_authority: paperAuthority ? "PAPER_ONLY" : "BLOCKED",
+  } });
+  return render(<QueryClientProvider client={client}><OperatorSettingsPage mode={mode} /></QueryClientProvider>);
+}
 
 describe("OperatorSettingsPage", () => {
   beforeEach(() => {
@@ -40,7 +52,7 @@ describe("OperatorSettingsPage", () => {
   });
 
   it("shows read-only restriction and hides mutations in Demo mode", async () => {
-    render(<OperatorSettingsPage mode="DEMO" />);
+    renderSettings("DEMO");
 
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/read-only in DEMO mode/i);
@@ -51,7 +63,7 @@ describe("OperatorSettingsPage", () => {
   });
 
   it("shows read-only restriction and hides mutations in Live mode", async () => {
-    render(<OperatorSettingsPage mode="LIVE" />);
+    renderSettings("LIVE");
 
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/read-only in LIVE mode/i);
@@ -60,18 +72,30 @@ describe("OperatorSettingsPage", () => {
   });
 
   it("enables operator mutations in Paper mode", async () => {
-    render(<OperatorSettingsPage mode="PAPER" />);
+    renderSettings("PAPER");
 
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add to watchlist" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reindex captures" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Replay" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to watchlist" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reindex captures" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Replay" })).toBeEnabled();
+  });
+
+  it("withholds Settings actions when the backend blocks Paper authority", async () => {
+    renderSettings("PAPER", false);
+    await screen.findByRole("button", { name: "Replay" });
+    for (const name of ["Add to watchlist", "Reindex captures", "Replay"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(/Paper authority is unavailable/);
+      fireEvent.click(button);
+    }
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(["/state/startup", "/operator/state"]);
   });
 
   it("posts watchlist updates only in Paper mode", async () => {
     const fetchMock = vi.mocked(globalThis.fetch);
-    render(<OperatorSettingsPage mode="PAPER" />);
+    renderSettings("PAPER");
     await screen.findByRole("button", { name: "Add to watchlist" });
 
     fireEvent.click(screen.getByRole("button", { name: "Add to watchlist" }));
@@ -91,7 +115,7 @@ describe("OperatorSettingsPage", () => {
       if (url.endsWith("/state/startup")) return { ok: false, json: async () => startupState };
       return original(input);
     }));
-    render(<OperatorSettingsPage mode="PAPER" />);
+    renderSettings("PAPER");
     await waitFor(() => expect(screen.getByText(/Settings state unavailable/i)).toBeInTheDocument());
     expect(screen.queryByText("Provider ready.")).not.toBeInTheDocument();
   });
@@ -105,7 +129,7 @@ describe("OperatorSettingsPage", () => {
       }
       return original(input);
     }));
-    render(<OperatorSettingsPage mode="PAPER" />);
+    renderSettings("PAPER");
     fireEvent.click(await screen.findByRole("button", { name: "Replay" }));
     await waitFor(() => expect(screen.getByText(/Replay request failed/i)).toBeInTheDocument());
     expect(screen.queryByText(/Replay ready: false-success/i)).not.toBeInTheDocument();
@@ -119,7 +143,7 @@ describe("OperatorSettingsPage", () => {
       if (url.endsWith("/operator/watchlist")) throw new Error("NETWORK_DOWN");
       return original(input);
     }));
-    render(<OperatorSettingsPage mode="PAPER" />);
+    renderSettings("PAPER");
     fireEvent.click(await screen.findByRole("button", { name: "Reindex captures" }));
     await waitFor(() => expect(screen.getByText(/Capture reindex failed/i)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Add to watchlist" }));

@@ -114,8 +114,8 @@ export function PaperPerformanceView({ report, onDownload, downloading = false }
   </section>;
 }
 
-export default function PaperPerformancePanel({ account, experimentId, prospective, mode }: {
-  account?: string; experimentId?: string; prospective: boolean; mode: "DEMO" | "PAPER" | "LIVE";
+export default function PaperPerformancePanel({ account, experimentId, prospective, mode, canAct }: {
+  account?: string; experimentId?: string; prospective: boolean; mode: "DEMO" | "PAPER" | "LIVE"; canAct: boolean;
 }) {
   const client = useQueryClient();
   const [selected, setSelected] = useState("");
@@ -150,8 +150,9 @@ export default function PaperPerformancePanel({ account, experimentId, prospecti
     {runs.data && runs.data.runs.length === 0 && <><h2>Evaluate a continuous Paper run</h2>
       <p>No evaluation has been enrolled. Use a new, untraded Paper experiment with automation configured.
         Enrollment schedules measurement from the next full trading session; it does not start trading.</p>
-      {mode === "PAPER" && <button disabled={!experimentId || !prospective || enroll.isPending}
-        onClick={() => enroll.mutate()}>Start evaluation for this Paper experiment</button>}</>}
+      {mode === "PAPER" && <button disabled={!canAct || !experimentId || !prospective || enroll.isPending}
+        aria-describedby={canAct ? undefined : "evaluation-authority-note"}
+        onClick={() => { if (canAct) enroll.mutate(); }}>Start evaluation for this Paper experiment</button>}</>}
     {enroll.error && <p role="alert">Evaluation could not be enrolled. Check that this is a new, untraded Paper experiment
       with automation and an AI engine configured.</p>}
     {runs.data && runs.data.runs.length > 0 && <label>Paper evaluation run{" "}
@@ -162,7 +163,9 @@ export default function PaperPerformancePanel({ account, experimentId, prospecti
     {report.data && <>
       {report.data.durability !== "SQLITE_LOCAL_STATE" && <p className="evaluation-warning">This evaluation is stored only
         in memory and will not survive a restart.</p>}
-      {mode === "PAPER" && <button disabled={refresh.isPending} onClick={() => refresh.mutate()}>Refresh saved SPY evidence</button>}
+      {mode === "PAPER" && <button disabled={!canAct || refresh.isPending}
+        aria-describedby={canAct ? undefined : "evaluation-authority-note"}
+        onClick={() => { if (canAct) refresh.mutate(); }}>Refresh saved SPY evidence</button>}
       {refresh.isSuccess && <p role="status">SPY evidence refresh queued. New results will be saved as a separate report revision.</p>}
       {refresh.error && <p role="alert">The SPY evidence refresh could not be queued.</p>}
       <PaperPerformanceView report={report.data.report} onDownload={format => void download(format)} downloading={downloading} />

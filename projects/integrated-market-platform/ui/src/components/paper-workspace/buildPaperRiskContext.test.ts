@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PaperPortfolioResponse } from "../../api/client";
 import { buildPaperRiskContext } from "./buildPaperRiskContext";
+import { experimentPortfolio } from "../paper-portfolio/paperExperimentFixture";
 
 function portfolio(overrides: Partial<PaperPortfolioResponse> = {}): PaperPortfolioResponse {
   return {
@@ -52,7 +53,17 @@ describe("buildPaperRiskContext", () => {
     expect(model.phase).toBe("ready");
     expect(model.symbolPosition).toBe("Long 5 sh");
     expect(model.openOrdersForSymbol).toBe(1);
-    expect(model.items.some((item) => item.id === "buying-power")).toBe(true);
+    expect(model.items.find((item) => item.id === "buying-power")).toMatchObject({
+      value: "Unavailable — no active Paper experiment", unavailable: true,
+    });
+  });
+
+  it("uses the active experiment valuation instead of the account cash or legacy buying power", () => {
+    const active = experimentPortfolio();
+    active.account.buying_power_minor = 100_000_000;
+    active.valuation.buying_power_minor = 7_920_000;
+    const model = buildPaperRiskContext(active, "BIYA", true, "ready");
+    expect(model.items.find((item) => item.id === "buying-power")).toMatchObject({ value: "$79,200.00" });
   });
 
   it("counts only working orders for the current instrument", () => {

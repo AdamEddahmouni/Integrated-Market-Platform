@@ -5,10 +5,13 @@ import {
 } from "./operatorSettingsMode";
 
 describe("operatorSettingsMode", () => {
-  it("permits mutations only in Paper mode", () => {
-    expect(canMutateOperatorSettings("DEMO")).toBe(false);
-    expect(canMutateOperatorSettings("PAPER")).toBe(true);
-    expect(canMutateOperatorSettings("LIVE")).toBe(false);
+  it("permits mutations only in Paper mode with backend simulation authority", () => {
+    const authorized = { execution_mode: "INTERNAL_SIMULATION", execution_authority: "PAPER_ONLY" };
+    expect(canMutateOperatorSettings("DEMO", authorized)).toBe(false);
+    expect(canMutateOperatorSettings("PAPER", authorized)).toBe(true);
+    expect(canMutateOperatorSettings("LIVE", authorized)).toBe(false);
+    expect(canMutateOperatorSettings("PAPER", { execution_mode: "NONE", execution_authority: "BLOCKED" })).toBe(false);
+    expect(canMutateOperatorSettings("PAPER", undefined)).toBe(false);
   });
 
   it("returns restriction notes for Demo and Live", () => {

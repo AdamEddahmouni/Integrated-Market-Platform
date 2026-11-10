@@ -174,7 +174,7 @@ export function PaperPortfolioPage({ paperActionsPermitted }: Props) {
             <PaperExperimentPanel data={data} canAct={actionEligible} onViewTrace={onTraceOrder} />
           ) : null}
           {/* A closed experiment stays readable; a new one is a new account, created explicitly. */}
-          {data.experiment?.status === "ACTIVE" ? null : <PaperExperimentCreate />}
+          {data.experiment?.status === "ACTIVE" ? null : <PaperExperimentCreate canAct={actionEligible} />}
 
           {experimentBound ? null : <PortfolioGlanceStrip data={data} />}
 

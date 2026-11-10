@@ -8,6 +8,7 @@ import {
 } from "../../api/hooks";
 import type { PaperPortfolioResponse, PaperTrade } from "../../api/schemas";
 import { CopyableIdentifier } from "../imp-ui/CopyableIdentifier";
+import { OperatorActionButton } from "../operator-action/OperatorActionButton";
 import {
   UNAVAILABLE,
   boundaryModel,
@@ -41,7 +42,7 @@ function errorText(error: unknown): string {
 }
 
 /** Shown when no experiment is active: the $100,000 account is created only on an explicit action. */
-export function PaperExperimentCreate() {
+export function PaperExperimentCreate({ canAct }: { canAct: boolean }) {
   const create = useCreatePaperExperimentMutation();
   const [allowShort, setAllowShort] = useState(false);
   return (
@@ -53,16 +54,19 @@ export function PaperExperimentCreate() {
         uses live capital.
       </p>
       <label>
-        <input type="checkbox" checked={allowShort} onChange={(event) => setAllowShort(event.target.checked)} />{" "}
+        <input type="checkbox" checked={allowShort} disabled={!canAct || create.isPending}
+          onChange={(event) => setAllowShort(event.target.checked)} />{" "}
         Allow short selling (Paper only)
       </label>
       <p className="muted">
         Fixed for the life of the account. A short sets aside its sale proceeds plus 50% of its value, must stay above
         30% maintenance, and pays a simulated borrow fee when held overnight. Shares are assumed borrowable.
       </p>
-      <button type="button" onClick={() => create.mutate(allowShort)} disabled={create.isPending}>
-        Create $100,000 Paper experiment
-      </button>
+      <OperatorActionButton
+        action={{ id: "create-paper-experiment", domain: "paper.experiment", title: "Create $100,000 Paper experiment",
+          consequence: "operator_record", availability: canAct ? "AVAILABLE" : "BLOCKED",
+          reason: canAct ? undefined : { code: "PAPER_AUTHORITY_UNAVAILABLE", detail: "Paper authority is unavailable for this session." } }}
+        pending={create.isPending} onActivate={() => create.mutate(allowShort)} />
       <p className="muted">
         The backend decides whether internal Paper simulation is authorized; if it is not, nothing is created.
       </p>

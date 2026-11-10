@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { useContextQuery } from "../api/hooks";
 import type { Mode } from "./mode-session/types";
 import {
   canMutateOperatorSettings,
   operatorSettingsRestrictionNote,
+  settingsPaperAction,
 } from "./operator-settings/operatorSettingsMode";
+import { OperatorActionButton } from "./operator-action/OperatorActionButton";
 import { JsonDetailPanel } from "./shared/JsonDetailPanel";
 import { PageHeader } from "./shared/PageHeader";
 
@@ -38,7 +41,8 @@ export function OperatorSettingsPage({ mode }: Props) {
   const [state, setState] = useState<OperatorState | null>(null);
   const [watchInput, setWatchInput] = useState("AAPL");
   const [error, setError] = useState<string | null>(null);
-  const mutationsEnabled = canMutateOperatorSettings(mode);
+  const context = useContextQuery();
+  const mutationsEnabled = canMutateOperatorSettings(mode, context.isError ? undefined : context.data?.as_of_context);
   const restrictionNote = operatorSettingsRestrictionNote(mode);
 
   async function refresh() {
@@ -82,6 +86,7 @@ export function OperatorSettingsPage({ mode }: Props) {
   }
 
   async function reindexCaptures() {
+    if (!mutationsEnabled) return;
     try {
       const response = await fetch("/captures");
       if (!response.ok) throw new Error("CAPTURE_REINDEX_FAILED");
@@ -94,6 +99,7 @@ export function OperatorSettingsPage({ mode }: Props) {
   }
 
   async function replayCapture(captureId: string) {
+    if (!mutationsEnabled) return;
     try {
       const response = await fetch("/captures/replay", {
         method: "POST",
@@ -180,27 +186,19 @@ export function OperatorSettingsPage({ mode }: Props) {
       <section className="panel">
         <h2>Storage</h2>
         <p>Captures remain file-backed. Catalog statuses:</p>
-        {mutationsEnabled ? (
+        {mode === "PAPER" ? (
           <div className="live-actions">
-            <button
-              type="button"
-              onClick={() => void reindexCaptures()}
-            >
-              Reindex captures
-            </button>
+            <OperatorActionButton action={settingsPaperAction("reindex-captures", "Reindex captures", mutationsEnabled)}
+              onActivate={reindexCaptures} />
           </div>
         ) : null}
         <ul>
           {(state?.captures ?? []).slice(0, 12).map((capture) => (
             <li key={capture.capture_id}>
               {capture.capture_id} · {capture.status} · {capture.provider}{" "}
-              {mutationsEnabled && capture.status === "AVAILABLE" ? (
-                <button
-                  type="button"
-                  onClick={() => void replayCapture(capture.capture_id)}
-                >
-                  Replay
-                </button>
+              {mode === "PAPER" && capture.status === "AVAILABLE" ? (
+                <OperatorActionButton action={settingsPaperAction("replay-capture", "Replay", mutationsEnabled)}
+                  onActivate={() => replayCapture(capture.capture_id)} />
               ) : null}
             </li>
           ))}
@@ -216,12 +214,12 @@ export function OperatorSettingsPage({ mode }: Props) {
           ))}
         </ul>
         <p>Default watchlist</p>
-        {mutationsEnabled ? (
+        {mode === "PAPER" ? (
           <div className="live-actions">
-            <input value={watchInput} onChange={(event) => setWatchInput(event.target.value.toUpperCase())} />
-            <button type="button" onClick={() => void addWatch()}>
-              Add to watchlist
-            </button>
+            <input aria-label="Watchlist symbol" disabled={!mutationsEnabled} value={watchInput}
+              onChange={(event) => setWatchInput(event.target.value.toUpperCase())} />
+            <OperatorActionButton action={settingsPaperAction("add-watchlist", "Add to watchlist", mutationsEnabled)}
+              onActivate={addWatch} />
           </div>
         ) : null}
         <ul>

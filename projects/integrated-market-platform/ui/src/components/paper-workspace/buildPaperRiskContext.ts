@@ -2,6 +2,7 @@ import type { PaperPortfolioResponse } from "../../api/client";
 import { paperRiskMetrics } from "../paper-now/paperDashboardViewModel";
 import { isTerminalPaperOrderState } from "../paper-portfolio/paperDecisionProvenance";
 import { classifyPositionSide } from "../paper-portfolio/paperPortfolioPresentation";
+import { formatMoney } from "../paper-portfolio/paperExperimentPresentation";
 
 export type PaperRiskContextItem = {
   id: string;
@@ -69,6 +70,9 @@ export function buildPaperRiskContext(
     const orderSymbol = recordString(order, ["symbol", "instrument_id"])?.toUpperCase();
     return orderSymbol === normalizedSymbol && !isTerminalPaperOrderState(recordString(order, ["state"]));
   }).length;
+  const { experiment, valuation } = portfolio;
+  const hasActiveExperiment = experiment?.status === "ACTIVE" && experiment.bound_to_running_account !== false &&
+    experiment.paper_account_id === portfolio.account.paper_account_id;
 
   const items: PaperRiskContextItem[] = [
     {
@@ -83,8 +87,15 @@ export function buildPaperRiskContext(
       value: paperActionsAvailable ? "Available" : "Unavailable",
       unavailable: !paperActionsAvailable,
     },
+    {
+      id: "buying-power",
+      label: "Buying power",
+      value: !hasActiveExperiment ? "Unavailable — no active Paper experiment"
+        : valuation ? formatMoney(valuation.buying_power_minor, valuation.currency) : "Unavailable",
+      unavailable: !hasActiveExperiment || !valuation,
+    },
     ...paperRiskMetrics(portfolio)
-      .filter((metric) => ["buying-power", "gross-exposure", "open-orders", "largest-position"].includes(metric.id))
+      .filter((metric) => ["gross-exposure", "open-orders", "largest-position"].includes(metric.id))
       .map((metric) => ({
         id: metric.id,
         label: metric.label,
