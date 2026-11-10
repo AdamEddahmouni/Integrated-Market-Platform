@@ -89,7 +89,7 @@ export function WorkspaceRoute({
   }
   if (replayChartAvailable && (instrumentQuery.error || !instrumentQuery.data)) {
     return (
-      <LoadingState label={`Instrument overview unavailable for ${instrumentId}. Ensure the UI API is running.`} />
+      <ErrorState title={`Instrument overview unavailable for ${instrumentId}`} onRetry={() => void instrumentQuery.refetch()} />
     );
   }
 
@@ -106,6 +106,8 @@ export function WorkspaceRoute({
       features={instrumentQuery.data?.features ?? []}
       squeeze={squeezeQuery.data ?? null}
       squeezeLoading={squeezeQuery.isLoading}
+      squeezeError={squeezeQuery.isError}
+      onRetrySqueeze={() => void squeezeQuery.refetch()}
       replayChartAvailable={replayChartAvailable}
       cursorIndex={cursorIndex}
       maxIndex={

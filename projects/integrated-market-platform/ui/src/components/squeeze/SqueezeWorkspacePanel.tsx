@@ -1,4 +1,5 @@
 import type { WorkspaceSqueezeResponse } from "../../api/client";
+import { ErrorState } from "../imp-ui/FeedbackStates";
 import { OpportunityFusionBlock } from "../options/OpportunityFusionBlock";
 import { CatalystAttentionBlock } from "./CatalystAttentionBlock";
 import { CausalIntelligenceBlock } from "./CausalIntelligenceBlock";
@@ -10,6 +11,8 @@ type Props = {
   instrumentId: string;
   squeeze: WorkspaceSqueezeResponse | null;
   loading?: boolean;
+  error?: boolean;
+  onRetry?: () => void;
   onExplain?: (ref: string) => void;
   onInspect?: (ref: string) => void;
   onOpenHistory?: (symbol: string) => void;
@@ -20,6 +23,8 @@ export function SqueezeWorkspacePanel({
   instrumentId,
   squeeze,
   loading = false,
+  error = false,
+  onRetry,
   onExplain,
   onInspect,
   onOpenHistory,
@@ -30,8 +35,12 @@ export function SqueezeWorkspacePanel({
       className={`capability-panel squeeze-panel ${squeeze?.available ? "available" : "unavailable"}`}
     >
       <h2>{compact ? "Short Squeeze" : `${instrumentId} — Short Squeeze`}</h2>
-      {loading || !squeeze ? (
-        <p>Loading squeeze evidence…</p>
+      {error ? (
+        <ErrorState title="Squeeze evidence could not be loaded" affects="The source did not return a readable response." onRetry={onRetry} />
+      ) : loading ? (
+        <p role="status">Loading squeeze evidence…</p>
+      ) : !squeeze ? (
+        <p>No squeeze evidence was returned for this instrument.</p>
       ) : squeeze.available ? (
         <>
           <p className="squeeze-disclaimer">{squeeze.disclaimer}</p>

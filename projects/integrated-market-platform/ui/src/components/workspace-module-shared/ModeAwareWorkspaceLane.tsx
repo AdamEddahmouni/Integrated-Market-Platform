@@ -5,6 +5,7 @@ import { buildLaneModeContent } from "./buildLaneModeContent";
 import { LaneModeContextPanel } from "./LaneModeContextPanel";
 import type { BuildLaneModeContentArgs, LaneQueryState } from "./laneModeContentTypes";
 import { LiveLaneOperationalStrip } from "./LiveLaneOperationalStrip";
+import { ErrorState } from "../imp-ui/FeedbackStates";
 
 type Props = {
   mode: Mode;
@@ -45,7 +46,11 @@ export function ModeAwareWorkspaceLane({
         content={content}
       />
       {mode === "LIVE" ? <LiveLaneOperationalStrip laneId={moduleId} /> : null}
-      <div className="workspace-lane-evidence">{children}</div>
+      <div className="workspace-lane-evidence">
+        {queryState.phase === "error" ? (
+          <ErrorState title="Lane evidence could not be loaded" onRetry={queryState.onRetry} />
+        ) : children}
+      </div>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { LiveMarketPanel } from "../live/LiveMarketPanel";
 import { WhatMattersNowPanel } from "../workspace/WhatMattersNowPanel";
 import { WorkspaceEvidenceDrawer } from "../workspace/WorkspaceEvidenceDrawer";
 import { formatDataHealthLabel } from "./workspaceHealth";
+import { ErrorState } from "../imp-ui/FeedbackStates";
 
 export type WorkspaceBar = WorkspaceCanonicalBar;
 
@@ -26,6 +27,8 @@ export type WorkspaceObservabilityProps = {
   features: Array<{ feature_id: string; value: string; epistemic_class: string }>;
   squeeze: WorkspaceSqueezeResponse | null;
   squeezeLoading?: boolean;
+  squeezeError?: boolean;
+  onRetrySqueeze?: () => void;
   replayChartAvailable: boolean;
   onScrub: (index: number) => void;
   onExplain?: (ref: string) => void;
@@ -60,6 +63,8 @@ export function WorkspaceObservability({
   features,
   squeeze,
   squeezeLoading = false,
+  squeezeError = false,
+  onRetrySqueeze,
   replayChartAvailable,
   onScrub,
   onExplain,
@@ -91,7 +96,9 @@ export function WorkspaceObservability({
 
   return (
     <>
-      {evidence ? (
+      {evidenceQuery.isError ? (
+        <ErrorState title="Workspace lane evidence could not be loaded" onRetry={() => void evidenceQuery.refetch()} />
+      ) : evidence ? (
         <WhatMattersNowPanel
           instrumentId={instrumentId}
           lanes={evidence.what_matters_now}
@@ -153,6 +160,8 @@ export function WorkspaceObservability({
         instrumentId={instrumentId}
         squeeze={squeeze}
         loading={squeezeLoading}
+        error={squeezeError}
+        onRetry={onRetrySqueeze}
         onExplain={onExplain}
         onInspect={onInspect}
         onOpenHistory={onOpenSqueezeHistory}

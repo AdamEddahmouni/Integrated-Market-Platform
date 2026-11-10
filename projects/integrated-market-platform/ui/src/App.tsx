@@ -351,7 +351,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const [restorableCount, setRestorableCount] = useState(() => pendingDetachedCount());
   const returnPanelRef = useRef("/screener");
 
-  const contextQuery = useContextQuery();
+  const contextQuery = useContextQuery({ refetchInterval: 5_000 });
   const replaySessionQuery = useReplaySessionQuery();
   const assistantStatusQuery = useAssistantStatusQuery(assistantOpen);
   const assistantMessagesQuery = useAssistantMessagesQuery(conversationId);
@@ -373,7 +373,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const operatorPaperSubmitPermitted =
     paperActionsPermitted && (auth?.permitsCapability("paper.order.submit") ?? true);
 
-  const asOf = contextQuery.data?.as_of_context;
+  const asOf = contextState === "ready" ? contextQuery.data?.as_of_context : undefined;
   const session = buildSessionStatus(asOf as SessionFacts);
   const activeNav: PrimaryNavId =
     panelId === "portfolio" || panelId === "evaluation" ? "portfolio" : panelId === "research" ? "research" : "screener";
@@ -527,8 +527,12 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     navigate(`/workspace/${encodeURIComponent(item.instrument_id)}?${query.toString()}`);
   };
 
+  const dockTrigger = useRef<HTMLElement | null>(null);
   const closePanel = () => {
     setShellState((state) => ({ ...state, maximized: false }));
+    const trigger = dockTrigger.current;
+    (trigger?.isConnected ? trigger : document.getElementById("imp-main-content"))?.focus();
+    dockTrigger.current = null;
     navigate("/screener");
   };
 
@@ -537,6 +541,8 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const closeUtility = () => navigate(returnPanelRef.current || "/screener");
 
   const selectNav = (id: PrimaryNavId) => {
+    const active = document.activeElement;
+    dockTrigger.current = id !== "screener" && active instanceof HTMLElement && active.closest(".imp-app-header") ? active : null;
     if (id === "screener") navigate("/screener");
     else if (id === "portfolio") navigate("/portfolio");
     else navigate(shellState.researchView === "lab" ? "/lab" : "/research");
@@ -725,7 +731,12 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
         topStack={
           <>
             <LazyBoundary>
-              <StatusBar mode={mode} context={contextQuery.data} contextState={contextState} />
+              <StatusBar mode={mode} context={contextQuery.data} contextState={contextState}
+                connectionLost={readiness.state === "ERROR" && contextState !== "ready"}
+                onRetryConnection={() => {
+                  readiness.retry();
+                  void contextQuery.refetch();
+                }} />
             </LazyBoundary>
             {contextQuery.data ? (
               <LazyBoundary>
@@ -772,18 +783,6 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 ) : null}
               </div>
             ) : null}
-            {readiness.state === "ERROR" ? (
-              <div className="startup-recovery-banner" role="alert">
-                <p>Could not connect to the platform. The workspace stays open.</p>
-                <button type="button" onClick={readiness.retry}>Retry readiness</button>
-              </div>
-            ) : null}
-            {contextState === "error" ? (
-              <div className="startup-recovery-banner" role="alert">
-                <p>Platform context is unavailable. The workspace stays open.</p>
-                <button type="button" onClick={() => void contextQuery.refetch()}>Retry context</button>
-              </div>
-            ) : null}
             {shellMessage ? (
               <div className="imp-shell-message" role="alert">
                 <span>{shellMessage}</span>
@@ -807,7 +806,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
             <ShellLocationMarker />
             <CapabilityErrorBoundary label="Main Screener" resetKey="screener">
               <LazyBoundary label="Loading Screener…">
-                <ScreenerEntry />
+                <ScreenerEntry shellHandlesConnection />
               </LazyBoundary>
             </CapabilityErrorBoundary>
           </section>

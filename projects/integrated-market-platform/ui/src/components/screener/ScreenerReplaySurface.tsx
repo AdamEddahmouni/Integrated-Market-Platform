@@ -15,6 +15,7 @@ export type ScreenerSessionGate = {
   dataMode?: string | null;
   asOf?: string | null;
   scope?: readonly string[];
+  hideBanner?: boolean;
   onRetry?: () => void;
 };
 
@@ -194,7 +195,7 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
         </div>
       </div>
 
-      <div className="screener-replay-banner" role="status" data-tone={gate.state}>
+      {!gate.hideBanner ? <div className="screener-replay-banner" role="status" data-tone={gate.state}>
         <div>
           <strong>{gate.title}</strong>
           <p>{gate.detail}</p>
@@ -204,7 +205,7 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
             Retry session check
           </button>
         ) : null}
-      </div>
+      </div> : null}
 
       <div className="screener-replay-scope" aria-label="Replay session facts">
         <span><small>Data mode</small><strong>{gate.dataMode ?? "UNAVAILABLE"}</strong></span>

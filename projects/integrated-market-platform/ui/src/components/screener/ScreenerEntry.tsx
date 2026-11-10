@@ -12,7 +12,7 @@ import type { ScreenerSessionGate } from "./ScreenerReplaySurface";
  * shell. No current quote is ever substituted for historical data, and the
  * backend's session policy remains the authority.
  */
-export function ScreenerEntry() {
+export function ScreenerEntry({ shellHandlesConnection = false }: { shellHandlesConnection?: boolean } = {}) {
   const context = useQuery({
     queryKey: queryKeys.context,
     queryFn: api.getContext,
@@ -46,10 +46,8 @@ export function ScreenerEntry() {
           title: "Session check unavailable",
           detail:
             "The authoritative session could not be verified. The Screener stays open, but current-market rows are withheld until the check succeeds.",
-          dataMode: session?.data_mode ?? null,
-          asOf: session?.as_of_time ?? null,
-          scope,
-          onRetry: () => { void context.refetch(); },
+          hideBanner: shellHandlesConnection,
+          onRetry: shellHandlesConnection ? undefined : () => { void context.refetch(); },
         }
     : !modeIsCurrent && context.data
       ? {

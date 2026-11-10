@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { formatEt } from "../../lib/formatEt";
+import { ErrorState } from "../imp-ui/FeedbackStates";
 import { evidenceApi, type EvidenceIntelligence, type EvidenceJournal, type EvidenceKnowledge, type EvidencePlan,
   type EvidenceReplay, type EvidenceStatus } from "../../api/evidenceReview";
 
@@ -13,7 +15,7 @@ export function StatusView({ status }: { status: EvidenceStatus }) {
   return <>
     <dl className="evaluation-metrics">
       <div><dt>AI analysis window ({status.schedule_timezone})</dt><dd>{s.window}{s.allowed ? "" : ` · not eligible${s.reason ? ` (${s.reason})` : ""}`}</dd></div>
-      <div><dt>New York time / trading-day basis</dt><dd><time>{text(s.local_time)}</time> / {s.trading_day_basis}</dd></div>
+      <div><dt>Now (wall clock)</dt><dd><time dateTime={status.server_time}>{formatEt(status.server_time)}</time></dd></div>
       <div><dt>Stored news</dt><dd>{status.knowledge.state}{status.knowledge.records != null ? ` · ${status.knowledge.records} records` : ""}{status.knowledge.reason ? ` · ${status.knowledge.reason}` : ""}</dd></div>
       <div><dt>Latest stored at</dt><dd>{text(status.knowledge.latest_ingested_time)}</dd></div>
       <div><dt>Configured AI engine / model</dt><dd>{status.model.engine} / {text(status.model.model)}</dd></div>
@@ -153,7 +155,7 @@ export default function EvidenceReviewPanel({ account }: { account?: string }) {
   return <section className="evaluation-detail" aria-labelledby="evidence-review-title">
     <h2 id="evidence-review-title">Evidence review</h2>
     <p>Stored information, the AI analysis schedule, recorded decisions and day replay. Read-only: nothing here contacts a data provider, runs an AI model, spends budget or places an order.</p>
-    {status.error && <p role="alert">Evidence status unavailable: {String(status.error)}</p>}
+    {status.isError && <ErrorState title="Evidence status unavailable" onRetry={() => void status.refetch()} />}
     {status.data && <StatusView status={status.data} />}
     <div className="evaluation-toolbar" role="group" aria-label="Evidence views">{TABS.map(([id, label]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
     {tab === "news" && <Filters value={news} onApply={value => { setNews(value); reread(); }} fields={[["as_of", "Known as of (UTC, e.g. 2026-10-14T07:30:00Z)", "now"], ["symbol", "Symbol", "any"]]} />}
@@ -162,7 +164,7 @@ export default function EvidenceReviewPanel({ account }: { account?: string }) {
     {tab === "journal" && <Filters value={journal} onApply={value => { setJournal(value); setInspect(""); reread(); }} fields={[["day", "Day (New York, YYYY-MM-DD)", "today"], ["as_of", "Read as of (UTC)", "now"]]} />}
     {tab === "replay" && replayed.data && <div className="evaluation-toolbar"><label>Replay day <select value={replayed.data.replay_date} onChange={e => setReplay({ date: e.target.value, as_of: "" })}>{replayed.data.available.map(item => <option key={item.replay_date}>{item.replay_date}</option>)}</select></label><label>Clock <select value={replayed.data.as_of} onChange={e => setReplay({ date: replayed.data!.replay_date, as_of: e.target.value })}>{clocks.map(clock => <option key={clock}>{clock}</option>)}</select></label></div>}
     {active.isPending && <p>Loading…</p>}
-    {active.error && <p role="alert">Unavailable: {String(active.error)}</p>}
+    {active.isError && <ErrorState title="Evidence view unavailable" affects={active.error.message} onRetry={() => void active.refetch()} />}
     {tab === "news" && knowledge.data && <KnowledgeView knowledge={knowledge.data} />}
     {tab === "analysis" && analysed.data && <IntelligenceView view={analysed.data} />}
     {tab === "plan" && planned.data && <PlanView plan={planned.data} />}

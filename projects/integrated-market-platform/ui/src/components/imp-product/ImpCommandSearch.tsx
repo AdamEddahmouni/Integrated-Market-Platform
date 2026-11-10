@@ -103,7 +103,7 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
           setFocused(true);
           setActiveKey(null);
         }}
-        onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+        onBlur={() => setFocused(false)}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && suggestions.length > 0) {
             event.preventDefault();
@@ -121,8 +121,8 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
             return;
           }
           if (event.key === "Escape") {
+            event.preventDefault();
             setFocused(false);
-            event.currentTarget.blur();
           }
         }}
         aria-activedescendant={focused && suggestions[activeIndex] ? `imp-search-option-${activeIndex}` : undefined}
@@ -140,6 +140,7 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
               id={`imp-search-option-${index}`}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={activeIndex === index}
               className={activeIndex === index ? "is-active" : undefined}
               onMouseEnter={() => setActiveKey(destination.key)}

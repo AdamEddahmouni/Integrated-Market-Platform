@@ -1,11 +1,23 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import { EvaluationView } from "./EvaluationPage";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import EvaluationPage, { EvaluationView } from "./EvaluationPage";
 import fixture from "./evaluationFixture.json";
 import { EvaluationSummarySchema } from "../../api/prospectiveEvaluation";
+import { queryKeys } from "../../api/hooks";
 
 describe("Outcome evaluation", () => {
+  it("defaults a fixture session to the Fixture cohort and shows an empty account state", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    client.setQueryData(queryKeys.context, { as_of_context: { data_mode: "FIXTURE_REPLAY" } });
+    client.setQueryData(queryKeys.demoPortfolio, { account: null });
+    render(<QueryClientProvider client={client}><MemoryRouter><EvaluationPage mode="DEMO" /></MemoryRouter></QueryClientProvider>);
+    expect(screen.getByRole("link", { name: "Back to Portfolio" })).toHaveAttribute("href", "/portfolio");
+    expect(screen.getByRole("combobox", { name: "Evidence cohort" })).toHaveValue("FIXTURE");
+    expect(screen.getByRole("option", { name: "Fixture" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading evaluation…")).not.toBeInTheDocument();
+  });
   it("shows class, cutoff, N, costs and low-sample limits", () => {
     render(<MemoryRouter><EvaluationView report={EvaluationSummarySchema.parse(fixture)} records={fixture.inputs.records} onDetail={vi.fn()} /></MemoryRouter>);
     expect(screen.getByText("SOFTWARE_CONTROLLED", {selector:"strong"})).toBeInTheDocument();

@@ -4,6 +4,14 @@ import { SqueezeWorkspacePanel } from "./SqueezeWorkspacePanel";
 import { frozenSqueezeFixture } from "./fixtures";
 
 describe("SqueezeWorkspacePanel", () => {
+  it("shows a retry when the request fails and stops displaying the loading state", () => {
+    const retry = vi.fn();
+    render(<SqueezeWorkspacePanel instrumentId="AVTX" squeeze={null} error onRetry={retry} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Squeeze evidence could not be loaded");
+    expect(screen.queryByText(/Loading squeeze evidence/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
   it("shows loading state", () => {
     render(<SqueezeWorkspacePanel instrumentId="AVTX" squeeze={null} loading />);
     expect(screen.getByText("Loading squeeze evidence…")).toBeInTheDocument();

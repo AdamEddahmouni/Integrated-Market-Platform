@@ -10,6 +10,7 @@ export type LaneQueryState = {
   message?: string;
   stale?: boolean;
   degraded?: boolean;
+  onRetry?: () => void;
   provenance?: LaneProvenance;
 };
 

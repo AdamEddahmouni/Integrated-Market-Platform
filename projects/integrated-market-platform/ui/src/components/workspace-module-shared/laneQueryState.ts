@@ -6,6 +6,7 @@ type QueryLike = {
   isError: boolean;
   error?: unknown;
   data?: unknown;
+  refetch?: () => unknown;
 };
 
 export function deriveLaneQueryState(query: QueryLike, laneId?: string): LaneQueryState {
@@ -15,7 +16,7 @@ export function deriveLaneQueryState(query: QueryLike, laneId?: string): LaneQue
   if (query.isError) {
     const message =
       query.error instanceof Error ? query.error.message : "Lane evidence request failed.";
-    return { phase: "error", message };
+    return { phase: "error", message, ...(query.refetch ? { onRetry: () => void query.refetch?.() } : {}) };
   }
   if (!query.data) {
     return { phase: "empty", message: "No lane payload returned." };

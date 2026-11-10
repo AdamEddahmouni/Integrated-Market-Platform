@@ -65,7 +65,8 @@ export function StatusBar({
   technicalDetails,
 }: Props) {
   const navigate = useNavigate();
-  const asOf = context?.as_of_context;
+  const verifiedContext = contextState === "ready" && !connectionLost ? context : undefined;
+  const asOf = verifiedContext?.as_of_context;
   const evaluation = evaluateModeContext(mode, asOf);
   const unavailable =
     contextState === "error" || (contextState !== "loading" && evaluation.status === "unavailable");
@@ -82,13 +83,13 @@ export function StatusBar({
     "executionAuthority",
     asOf?.execution_authority ?? (contextState === "ready" ? "BLOCKED" : undefined),
   );
-  const healthState = resolveSemanticState("dataHealth", context?.quality_summary.state, {
+  const healthState = resolveSemanticState("dataHealth", verifiedContext?.quality_summary.state, {
     dataMode: asOf?.data_mode,
   });
   const dataState = resolveSemanticState("dataMode", asOf?.data_mode, {
     params: { provider: asOf?.data_provider },
   });
-  const scope = context?.scope_symbols ?? [];
+  const scope = verifiedContext?.scope_symbols ?? [];
   const scopeLabel = scope.length
     ? `${mode === "DEMO" || recorded ? "Replay scope: " : ""}${scope.join(", ")}`
     : "No instrument selected";
@@ -100,7 +101,7 @@ export function StatusBar({
   const showMismatch = contextState === "ready" && evaluation.status === "mismatch";
   const showUnavailable = unavailable || connectionLost;
   const controlledReplay =
-    Boolean(context?.controlled_replay) ||
+    Boolean(verifiedContext?.controlled_replay) ||
     Boolean(asOf?.controlled_replay) ||
     String(asOf?.evidence_class ?? "").toUpperCase() === "CONTROLLED_REPLAY";
 
@@ -137,7 +138,7 @@ export function StatusBar({
           <StatePill
             tone={healthState.tone}
             label={healthState.label}
-            raw={context?.quality_summary.state}
+            raw={verifiedContext?.quality_summary.state}
             size="sm"
           />
           {asOf && isLiveData ? (
@@ -187,7 +188,7 @@ export function StatusBar({
             </div>
             <div>
               <dt>Quality</dt>
-              <dd>{context?.quality_summary.state ?? "UNAVAILABLE"}</dd>
+              <dd>{verifiedContext?.quality_summary.state ?? "UNAVAILABLE"}</dd>
             </div>
             <div>
               <dt>Scope</dt>

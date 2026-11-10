@@ -1,4 +1,4 @@
-import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { publishInstrument } from "./platform/windowBridge";
@@ -252,6 +252,27 @@ describe("Lane A unified shell", () => {
     fireEvent.change(search, { target: { value: "ZZZNOTREAL" } });
     expect(await screen.findByText("No matches")).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /ZZZNOTREAL/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps focus in command search when Escape closes its suggestions", async () => {
+    await renderShell();
+    const search = screen.getByRole("searchbox", { name: "Search symbols, panels, or tools" });
+    act(() => search.focus());
+    expect(screen.getByRole("listbox", { name: "Search suggestions" })).toBeInTheDocument();
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(screen.queryByRole("listbox", { name: "Search suggestions" })).not.toBeInTheDocument();
+    expect(search).toHaveFocus();
+  });
+
+  it("returns focus to the Portfolio trigger when its dock closes", async () => {
+    await renderShell();
+    const portfolio = within(primaryNav()).getByRole("button", { name: "Portfolio" });
+    portfolio.focus();
+    fireEvent.click(portfolio);
+    const close = await screen.findByRole("button", { name: /Close Portfolio/ });
+    close.focus();
+    fireEvent.click(close);
+    expect(portfolio).toHaveFocus();
   });
 
   it("keeps an explicit Workspace symbol even when an earlier selection is saved", async () => {

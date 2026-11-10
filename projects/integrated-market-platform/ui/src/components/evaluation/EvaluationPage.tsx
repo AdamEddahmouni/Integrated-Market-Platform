@@ -2,11 +2,15 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { evaluationApi, type EvaluationSummary, type EvaluationRecord, type EvaluationMetrics } from "../../api/prospectiveEvaluation";
-import { usePaperPortfolioQuery } from "../../api/hooks";
+import { useContextQuery, usePaperPortfolioQuery } from "../../api/hooks";
+import { ApiRequestError } from "../../api/errors";
+import { isRecordedDataMode } from "../../state/semanticState";
 import { tradeLifecycle } from "../../api/screenerLifecycle";
 import LifecycleDetail from "../screener/lifecycle/LifecycleDetail";
 import EvidenceReviewPanel from "./EvidenceReviewPanel";
 import PaperPerformancePanel from "./PaperPerformancePanel";
+import { ErrorState } from "../imp-ui/FeedbackStates";
+import { canUsePaperActions, evaluateModeContext } from "../mode-session/modeAuthority";
 import "./evaluation.css";
 
 const unavailable = "Unavailable";
@@ -55,21 +59,47 @@ export function EvaluationView({ report, records, onDetail, onFilter }: { report
     <details><summary>Reproducibility metadata</summary><dl className="evaluation-metadata">{Object.entries({run:report.run_id,cutoff:report.cutoff,code:report.git_sha,policy:report.evaluation_policy_id,metrics:report.metric_definition_version,fingerprint:report.input_fingerprint}).map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details>
   </>;
 }
+const cohorts = {
+  PROSPECTIVE_PAPER_WITH_LIVE_OBSERVATIONAL_DATA: "Paper with live observations",
+  PROSPECTIVE_SIGNAL_ONLY: "Prospective signals",
+  SOFTWARE_CONTROLLED: "Software-controlled",
+  HISTORICAL_REPLAY: "Historical replay",
+  FIXTURE: "Fixture",
+} as const;
+
+function evaluationError(error: unknown): string {
+  if (error instanceof ApiRequestError && error.reasonCode === "PAPER_EXPERIMENT_REQUIRED") {
+    return "This cohort requires an active Paper experiment.";
+  }
+  return "The backend could not complete the evaluation request.";
+}
+
 export default function EvaluationPage({mode}: {mode: "DEMO" | "PAPER" | "LIVE"}) {
   const portfolio = usePaperPortfolioQuery(mode === "DEMO" ? "DEMO" : "PAPER");
-  const account = portfolio.data?.account.paper_account_id;
+  const context = useContextQuery();
+  const session = context.isError ? undefined : context.data?.as_of_context;
+  const account = portfolio.data?.account?.paper_account_id;
+  const mayWrite = canUsePaperActions(mode, evaluateModeContext(mode, session).paperActionsPermitted, portfolio.data?.account);
   const [filter,setFilter] = useState({dimension:"",label:""});
-  const [cohort,setCohort] = useState("PROSPECTIVE_PAPER_WITH_LIVE_OBSERVATIONAL_DATA");
+  const [chosenCohort, setCohort] = useState<string>();
+  const cohort = chosenCohort ?? (session?.data_mode === "FIXTURE_REPLAY" ? "FIXTURE"
+    : isRecordedDataMode(session?.data_mode) ? "HISTORICAL_REPLAY"
+    : mode === "DEMO" ? "FIXTURE"
+    : mode === "LIVE" ? "PROSPECTIVE_SIGNAL_ONLY"
+    : "PROSPECTIVE_PAPER_WITH_LIVE_OBSERVATIONAL_DATA");
   const [run,setRun] = useState(""); const [offset,setOffset] = useState(0); const [detailId,setDetailId] = useState("");
   const [message,setMessage] = useState(""); const [busy,setBusy] = useState(false); const [showLifecycle,setShowLifecycle] = useState(false);
   const params = new URLSearchParams(run ? {run_id:run} : {evidence_class:cohort});
-  const summary = useQuery({queryKey:["evaluation",account,mode,run,cohort],queryFn:()=>evaluationApi.summary(params),enabled:Boolean(account)});
+  const summary = useQuery({queryKey:["evaluation",account,mode,run,cohort],queryFn:()=>evaluationApi.summary(params),enabled:Boolean(account && !context.isLoading),retry:false});
   const runs = useQuery({queryKey:["evaluation-runs",account],queryFn:evaluationApi.runs,enabled:Boolean(account)});
   const report = summary.data;
   const frozenParams = new URLSearchParams(run ? {run_id:run} : {evidence_class:cohort,cutoff:report?.cutoff ?? ""});
   const records = useQuery({queryKey:["evaluation-records",account,report?.run_id,offset,filter.dimension,filter.label],queryFn:()=>evaluationApi.records(new URLSearchParams({...Object.fromEntries(frozenParams),offset:String(offset),...(filter.label ? filter : {})})),enabled:Boolean(report)});
   const detail = useQuery({queryKey:["evaluation-detail",account,report?.run_id,detailId],queryFn:()=>evaluationApi.detail(new URLSearchParams({...Object.fromEntries(frozenParams),evaluation_id:detailId})),enabled:Boolean(report && detailId)});
   const lifecycle = useQuery({queryKey:["evaluation-lifecycle",account,detail.data?.lifecycle_id],queryFn:()=>tradeLifecycle(detail.data!.lifecycle_id!),enabled:Boolean(showLifecycle && detail.data?.lifecycle_id)});
-  async function action(kind: "freeze" | "rerun") { if (!report) return; setBusy(true);try { if(kind==="freeze") {const saved=await evaluationApi.finalize(report.cutoff,cohort);setRun(saved.run_id);await runs.refetch();setMessage(`Frozen ${saved.run_id}`);} else {const result=await evaluationApi.rerun(report.run_id);setMessage(`Metrics ${result.status}; original sources ${result.source_reconstruction}`);} } catch(e) {setMessage(String(e));} finally {setBusy(false);} }
-  return <main className="evaluation-page"><Link to="/portfolio">Back to Paper portfolio</Link><PaperPerformancePanel mode={mode} account={account} experimentId={portfolio.data?.experiment?.experiment_id} prospective={portfolio.data?.experiment?.evidence_class === "PROSPECTIVE_PAPER_WITH_LIVE_OBSERVATIONAL_DATA"} /><div className="evaluation-toolbar"><label>Evidence cohort <select value={cohort} disabled={Boolean(run)} onChange={e=>{setCohort(e.target.value);setFilter({dimension:"",label:""});setOffset(0);setDetailId("");}}>{["PROSPECTIVE_PAPER_WITH_LIVE_OBSERVATIONAL_DATA","PROSPECTIVE_SIGNAL_ONLY","SOFTWARE_CONTROLLED","HISTORICAL_REPLAY","FIXTURE"].map(c=><option key={c}>{c}</option>)}</select></label><label>Evaluation run <select value={run} onChange={e=>{setRun(e.target.value);setFilter({dimension:"",label:""});setOffset(0);setDetailId("");}}><option value="">Current bounded projection</option>{runs.data?.runs.map(r=><option key={r.run_id} value={r.run_id}>{r.cutoff} · {r.evidence_class}</option>)}</select></label><button disabled={busy || !report || Boolean(run) || mode!=="PAPER"} onClick={()=>void action("freeze")}>Finalize frozen run</button><button disabled={busy || !run} onClick={()=>void action("rerun")}>Rerun stored metrics</button><button onClick={()=>void summary.refetch()}>Refresh projection</button></div>{message && <p role="status">{message}</p>}{summary.isPending && <p>Loading evaluation…</p>}{summary.error && <p role="alert">Evaluation unavailable: {String(summary.error)}</p>}{report && <EvaluationView key={report.run_id} onFilter={(dimension,label)=>{setFilter({dimension,label});setOffset(0);}} report={report} records={records.data?.records ?? []} onDetail={id=>{setDetailId(id);setShowLifecycle(false);}} />}{records.error && <p role="alert">{String(records.error)}</p>}{records.data && <div className="evaluation-toolbar"><span>Records {offset+1}–{Math.min(offset+25,records.data.total_count)} of {records.data.total_count}</span><button disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-25))}>Previous records</button><button disabled={records.data.next_offset===null} onClick={()=>setOffset(records.data!.next_offset!)}>Next records</button></div>}{detailId && <section className="evaluation-detail"><h2>Original decision evidence</h2>{detail.error && <p role="alert">{String(detail.error)}</p>}{detail.data && <><p>Original source reconstruction: {detail.data.source_reconstruction}</p><h3>Frozen outcome record</h3><pre>{JSON.stringify(detail.data.record,null,2)}</pre><h3>Stored actual proposal, model, prompt and PIT evidence</h3><dl className="evaluation-metrics"><div><dt>Original action / origin</dt><dd>{detail.data.record.action_state} / {detail.data.record.origin}</dd></div><div><dt>Frozen decision cutoff</dt><dd>{number(detail.data.record.decision_cutoff)}</dd></div><div><dt>Original provider / model / model version</dt><dd>{number(detail.data.record.model?.provider_id)} / {number(detail.data.record.model?.model_id)} / {number(detail.data.record.model?.model_version)}</dd></div><div><dt>Original prompt / version / hash</dt><dd>{number(detail.data.record.model?.prompt_id)} / {number(detail.data.record.model?.prompt_version)} / {number(detail.data.record.model?.prompt_hash)}</dd></div><div><dt>Source time / available time</dt><dd>{number(detail.data.record.evidence_max_time)} / {number(detail.data.record.evidence_available_time)}</dd></div></dl><pre>{JSON.stringify(detail.data.decision,null,2)}</pre>{detail.data.lifecycle_id && <button onClick={()=>setShowLifecycle(true)}>View current trade lifecycle</button>}{showLifecycle && <p>Current lifecycle is a separate read; it does not replace frozen outcomes.</p>}{lifecycle.data && <LifecycleDetail lifecycle={lifecycle.data} />}</>}</section>}<EvidenceReviewPanel account={account} /></main>;
+  async function action(kind: "freeze" | "rerun") { if (!report || !mayWrite) return; setBusy(true);try { if(kind==="freeze") {const saved=await evaluationApi.finalize(report.cutoff,cohort);setRun(saved.run_id);await runs.refetch();setMessage(`Frozen ${saved.run_id}`);} else {const result=await evaluationApi.rerun(report.run_id);setMessage(`Metrics ${result.status}; original sources ${result.source_reconstruction}`);} } catch(e) {setMessage(evaluationError(e));} finally {setBusy(false);} }
+  return <main className="evaluation-page"><Link to="/portfolio">Back to Portfolio</Link><PaperPerformancePanel mode={mode} account={account} experimentId={portfolio.data?.experiment?.experiment_id} prospective={portfolio.data?.experiment?.evidence_class === "PROSPECTIVE_PAPER_WITH_LIVE_OBSERVATIONAL_DATA"} /><div className="evaluation-toolbar"><label>Evidence cohort <select value={cohort} disabled={Boolean(run)} onChange={e=>{setCohort(e.target.value);setFilter({dimension:"",label:""});setOffset(0);setDetailId("");}}>{Object.entries(cohorts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><label>Evaluation run <select value={run} onChange={e=>{setRun(e.target.value);setFilter({dimension:"",label:""});setOffset(0);setDetailId("");}}><option value="">Current bounded projection</option>{runs.data?.runs.map(r=><option key={r.run_id} value={r.run_id}>{r.cutoff} · {r.evidence_class}</option>)}</select></label><button disabled={busy || !report || Boolean(run) || !mayWrite} onClick={()=>void action("freeze")}>Finalize frozen run</button><button disabled={busy || !run || !mayWrite} onClick={()=>void action("rerun")}>Rerun stored metrics</button><button disabled={!account || summary.isFetching} onClick={() => void summary.refetch()}>Refresh projection</button></div>{message && <p role="status">{message}</p>}{portfolio.isLoading || context.isLoading || summary.isLoading ? <p role="status">Loading evaluation…</p> : null}
+    {portfolio.isError ? <ErrorState title="Portfolio unavailable" onRetry={() => void portfolio.refetch()} /> : null}
+    {portfolio.isSuccess && !account ? <p>No portfolio account is available for evaluation.</p> : null}
+    {summary.isError ? <ErrorState title="Evaluation unavailable" affects={evaluationError(summary.error)} onRetry={() => void summary.refetch()} /> : null}{report && <EvaluationView key={report.run_id} onFilter={(dimension,label)=>{setFilter({dimension,label});setOffset(0);}} report={report} records={records.data?.records ?? []} onDetail={id=>{setDetailId(id);setShowLifecycle(false);}} />}{records.isError && <ErrorState title="Evaluation records unavailable" onRetry={() => void records.refetch()} />}{records.data && <div className="evaluation-toolbar"><span>Records {offset+1}–{Math.min(offset+25,records.data.total_count)} of {records.data.total_count}</span><button disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-25))}>Previous records</button><button disabled={records.data.next_offset===null} onClick={()=>setOffset(records.data!.next_offset!)}>Next records</button></div>}{detailId && <section className="evaluation-detail"><h2>Original decision evidence</h2>{detail.isError && <ErrorState title="Decision evidence unavailable" onRetry={() => void detail.refetch()} />}{detail.data && <><p>Original source reconstruction: {detail.data.source_reconstruction}</p><h3>Frozen outcome record</h3><pre>{JSON.stringify(detail.data.record,null,2)}</pre><h3>Stored actual proposal, model, prompt and PIT evidence</h3><dl className="evaluation-metrics"><div><dt>Original action / origin</dt><dd>{detail.data.record.action_state} / {detail.data.record.origin}</dd></div><div><dt>Frozen decision cutoff</dt><dd>{number(detail.data.record.decision_cutoff)}</dd></div><div><dt>Original provider / model / model version</dt><dd>{number(detail.data.record.model?.provider_id)} / {number(detail.data.record.model?.model_id)} / {number(detail.data.record.model?.model_version)}</dd></div><div><dt>Original prompt / version / hash</dt><dd>{number(detail.data.record.model?.prompt_id)} / {number(detail.data.record.model?.prompt_version)} / {number(detail.data.record.model?.prompt_hash)}</dd></div><div><dt>Source time / available time</dt><dd>{number(detail.data.record.evidence_max_time)} / {number(detail.data.record.evidence_available_time)}</dd></div></dl><pre>{JSON.stringify(detail.data.decision,null,2)}</pre>{detail.data.lifecycle_id && <button onClick={()=>setShowLifecycle(true)}>View current trade lifecycle</button>}{showLifecycle && <p>Current lifecycle is a separate read; it does not replace frozen outcomes.</p>}{lifecycle.data && <LifecycleDetail lifecycle={lifecycle.data} />}</>}</section>}<EvidenceReviewPanel account={account} /></main>;
 }

@@ -90,6 +90,7 @@ export function useOpportunitiesSummaryQuery(enabled = true) {
     queryKey: queryKeys.opportunitiesSummary,
     queryFn: getOpportunitiesSummary,
     enabled,
+    refetchInterval: (query) => query.state.status === "error" ? 5_000 : false,
   });
 }
 
