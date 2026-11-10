@@ -97,6 +97,12 @@ class ScreenerHistoryProjectionTests(unittest.TestCase):
         self.assertEqual(payload["rows"][0]["volume"], 150)
         self.assertEqual(payload["visible_event_count"], 2)
 
+    def test_cumulative_volume_ignores_missing_bars_without_substituting_zero(self):
+        self.bars[2]["bar_payload"]["volume"] = None
+        self.assertEqual(build_screener_history(self.store)["rows"][0]["volume"], 300)
+        self.bars[3]["bar_payload"]["volume"] = None
+        self.assertIsNone(build_screener_history(self.store)["rows"][0]["volume"])
+
     def test_unsupported_universe_and_nonmatching_search_return_explicit_empties(self):
         by_universe = build_screener_history(self.store, universe="FUTURES")
         self.assertEqual(by_universe["rows"], [])

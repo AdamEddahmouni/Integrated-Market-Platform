@@ -47,7 +47,7 @@ const UNIVERSE_LABELS: Record<ScreenerUniverse, string> = { US_EQUITIES: "US Equ
 /** Catalog source ids as the operator knows them; an unlisted id is shown as words, never as a raw code. */
 const SOURCE_LABELS: Record<string, string> = { FINVIZ_ELITE: "Finviz Elite", MOOMOO_OPEND_CONTRACT_CATALOG: "moomoo OpenD contract catalog",
   MOOMOO_OPEND_ETF_CATALOG: "moomoo OpenD ETF catalog", US_TREASURY_FISCAL_DATA: "U.S. Treasury Fiscal Data", KRAKEN_SPOT_PUBLIC: "Kraken public spot" };
-const sourceLabel = (id: string | undefined) => id ? SOURCE_LABELS[id] ?? id.replace(/_/g, " ").toLowerCase() : "Finviz Elite";
+const sourceLabel = (id: string | undefined) => id ? SOURCE_LABELS[id] ?? id.replace(/_/g, " ").toLowerCase() : "Unknown source";
 
 function sourceFailureDetail(code: string | null | undefined, label: string, snapshotBlocked: boolean): string {
   if (code === "NOT_CONFIGURED") return "Finviz access is not configured for this workstation.";
@@ -340,7 +340,7 @@ function ScreenerCurrentMarketPage() {
   const popoverRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const loadedScreen = useRef<string | null>(null);
-  const config = useQuery({ queryKey: ["main-screener-config"], queryFn: fetchScreenerConfig, staleTime: 60_000 });
+  const config = useQuery({ queryKey: ["main-screener-config"], queryFn: fetchScreenerConfig, staleTime: 60_000, retry: 1 });
   const activeSpec = config.data?.universes?.find((item) => item.id === universe);
   const activeViews = activeSpec?.views ?? views;
   const availableKeys = useMemo(() => activeSpec?.default_columns ? allKeys.filter((key) => activeSpec.views.Custom?.includes(key) ||
@@ -794,6 +794,8 @@ function ScreenerCurrentMarketPage() {
   const virtualizer = useVirtualizer({ count: rows.length + loaderRow, getScrollElement: () => scrollRef.current, estimateSize: () => 34, overscan: 5 });
   const virtualRows = virtualizer.getVirtualItems();
   const indices = virtualRows.map((item) => item.index).join(",");
+  const quoteStartIndex = virtualizer.range?.startIndex ?? 0;
+  const quoteEndIndex = virtualizer.range?.endIndex ?? rows.length - 1;
   const lastVirtual = virtualRows.length ? virtualRows[virtualRows.length - 1].index : -1;
   const firstVirtual = virtualRows.length ? virtualRows[0].index : 0;
   // Page granularity is enough: only a scroll into another 200-row page changes the badge request.
@@ -808,10 +810,16 @@ function ScreenerCurrentMarketPage() {
   // One bounded owner keeps live quotes for the selection and the visible rows. The AI Screener does not depend on
   // this window: a run takes its own bounded vendor snapshot of every row it assesses, wherever the row is sorted.
   const visible = useMemo(() => {
-    const ids = virtualRows.slice(0, 26).map((item) => rows[item.index]?.instrument.instrument_id).filter((id): id is string => Boolean(id));
-    if (selected) ids.unshift(selected);
-    return [...new Set(ids)].slice(0, 32);
-  }, [indices, rows, selected]);
+    const ids = new Set<string>();
+    if (selected) ids.add(selected);
+    for (const item of virtualRows) {
+      if (item.index < quoteStartIndex || item.index > quoteEndIndex) continue;
+      const id = rows[item.index]?.instrument.instrument_id;
+      if (id) ids.add(id);
+      if (ids.size >= 32) break;
+    }
+    return [...ids];
+  }, [indices, quoteStartIndex, quoteEndIndex, rows, selected]);
   useEffect(() => {
     if (previousUniverse.current === universe) return;
     previousUniverse.current = universe;
@@ -1092,8 +1100,12 @@ function ScreenerCurrentMarketPage() {
       <label className="screener-search"><span className="sr-only">Search instruments</span>
         <input id={SCREENER_SEARCH_INPUT_ID} ref={searchRef} value={search} onChange={(event) => { setSearch(event.target.value); urlUpdate({ q: event.target.value || null }, true); }}
           onKeyDown={(event) => { if (event.key === "Escape") { setSearch(""); urlUpdate({ q: null }, true); event.currentTarget.blur(); } }}
-          placeholder={universe === "FUTURES" ? "Search root, contract or description /" : universe === "CRYPTO" ? "Search pair, base or quote /" : referenceOnly ? "Search CUSIP, description, type or maturity /" : "Search symbol or name /"} /></label><span className="screener-market-badge" title={sessionTitle}>{session}</span>
+          placeholder={universe === "FUTURES" ? "Search root, contract or description" : universe === "CRYPTO" ? "Search pair, base or quote" : referenceOnly ? "Search CUSIP, description, type or maturity" : "Search symbol or name"} /><kbd aria-hidden="true">/</kbd></label><span className="screener-market-badge" title={sessionTitle}>{session}</span>
       <ExitPlatformButton className="screener-control" /></header>
+    {config.isError && <div className="screener-filter-notice" role="alert">
+      <span>Screener settings could not be loaded. Saved screens and configured views are unavailable.</span>
+      <button type="button" className="screener-control" onClick={() => void config.refetch()}>Retry Screener settings</button>
+    </div>}
     {supportedPanels.has("ai_screener") && <ScreenerErrorBoundary label="AI status" resetKey={universe}>
       <AiStatusStrip scope={aiScreenerScope} onOpen={openAiRail} /></ScreenerErrorBoundary>}
     <div className="screener-toolbar"><label>Universe <select aria-label="Screener universe" value={universe} onChange={(event) => {
@@ -1104,10 +1116,8 @@ function ScreenerCurrentMarketPage() {
       const nextViews = config.data?.universes.find((item) => item.id === next)?.intelligence_views ?? [];
       urlUpdate({ universe: next, screen: null, view: null, sort: null, dir: null, ...resetNewsFilterUpdates(),
         ...(intel && nextViews.includes(intel) ? resetIntelUpdates() : exitIntelUpdates()) });
-    }}>{(config.data?.universes ?? [
-      { id: "US_EQUITIES", label: "US Equities" }, { id: "FUTURES", label: "Futures" }, { id: "US_ETFS", label: "ETFs" },
-      { id: "CRYPTO", label: "Crypto" },
-    ]).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><span title={sessionTitle}>Session <strong>{session}</strong></span>
+    }}>{(config.data?.universes ?? Object.entries(UNIVERSE_LABELS).map(([id, label]) => ({ id, label })))
+      .map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><span title={sessionTitle}>Session <strong>{session}</strong></span>
       <div className="screener-toolbar-end"><button type="button" className="screener-control" onClick={(event) => { transientTrigger.current = event.currentTarget; setScreenOpen(!screenOpen); setColumnOpen(false); setFilterOpen(false); }} aria-expanded={screenOpen} aria-haspopup="dialog">{selectedName}{changed ? " *" : ""} ▾</button>
         <button type="button" className="screener-control screener-primary" disabled={!config.data?.persistence_available} onClick={(event) => { transientTrigger.current = event.currentTarget; setSaveName(selectedSaved?.name ?? ""); setSaveMode(selectedSaved ? "save" : "save-as"); }}>Save</button>
         <button type="button" className="screener-control" onClick={(event) => { transientTrigger.current = event.currentTarget; setColumnOpen(!columnOpen); setFilterOpen(false); setScreenOpen(false); }} aria-expanded={columnOpen} aria-haspopup="dialog">Columns</button>

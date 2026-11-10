@@ -8,7 +8,8 @@ import { ScreenerPage } from "./ScreenerPage";
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(), window: vi.fn(), release: vi.fn(), config: vi.fn(), last: vi.fn(),
 }));
-vi.mock("../../api/screener", () => ({
+vi.mock("../../api/screener", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api/screener")>(),
   fetchScreener: mocks.fetch,
   fetchScreenerConfig: mocks.config,
   saveScreenerScreen: vi.fn(),
@@ -223,7 +224,8 @@ describe("Screener S6 server paging", () => {
     await screen.findByText("E0149");
     await waitFor(() => expect(mocks.window).toHaveBeenCalled());
     const ids = mocks.window.mock.calls.at(-1)![1] as string[];
-    expect(ids.length).toBeLessThanOrEqual(26);
+    expect(ids).toHaveLength(32);
+    expect(new Set(ids).size).toBe(32);
     fireEvent.click(screen.getByText("E0100"));
     await waitFor(() => expect((mocks.window.mock.calls.at(-1)![1] as string[])[0]).toBe("US_ETFS-E0100"));
   });

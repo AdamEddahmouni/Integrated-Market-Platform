@@ -131,6 +131,9 @@ describe("Main Screener session boundary", () => {
       expect(screen.getByText("$3.01")).toBeInTheDocument();
       expect(screen.getByText("-1.20%")).toBeInTheDocument();
       expect(screen.getByText("Jul 21, 2026")).toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Session volume (cumulative)" })).toBeInTheDocument();
+      expect(screen.getByTitle("Name not in recording")).toHaveTextContent("—");
+      expect(screen.getByRole("button", { name: "Exit" })).toBeInTheDocument();
       expect(screen.queryByText("AAPL")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
       expect(historyReads()).toHaveLength(1);

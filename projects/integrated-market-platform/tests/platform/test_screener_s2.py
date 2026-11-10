@@ -21,6 +21,12 @@ from market_platform_foundation.local_state.repository import LocalStateReposito
 
 
 class ScreenerFilterTests(unittest.TestCase):
+    def test_equity_fundamentals_exposes_country_as_a_column(self):
+        from market_platform_foundation.ui_api.screener_universes import US_EQUITIES, universe_payload
+
+        equities = next(universe for universe in universe_payload() if universe["id"] == US_EQUITIES)
+        self.assertIn("country", equities["views"]["Fundamentals"])
+
     def test_catalog_offers_quote_fields_through_the_market_snapshot(self):
         fields = {item["field"] for item in filter_catalog()}
         self.assertIn("price", fields)

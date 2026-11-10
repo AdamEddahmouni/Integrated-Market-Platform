@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../api/screenerAi", async (importOriginal) => ({ ...await importOriginal<typeof import("../../api/screenerAi")>(), fetchAiScreenerRuns: mocks.aiRuns,
   fetchAiScreenerPreview: () => Promise.reject(new Error("AI preview not under test")) }));
 vi.mock("../../api/screenerReevaluation", async (importOriginal) => ({ ...await importOriginal<typeof import("../../api/screenerReevaluation")>(), reevaluationStatus: mocks.aiLoop }));
-vi.mock("../../api/screener", () => ({
+vi.mock("../../api/screener", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api/screener")>(),
   fetchScreener: mocks.fetch,
   fetchScreenerConfig: mocks.config,
   saveScreenerScreen: mocks.save,
@@ -164,6 +165,18 @@ describe("ScreenerPage", () => {
     mocks.aiRuns.mockReset().mockRejectedValue(new Error("AI status not under test"));
     mocks.aiLoop.mockReset().mockRejectedValue(new Error("AI status not under test"));
     vi.stubGlobal("crypto", { randomUUID: () => "abc-123" });
+  });
+
+  it("explains a failed config read and retries with every fallback universe available", async () => {
+    const config = await mocks.config();
+    mocks.config.mockRejectedValue(new Error("config unavailable"));
+    mount();
+    expect(await screen.findByRole("button", { name: "Retry Screener settings" }, { timeout: 2500 })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Bonds" })).toBeInTheDocument();
+    expect(screen.getByText(/Unknown source/)).toBeInTheDocument();
+    mocks.config.mockResolvedValue(config);
+    fireEvent.click(screen.getByRole("button", { name: "Retry Screener settings" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry Screener settings" })).not.toBeInTheDocument());
   });
 
   it("keeps the AI status strip under the header, fed by the current scope, and opens the AI Screener from it", async () => {
@@ -621,10 +634,12 @@ describe("ScreenerPage", () => {
     expect(badge).toHaveAttribute("title", expect.stringContaining("Codes: PUBLICATION_BASED, UNKNOWN, SNAPSHOT_TIME, DEGRADED, NO_PROVIDER_CLOCK"));
   });
 
-  it("keeps the search hint to one space before the slash", async () => {
+  it("shows the slash shortcut beside the search placeholder", async () => {
     mount();
     await screen.findByText("AAPL");
-    expect(screen.getByRole("textbox", { name: "Search instruments" })).toHaveAttribute("placeholder", "Search symbol or name /");
+    const search = screen.getByRole("textbox", { name: "Search instruments" });
+    expect(search).toHaveAttribute("placeholder", "Search symbol or name");
+    expect(search.closest("label")?.querySelector("kbd")).toHaveTextContent("/");
   });
 
   it("loads a built-in preset and saves edits as a personal screen", async () => {

@@ -62,7 +62,7 @@ UNIVERSES: dict[str, Universe] = {
             # lives in the Short Squeeze panel and never becomes a column.
             "Short Squeeze": ("symbol", "price", "change_pct", "rel_volume", "volume", "float_shares", "short_float_pct",
                               "short_ratio", "bid", "ask", "spread_pct"),
-            "Fundamentals": ("symbol", "company", "sector", "industry", "market_cap", "eps_ttm", "pe", "fwd_pe", "earnings_date", "recommendation"),
+            "Fundamentals": ("symbol", "company", "sector", "industry", "country", "market_cap", "eps_ttm", "pe", "fwd_pe", "earnings_date", "recommendation"),
             "Custom": ("symbol", "price", "change_pct", "volume"),
         },
         "US_EQUITY_L1", "US_EQUITY_CURRENT_KLINE",

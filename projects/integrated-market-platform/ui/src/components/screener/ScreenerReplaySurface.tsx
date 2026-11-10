@@ -8,6 +8,7 @@ import type { ScreenerUniverse } from "../../api/screener";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
 import { fetchScreenerHistory, type ScreenerHistoryRow } from "../../api/screenerHistory";
 import { priceText, universeText } from "./screenerText";
+import { ExitPlatformButton } from "../shared/ExitPlatformButton";
 
 export type ScreenerSessionGate = {
   state: "checking" | "replay" | "error";
@@ -82,7 +83,7 @@ function Row({ row, selected, onSelect, onOpen }: {
       }
     }}>
       <td className="screener-replay-cell screener-replay-symbol">{row.symbol}</td>
-      <td className="screener-replay-cell">{row.company ?? "—"}</td>
+      <td className="screener-replay-cell" title={row.company ? undefined : "Name not in recording"}>{row.company ?? "—"}</td>
       <td className="screener-replay-cell screener-replay-session">
         <span>{formatSessionDate(row.session_date)}</span>
         <small title={row.as_of}>{formatAsOf(row.as_of, false)}</small>
@@ -109,11 +110,15 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
   const location = useLocation();
   const navigate = useNavigate();
   const publishInstrument = usePublishScreenerInstrument();
-  const universe = UNIVERSES.find((item) => item.id === params.get("universe"))?.id ?? "US_EQUITIES";
+  const universeFromUrl = UNIVERSES.find((item) => item.id === params.get("universe"))?.id;
+  const [universe, setUniverse] = useState<ScreenerUniverse>(universeFromUrl ?? "US_EQUITIES");
   const searchFromUrl = params.get("q") ?? "";
   const [search, setSearch] = useState(searchFromUrl);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  useEffect(() => setSearch(searchFromUrl), [searchFromUrl]);
+  useEffect(() => {
+    if (params.has("q") || location.pathname === "/screener") setSearch(searchFromUrl);
+    if (universeFromUrl) setUniverse(universeFromUrl);
+  }, [location.pathname, params, searchFromUrl, universeFromUrl]);
   const deferredSearch = useDeferredValue(search.trim());
   const isError = gate.state === "error";
   const badge = isError ? "UNAVAILABLE" : gate.state === "checking" ? "VERIFYING" : "REPLAY";
@@ -155,7 +160,12 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
             id={SCREENER_SEARCH_INPUT_ID}
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value);
+              const value = event.target.value;
+              const next = new URLSearchParams(params);
+              if (value) next.set("q", value);
+              else next.delete("q");
+              setParams(next, { replace: true, state: location.state });
+              setSearch(value);
               setSelectedId(null);
             }}
             placeholder="Search recorded rows"
@@ -164,6 +174,7 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
           <kbd aria-hidden="true">/</kbd>
         </label>
         <span className="screener-market-badge" data-tone={gate.state}>{badge}</span>
+        <ExitPlatformButton className="screener-control" />
       </header>
 
       <div className="screener-toolbar">
@@ -174,8 +185,11 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
             value={universe}
             onChange={(event) => {
               const next = new URLSearchParams(params);
-              next.set("universe", event.target.value);
+              const target = UNIVERSES.find((item) => item.id === event.target.value);
+              if (!target) return;
+              next.set("universe", target.id);
               setParams(next, { replace: true, state: location.state });
+              setUniverse(target.id);
               setSelectedId(null);
             }}
           >
@@ -228,7 +242,7 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
               <th scope="col">Session / as of</th>
               <th scope="col">Last</th>
               <th scope="col">Change</th>
-              <th scope="col">Volume</th>
+              <th scope="col">Session volume (cumulative)</th>
               <th scope="col">Source</th>
             </tr>
           </thead>

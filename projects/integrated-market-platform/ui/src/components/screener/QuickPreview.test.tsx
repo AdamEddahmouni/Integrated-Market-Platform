@@ -11,7 +11,8 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(), window: vi.fn(), release: vi.fn(), config: vi.fn(), save: vi.fn(), remove: vi.fn(), last: vi.fn(),
   preview: vi.fn(), squeeze: vi.fn(), layout: vi.fn(), priceLines: [] as number[],
 }));
-vi.mock("../../api/screener", () => ({
+vi.mock("../../api/screener", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api/screener")>(),
   fetchScreener: mocks.fetch, fetchScreenerConfig: mocks.config, saveScreenerScreen: mocks.save,
   deleteScreenerScreen: mocks.remove, persistLastScreenerConfig: mocks.last, updateScreenerWindow: mocks.window,
   releaseScreenerWindow: mocks.release, releaseScreenerWindowOnUnload: mocks.release,
