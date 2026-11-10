@@ -733,20 +733,22 @@ body.imp-resizing-dock {
 }
 
 .imp-dock-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 11px 12px 10px 16px;
+  gap: 5px 12px;
+  padding: 8px 12px 8px 16px;
   border-bottom: 1px solid rgba(73, 99, 132, 0.4);
   background: linear-gradient(180deg, rgba(39, 59, 94, 0.3), rgba(12, 23, 40, 0.18));
   border-radius: var(--imp-radius-panel) var(--imp-radius-panel) 0 0;
 }
 
 .imp-dock-identity {
-  min-width: 150px;
-  flex: 1 1 200px;
+  min-width: 0;
+  grid-column: 1;
 }
+
+.imp-dock-header > .platform-freshness { grid-row: 2; grid-column: 1 / -1; }
 
 .imp-dock-title-row {
   display: flex;
@@ -797,6 +799,8 @@ body.imp-resizing-dock {
   align-items: center;
   gap: 3px;
   margin-left: auto;
+  grid-row: 1;
+  grid-column: 2;
 }
 
 .imp-dock-body {
@@ -862,6 +866,20 @@ body.imp-resizing-dock {
 
 .imp-dock-body :is(.research-page, .lab-page) > .page-header {
   padding-block: 8px;
+}
+
+.imp-dock-body .imp-research-capability > :is(.research-page, .lab-page) {
+  padding-inline: 16px;
+  gap: 8px;
+}
+
+.imp-dock-body .imp-research-capability .page-header-main,
+.imp-dock-body .imp-research-capability .page-header:not(:has(.page-header-actions, .page-header-restriction)) {
+  display: none;
+}
+
+:is(.imp-dock-body, .imp-detached-body) .workspace-module-page > header h2 {
+  font-size: 18px;
 }
 
 .imp-replay-controls {
@@ -933,14 +951,15 @@ body.imp-resizing-dock {
   flex-wrap: wrap;
   gap: 3px;
   margin: 0;
-  padding: 8px 12px;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(12, 23, 40, 0.96);
   backdrop-filter: blur(8px);
 }
 
 .imp-research-lab-nav .imp-ui-link-tab {
-  padding: 5px 9px;
+  min-height: 28px;
+  padding: 4px 6px;
   border-radius: var(--imp-radius-pill);
   border: 1px solid transparent;
   color: var(--text-secondary);

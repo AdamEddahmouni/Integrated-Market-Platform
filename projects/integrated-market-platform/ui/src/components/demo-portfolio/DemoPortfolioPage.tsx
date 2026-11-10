@@ -4,6 +4,7 @@ import { ErrorState } from "../imp-ui/FeedbackStates";
 import { PaperPortfolioObservability } from "../portfolio-shared/PaperPortfolioObservability";
 import { LoadingState } from "../shared/LoadingState";
 import { PageHeader } from "../shared/PageHeader";
+import { CompactModeNote } from "../shared/CompactModeNote";
 
 export function DemoPortfolioPage() {
   const portfolioQuery = usePaperPortfolioQuery("DEMO");
@@ -50,10 +51,7 @@ export function DemoPortfolioPage() {
           </Link>
         }
         restriction={
-          <aside className="panel mode-restriction-note" role="note">
-            <strong>Demo is exploration only.</strong>
-            <p>Order and session controls are unavailable. Switch to Paper mode to manage simulation sessions.</p>
-          </aside>
+          <CompactModeNote>Demo is exploration only. Use Paper mode to manage simulation sessions.</CompactModeNote>
         }
       />
 

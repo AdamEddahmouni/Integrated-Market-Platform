@@ -887,7 +887,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--imp-space-2) var(--imp-space-4);
+  gap: 4px 8px;
   min-height: var(--imp-statusbar-height);
   padding: var(--imp-space-1) var(--imp-space-4);
   font-size: var(--imp-text-sm);

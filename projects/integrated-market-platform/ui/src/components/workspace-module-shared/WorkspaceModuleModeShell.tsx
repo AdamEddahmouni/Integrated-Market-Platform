@@ -1,3 +1,4 @@
+import { CompactModeNote } from "../shared/CompactModeNote";
 import { PageTitle } from "../shared/PageTitle";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -104,43 +105,11 @@ function LiveModuleHeader({
   );
 }
 
-function ModeRestrictionNote({ mode }: { mode: Mode }) {
-  if (mode === "DEMO") {
-    return (
-      <aside className="panel mode-restriction-note" role="note" data-testid="workspace-mode-restriction-note">
-        <strong>Demo is exploration only.</strong>
-        <p>
-          Lane modules are read-only. Switch to Paper mode to route evidence into simulation from the
-          workspace overview.
-        </p>
-      </aside>
-    );
-  }
-  if (mode === "PAPER") {
-    return (
-      <aside className="panel mode-restriction-note paper-module-note" role="note" data-testid="workspace-mode-restriction-note">
-        <strong>Paper simulation context.</strong>
-        <p>
-          Lane evidence informs paper orders from the workspace overview — use{" "}
-          <strong>Draft paper order from lane</strong> to pre-fill the ticket, or open the overview
-          directly.
-        </p>
-      </aside>
-    );
-  }
-  if (mode === "LIVE") {
-    return (
-      <aside className="panel mode-restriction-note" role="note" data-testid="workspace-mode-restriction-note">
-        <strong>Live is read-only here.</strong>
-        <p>
-          Lane modules show broker-observed context without execution authority. Use the live canary
-          for operational safety review.
-        </p>
-      </aside>
-    );
-  }
-  return null;
-}
+const modeRestriction: Record<Mode, string> = {
+  DEMO: "Demo is exploration only. Lane evidence is read-only.",
+  PAPER: "Paper simulation context. Review lane evidence before drafting in Workspace.",
+  LIVE: "Live is read-only here. Use Live Canary for operational review.",
+};
 
 export function WorkspaceModuleModeShell({
   mode,
@@ -163,7 +132,7 @@ export function WorkspaceModuleModeShell({
 
       <WorkspaceModuleNav instrumentId={instrumentId} active={active} squeezeQuery={squeezeQuery} />
 
-      <ModeRestrictionNote mode={mode} />
+      <CompactModeNote key={mode} testId="workspace-mode-restriction-note">{modeRestriction[mode]}</CompactModeNote>
 
       {children}
     </section>

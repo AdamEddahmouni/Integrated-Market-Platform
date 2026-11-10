@@ -1,4 +1,5 @@
 import { PageHeader } from "../shared/PageHeader";
+import { CompactModeNote } from "../shared/CompactModeNote";
 import { LabSurface } from "../lab-shared/LabSurface";
 import type { LabSectionKey } from "../lab-shared/labPresentation";
 import "../../styles/lab.css";
@@ -15,13 +16,7 @@ export function PaperLabPage({ section }: Props) {
         title="Lab"
         subtitle="Inspect validation and simulation snapshots that inform Paper review. Order submit stays in Workspace — Lab does not gain mutations because Paper mode is on."
       />
-      <aside className="panel mode-restriction-note" role="note">
-        <strong>Paper execution stays in Workspace.</strong>
-        <p>
-          Lab remains an inspectable research/testing workbench. Paper mode does not unlock
-          experiment-run mutations; none exist on the current UI API.
-        </p>
-      </aside>
+      <CompactModeNote>Lab workflows are read-only. Paper execution stays in Workspace.</CompactModeNote>
       <LabSurface section={section} />
     </section>
   );
