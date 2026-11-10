@@ -157,7 +157,13 @@ i=int(sys.argv[2])
 writer.submit({'provider':'moomoo','instrument_id':'AAPL','provider_symbol':'US.AAPL','capability':'US_EQUITY_TICKS',
     'clocks':{'event_time_ns':i,'received_time_ns':time.time_ns()},'raw_payload':{'price':190,'volume':5,'sequence':i}})
 deadline=time.monotonic()+20
-while not writer.status()['committed'] and time.monotonic()<deadline: time.sleep(0.02)
+# Wait for this process's own ownership decision: the journal's committed counter is durable, so a
+# writer that died owning the lease already left it non-zero.
+while time.monotonic()<deadline:
+    status=writer.status()
+    if (status['state']=='READY' and status['ownership']=='HELD') or status['state']=='WAITING_FOR_OWNERSHIP':
+        break
+    time.sleep(0.02)
 print(writer.status()['state'],writer.status()['committed'],flush=True)
 sys.stdin.readline()
 persistence.stop_persistence()
@@ -179,12 +185,14 @@ persistence.stop_persistence()
         self.assertGreater(lease, time.time_ns())  # the dead writer's lease is still active
         started = time.monotonic()
         second, result = self.producer(2)
-        self.assertEqual(result, ['READY', '1'])
+        # The abandoned row is replayed once and this writer's own row is stored: the durable counter is cumulative.
+        self.assertEqual(result, ['READY', '2'])
         self.assertLess(time.monotonic() - started, 30)  # not the 120 s lease interval
         self.assertEqual(self.read("SELECT run_id FROM market_stream_gaps WHERE reason='UNCLEAN_RESTART_NO_REPLAY'"), [(run,)])
+        self.assertEqual(self.read('SELECT COUNT(*) FROM market_stream_records')[0][0], 2)  # each observation once
         # A third process started while the second is alive never becomes a second writer.
         third, result = self.producer(3)
-        self.assertEqual(result, ['WAITING_FOR_OWNERSHIP', '0'])
+        self.assertEqual(result, ['WAITING_FOR_OWNERSHIP', '2'])
         self.assertEqual(len(self.read('SELECT 1 FROM market_stream_runs WHERE closed_ns IS NULL')), 1)
         second.stdin.write('stop\n'); second.stdin.flush(); second.wait(timeout=30)
         deadline = time.monotonic() + 30

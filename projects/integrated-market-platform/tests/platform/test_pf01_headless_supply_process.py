@@ -177,15 +177,19 @@ class RecoveryTests(SupplyProcessCase):
             blocker.execute('ROLLBACK')
             blocker.close()
         stored = sum(self.stored().values())
-        self.wait_for(lambda: sum(self.stored().values()) > stored + 100 and 'QUEUE_OVERFLOW' in self.gaps(),
-                      message='commits resume and the overflow is recorded')
-        self.wait_for(lambda: (self.supply().get('writer') or {}).get('rejected', 0) > 0, message='rejections reported')
+        self.wait_for(lambda: sum(self.stored().values()) > stored + 100, message='commits resume after the lock')
+        writer = self.supply().get('writer') or {}
+        # The durable journal holds the burst through contention: the 512-record limit is backpressure,
+        # not a drop point, so nothing is refused and no loss gap is invented.
+        self.assertEqual(writer.get('rejected'), 0)
+        self.assertNotIn(writer.get('state'), {'FAILED', 'BLOCKED', 'STALE'})
+        self.assertNotIn('QUEUE_OVERFLOW', self.gaps())
         status = owner.status()
         self.assertEqual((status['state'], status['crashes'], len(self.processes)), ('RUNNING', 0, 1))
         owner.stop()
         self.assertEqual(self.processes[-1].wait(timeout=60), 0)
         delivered = self.counts()
-        rejected = self.read("SELECT SUM(observations) FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'")[0][0]
+        rejected = self.read("SELECT SUM(observations) FROM market_stream_gaps WHERE reason='QUEUE_OVERFLOW'")[0][0] or 0
         ticks = self.stored()['moomoo:US_EQUITY_TICKS'] + self.stored()['KRAKEN:CRYPTO_TRADES']
         # Every delivered trade is either stored or counted in the overflow gap; none vanishes silently.
         self.assertLessEqual(delivered['moomoo_ticks'] + delivered['kraken_trades'] - 2 * 60, ticks + rejected)
