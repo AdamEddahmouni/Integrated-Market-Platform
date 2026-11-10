@@ -107,6 +107,9 @@
 .screener-replay-table th{padding:8px 10px;border-bottom:1px solid #2b3d53;background:#16243a;color:#91a6bb;text-align:right;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .screener-replay-table th:first-child,.screener-replay-table th:nth-child(2){text-align:left}
 .screener-replay-table td{padding:0;border-bottom:1px solid #223247;background:#0f1c2f}
+.screener-replay-table tr[tabindex]{cursor:pointer}
+.screener-replay-table tr[aria-selected="true"] td,.screener-replay-table tr[tabindex]:hover td{background:var(--data-surface-raised,#1b2f49)}
+.screener-replay-table tr[tabindex]:focus-visible{outline:2px solid var(--focus-ring,#f5a623);outline-offset:-2px}
 .screener-replay-table td.screener-replay-cell{padding:8px 10px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
 .screener-replay-table td.screener-replay-cell:first-child,.screener-replay-table td.screener-replay-cell:nth-child(2){text-align:left}
 .screener-replay-symbol{color:#edf5ff;font-weight:650}

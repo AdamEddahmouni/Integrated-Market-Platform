@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDeferredValue, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useInstrumentSelectorQuery } from "../../api/hooks";
+import { matchesInstrumentIdentity, workspacePathForInstrument } from "../../api/instrumentIdentity";
 import { ImpIcon, type ImpIconName } from "../../platform/ImpIcon";
+import { usePublishScreenerInstrument } from "../../platform/instrumentSelection";
 import type { PrimaryNavId } from "../NavShell";
 
 export const IMP_COMMAND_SEARCH_INPUT_ID = "imp-command-search-input";
@@ -15,7 +18,7 @@ type Destination = {
   hint: string;
   icon: ImpIconName;
   target?: GlobalSearchTarget;
-  path?: string;
+  action?: "screen" | "workspace";
 };
 
 const PANEL_DESTINATIONS: Destination[] = [
@@ -33,64 +36,50 @@ function normalizeQuery(raw: string): string {
 /** Compact global symbol/tool search. It is a utility, never a Command page. */
 export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: GlobalSearchTarget) => void }) {
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const publishInstrument = usePublishScreenerInstrument();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const normalized = normalizeQuery(query);
+  const lookupQuery = useDeferredValue(normalized);
+  const looksLikeSymbol = TICKER_PATTERN.test(normalized);
+  const lookup = useInstrumentSelectorQuery(lookupQuery, focused && TICKER_PATTERN.test(lookupQuery));
+  const checking = looksLikeSymbol && (lookupQuery !== normalized || lookup.isLoading);
+  const verified = looksLikeSymbol && !checking && !lookup.isError &&
+    lookup.data?.results.some((result) => matchesInstrumentIdentity(normalized, result));
+  const panelMatches = PANEL_DESTINATIONS.filter((destination) => normalizeQuery(destination.label).includes(normalized));
+  const prefixMatches = panelMatches.filter((destination) => normalizeQuery(destination.label).startsWith(normalized));
+  const otherPanelMatches = panelMatches.filter((destination) => !prefixMatches.includes(destination));
 
-  const suggestions = useMemo<Destination[]>(() => {
-    const panelMatches = PANEL_DESTINATIONS.filter((destination) =>
-      destination.label.toLowerCase().includes(normalized.toLowerCase()),
-    );
-    if (!normalized) return panelMatches;
-    const tickerMatches: Destination[] = TICKER_PATTERN.test(normalized)
-      ? [
-          {
-            key: "screen-ticker",
-            label: `Screen ${normalized}`,
-            hint: "Search this symbol in the Main Screener",
-            icon: "screener",
-            path: `/screener?q=${encodeURIComponent(normalized)}`,
-          },
-          {
-            key: "workspace-ticker",
-            label: `Open ${normalized} workspace`,
-            hint: "Instrument panel beside the Screener",
-            icon: "chart",
-            path: `/workspace/${encodeURIComponent(normalized)}`,
-          },
-        ]
-      : [];
-    return [...tickerMatches, ...panelMatches].slice(0, 7);
-  }, [normalized]);
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [normalized]);
+  const tickerMatches: Destination[] = verified ? [
+    { key: "screen-ticker", label: `Screen ${normalized}`, hint: "Search the Main Screener", icon: "screener", action: "screen" },
+    { key: "workspace-ticker", label: `Open ${normalized} Workspace`, hint: "Instrument panel beside the Screener", icon: "chart", action: "workspace" },
+  ] : [];
+  const suggestions = [...prefixMatches, ...tickerMatches, ...otherPanelMatches];
+  const activeIndex = Math.max(0, suggestions.findIndex(({ key }) => key === activeKey));
 
   function choose(destination: Destination) {
     if (destination.target) onOpenPanel(destination.target);
-    else if (destination.path) navigate(destination.path);
+    else if (destination.action) {
+      const params = new URLSearchParams();
+      const universe = new URLSearchParams(search).get("universe");
+      if (universe) params.set("universe", universe);
+      if (destination.action === "screen") {
+        params.set("q", normalized);
+        navigate({ pathname: "/screener", search: params.toString() });
+      } else {
+        publishInstrument(normalized);
+        navigate({ pathname: workspacePathForInstrument(normalized), search: params.toString() });
+      }
+    }
     setQuery("");
     setFocused(false);
   }
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!normalized) return;
-    const exact = PANEL_DESTINATIONS.find(
-      (candidate) => normalizeQuery(candidate.label) === normalized,
-    );
-    if (exact?.target) {
-      choose(exact);
-      return;
-    }
-    if (suggestions[activeIndex]) {
-      choose(suggestions[activeIndex]);
-      return;
-    }
-    navigate(`/screener?q=${encodeURIComponent(normalized)}`);
-    setFocused(false);
+    if (focused && suggestions[activeIndex]) choose(suggestions[activeIndex]);
   };
 
   return (
@@ -103,23 +92,27 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
         id={IMP_COMMAND_SEARCH_INPUT_ID}
         type="search"
         name="q"
-        placeholder="Search symbols, ideas, or ask IMP…"
+        placeholder="Search symbols or panels"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActiveKey(null);
+          setFocused(true);
+        }}
         onFocus={() => {
           setFocused(true);
-          setActiveIndex(0);
+          setActiveKey(null);
         }}
         onBlur={() => window.setTimeout(() => setFocused(false), 120)}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && suggestions.length > 0) {
             event.preventDefault();
-            setActiveIndex((index) => Math.min(index + 1, suggestions.length - 1));
+            setActiveKey(suggestions[Math.min(activeIndex + 1, suggestions.length - 1)].key);
             return;
           }
           if (event.key === "ArrowUp" && suggestions.length > 0) {
             event.preventDefault();
-            setActiveIndex((index) => Math.max(index - 1, 0));
+            setActiveKey(suggestions[Math.max(activeIndex - 1, 0)].key);
             return;
           }
           if (event.key === "Enter" && suggestions[activeIndex]) {
@@ -149,7 +142,7 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
               role="option"
               aria-selected={activeIndex === index}
               className={activeIndex === index ? "is-active" : undefined}
-              onMouseEnter={() => setActiveIndex(index)}
+              onMouseEnter={() => setActiveKey(destination.key)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(destination)}
             >
@@ -158,6 +151,10 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
               <small>{destination.hint}</small>
             </button>
           ))}
+        </div>
+      ) : focused ? (
+        <div className="imp-command-search-menu imp-command-search-status" role="status">
+          {checking ? "Checking symbols…" : lookup.isError && looksLikeSymbol ? "Symbol lookup unavailable" : "No matches"}
         </div>
       ) : null}
     </form>

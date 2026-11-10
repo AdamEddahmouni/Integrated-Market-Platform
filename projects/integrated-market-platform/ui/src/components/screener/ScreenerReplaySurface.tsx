@@ -1,9 +1,11 @@
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import noData from "../../assets/imp/no-data.svg";
 import { SCREENER_SEARCH_INPUT_ID } from "../../platform/shortcuts";
+import { usePublishScreenerInstrument } from "../../platform/instrumentSelection";
 import type { ScreenerUniverse } from "../../api/screener";
+import { workspacePathForInstrument } from "../../api/instrumentIdentity";
 import { fetchScreenerHistory, type ScreenerHistoryRow } from "../../api/screenerHistory";
 
 export type ScreenerSessionGate = {
@@ -64,9 +66,22 @@ function changeText(value: number | null): string {
   return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
-function Row({ row }: { row: ScreenerHistoryRow }) {
+function Row({ row, selected, onSelect, onOpen }: {
+  row: ScreenerHistoryRow;
+  selected: boolean;
+  onSelect: () => void;
+  onOpen: () => void;
+}) {
   return (
-    <tr>
+    <tr tabIndex={0} aria-selected={selected} onClick={onSelect} onKeyDown={(event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        onOpen();
+      } else if (event.key === " ") {
+        event.preventDefault();
+        onSelect();
+      }
+    }}>
       <td className="screener-replay-cell screener-replay-symbol">{row.symbol}</td>
       <td className="screener-replay-cell">{row.company ?? "—"}</td>
       <td className="screener-replay-cell screener-replay-session">
@@ -91,8 +106,15 @@ function Row({ row }: { row: ScreenerHistoryRow }) {
  * grid or substitutes a current quote for history.
  */
 export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
-  const [universe, setUniverse] = useState<ScreenerUniverse>("US_EQUITIES");
-  const [search, setSearch] = useState("");
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const publishInstrument = usePublishScreenerInstrument();
+  const universe = UNIVERSES.find((item) => item.id === params.get("universe"))?.id ?? "US_EQUITIES";
+  const searchFromUrl = params.get("q") ?? "";
+  const [search, setSearch] = useState(searchFromUrl);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => setSearch(searchFromUrl), [searchFromUrl]);
   const deferredSearch = useDeferredValue(search.trim());
   const isError = gate.state === "error";
   const badge = isError ? "UNAVAILABLE" : gate.state === "checking" ? "VERIFYING" : "REPLAY";
@@ -111,6 +133,14 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
   const recorded = failed ? undefined : projection;
   const rows = recorded?.rows ?? [];
   const emptyReason = recorded?.unavailable_reason;
+  const selected = rows.find((row) => row.instrument.instrument_id === selectedId);
+
+  function workspaceLocation(row: ScreenerHistoryRow) {
+    const next = new URLSearchParams();
+    if (search.trim()) next.set("q", search.trim());
+    next.set("universe", universe);
+    return { pathname: workspacePathForInstrument(row.instrument.instrument_id), search: next.toString() };
+  }
 
   return (
     <section className="screener-page screener-replay-page" aria-label="Screener" data-session-gate={gate.state}>
@@ -125,7 +155,10 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
           <input
             id={SCREENER_SEARCH_INPUT_ID}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setSelectedId(null);
+            }}
             placeholder="Search recorded replay rows /"
             autoComplete="off"
           />
@@ -139,7 +172,12 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
           <select
             aria-label="Screener universe"
             value={universe}
-            onChange={(event) => setUniverse(event.target.value as ScreenerUniverse)}
+            onChange={(event) => {
+              const next = new URLSearchParams(params);
+              next.set("universe", event.target.value);
+              setParams(next, { replace: true, state: location.state });
+              setSelectedId(null);
+            }}
           >
             {UNIVERSES.map((item) => (
               <option key={item.id} value={item.id}>{item.label}</option>
@@ -148,6 +186,10 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
         </label>
         <span>Session <strong>{gate.dataMode ?? "UNAVAILABLE"}</strong></span>
         <div className="screener-toolbar-end">
+          {selected ? (
+            <Link className="screener-replay-workspace-link" to={workspaceLocation(selected)}
+              onClick={() => publishInstrument(selected.instrument.instrument_id)}>Open Workspace</Link>
+          ) : null}
           <span className="screener-replay-readonly">Read-only replay boundary</span>
         </div>
       </div>
@@ -191,7 +233,15 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
             </tr>
           </thead>
           <tbody>
-            {rows.length ? rows.map((row) => <Row key={row.instrument.instrument_id} row={row} />) : (
+            {rows.length ? rows.map((row) => (
+              <Row key={row.instrument.instrument_id} row={row} selected={row === selected}
+                onSelect={() => setSelectedId(row.instrument.instrument_id)}
+                onOpen={() => {
+                  setSelectedId(row.instrument.instrument_id);
+                  publishInstrument(row.instrument.instrument_id);
+                  navigate(workspaceLocation(row));
+                }} />
+            )) : (
               <tr>
                 <td colSpan={7}>
                   <div className="screener-replay-empty">

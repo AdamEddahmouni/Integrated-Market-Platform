@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../../api/hooks";
 import { ScreenerEntry } from "./ScreenerEntry";
@@ -63,9 +63,15 @@ const marketReads = () => requests.filter((path) => path.startsWith("/screener")
   && !path.startsWith("/screener/history") && !path.endsWith("/release"));
 const historyReads = () => requests.filter((path) => path.startsWith("/screener/history"));
 
-function mount() {
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/screener"]}>
+function LocationProbe() {
+  const { pathname, search } = useLocation();
+  return <span aria-label="Current URL">{pathname}{search}</span>;
+}
+
+function mount(path = "/screener") {
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>
     <ScreenerEntry />
+    <LocationProbe />
   </MemoryRouter></QueryClientProvider>);
 }
 
@@ -163,12 +169,28 @@ describe("Main Screener session boundary", () => {
     const universe = screen.getByRole("combobox", { name: "Screener universe" });
     fireEvent.change(universe, { target: { value: "FUTURES" } });
     expect(universe).toHaveValue("FUTURES");
+    expect(screen.getByLabelText("Current URL")).toHaveTextContent("universe=FUTURES");
     const search = screen.getByRole("textbox", { name: "Search instruments" });
     fireEvent.change(search, { target: { value: "NVDA" } });
     expect(search).toHaveValue("NVDA");
     expect(screen.getByText("NVDA", { selector: ".screener-replay-scope strong" })).toBeInTheDocument();
     await waitFor(() => expect(historyReads().at(-1)).toContain("search=NVDA"));
     expect(historyReads().at(-1)).toContain("universe=FUTURES");
+    expect(marketReads()).toEqual([]);
+  });
+
+  it("filters replay rows from the URL and opens the selected recording with Enter", async () => {
+    context = replayContext;
+    mount("/screener?q=BIYA&universe=US_EQUITIES");
+    expect(screen.getByRole("textbox", { name: "Search instruments" })).toHaveValue("BIYA");
+    const row = await screen.findByRole("row", { name: /BIYA/ });
+    expect(row).toHaveAttribute("tabindex", "0");
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: "Open Workspace" })).toHaveAttribute("href", expect.stringContaining("/workspace/BIYA"));
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(screen.getByLabelText("Current URL")).toHaveTextContent("/workspace/BIYA?q=BIYA&universe=US_EQUITIES");
+    expect(historyReads()).toContain("/screener/history?universe=US_EQUITIES&search=BIYA");
     expect(marketReads()).toEqual([]);
   });
 

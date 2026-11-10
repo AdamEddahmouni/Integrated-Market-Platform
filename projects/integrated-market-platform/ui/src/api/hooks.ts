@@ -127,11 +127,11 @@ export function useInstrumentQuery(instrumentId: string, enabled = true) {
   });
 }
 
-export function useWorkspaceSqueezeQuery(instrumentId: string, dataMode: "frozen" | "current" = "frozen") {
+export function useWorkspaceSqueezeQuery(instrumentId: string, dataMode: "frozen" | "current" = "frozen", enabled = true) {
   return useQuery({
     queryKey: queryKeys.workspaceSqueeze(instrumentId, dataMode),
     queryFn: () => api.getWorkspaceSqueeze(instrumentId, dataMode),
-    enabled: instrumentId.length > 0,
+    enabled: enabled && instrumentId.length > 0,
   });
 }
 
@@ -146,14 +146,14 @@ export function useWorkspaceOrderFlowQuery(instrumentId: string) {
   });
 }
 
-export function useWorkspaceEvidenceQuery(instrumentId: string) {
+export function useWorkspaceEvidenceQuery(instrumentId: string, enabled = true) {
   const contextQuery = useContextQuery();
   const isLive = contextQuery.data?.as_of_context.data_mode === "LIVE_OBSERVATIONAL";
   const dataMode = isLive ? "current" : "frozen";
   return useQuery({
     queryKey: queryKeys.workspaceEvidence(instrumentId, dataMode),
     queryFn: () => api.getWorkspaceEvidence(instrumentId, dataMode),
-    enabled: instrumentId.length > 0,
+    enabled: enabled && instrumentId.length > 0,
     refetchInterval: isLive ? 5000 : false,
   });
 }

@@ -6,6 +6,9 @@ import { WorkspaceRoute } from "./WorkspaceRoute";
 vi.mock("../api/hooks", () => ({
   useInstrumentQuery: () => ({ isLoading: false, error: null, data: { bars: [], features: [] } }),
   useWorkspaceSqueezeQuery: () => ({ isLoading: false, data: null }),
+  useContextQuery: () => ({ data: { scope_symbols: ["BIYA"] } }),
+  useInstrumentSelectorQuery: (symbol: string) => ({ data: { results: symbol === "NVDA" ? [{ instrument_id: "NVDA", display_label: "NVDA" }] : [] } }),
+  useWorkspaceEvidenceQuery: () => ({ data: undefined }),
 }));
 vi.mock("./ModeWorkspacePage", () => ({
   ModeWorkspacePage: ({ initialPaperOrderDraft }: { initialPaperOrderDraft?: unknown }) => <output data-testid="draft">{initialPaperOrderDraft ? JSON.stringify(initialPaperOrderDraft) : "none"}</output>,
@@ -35,6 +38,12 @@ function renderPush(state: unknown) {
 }
 
 describe("WorkspaceRoute Paper draft state", () => {
+  it("withholds the Workspace and its lanes for an unresolved symbol", async () => {
+    render(<MemoryRouter initialEntries={["/workspace/ZZZNOTREAL"]}><Routes><Route path="/workspace/:symbol" element={<WorkspaceRoute {...routeProps} />} /></Routes></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "No instrument in this source" })).toBeInTheDocument();
+    expect(screen.queryByTestId("draft")).not.toBeInTheDocument();
+  });
+
   it("accepts a matching version-1 draft from a fresh PUSH", async () => {
     renderPush(validDraft);
     expect(await screen.findByTestId("draft")).toHaveTextContent('"instrumentId":"BIYA"');

@@ -1,6 +1,7 @@
 import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { publishInstrument } from "./platform/windowBridge";
 
 // The shell lazy-loads its dock and panels; under parallel test files a dynamic
 // import can briefly exceed the 1s default even though nothing is wrong.
@@ -56,6 +57,7 @@ vi.mock("./platform/useShellReadiness", () => ({
 const apiMocks = vi.hoisted(() => ({
   createAssistantConversation: vi.fn(),
   submitAssistantPrompt: vi.fn(),
+  searchInstruments: vi.fn(),
 }));
 
 vi.mock("./api/endpoints", () => ({
@@ -63,10 +65,12 @@ vi.mock("./api/endpoints", () => ({
     getContext: vi.fn(async () => screenerMocks.context),
     createAssistantConversation: apiMocks.createAssistantConversation,
     submitAssistantPrompt: apiMocks.submitAssistantPrompt,
+    searchInstruments: apiMocks.searchInstruments,
   },
 }));
 
-vi.mock("./api/hooks", () => ({
+vi.mock("./api/hooks", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./api/hooks")>(),
   queryKeys: {
     context: ["context"],
     attention: ["attention"],
@@ -74,6 +78,7 @@ vi.mock("./api/hooks", () => ({
     replaySession: ["replay", "session"],
     assistantMessages: (id: string | null) => ["assistant", id],
     assistantConversations: ["assistant-conversations"],
+    instrumentSearch: (query: string, limit: number) => ["is", query, String(limit)],
   },
   useContextQuery: () => ({
     isLoading: false,
@@ -182,6 +187,7 @@ function primaryNav() {
 describe("Lane A unified shell", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    apiMocks.searchInstruments.mockResolvedValue({ query: "", results: [] });
     localStorage.clear();
     resetContext();
     Object.defineProperty(window, "matchMedia", {
@@ -235,6 +241,23 @@ describe("Lane A unified shell", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("ranks Portfolio first for a destination prefix and withholds unmatched symbols", async () => {
+    await renderShell();
+    const search = screen.getByRole("searchbox", { name: "Search symbols, panels, or tools" });
+    fireEvent.focus(search);
+    fireEvent.change(search, { target: { value: "por" } });
+    expect(screen.getByRole("option", { name: /Portfolio/ })).toHaveAttribute("aria-selected", "true");
+    fireEvent.change(search, { target: { value: "ZZZNOTREAL" } });
+    expect(await screen.findByText("No matches")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /ZZZNOTREAL/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps an explicit Workspace symbol even when an earlier selection is saved", async () => {
+    publishInstrument("NVDA");
+    await renderShell("/workspace/ZZZNOTREAL");
+    expect(window.location.pathname).toBe("/workspace/ZZZNOTREAL");
   });
 
   it("opens Research beside the Screener and exposes the integrated Lab workbench in the same dock", async () => {

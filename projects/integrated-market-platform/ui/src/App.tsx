@@ -23,6 +23,7 @@ import type { Mode } from "./components/mode-session/types";
 import { CapabilityErrorBoundary } from "./platform/capabilityBoundary";
 import { redirectLocation } from "./platform/capabilityModel";
 import { PlatformStateProvider, usePlatformState } from "./platform/instrumentSelection";
+import { decodeInstrumentRouteParam } from "./api/instrumentIdentity";
 import { ShellLocationMarker } from "./platform/ShellLocationMarker";
 import { useShellReadiness, type ShellReadiness } from "./platform/useShellReadiness";
 const CapabilityDock = lazy(() =>
@@ -379,10 +380,10 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
 
   const pin = panelId === "workspace" ? platform.pinFor("workspace") : null;
   const workspaceMatch = path.match(/^\/workspace\/([^/]+)/);
-  const workspaceSymbol = workspaceMatch ? decodeURIComponent(workspaceMatch[1]) : "";
+  const workspaceSymbol = workspaceMatch ? decodeInstrumentRouteParam(workspaceMatch[1]) : "";
   const workspaceCleared = panelId === "workspace" && platform.cleared && !pin;
   const dockInstrument = panelId === "workspace" && !workspaceCleared
-    ? pin ?? platform.instrumentId ?? workspaceSymbol
+    ? pin ?? (workspaceSymbol || platform.instrumentId)
     : null;
   const dockTitle = panelId ? dockTitleFor(panelId, path) : "";
   const dockWidth = clampDockWidth(shellState.dockWidth, typeof window === "undefined" ? 1440 : window.innerWidth);
@@ -445,12 +446,18 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     return () => window.removeEventListener("pagehide", onPageHide);
   }, []);
 
+  const previousWorkspaceSelection = useRef({ id: platform.instrumentId, pin });
   useEffect(() => {
-    if (panelId !== "workspace" || pin || platform.cleared || !platform.instrumentId || !workspaceMatch) return;
-    if (decodeURIComponent(workspaceMatch[1]) === platform.instrumentId) return;
-    const rest = path.slice(workspaceMatch[0].length);
+    const previous = previousWorkspaceSelection.current;
+    previousWorkspaceSelection.current = { id: platform.instrumentId, pin };
+    if (panelId !== "workspace" || pin || platform.cleared || !platform.instrumentId || !workspaceSymbol) return;
+    // Direct links keep their instrument until the operator changes the shared
+    // selection or unpins the dock. A saved selection cannot replace a link.
+    if (previous.id === platform.instrumentId && !previous.pin) return;
+    if (workspaceSymbol === platform.instrumentId) return;
+    const rest = path.replace(/^\/workspace\/[^/]+/, "");
     navigate(`/workspace/${encodeURIComponent(platform.instrumentId)}${rest}${location.search}${location.hash}`, { replace: true });
-  }, [location.hash, location.search, navigate, panelId, path, pin, platform.cleared, platform.instrumentId, workspaceMatch]);
+  }, [location.hash, location.search, navigate, panelId, path, pin, platform.cleared, platform.instrumentId, workspaceSymbol]);
 
   const refreshAll = async () => {
     await Promise.all([

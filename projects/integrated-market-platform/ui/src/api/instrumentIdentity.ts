@@ -8,8 +8,19 @@ export function encodeInstrumentRouteParam(canonicalId: string): string {
 
 export function decodeInstrumentRouteParam(routeParam: string): string {
   const text = routeParam.trim();
-  if (!text) return "";
-  return decodeURIComponent(text);
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+export function matchesInstrumentIdentity(
+  query: string,
+  result: { instrument_id: string; display_label: string },
+): boolean {
+  const normalized = query.toUpperCase();
+  return result.instrument_id.toUpperCase() === normalized || result.display_label.toUpperCase() === normalized;
 }
 
 export function workspacePathForInstrument(canonicalId: string, suffix = ""): string {

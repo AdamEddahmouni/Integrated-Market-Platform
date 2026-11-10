@@ -230,6 +230,9 @@
   cursor: pointer;
 }
 
+.imp-command-search-status { padding: 10px 12px; }
+.workspace-unknown-instrument { overflow-wrap: anywhere; }
+
 .imp-command-search-menu button small {
   grid-column: 2;
   color: var(--text-muted);
