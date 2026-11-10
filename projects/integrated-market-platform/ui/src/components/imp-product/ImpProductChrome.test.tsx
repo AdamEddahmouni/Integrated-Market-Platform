@@ -5,6 +5,15 @@ import { ImpProductChrome } from "./ImpProductChrome";
 
 vi.mock("../../api/hooks", () => ({
   usePaperPortfolioQuery: () => ({ data: undefined }),
+  // The command search resolves tickers through this hook; a resolved result is what turns a typed
+  // symbol into the verified Screen and Open workspace actions.
+  useInstrumentSelectorQuery: (query: string) => ({
+    data: query
+      ? { results: [{ instrument_id: query.toUpperCase(), display_label: query.toUpperCase() }], total: 1 }
+      : undefined,
+    isLoading: false,
+    isError: false,
+  }),
 }));
 
 function renderChrome(overrides: Partial<Parameters<typeof ImpProductChrome>[0]> = {}) {
@@ -134,6 +143,6 @@ describe("ImpProductChrome unified header", () => {
 
     fireEvent.change(search, { target: { value: "NVDA" } });
     expect(within(list).getByRole("option", { name: /Screen NVDA/ })).toBeInTheDocument();
-    expect(within(list).getByRole("option", { name: /Open NVDA workspace/ })).toBeInTheDocument();
+    expect(within(list).getByRole("option", { name: /Open NVDA Workspace/ })).toBeInTheDocument();
   });
 });

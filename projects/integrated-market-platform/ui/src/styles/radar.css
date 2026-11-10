@@ -548,6 +548,17 @@
   font-size: var(--imp-text-sm);
 }
 
+/* QA-035: row actions keep the 24x24 px target floor without changing the grid rhythm. */
+.imp-radar-queue-actions button,
+.imp-radar-detail-actions button,
+.operator-action-button,
+.imp-radar-lines a {
+  min-height: 24px;
+  min-width: 24px;
+  display: inline-flex;
+  align-items: center;
+}
+
 .imp-radar-muted {
   color: var(--text-muted);
 }

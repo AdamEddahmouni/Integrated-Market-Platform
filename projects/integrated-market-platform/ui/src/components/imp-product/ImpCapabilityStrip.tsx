@@ -49,7 +49,12 @@ export function ImpCapabilityStrip({ capabilityStates, onOpenProviderMatrix }: P
         </ul>
       </details>
       {onOpenProviderMatrix ? (
-        <button type="button" className="imp-capability-matrix-trigger" onClick={onOpenProviderMatrix}>
+        <button
+          type="button"
+          className="imp-capability-matrix-trigger"
+          aria-label="Provider matrix"
+          onClick={onOpenProviderMatrix}
+        >
           Provider matrix
         </button>
       ) : null}

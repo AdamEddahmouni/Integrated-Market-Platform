@@ -340,6 +340,9 @@
 .workspace-resume-empty a,
 .workspace-resume-list a {
   color: var(--accent-primary-bright);
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .workspace-resume-empty {
@@ -752,6 +755,8 @@
 
 .imp-capability-matrix-trigger {
   font-size: 11px;
+  min-height: 24px;
+  min-width: 24px;
   padding: 4px 10px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);

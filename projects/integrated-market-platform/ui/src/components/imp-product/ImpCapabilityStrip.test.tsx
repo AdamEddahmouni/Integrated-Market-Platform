@@ -11,7 +11,10 @@ describe("ImpCapabilityStrip", () => {
         onOpenProviderMatrix={onOpen}
       />,
     );
-    expect(screen.getByText("data.ingest")).toBeInTheDocument();
+    // QA-020: the chip shows a readable capability name and keeps the raw id in its title.
+    const chip = screen.getByTitle("data.ingest");
+    expect(chip).not.toHaveTextContent("data.ingest");
+    expect(chip.textContent?.trim()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Provider matrix" }));
     expect(onOpen).toHaveBeenCalled();
   });
