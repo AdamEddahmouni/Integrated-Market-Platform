@@ -430,3 +430,12 @@ not be retrieved because the run's artifact upload itself failed with `CreateArt
 production port, yielding the refused addresses. `tests/platform/test_hermetic_opend_guard.py` proves the
 guard refuses that port, allows a closed hermetic loopback port, and that `unreachable_opend_env()` is what
 `moomoo_port()` reads. 26 focused tests pass (2 pandas-conditioned skips).
+
+### CI result — run `43108799174`, head `26c19891` (supersedes the "still failing" note above)
+
+All five jobs green: `validate-docs`, `validate-ui`, `validate-workflows`, `validate-python`,
+`validate-python-changed`. `validate-python-changed` receipt: **7171 tests, 42 skipped, 0 failures,
+0 errors, 393.92268274500003 s**. The two runner-only failures were diagnosed and fixed without relaxing an
+assertion: ScenarioD asserted `HEALTHY` while `sec_press` was still `COLLECTING` (it now waits for the collector to
+settle, not just for `PENDING` to clear), and the vendor-SDK test's `find_spec` saw the `tools/moomoo` namespace
+package that a sibling test had put on `sys.path` (it now probes importability in a child interpreter).
