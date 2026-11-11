@@ -267,7 +267,15 @@ class ScenarioD(ScenarioCase):
             try:
                 self.assertIsNotNone(worker)
                 deadline = time.monotonic() + 30
-                while collection.collection_status()['sources']['PENDING'] and time.monotonic() < deadline:
+
+                def settled() -> bool:
+                    snapshot = collection.collection_status()
+                    # A slow runner can still have a fetch in flight after PENDING clears; a job is
+                    # only HEALTHY once the real worker has finished collecting it.
+                    return (not snapshot['sources']['PENDING']
+                            and all(job['state'] not in ('PENDING', 'COLLECTING') for job in snapshot['jobs']))
+
+                while not settled() and time.monotonic() < deadline:
                     time.sleep(0.2)
                 status = collection.collection_status()
                 jobs = {job['id'].split(':')[1]: job for job in status['jobs']}

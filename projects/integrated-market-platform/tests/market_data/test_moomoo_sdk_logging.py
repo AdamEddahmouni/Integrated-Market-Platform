@@ -44,13 +44,11 @@ class QuietSdkFileLogTests(unittest.TestCase):
         self.assertFalse(quiet_sdk_file_log(sdk(FakeLogger(fail=True))))
 
     def test_the_vendor_library_writes_only_warnings_to_its_file(self):
-        try:
-            import importlib.util
-
-            if importlib.util.find_spec('moomoo') is None:
-                self.skipTest('moomoo library not installed')
-        except ValueError:
-            self.skipTest('moomoo library not importable')
+        # Probe in a fresh interpreter: a sibling test module appends tools/moomoo to sys.path,
+        # so find_spec() can see a namespace package that the child process cannot import.
+        probe = subprocess.run([sys.executable, '-c', 'import moomoo'], capture_output=True, text=True, timeout=120)
+        if probe.returncode != 0:
+            self.skipTest('moomoo library not importable in a child process')
         with tempfile.TemporaryDirectory() as appdata:
             # A child process, so the vendor logger (created at import) writes under this temp APPDATA, not the user's.
             code = textwrap.dedent('''
