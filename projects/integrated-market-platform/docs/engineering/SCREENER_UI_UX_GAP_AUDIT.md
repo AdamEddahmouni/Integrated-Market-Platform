@@ -1,6 +1,6 @@
 # Screener UI/UX Gap Audit
 
-**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. A browser pass at the contract widths, and the one defect it found, is recorded in §5.8. The 375 px and coarse-pointer pass, with three more defects fixed, closes SUX-08 to 10: 37 of 39 are closed and 2 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. A browser pass at the contract widths, and the one defect it found, is recorded in §5.8. The 375 px and coarse-pointer pass, with three more defects fixed, closes SUX-08 to 10: 37 of 39 are closed and 2 remain open. The committed browser gate in §5.10 closes SUX-37: 38 of 39 are closed and 1 remains open (SUX-27's Command Palette clause). The audit itself was a code read; the responsive and touch changes were then verified in a browser, and §5.10 makes that verification repeatable.
 **Date:** 2026-11-11
 **Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
 **Branch:** `fix/lane-a-v14-visual-qa`
@@ -114,7 +114,7 @@ The register is not a rewrite list. These properties should survive every fix be
 
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
-| SUX-37 | No E2E and no visual regression. | `ui/package.json` has only `dev`, `build`, `test`, `typecheck`; no Playwright config or spec under `ui/`. The contract's 7-width sweep and the closure accessibility table were manual. | A Playwright viewport matrix (2560→1024, plus 720 and 375) and an axe pass run for `/screener` in CI or as a required local gate. |
+| SUX-37 ✅ | No E2E and no visual regression. | `ui/package.json` had only `dev`, `build`, `test`, `typecheck`, so the contract's 7-width sweep and the closure accessibility table were manual. `npm run check:browser` now drives the built bundle in an installed Chromium over the DevTools protocol across 2560, 1920, 1600, 1440, 1366, 1280, 1024, 720 and 375, checks the coarse-pointer targets, sheet dismissal and reload persistence, and runs axe-core WCAG A/AA at 1440 and 375; §5.10. | A Playwright viewport matrix (2560→1024, plus 720 and 375) and an axe pass run for `/screener` in CI or as a required local gate. |
 | SUX-38 ✅ | The narrow drawer path is untested. | Only `QuickPreview.test.tsx` stubs `matchMedia`; no `ScreenerPage` test covers the overlay, backdrop dismiss, or focus return. | Tests cover drawer open/close, backdrop press, Escape, and focus restoration at the narrow breakpoint. |
 | SUX-39 ✅ | Several behaviours have no test at all. | No coverage for CSV export, delete/rename failure paths, invalid filter input, Save-modal focus behaviour, or panel-launcher overflow at narrow widths. | Each has a focused test in the suite that owns it. |
 
@@ -229,7 +229,7 @@ The remaining verification gaps in this group are closed with focused tests: the
 
 Verification: the six affected UI suites ran 100 tests with 0 failures; `npm run typecheck` exit 0; `npm run build` passed with the new Screener budget. The full UI suite was not re-run for this change, and nothing was viewed in a browser.
 
-Still open: SUX-08, 09 and 10 (implemented, unverified in a browser), SUX-27's Command Palette clause, and SUX-37's Playwright/axe gate.
+Still open: SUX-27's Command Palette clause.
 
 ## 5.8 Browser verification at the contract widths
 
@@ -251,7 +251,7 @@ That pass could not reach 375×812 or a coarse pointer in the preview harness. B
 
 ## 5.9 The 375 px and coarse-pointer pass (SUX-08 to 10)
 
-Driven with real browser automation: headless Edge over the DevTools protocol, the built bundle served by an in-process static server and fixture stub, with device metrics 375×812 at device scale 2, mobile layout, five touch points, and `pointer: coarse` / `hover: none` emulated. The production API was never contacted. The harness is temporary; a committed viewport/axe gate is still SUX-37.
+Driven with real browser automation: headless Edge over the DevTools protocol, the built bundle served by an in-process static server and fixture stub, with device metrics 375×812 at device scale 2, mobile layout, five touch points, and `pointer: coarse` / `hover: none` emulated. The production API was never contacted. The harness was temporary; the committed gate it produced is §5.10.
 
 | Check | Measured |
 |---|---|
@@ -270,9 +270,21 @@ Three defects were found and fixed in this pass. The toolbar was a shrinkable fl
 
 Evidence: `node ui/scripts/qa-cdp-verify.mjs` (temporary) exited 0 with every check above; `artifacts/screener-browser-verify/cdp-report.json` and `cdp-375x812-closed.png`, `cdp-375x812-sheet.png`, `cdp-720x900.png` hold the output. Verification for the change: `npm run typecheck` exit 0, 75 tests across the page, rail and responsive suites, and `npm run build` at 284.87 KiB gzip for the Screener graph.
 
+## 5.10 The Screener browser gate (SUX-37)
+
+`cd ui && npm run check:browser` builds the bundle and runs `scripts/check-screener-browser.mjs`. The script serves `dist` with a fixture API, launches an installed Chromium headless over the DevTools protocol (Edge on this workstation; `SCREENER_BROWSER` overrides the executable), and drives the real `/screener` route. It starts no dev server and never contacts the API on 8766/8767. The report and any failure screenshots land in `ui/.screener-browser/`, which is git-ignored.
+
+At 2560, 1920, 1600, 1440, 1366, 1280, 1024, 720 and 375 it asserts: no page-level horizontal scroll, no toolbar control outside the viewport, a toolbar of at least 38 px (76+ and wrapped at 720), internal grid scrolling at 1024 and below, and 34 px rows under a fine pointer. At 375 with touch and `pointer: coarse` it adds rows and every toolbar control at least 44 px, the sheet fixed to the viewport bottom at full width with a backdrop, Escape closing it and returning focus to the grid, the AI run's progress visible, the chosen rail tab surviving a reload, and no uncaught page errors anywhere in the run. axe-core 4.14.0 runs the WCAG 2.0/2.1/2.2 A and AA rule sets against `.screener-page` at 1440 and 375 and must report no violations.
+
+The requirement names Playwright; this gate drives the same matrix and the same axe rules over the DevTools protocol from Node against the browser that is already installed, so there is no browser download and no second test runner. The coverage is the gate, and the substitution is recorded here rather than implied. CI wiring would go in the monorepo-root `imp-validate.yml` (`working-directory: projects/integrated-market-platform`), which is outside this worktree, so the local gate recorded in §6 is the required one.
+
+The first full run found one violation, `target-size` on the column filter control: the glyph was a 12 px-tall target. It now has a 24×24 minimum, and the gate passes 26 of 26 checks with axe clean at both widths.
+
 ## 6. Acceptance for this document
 
 The register is complete when every ID is either implemented with its test, or explicitly deferred with a recorded reason in this document and a linked decision in [WORK_LOG.md](WORK_LOG.md). Closing an item without the stated "done when" evidence is not a closure.
+
+For the Screener, that includes `cd ui && npm run check:browser`: a change under `ui/src/components/screener/**` is not closed until that gate passes and its report is attached, because the browser checks in §5.8 to §5.10 are the only ones a unit test cannot make.
 
 ## 7. Not verified by this audit
 
