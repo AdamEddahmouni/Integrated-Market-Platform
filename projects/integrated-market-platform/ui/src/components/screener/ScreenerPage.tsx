@@ -12,7 +12,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
 import { fetchScreener, fetchScreenerConfig, type ScreenerPageParam, persistLastScreenerConfig, persistScreenerPanelLayout, persistScreenerPreviewLayout, releaseScreenerWindow, releaseScreenerWindowOnUnload, updateScreenerWindow, type PanelId, type PanelLayout, type ScreenerFilter, type ScreenerField, type ScreenerQuote, type ScreenerRow, type ScreenerScreen, type ScreenerUniverse } from "../../api/screener";
-import { SCREENER_SEARCH_INPUT_ID } from "../../platform/shortcuts";
+import { SCREENER_SEARCH_INPUT_ID, SCREENER_SHORTCUTS } from "../../platform/shortcuts";
+import { readDensity, writeDensity, ROW_HEIGHT, type ScreenerDensity } from "./screenerDensity";
+import { ScreenerRowDetail, type RowDetailItem } from "./ScreenerRowDetail";
 import { usePublishScreenerInstrument } from "../../platform/instrumentSelection";
 import { PERSIST_FLOATING_GROUPS, layoutForPost } from "../../platform/dockviewLayoutRules";
 import type { AiScreenerScope } from "../../api/screenerAi";
@@ -128,8 +130,9 @@ function viewWriteError(error: unknown): string {
   return `Unable to save this view. The server said: ${detail}`;
 }
 const DOCK_TABLE_RESERVE = 420;
-/** Desktop row height; a coarse pointer renders taller rows, which the virtualizer measures. */
-const ROW_HEIGHT = 34;
+// The quote window backs off from these delays while the provider keeps failing.
+const QUOTE_BACKOFF_BASE = 3_000;
+const QUOTE_BACKOFF_MAX = 30_000;
 const NOT_SORTABLE_HINT = "Not sortable";
 /** The grid key map, reachable through aria-describedby so it is discoverable without a help page. */
 const GRID_KEYS = "Arrow Up and Arrow Down move between rows. Page Up and Page Down move a screenful. Home and End go to the first and last loaded row. Shift with an arrow key extends the selection. Typing letters jumps to the next symbol that starts with them. Enter opens the selected instrument. Escape clears the selection. Sorting uses one column at a time; the server orders the universe by that key.";
@@ -412,6 +415,9 @@ function ScreenerCurrentMarketPage() {
   filtersRef.current = filters;
   const [quotes, setQuotes] = useState<Record<string, ScreenerQuote>>({});
   const [quoteError, setQuoteError] = useState(false);
+  // Each settled attempt schedules the next; a failing one doubles the wait up to the maximum.
+  const [quoteTick, setQuoteTick] = useState(0);
+  const [quoteBackoff, setQuoteBackoff] = useState(0);
   const [windowSession, setWindowSession] = useState<string | null>(null);
   // A keyless source's Setup switch opened from the source-error message.
   const [setupProvider, setSetupProvider] = useState<string | null>(null);
@@ -419,11 +425,15 @@ function ScreenerCurrentMarketPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const clientId = useRef(crypto.randomUUID().replace(/-/g, ""));
   const quoteQueue = useRef<Promise<void>>(Promise.resolve());
+  // The window the last quote attempt asked for: a changed window refreshes at once, the same one waits the cadence.
+  const quotedWindow = useRef<string | null>(null);
   const previousUniverse = useRef(universe);
   const forceNextRefresh = useRef(false);
   const transientTrigger = useRef<HTMLElement | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const saveDialogRef = useRef<HTMLDivElement>(null);
+  const helpDialogRef = useRef<HTMLDivElement>(null);
+  const rowDetailRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const loadedScreen = useRef<string | null>(null);
   const config = useQuery({ queryKey: ["main-screener-config"], queryFn: fetchScreenerConfig, staleTime: 60_000, retry: 1 });
@@ -830,6 +840,11 @@ function ScreenerCurrentMarketPage() {
     if (!query.isSuccess || query.isFetching || query.isPending || firstPage?.source_error) return;
     setAnnouncement(`${(resultCount ?? rows.length).toLocaleString()} results${search.trim() ? ` for ${search.trim()}` : ""}`);
   }, [resultCount, rows.length, query.isSuccess, query.isFetching, query.isPending, firstPage?.source_error, search]);
+  // Density is per viewer; the virtualizer measures whatever height the rows actually render.
+  const [density, setDensity] = useState<ScreenerDensity>(readDensity);
+  const rowHeight = ROW_HEIGHT[density];
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [rowDetailOpen, setRowDetailOpen] = useState(false);
   // A later page whose pinned snapshot is gone restarts the chain at page 1; loaded rows stay until it lands.
   useEffect(() => {
     if (query.isFetchNextPageError && resultSetChanged(query.error)) void query.refetch();
@@ -922,7 +937,7 @@ function ScreenerCurrentMarketPage() {
     : !query.hasNextPage ? `Showing ${rows.length.toLocaleString()} of ${resultCount!.toLocaleString()}: the source returned no further pages`
     : null;
   const virtualizer = useVirtualizer({ count: rows.length + loaderRow, getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT, overscan: 5,
+    estimateSize: () => rowHeight, overscan: 5,
     // Measured, so taller coarse-pointer rows and long inline company names never overlap the next row.
     measureElement: (element) => element.getBoundingClientRect().height });
   const virtualRows = virtualizer.getVirtualItems();
@@ -956,30 +971,41 @@ function ScreenerCurrentMarketPage() {
   useEffect(() => {
     if (previousUniverse.current === universe) return;
     previousUniverse.current = universe;
-    setQuotes({}); setQuoteError(false); setWindowSession(null);
+    setQuotes({}); setQuoteError(false); setWindowSession(null); setQuoteBackoff(0); setQuoteTick(0);
     quoteQueue.current = quoteQueue.current.then(async () => { await releaseScreenerWindow(clientId.current); }).catch(() => undefined);
   }, [universe]);
   const windowKey = visible.join(",");
+  // The steady cadence per universe; a failure doubles it up to the maximum and a success restores it.
+  const quoteDelay = quoteBackoff || (universe === "CRYPTO" ? 15_000 : 3_000);
   useEffect(() => {
     if (!windowKey || !streamingQuotes) return;
     let cancelled = false;
-    const refresh = () => {
+    const attempt = () => {
       quoteQueue.current = quoteQueue.current.then(async () => {
         if (cancelled) return;
         try {
           const payload = universe === "US_EQUITIES"
             ? await updateScreenerWindow(clientId.current, visible)
             : await updateScreenerWindow(clientId.current, visible, universe);
-          if (!cancelled) { setQuotes(payload.quotes); setQuoteError(false); setWindowSession(payload.market_session); }
+          if (!cancelled) { setQuotes(payload.quotes); setQuoteError(false); setQuoteBackoff(0); setWindowSession(payload.market_session); }
         } catch {
-          if (!cancelled) { setQuotes({}); setQuoteError(true); }
+          if (!cancelled) {
+            setQuotes({}); setQuoteError(true);
+            setQuoteBackoff((current) => current ? Math.min(current * 2, QUOTE_BACKOFF_MAX) : QUOTE_BACKOFF_BASE);
+          }
         }
-      });
+      }).then(() => { if (!cancelled) setQuoteTick((tick) => tick + 1); });
     };
-    refresh();
-    const timer = window.setInterval(refresh, universe === "CRYPTO" ? 15_000 : 3_000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [windowKey, universe, streamingQuotes]);
+    const firstForKey = quotedWindow.current !== windowKey;
+    quotedWindow.current = windowKey;
+    // A new window (or the first render with rows) refreshes at once; the same window waits the cadence.
+    if (firstForKey || quoteTick === 0) {
+      attempt();
+      return () => { cancelled = true; };
+    }
+    const timer = window.setTimeout(attempt, quoteDelay);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [windowKey, universe, streamingQuotes, quoteTick, quoteDelay]);
   useEffect(() => () => {
     void quoteQueue.current
       .then(() => releaseScreenerWindow(clientId.current))
@@ -1004,6 +1030,28 @@ function ScreenerCurrentMarketPage() {
   const selectedIndex = rows.findIndex((row) => row.instrument.instrument_id === selected);
   const selectedRow = selectedIndex >= 0 ? rows[selectedIndex]
     : selectedCache?.instrument.instrument_id === selected ? selectedCache : null;
+  // The provenance the cell tooltips carry, offered as readable text for keyboard and touch operators.
+  const rowDetailItems = useMemo<RowDetailItem[]>(() => {
+    if (!selectedRow) return [];
+    const quote = quotes[selectedRow.instrument.instrument_id];
+    return table.getVisibleLeafColumns().flatMap((column) => {
+      const key = column.id as ColumnKey;
+      const definition = columnByKey[key];
+      if (!definition) return [];
+      if (textColumns.has(key)) {
+        const raw = selectedRow[key as TextKey] ?? null;
+        return [{ key, label: definition.label, value: raw ?? "—", detail: "Recorded by the source for this row" }];
+      }
+      const field = fieldFor(selectedRow, key, quote);
+      const detail = field
+        ? distinctJoin([`source ${field.source ?? "unavailable"}`, field.state ? `state ${field.state}` : null,
+          field.basis ? `basis ${field.basis}` : null,
+          `observed ${stampText(field.provider_as_of ?? field.as_of ?? null)}`,
+          field.received_ns ? `received ${stampText(msIso(field.received_ns / 1e6))}` : null])
+        : "Unavailable for this row";
+      return [{ key, label: definition.label, value: valueText(field, definition.format, key === "change_pct", key), detail }];
+    });
+  }, [selectedRow, table, quotes]);
   useEffect(() => {
     if (selectedIndex >= 0) setSelectedCache(rows[selectedIndex]);
     else if (!selected) setSelectedCache(null);
@@ -1137,6 +1185,24 @@ function ScreenerCurrentMarketPage() {
       }
     }
   };
+  // Page shortcuts, listed by the help dialog from the same map. While a field or the grid has focus, plain
+  // letters stay type-ahead, so every page shortcut carries a modifier.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || target.isContentEditable)) return;
+      if (event.key === "?") { event.preventDefault(); setHelpOpen((open) => !open); return; }
+      if (!event.altKey || event.ctrlKey || event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "f") { event.preventDefault(); transientTrigger.current = null; setFilterOpen((open) => !open); setColumnOpen(false); setScreenOpen(false); }
+      else if (key === "c") { event.preventDefault(); transientTrigger.current = null; setColumnOpen((open) => !open); setFilterOpen(false); setScreenOpen(false); }
+      else if (key === "s") { event.preventDefault(); transientTrigger.current = null; setScreenOpen((open) => !open); setFilterOpen(false); setColumnOpen(false); }
+      else if (key === "p") { event.preventDefault(); togglePreview(); }
+      else if (key === "d") { event.preventDefault(); if (selectedRef.current) setRowDetailOpen(true); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [togglePreview]);
   const sortBy = (key: SortKey) => {
     const nextDescending = sort === key ? !descending : key !== "symbol";
     setSort(key); setDescending(nextDescending);
@@ -1194,6 +1260,8 @@ function ScreenerCurrentMarketPage() {
   useDismiss(filterOpen || columnOpen || screenOpen, popoverRef, transientTrigger, closeTransient);
   // The Save dialog is modal: Tab stays inside it, and closing returns focus to the Save button.
   useFocusTrap(Boolean(saveMode), saveDialogRef);
+  useFocusTrap(helpOpen, helpDialogRef);
+  useFocusTrap(rowDetailOpen, rowDetailRef);
   // The Screens list has a search box: focus it, so typing narrows the list immediately.
   useEffect(() => {
     if (!screenOpen) return;
@@ -1338,7 +1406,9 @@ function ScreenerCurrentMarketPage() {
       onColumns={(event) => { transientTrigger.current = event.currentTarget; setColumnOpen(!columnOpen); setFilterOpen(false); setScreenOpen(false); }}
       onExport={exportCsv} exportDisabled={!rows.length}
       exportTitle={picked.size ? `Export ${picked.size} selected row${picked.size === 1 ? "" : "s"} as CSV` : rows.length ? `Export ${rows.length} loaded${resultCount !== null && resultCount > rows.length ? ` of ${resultCount.toLocaleString()} matching` : ""} rows and visible columns as CSV` : "No rows to export"}
-      previewOpen={previewOpen} onTogglePreview={togglePreview} />
+      previewOpen={previewOpen} onTogglePreview={togglePreview}
+      density={density} onDensity={(next) => { setDensity(next); writeDensity(next); }}
+      onRowDetail={() => setRowDetailOpen(true)} rowDetailEnabled={Boolean(selectedRow)} onHelp={() => setHelpOpen(true)} />
     <div className="screener-tabs" role="tablist" aria-label="Screener views">{viewNames.filter((name) => activeViews[name]).map((name) => <button key={name} type="button" role="tab" aria-selected={!newsMode && !intel && view === name} onClick={() => chooseView(name)}>{name}</button>)}
       <button type="button" role="tab" aria-selected={newsMode} className="screener-news-tab" onClick={() => { if (!newsMode) urlUpdate({ news: "1", ...exitIntelUpdates() }); }}
         aria-label={newsNewCount ? `News, ${newsNewCount} new ${newsNewCount === 1 ? "story" : "stories"} since last view` : undefined}>
@@ -1348,6 +1418,9 @@ function ScreenerCurrentMarketPage() {
     {filterNotice && <div className="screener-filter-notice" role="status">{filterNotice}
       {search.trim() && <button type="button" onClick={() => { setSearch(""); urlUpdate({ q: null }, true); }}>Clear search</button>}
       <button type="button" onClick={() => setFilterNotice("")} aria-label="Dismiss filter notice">×</button></div>}
+    {quoteError && streamingQuotes ? <div className="screener-quote-banner" role="status">
+      <span>Quotes unavailable for the visible rows; retrying in {Math.round(quoteDelay / 1000)}s.</span>
+    </div> : null}
     <div className="screener-filters" aria-label="Active filters">{filters.map((rule) => {
       const ruleLabel = catalogEntry(rule.field)?.label ?? rule.field;
       const off = disabledFilters.has(rule.id);
@@ -1390,6 +1463,19 @@ function ScreenerCurrentMarketPage() {
     {saveMode && <SaveScreenDialog dialogRef={saveDialogRef} mode={saveMode} name={saveName} error={configError}
       canSaveAs={Boolean(selectedSaved) && saveMode === "save"} onName={setSaveName} onSave={() => { void saveCurrent(); }}
       onCancel={() => closeTransient()} onSaveAs={() => { setSaveName(""); setSaveMode("save-as"); }} />}
+    {rowDetailOpen && selectedRow ? <ScreenerRowDetail symbol={selectedRow.symbol} items={rowDetailItems}
+      onClose={() => setRowDetailOpen(false)} dialogRef={rowDetailRef} /> : null}
+    {helpOpen ? <div className="screener-modal-backdrop" role="presentation"
+      onPointerDown={(event) => { if (event.target === event.currentTarget) setHelpOpen(false); }}>
+      <div className="screener-save-dialog screener-help" role="dialog" aria-modal="true" aria-labelledby="screener-help-title"
+        ref={helpDialogRef} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setHelpOpen(false); } }}>
+        <h2 id="screener-help-title">Screener shortcuts</h2>
+        <p className="screener-row-detail-note">These work from the page; while a field or the grid has focus, letters are type-ahead.</p>
+        <dl className="screener-help-list">{SCREENER_SHORTCUTS.map((item) => <div key={item.keys}>
+          <dt><kbd>{item.keys}</kbd></dt><dd>{item.label} — {item.description}</dd></div>)}</dl>
+        <div className="screener-popover-actions"><button type="button" onClick={() => setHelpOpen(false)}>Close</button></div>
+      </div>
+    </div> : null}
     <div className="screener-body" ref={bodyRef}>
     {intel ? <ScreenerErrorBoundary label={`The ${INTEL_LABELS[intel]} view`} resetKey={`${universe}|${intel}`}><Suspense fallback={<div className="screener-message" role="status">Loading {INTEL_LABELS[intel].toLowerCase()} view…</div>}>
       <IntelligenceView universe={universe} universeLabel={activeSpec?.label ?? UNIVERSE_LABELS[universe]} view={intel} search={location.search} onUpdate={(updates) => urlUpdate(updates)} />
@@ -1437,9 +1523,15 @@ function ScreenerCurrentMarketPage() {
           </div>;
         })}
       </div>
-      {query.isPending ? <div className="screener-message">{snapshotQuery
-        ? `Evaluating the current ${activeSpec?.label ?? "universe"} market snapshot…`
-        : `Loading current ${activeSpec?.label ?? "US equity"} universe…`}</div> :
+      {query.isPending ? <div className="screener-skeleton" role="status" aria-label="Loading rows">
+        {/* The words stay for assistive technology; the operator sees rows where the data will land. */}
+        <span className="screener-sr-only">{snapshotQuery
+          ? `Evaluating the current ${activeSpec?.label ?? "universe"} market snapshot…`
+          : `Loading current ${activeSpec?.label ?? "US equity"} universe…`}</span>
+        {Array.from({ length: 14 }, (_, index) => <div className="screener-skeleton-row" key={index} aria-hidden="true">
+          <span /><span /><span /><span /><span /><span />
+        </div>)}
+      </div> :
         (query.isError && !query.data) || firstPage?.source_error ? <div className="screener-message screener-message-error" role="alert">
           <strong>{firstPage?.source_error?.startsWith("MARKET_SNAPSHOT") || (snapshotQuery && firstPage?.source_error) ? "Market snapshot unavailable" : "Screener source unavailable"}</strong>
           <span>{sourceFailureDetail(firstPage?.source_error, activeSpec?.label ?? "universe", Boolean(snapshotQuery && firstPage?.source_error))}</span>
@@ -1474,7 +1566,7 @@ function ScreenerCurrentMarketPage() {
               className={`screener-row${row.id === selected ? " selected" : ""}${isPicked ? " picked" : ""}`}
               data-index={virtual.index}
               ref={(node) => { const measure = virtualizer.measureElement as ((element: HTMLElement | null) => void) | undefined; measure?.(node); }}
-              style={{ transform: `translateY(${virtual.start}px)`, width: table.getTotalSize() }}
+              style={{ transform: `translateY(${virtual.start}px)`, width: table.getTotalSize(), height: rowHeight }}
               onClick={(event) => {
                 // Shift or Ctrl/Cmd gathers rows for export; a plain click selects one row.
                 // Shift extends from the focused row, so a click and a shift-click take the rows between.

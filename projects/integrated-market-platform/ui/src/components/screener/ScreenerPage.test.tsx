@@ -1042,6 +1042,61 @@ describe("ScreenerPage", () => {
     expect(rowOf("AAPL")).toHaveAttribute("aria-selected", "true");
     expect(rowOf("MSFT")).toHaveAttribute("aria-selected", "true");
   });
+
+  it("keeps a comfortable density across reloads and applies it to the rows", async () => {
+    mockS5();
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.change(screen.getByRole("combobox", { name: "Row density" }), { target: { value: "comfortable" } });
+    await waitFor(() => expect(rowOf("AAPL").style.height).toBe("44px"));
+    expect(window.localStorage.getItem("imp.screener.density")).toBe("comfortable");
+    // Leave the stored preference as it was found, so later mounts keep the compact row height.
+    fireEvent.change(screen.getByRole("combobox", { name: "Row density" }), { target: { value: "compact" } });
+    expect(window.localStorage.getItem("imp.screener.density")).toBe("compact");
+  });
+
+  it("shows a selected row's provenance as text, without a hover", async () => {
+    mockS5();
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(rowOf("AAPL"));
+    fireEvent.click(screen.getByRole("button", { name: "Row detail" }));
+    const dialog = screen.getByRole("dialog", { name: "Row detail for AAPL" });
+    expect(dialog).toHaveTextContent("source FINVIZ_ELITE");
+    expect(dialog).toHaveTextContent("state SNAPSHOT");
+  });
+
+  it("lists the shortcuts on ?, and toggles the preview from the keyboard", async () => {
+    mockS5();
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.keyDown(document.body, { key: "?" });
+    const help = screen.getByRole("dialog", { name: "Screener shortcuts" });
+    expect(help).toHaveTextContent("Alt+F");
+    expect(help).toHaveTextContent("Row detail");
+    fireEvent.keyDown(help, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Screener shortcuts" })).not.toBeInTheDocument());
+    const preview = screen.getByRole("button", { name: "Preview" });
+    const before = preview.getAttribute("aria-pressed");
+    fireEvent.keyDown(document.body, { key: "p", altKey: true });
+    expect(preview.getAttribute("aria-pressed")).not.toBe(before);
+  });
+
+  it("paints skeleton rows while the first page loads", async () => {
+    mockS5();
+    mocks.fetch.mockImplementation(() => new Promise(() => undefined));
+    mount();
+    expect(await screen.findByRole("status", { name: "Loading rows" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".screener-skeleton-row").length).toBeGreaterThan(0);
+  });
+
+  it("backs off and says so when the quote window keeps failing", async () => {
+    mockS5();
+    mocks.window.mockRejectedValue(new Error("quotes down"));
+    mount();
+    const banner = await screen.findByText(/Quotes unavailable for the visible rows/);
+    expect(banner).toHaveTextContent("retrying in 3s");
+  });
 });
 
 describe("Canonical current-price continuity", () => {

@@ -403,3 +403,28 @@
 .screener-replay-detail .screener-replay-note{margin:8px 0 0;color:#8ea3b8;font-size:11px;line-height:1.4}
 @media(max-width:1024px){.screener-replay-detail{flex-basis:240px}}
 @media(max-width:720px){.screener-replay-body{flex-direction:column}.screener-replay-detail{flex:0 0 auto;max-width:none;border-left:0;border-top:1px solid #2a3542}}
+
+/* Wave 4: skeletons, quote backoff, row detail, density and shortcut help. */
+.screener-skeleton{padding:0 9px}
+.screener-skeleton-row{display:flex;gap:14px;align-items:center;height:34px;border-bottom:1px solid #1f2a36}
+.screener-skeleton-row span{height:9px;border-radius:3px;background:linear-gradient(90deg,#1b2734,#243545,#1b2734);background-size:200% 100%;animation:screener-shimmer 1.4s ease-in-out infinite}
+.screener-skeleton-row span:nth-child(1){width:90px}.screener-skeleton-row span:nth-child(2){width:150px}
+.screener-skeleton-row span:nth-child(3){width:70px}.screener-skeleton-row span:nth-child(4){width:110px}
+.screener-skeleton-row span:nth-child(5){width:60px}.screener-skeleton-row span:nth-child(6){width:130px}
+@keyframes screener-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion: reduce){.screener-skeleton-row span{animation:none;background:#1f2c3a}}
+.screener-quote-banner{padding:5px 18px;border-bottom:1px solid #6b5a2c;background:#2a2313;color:#f0d7a1;font-size:12px}
+.screener-row-detail{width:min(560px,92vw);max-height:80vh;overflow:auto}
+.screener-row-detail h2{margin:0 0 6px;font-size:16px}
+.screener-row-detail-note{margin:0 0 10px;color:#9db0c3;font-size:11px;line-height:1.45}
+.screener-row-detail-list{margin:0}
+.screener-row-detail-list>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;padding:5px 0;border-top:1px solid #263444}
+.screener-row-detail-list dt{color:#92a6ba;font-size:11px}
+.screener-row-detail-list dd{display:grid;gap:1px;margin:0;min-width:0}
+.screener-row-detail-list dd strong{color:#eaf2fb;font-weight:600;font-variant-numeric:tabular-nums}
+.screener-row-detail-list dd small{color:#8fa3b7;font-size:11px;overflow-wrap:anywhere}
+.screener-help{width:min(520px,92vw)}
+.screener-help-list{margin:0}
+.screener-help-list>div{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;padding:5px 0;border-top:1px solid #263444;color:#c8d7e6;font-size:12px}
+.screener-help-list dt{margin:0}.screener-help-list dd{margin:0}
+.screener-help-list kbd{padding:1px 5px;border:1px solid #41546a;border-radius:3px;background:#0f1720;color:#dbe8f6;font-family:inherit;font-size:11px}
