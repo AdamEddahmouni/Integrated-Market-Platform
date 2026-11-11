@@ -108,7 +108,7 @@ The register is not a rewrite list. These properties should survive every fix be
 | SUX-33 | Virtual rows assume 34 px with no measurement, while the symbol cell renders an inline company name. | `useVirtualizer({ estimateSize: () => 34 })` without `measureElement`; `<small>{item.company}</small>` inside the symbol cell. | Row height is measured or the inline name is clipped deterministically; long company names never overlap the next row. |
 | SUX-34 | The quote window keeps polling through failure with no backoff or banner. | 3 s (equities) / 15 s (crypto) interval; `catch` clears quotes and sets `quoteError`; no retry cadence or degraded banner. | Repeated failures back off and show a persistent "quotes unavailable, retrying in Ns" state that recovers automatically. |
 | SUX-35 | There is no Screener-specific bundle budget. | `ui/scripts/check-bundle-budget.mjs` caps initial gzip and the largest chunk; nothing guards the screener chunk graph. | The budget check fails when the Screener's initial chunk graph grows past an agreed bound. |
-| SUX-36 | `ScreenerPage.tsx` is 1,302 lines with ~25 `useState` calls and a dozen refs. | File length and hook count; every item above lands in this file. | Toolbar/actions, popovers, and persistence move into hooks or child components with tests, before or alongside Wave 2. |
+| SUX-36 ✅ | `ScreenerPage.tsx` is 1,302 lines with ~25 `useState` calls and a dozen refs. | File length and hook count; every item above lands in this file. | Toolbar/actions, popovers, and persistence move into hooks or child components with tests, before or alongside Wave 2. |
 
 ### P6 — Verification gaps
 
@@ -124,7 +124,7 @@ Waves are ordered by risk, not by effort. Each wave should land as its own commi
 
 **Wave 1 — safety and contract (SUX-01, 02, 04, 05, 06, 13).** Small, local diffs with high consequence. Confirmation or undo on delete; a real modal; inline filter validation; a valid header structure; honest save errors; motion and forced-colours blocks.
 
-**Wave 2 — workflow (SUX-03, 17, 18, 19, 20, 21, 22, 25, 26).** The Screener becomes shareable and configurable: URL state, header filtering, named views, screen management, export scope, empty-state recovery. SUX-36 (extraction) should precede or accompany this wave. All but SUX-36 are closed in §5.2 and §5.3 (SUX-03, 17, 18, 19, 20, 21, 22, 25, 26); SUX-36 is partly done — the toolbar and empty state moved out, popovers and persistence remain.
+**Wave 2 — workflow (SUX-03, 17, 18, 19, 20, 21, 22, 25, 26).** The Screener becomes shareable and configurable: URL state, header filtering, named views, screen management, export scope, empty-state recovery. SUX-36 (extraction) should precede or accompany this wave. The workflow items are closed in §5.2 and §5.3 (SUX-03, 17, 18, 19, 20, 21, 22, 25, 26, 36); the rest of the register stays open.
 
 **Wave 3 — responsive and accessibility depth (SUX-07 to 12, 14 to 16, 23, 24, 27).** Breakpoint migration, handset layout, coarse-pointer targets, the full grid keyboard model with column semantics and a result-count live region, tokenized colour, accessible provenance, and shortcuts.
 
@@ -158,7 +158,7 @@ Four of the nine Wave 2 items are closed. The full UI suite passed after these c
 
 ## 5.3 Wave 2 completion (workflow)
 
-The remaining workflow items are closed; SUX-36 is partly done. The full UI suite passed: 206 files, 1,633 tests, 0 failures; `npm run typecheck` exit 0.
+The remaining workflow items are closed, including SUX-36. The full UI suite passed: 206 files, 1,633 tests, 0 failures; `npm run typecheck` exit 0.
 
 | ID | What changed | Evidence |
 |---|---|---|
@@ -167,7 +167,7 @@ The remaining workflow items are closed; SUX-36 is partly done. The full UI suit
 | SUX-22 | A column can be sized to its content or reset alone from its resize handle: double-click resets, Shift+double-click fits, and Home/End do the same from the keyboard; the handle's title says so. The affordance is the handle rather than a separate header menu. | Exercised through the rendered header; no dedicated assertion for the new handle gestures |
 | SUX-25 | The empty result lists every active rule and offers Clear filters and Clear search directly; its message names the filters and the search separately. | "offers a way out of an empty result and lists the rules that produced it" |
 | SUX-26 | A universe switch keeps the search term (the S5 decision) and now says so in the notice, with a Clear search action beside it. | "says a kept search survived a universe switch and offers to clear it" |
-| SUX-36 (partial) | The toolbar moved to `ScreenerToolbar.tsx` and the empty state to `ScreenerEmptyState.tsx`, both rendered by the page and covered by its tests. Popovers and the save/delete/view persistence handlers remain in `ScreenerPage.tsx`, so this item is not closed. | Page suite, now 55 tests in `ScreenerPage.test.tsx` |
+| SUX-36 | The page's four popovers (filter picker, screens, columns, save dialog) moved to `ScreenerPopovers.tsx` as presentational components, the toolbar to `ScreenerToolbar.tsx`, the empty state to `ScreenerEmptyState.tsx`, and screen/view save, rename, duplicate and delete to `useScreenerScreenCommands.ts`. The page keeps its state, cache writes and URL updates and passes them in, so behaviour is unchanged; it is 1,471 lines, down from 1,549. | Page suite, 55 tests in `ScreenerPage.test.tsx`; full UI suite 206 files, 1,633 tests |
 
 ## 6. Acceptance for this document
 
