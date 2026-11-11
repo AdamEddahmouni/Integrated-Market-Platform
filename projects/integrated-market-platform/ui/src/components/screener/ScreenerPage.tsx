@@ -15,6 +15,7 @@ import { fetchScreener, fetchScreenerConfig, type ScreenerPageParam, persistLast
 import { SCREENER_SEARCH_INPUT_ID, SCREENER_SHORTCUTS } from "../../platform/shortcuts";
 import { readDensity, writeDensity, ROW_HEIGHT, type ScreenerDensity } from "./screenerDensity";
 import { ScreenerRowDetail, type RowDetailItem } from "./ScreenerRowDetail";
+import { SourceFailureDiagnostics, sourceFailureDetail } from "./ScreenerSourceFailure";
 import { usePublishScreenerInstrument } from "../../platform/instrumentSelection";
 import { PERSIST_FLOATING_GROUPS, layoutForPost } from "../../platform/dockviewLayoutRules";
 import type { AiScreenerScope } from "../../api/screenerAi";
@@ -56,19 +57,6 @@ const UNIVERSE_LABELS: Record<ScreenerUniverse, string> = { US_EQUITIES: "US Equ
 const SOURCE_LABELS: Record<string, string> = { FINVIZ_ELITE: "Finviz Elite", MOOMOO_OPEND_CONTRACT_CATALOG: "moomoo OpenD contract catalog",
   MOOMOO_OPEND_ETF_CATALOG: "moomoo OpenD ETF catalog", US_TREASURY_FISCAL_DATA: "U.S. Treasury Fiscal Data", KRAKEN_SPOT_PUBLIC: "Kraken public spot" };
 const sourceLabel = (id: string | undefined) => id ? SOURCE_LABELS[id] ?? id.replace(/_/g, " ").toLowerCase() : "Unknown source";
-
-function sourceFailureDetail(code: string | null | undefined, label: string, snapshotBlocked: boolean): string {
-  if (code === "NOT_CONFIGURED") return "Finviz access is not configured for this workstation.";
-  if (code === "TREASURY_NOT_CONFIGURED") return "U.S. Treasury Fiscal Data is switched off on this workstation.";
-  if (code === "CRYPTO_NOT_CONFIGURED") return "Kraken public market data is switched off on this workstation.";
-  if (code === "CLASSIFICATION_UNAVAILABLE") return "ETF membership cannot be verified: the Finviz classification that separates ETFs from REITs and closed-end funds is unavailable.";
-  if (code === "HTTP_401" || code === "HTTP_403") return "Finviz denied the stored access token, so this is not an empty universe.";
-  if (code === "HTTP_429") return "Finviz rate-limited the screener request. Retry after the provider allows another request.";
-  if (code?.startsWith("HTTP_5")) return `Finviz returned a provider error, so the current ${label} screen is unavailable.`;
-  if (code?.startsWith("NETWORK_ERROR")) return `The ${label} source could not be reached. No rows were substituted.`;
-  if (snapshotBlocked && code) return `A complete ${label} market snapshot could not be taken, so market filters and sorts cannot be evaluated across the universe. Remove them to browse the catalog.`;
-  return `The current ${label} source could not be refreshed.`;
-}
 
 /** Server reasons a screen write can fail, said in words the operator can act on. */
 const SCREEN_ERROR_TEXT: Record<string, string> = {
@@ -1498,8 +1486,8 @@ function ScreenerCurrentMarketPage() {
           // The header is not itself a button: sorting and resizing are sibling controls, so neither is
           // nested inside the other and each is reachable on its own.
           return <div role="columnheader" key={header.id} aria-label={headerLabel}
-            className={leftAligned.has(key) ? "screener-heading screener-left" : "screener-heading"}
-            style={{ width: header.getSize(), ...(pinned ? { position: "sticky", left: header.column.getStart("left"), zIndex: 4, background: "#1b2530" } : {}) }}
+            className={`screener-heading${leftAligned.has(key) ? " screener-left" : ""}${pinned ? " screener-pinned" : ""}`}
+            style={{ width: header.getSize(), ...(pinned ? { left: header.column.getStart("left") } : {}) }}
             aria-sort={sortable ? effectiveSort === key ? descending ? "descending" : "ascending" : "none" : undefined}
             aria-disabled={sortable ? undefined : true}
             aria-describedby={sortable ? undefined : fieldCaps?.[key]?.execution === "LIVE_WINDOW" ? "screener-hint-live-window" : "screener-hint-not-sortable"}>
@@ -1535,6 +1523,8 @@ function ScreenerCurrentMarketPage() {
         (query.isError && !query.data) || firstPage?.source_error ? <div className="screener-message screener-message-error" role="alert">
           <strong>{firstPage?.source_error?.startsWith("MARKET_SNAPSHOT") || (snapshotQuery && firstPage?.source_error) ? "Market snapshot unavailable" : "Screener source unavailable"}</strong>
           <span>{sourceFailureDetail(firstPage?.source_error, activeSpec?.label ?? "universe", Boolean(snapshotQuery && firstPage?.source_error))}</span>
+          {firstPage?.source_error && <SourceFailureDiagnostics code={firstPage.source_error} label={activeSpec?.label ?? "universe"}
+            snapshotBlocked={Boolean(snapshotQuery && firstPage?.source_error)} />}
           {/* A switched-off, unconfigured, or access-denied source is fixed by a setting, never by retrying. */}
           {firstPage?.source_error === "NOT_CONFIGURED" || firstPage?.source_error === "HTTP_401" || firstPage?.source_error === "HTTP_403"
             ? <ConfigureButton provider="finviz" label="Enter Finviz token" />
@@ -1583,8 +1573,8 @@ function ScreenerCurrentMarketPage() {
                 if (!previewOpen) { setPreviewOpen(true); persistLayout(true, previewWidth); }
               }}>
               {row.getVisibleCells().map((cell, index) => <div role="gridcell" key={cell.id} aria-colindex={index + 1}
-                className={leftAligned.has(cell.column.id) ? "screener-cell screener-left" : "screener-cell"}
-                style={{ width: cell.column.getSize(), ...(cell.column.getIsPinned() === "left" ? { position: "sticky", left: cell.column.getStart("left"), zIndex: 1, background: row.id === selected ? "#1c3652" : "#111820" } : {}) }}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>)}
+                className={`screener-cell${leftAligned.has(cell.column.id) ? " screener-left" : ""}${cell.column.getIsPinned() === "left" ? " screener-pinned" : ""}`}
+                style={{ width: cell.column.getSize(), ...(cell.column.getIsPinned() === "left" ? { left: cell.column.getStart("left") } : {}) }}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>)}
             </div>;
           })}
         </div>}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createChart, type IChartApi, type ISeriesApi, type Time } from "lightweight-charts";
 import { zoneSuffix } from "../localZone";
+import { chartColour } from "../chartColour";
 
 
 type Point = { time_ms: number; cvd: number; delta?: number; segment?: number };
@@ -36,10 +37,10 @@ export default function CvdChart({ points, label, timeZone = "America/New_York",
     const suffix = zoneSuffix(timeZone);
     const chart = createChart(element, {
       autoSize: true,
-      layout: { background: { color: "#0f151c" }, textColor: "#8fa1b4", fontSize: 11 },
-      grid: { vertLines: { color: "#18212b" }, horzLines: { color: "#18212b" } },
-      rightPriceScale: { borderColor: "#27323f" },
-      timeScale: { borderColor: "#27323f", timeVisible: true, secondsVisible: true,
+      layout: { background: { color: chartColour("--scr-chart-surface") }, textColor: chartColour("--scr-chart-text"), fontSize: 11 },
+      grid: { vertLines: { color: chartColour("--scr-chart-grid") }, horzLines: { color: chartColour("--scr-chart-grid") } },
+      rightPriceScale: { borderColor: chartColour("--scr-chart-border") },
+      timeScale: { borderColor: chartColour("--scr-chart-border"), timeVisible: true, secondsVisible: true,
         tickMarkFormatter: (value: Time) => time.format(new Date(Number(value) * 1000)) },
       localization: { timeFormatter: (value: Time) => `${time.format(new Date(Number(value) * 1000))} ${suffix}`,
         ...(formatValue ? { priceFormatter: formatValue } : {}) },
@@ -81,12 +82,12 @@ export default function CvdChart({ points, label, timeZone = "America/New_York",
       if (!series) {
         series = mode === "delta" ? chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false })
           : chart.addBaselineSeries({ baseValue: { type: "price", price: 0 }, lineWidth: 2, priceLineVisible: false,
-            lastValueVisible: false, topLineColor: "#57c79a", topFillColor1: "rgba(87,199,154,0.22)", topFillColor2: "rgba(87,199,154,0.02)",
-            bottomLineColor: "#e27d86", bottomFillColor1: "rgba(226,125,134,0.02)", bottomFillColor2: "rgba(226,125,134,0.22)" });
+            lastValueVisible: false, topLineColor: chartColour("--scr-chart-up"), topFillColor1: chartColour("--scr-chart-fill-up-strong"), topFillColor2: chartColour("--scr-chart-fill-up-soft"),
+            bottomLineColor: chartColour("--scr-chart-down"), bottomFillColor1: chartColour("--scr-chart-fill-down-soft"), bottomFillColor2: chartColour("--scr-chart-fill-down-strong") });
         seriesRef.current.set(segment, series);
       }
       series.setData(rows.map(p => ({ time: Math.floor(p.time_ms / 1000) as Time,
-        value: mode === "delta" ? p.delta ?? 0 : p.cvd, ...(mode === "delta" ? { color: (p.delta ?? 0) >= 0 ? "#57c79a" : "#e27d86" } : {}) })));
+        value: mode === "delta" ? p.delta ?? 0 : p.cvd, ...(mode === "delta" ? { color: (p.delta ?? 0) >= 0 ? chartColour("--scr-chart-up") : chartColour("--scr-chart-down") } : {}) })));
     }
     if (points.length && !fittedRef.current) { scale.fitContent(); fittedRef.current = true; }
     else if (previous) {

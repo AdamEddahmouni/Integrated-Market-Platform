@@ -3,12 +3,10 @@ import { createChart, LineStyle, type IChartApi, type IPriceLine, type ISeriesAp
 import type { ChartPayload } from "../../../api/screenerPanels";
 import type { ClassifiedZone } from "../srClassify";
 import { zoneSuffix } from "../localZone";
+import { chartColour } from "../chartColour";
 
 const et = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false });
 const etDay = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
-const SUPPORT = "#4fbf8f";
-const RESISTANCE = "#e0707b";
-const LIVE = "#8fb8ff";
 
 type Bar = ChartPayload["bars"]["bars"][number];
 export type ExpandedChartProps = {
@@ -40,16 +38,16 @@ export default function ExpandedChart({ bars, forming, support, resistance, live
     const suffix = zoneSuffix(timeZone || "America/New_York");
     const chart = createChart(element, {
       autoSize: true,
-      layout: { background: { color: "#0f151c" }, textColor: "#8fa1b4", fontSize: 11 },
-      grid: { vertLines: { color: "#18212b" }, horzLines: { color: "#18212b" } },
-      rightPriceScale: { borderColor: "#27323f", scaleMargins: { top: 0.08, bottom: 0.24 } },
-      timeScale: { borderColor: "#27323f", timeVisible: true, secondsVisible: false, rightOffset: 3,
+      layout: { background: { color: chartColour("--scr-chart-surface") }, textColor: chartColour("--scr-chart-text"), fontSize: 11 },
+      grid: { vertLines: { color: chartColour("--scr-chart-grid") }, horzLines: { color: chartColour("--scr-chart-grid") } },
+      rightPriceScale: { borderColor: chartColour("--scr-chart-border"), scaleMargins: { top: 0.08, bottom: 0.24 } },
+      timeScale: { borderColor: chartColour("--scr-chart-border"), timeVisible: true, secondsVisible: false, rightOffset: 3,
         tickMarkFormatter: (value: Time) => time.format(new Date(Number(value) * 1000)) },
       localization: { timeFormatter: (value: Time) => `${day.format(new Date(Number(value) * 1000))} ${time.format(new Date(Number(value) * 1000))} ${suffix}` },
       crosshair: { mode: 0 },
     });
-    candlesRef.current = chart.addCandlestickSeries({ upColor: "#57c79a", downColor: "#e27d86", borderVisible: false,
-      wickUpColor: "#57c79a", wickDownColor: "#e27d86", priceLineVisible: false, lastValueVisible: false,
+    candlesRef.current = chart.addCandlestickSeries({ upColor: chartColour("--scr-chart-up"), downColor: chartColour("--scr-chart-down"), borderVisible: false,
+      wickUpColor: chartColour("--scr-chart-up"), wickDownColor: chartColour("--scr-chart-down"), priceLineVisible: false, lastValueVisible: false,
       priceFormat: { type: "price", precision, minMove: 10 ** -precision } });
     volumeRef.current = chart.addHistogramSeries({ priceScaleId: "volume", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
     chart.priceScale("volume").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
@@ -60,7 +58,7 @@ export default function ExpandedChart({ bars, forming, support, resistance, live
     const all = [...bars, ...(forming ? [forming] : [])];
     candlesRef.current?.setData(all.map((bar) => ({ time: bar.time as Time, open: bar.open, high: bar.high, low: bar.low, close: bar.close })));
     volumeRef.current?.setData(all.map((bar) => ({ time: bar.time as Time, value: bar.volume ?? 0,
-      color: bar === forming ? "#3a4a5c" : bar.close >= bar.open ? "#2f6a55" : "#7a3f47" })));
+      color: bar === forming ? chartColour("--scr-chart-bar-forming") : bar.close >= bar.open ? chartColour("--scr-chart-bar-up") : chartColour("--scr-chart-bar-down") })));
     chartRef.current?.timeScale().fitContent();
   }, [bars, forming, timeZone, precision]);
   useEffect(() => {
@@ -72,9 +70,9 @@ export default function ExpandedChart({ bars, forming, support, resistance, live
       const line = series.createPriceLine?.({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: Boolean(title), title });
       if (line) linesRef.current.push(line);
     };
-    if (support) { add(support.upper, SUPPORT, "S"); add(support.lower, SUPPORT, ""); }
-    if (resistance) { add(resistance.lower, RESISTANCE, "R"); add(resistance.upper, RESISTANCE, ""); }
-    if (livePrice != null) add(livePrice, LIVE, "L1", LineStyle.Solid);
+    if (support) { add(support.upper, chartColour("--scr-chart-support"), "S"); add(support.lower, chartColour("--scr-chart-support"), ""); }
+    if (resistance) { add(resistance.lower, chartColour("--scr-chart-resistance"), "R"); add(resistance.upper, chartColour("--scr-chart-resistance"), ""); }
+    if (livePrice != null) add(livePrice, chartColour("--scr-chart-live"), "L1", LineStyle.Solid);
   }, [support?.lower, support?.upper, resistance?.lower, resistance?.upper, livePrice, timeZone, precision]);
   return <div className="screener-expanded-chart" ref={containerRef} role="img" aria-label={label} />;
 }

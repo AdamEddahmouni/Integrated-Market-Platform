@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(), window: vi.fn(), release: vi.fn(), config: vi.fn(), save: vi.fn(), remove: vi.fn(), last: vi.fn(),
   viewSave: vi.fn(), viewDelete: vi.fn(),
   aiRuns: vi.fn(), aiLoop: vi.fn(),
+  measure: vi.fn(), download: vi.fn(),
 }));
 vi.mock("../../api/screenerAi", async (importOriginal) => ({ ...await importOriginal<typeof import("../../api/screenerAi")>(), fetchAiScreenerRuns: mocks.aiRuns,
   fetchAiScreenerPreview: () => Promise.reject(new Error("AI preview not under test")) }));
@@ -29,6 +30,7 @@ vi.mock("../../api/screener", async (importOriginal) => ({
   releaseScreenerWindowOnUnload: mocks.release,
 }));
 // The AI tab's own content is covered by AiScreenerWorkspace.test.tsx; here only where it lives and when it shows.
+vi.mock("./screenerCsv", async (importOriginal) => ({ ...await importOriginal<typeof import("./screenerCsv")>(), downloadCsv: mocks.download }));
 vi.mock("./ai/AiScreenerWorkspace", () => ({
   default: ({ visible }: { visible: boolean }) => <section aria-label="AI Screener workspace" data-visible={String(visible)} />,
 }));
@@ -37,6 +39,7 @@ vi.mock("@tanstack/react-virtual", () => ({
     getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, start: index * 34 })),
     getTotalSize: () => count * 34,
     scrollToIndex: vi.fn(),
+    measureElement: (node: HTMLElement | null) => mocks.measure(node),
   }),
 }));
 
@@ -170,6 +173,8 @@ describe("ScreenerPage", () => {
     }));
     mocks.window.mockReset().mockResolvedValue({ quotes: {}, active: 0, cap: 32 });
     mocks.release.mockReset().mockResolvedValue({ released: true });
+    mocks.measure.mockReset();
+    mocks.download.mockReset();
     mocks.aiRuns.mockReset().mockRejectedValue(new Error("AI status not under test"));
     mocks.aiLoop.mockReset().mockRejectedValue(new Error("AI status not under test"));
     vi.stubGlobal("crypto", { randomUUID: () => "abc-123" });
@@ -1096,6 +1101,105 @@ describe("ScreenerPage", () => {
     mount();
     const banner = await screen.findByText(/Quotes unavailable for the visible rows/);
     expect(banner).toHaveTextContent("retrying in 3s");
+  });
+
+  it("measures each rendered row, so a taller row cannot overlap the next", async () => {
+    mockS5();
+    mount();
+    await screen.findByText("AAPL");
+    const measured = mocks.measure.mock.calls.map(([node]) => node as HTMLElement | null)
+      .filter((node) => node?.getAttribute("role") === "row");
+    expect(measured.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows an unknown source code with its raw diagnostics, copyable", async () => {
+    mockS5();
+    mocks.fetch.mockResolvedValue({ ...payload, rows: [], result_count: 0, source_error: "PROVIDER_WEIRD_42" });
+    mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("PROVIDER_WEIRD_42");
+    expect(alert).toHaveTextContent("does not explain this code");
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByText("Technical detail"));
+    fireEvent.click(screen.getByRole("button", { name: "Copy details" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Code: PROVIDER_WEIRD_42")));
+  });
+
+  it("exports the loaded rows and the visible columns as CSV", async () => {
+    mockS5();
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(mocks.download).toHaveBeenCalledTimes(1);
+    const [name, body] = mocks.download.mock.calls[0] as [string, string];
+    expect(name).toMatch(/^screener-.*loaded-2.*\.csv$/);
+    expect(body.split("\n")[0]).toContain("Symbol");
+    expect(body).toContain("AAPL");
+  });
+
+  it("names the server's reason when a screen delete is rejected", async () => {
+    const saved = { id: "user-9", version: 2, name: "My volume", universe: "US_EQUITIES", filters: [], view: "Overview",
+      sort: { field: "volume", descending: true },
+      columns: { visible: ["symbol", "price", "volume"], order: ["symbol", "price", "volume"], widths: {}, pinned: ["symbol"] } };
+    mockS5([saved]);
+    mocks.remove.mockRejectedValue(Object.assign(new Error("BUILTIN_SCREEN_IMMUTABLE"), { code: "SCREENER_CONFIG_INVALID" }));
+    mount("/screener?screen=user-9");
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: /My volume/ }));
+    const menu = screen.getByRole("dialog", { name: "Saved screens" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Delete screen" }));
+    expect(await screen.findByText(/Built-in screens cannot be deleted/)).toBeInTheDocument();
+  });
+
+  it("names the server's reason when a screen rename is rejected", async () => {
+    const saved = { id: "user-9", version: 2, name: "My volume", universe: "US_EQUITIES", filters: [], view: "Overview",
+      sort: { field: "volume", descending: true },
+      columns: { visible: ["symbol", "price", "volume"], order: ["symbol", "price", "volume"], widths: {}, pinned: ["symbol"] } };
+    mockS5([saved]);
+    mocks.save.mockRejectedValue(Object.assign(new Error("SCREEN_NOT_FOUND"), { code: "SCREENER_CONFIG_INVALID" }));
+    mount("/screener?screen=user-9");
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: /My volume/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Saved screens" })).getByRole("button", { name: "Rename" }));
+    const dialog = screen.getByRole("dialog", { name: "Save screen" });
+    fireEvent.change(within(dialog).getByLabelText("Screen name"), { target: { value: "Renamed" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Unable to rename this screen/)).toBeInTheDocument();
+  });
+
+  it("shows the rail as a drawer at the narrow breakpoint, and closes it from the backdrop, Escape and the close button", async () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    try {
+      mockS5();
+      mount();
+      await screen.findByText("AAPL");
+      const drawer = () => document.querySelector(".screener-rail.overlay");
+
+      fireEvent.click(rowOf("AAPL"));
+      await waitFor(() => expect(drawer()).toBeTruthy());
+      expect(document.querySelector(".screener-rail-backdrop")).toBeTruthy();
+
+      // A press outside closes it, and focus returns to the grid rather than the page body.
+      fireEvent.pointerDown(document.querySelector(".screener-rail-backdrop")!);
+      await waitFor(() => expect(drawer()).toBeNull());
+      expect(screen.getByRole("grid")).toHaveFocus();
+
+      fireEvent.click(rowOf("AAPL"));
+      await waitFor(() => expect(drawer()).toBeTruthy());
+      fireEvent.keyDown(screen.getByRole("button", { name: "Close quick preview" }), { key: "Escape" });
+      await waitFor(() => expect(drawer()).toBeNull());
+      expect(screen.getByRole("grid")).toHaveFocus();
+
+      fireEvent.click(rowOf("AAPL"));
+      await waitFor(() => expect(drawer()).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Close quick preview" }));
+      await waitFor(() => expect(drawer()).toBeNull());
+      expect(screen.getByRole("grid")).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

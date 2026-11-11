@@ -16,23 +16,37 @@ if (entryRecords.length !== 1) {
   throw new Error(`Expected exactly one Vite entry, found ${entryRecords.length}.`);
 }
 
-const initialFiles = new Set();
-
-function collectStaticImports(record) {
-  if (record.file.endsWith(".js")) initialFiles.add(record.file);
+function collectStaticImports(record, into) {
+  if (record.file.endsWith(".js")) into.add(record.file);
   for (const importKey of record.imports ?? []) {
     const importedRecord = manifest[importKey];
     if (!importedRecord) throw new Error(`Manifest import is missing: ${importKey}`);
-    if (!initialFiles.has(importedRecord.file)) collectStaticImports(importedRecord);
+    if (!into.has(importedRecord.file)) collectStaticImports(importedRecord, into);
   }
 }
 
-collectStaticImports(entryRecords[0]);
+const initialFiles = new Set();
+collectStaticImports(entryRecords[0], initialFiles);
 
 let initialGzipBytes = 0;
 for (const relativePath of initialFiles) {
   const source = await readFile(new URL(relativePath, DIST_DIR));
   initialGzipBytes += gzipSync(source).byteLength;
+}
+
+/**
+ * The Screener is the largest lazy route: the grid, the table engine and the preview's chart stack load
+ * together when the route is first opened. Its graph gets its own bound, so a new import on the page has to
+ * be a deliberate decision rather than an accident nobody measures.
+ */
+const MAX_SCREENER_GZIP_BYTES = 300 * 1024;
+
+const screenerKey = Object.keys(manifest).find((key) => key.includes("ScreenerEntry"));
+const screenerFiles = new Set();
+if (screenerKey) collectStaticImports(manifest[screenerKey], screenerFiles);
+let screenerGzipBytes = 0;
+for (const relativePath of screenerFiles) {
+  screenerGzipBytes += gzipSync(await readFile(new URL(relativePath, DIST_DIR))).byteLength;
 }
 
 const assetsDir = new URL("assets/", DIST_DIR);
@@ -58,6 +72,16 @@ for (const { name, rawBytes } of oversizedChunks) {
   failures.push(`${name} is ${rawBytes} raw bytes; budget is ${MAX_CHUNK_RAW_BYTES}.`);
 }
 
+if (!screenerKey) {
+  failures.push("The Screener entry is missing from the Vite manifest, so its chunk graph cannot be budgeted.");
+} else if (initialFiles.has(manifest[screenerKey].file)) {
+  failures.push("The Screener must stay out of the Vite entry's static import graph.");
+} else if (screenerGzipBytes > MAX_SCREENER_GZIP_BYTES) {
+  failures.push(
+    `The Screener's chunk graph is ${(screenerGzipBytes / 1024).toFixed(2)} KiB gzip; budget is ${(MAX_SCREENER_GZIP_BYTES / 1024).toFixed(2)} KiB.`,
+  );
+}
+
 const velaChunk = chunkSizes.find(({ name }) => name.startsWith("vela-"));
 const velaOnInitialPath = [...initialFiles].some((relativePath) => relativePath.includes("/vela-"));
 if (velaOnInitialPath) {
@@ -75,6 +99,7 @@ const velaNote = velaChunk
   : "";
 console.log(
   `Bundle metrics: initial ${(initialGzipBytes / 1024).toFixed(2)} KiB gzip; ` +
+    `Screener ${(screenerGzipBytes / 1024).toFixed(2)} KiB gzip over ${screenerFiles.size} chunk${screenerFiles.size === 1 ? "" : "s"}; ` +
     `largest chunk ${largestChunk.name} ${(largestChunk.rawBytes / 1024).toFixed(2)} KiB raw${velaNote}.`,
 );
 

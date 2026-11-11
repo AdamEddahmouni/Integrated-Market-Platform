@@ -3,11 +3,10 @@ import { createChart, LineStyle, type IChartApi, type IPriceLine, type ISeriesAp
 import type { PreviewBar } from "../../api/screener";
 import type { ClassifiedZone } from "./srClassify";
 import { zoneSuffix } from "./localZone";
+import { chartColour } from "./chartColour";
 
 const et = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false });
 const etDay = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
-const SUPPORT = "#4fbf8f";
-const RESISTANCE = "#e0707b";
 const VISIBLE_BARS = 150;
 
 export type PreviewChartProps = {
@@ -40,18 +39,18 @@ export default function PreviewChart({ bars, forming, support, resistance, label
       width: element.clientWidth || 360, height: element.clientHeight || 186,
       // The logo sat over the latest candles; the preview links TradingView in text under the chart instead,
       // which the library's licence accepts in place of the logo.
-      layout: { background: { color: "#0f151c" }, textColor: "#8fa1b4", fontSize: 11, attributionLogo: false },
-      grid: { vertLines: { color: "#18212b" }, horzLines: { color: "#18212b" } },
+      layout: { background: { color: chartColour("--scr-chart-surface") }, textColor: chartColour("--scr-chart-text"), fontSize: 11, attributionLogo: false },
+      grid: { vertLines: { color: chartColour("--scr-chart-grid") }, horzLines: { color: chartColour("--scr-chart-grid") } },
       // Wide enough for a five-digit price at two decimals, so axis labels are never clipped.
-      rightPriceScale: { borderColor: "#27323f", minimumWidth: 58 },
-      timeScale: { borderColor: "#27323f", timeVisible: true, secondsVisible: false, rightOffset: 2,
+      rightPriceScale: { borderColor: chartColour("--scr-chart-border"), minimumWidth: 58 },
+      timeScale: { borderColor: chartColour("--scr-chart-border"), timeVisible: true, secondsVisible: false, rightOffset: 2,
         tickMarkFormatter: (time: Time) => timeFormat.format(new Date(Number(time) * 1000)) },
       localization: { timeFormatter: (time: Time) => `${dayFormat.format(new Date(Number(time) * 1000))} ${timeFormat.format(new Date(Number(time) * 1000))} ${suffix}` },
       crosshair: { mode: 0 },
       handleScroll: false, handleScale: false,
     });
-    seriesRef.current = chart.addCandlestickSeries({ upColor: "#57c79a", downColor: "#e27d86", borderVisible: false,
-      wickUpColor: "#57c79a", wickDownColor: "#e27d86", priceLineVisible: false,
+    seriesRef.current = chart.addCandlestickSeries({ upColor: chartColour("--scr-chart-up"), downColor: chartColour("--scr-chart-down"), borderVisible: false,
+      wickUpColor: chartColour("--scr-chart-up"), wickDownColor: chartColour("--scr-chart-down"), priceLineVisible: false,
       // Green/red axis labels are reserved for support/resistance bounds.
       lastValueVisible: false, priceFormat: { type: "price", precision, minMove: 10 ** -precision } });
     chartRef.current = chart;
@@ -78,8 +77,8 @@ export default function PreviewChart({ bars, forming, support, resistance, label
       const line = series.createPriceLine?.({ price, color, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: Boolean(title), title });
       if (line) linesRef.current.push(line);
     };
-    if (support) { add(support.upper, SUPPORT, "S"); add(support.lower, SUPPORT, ""); }
-    if (resistance) { add(resistance.lower, RESISTANCE, "R"); add(resistance.upper, RESISTANCE, ""); }
+    if (support) { add(support.upper, chartColour("--scr-chart-support"), "S"); add(support.lower, chartColour("--scr-chart-support"), ""); }
+    if (resistance) { add(resistance.lower, chartColour("--scr-chart-resistance"), "R"); add(resistance.upper, chartColour("--scr-chart-resistance"), ""); }
   }, [support?.lower, support?.upper, resistance?.lower, resistance?.upper, timeZone, precision]);
 
   return <>
