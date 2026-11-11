@@ -497,3 +497,15 @@ repair is verified in tests, and appears in production only after a separately a
 | setup | `/operator/config` (`secrets_included=false`), readiness, setup checklist 200 | `WORKING_REAL` (diagnostics only) |
 
 No `403 MODE_BLOCKED` replay response is counted as a defect or as live evidence.
+
+#### Transport-level coverage (real translation code)
+
+`tests/providers/test_opend_catalog_transport.py` drives the real
+`OpendCurrentKlineSession.fetch_etf_catalog()` / `fetch_future_contracts()` against a stubbed vendor context
+(no socket, port `1`): valid catalog, empty-but-valid catalog, entitlement refusal
+(`MOOMOO_QUOTE_NOT_ENTITLED`), unsupported request (`MOOMOO_PROTOCOL_ERROR` + vendor words), vendor exception
+(classified and named), non-string payload (no message), gateway reason passthrough, and the `codes` argument
+forwarded unchanged. 11 tests.
+
+Classification: the transport translation is **verified by test**, the gateway itself is **unverified** — no
+authorized read has observed a successful ETF or Futures catalog.
