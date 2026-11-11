@@ -516,3 +516,36 @@ All five jobs succeeded: `validate-ui`, `validate-docs`, `validate-workflows`, `
 `validate-python-changed`. The changed-tier receipt is **7190 tests, 42 skipped, 0 failures,
 0 errors, 385.2 s**. Readiness: development verified for the scoped fixes; genuine OpenD catalog
 connectivity and Bonds remain externally blocked; nothing deployed, merged, or released.
+
+### OpenD catalog root cause and repair (2026-11-11)
+
+Authorized bounded read-only probe against the running gateway (`127.0.0.1:11111`, metadata request only,
+no subscriptions, context closed immediately):
+
+| Check | Result |
+|---|---|
+| Vendor SDK | `moomoo-api 10.12.7208` |
+| Quote login | `VALID` |
+| QoT entitlement | `true` |
+| ETF catalog | **6,426 rows**, no reason code, 9.6 s |
+| Futures catalog | **13,423 contracts**, no reason code, 8.1 s |
+| Production client session | unaffected; `8766`/`8767`/`11111` listeners unchanged |
+
+**Root cause.** The catalog path calls `load_vendor_sdk()`, and the portable runtime had no `moomoo-api`
+installed at all (`load_vendor_sdk()` returned `None`). The declared pin (`10.10.7008`) was never installed in
+that runtime, so every ETF and futures catalog request failed closed and the Screener surfaced only a generic
+`MOOMOO_PROTOCOL_ERROR`. This is an environment/dependency defect, not a vendor refusal and not an entitlement
+problem — the vendor serves both catalogs.
+
+**Repair.** The SDK is installed into the installed runtime and the dev venv (both `10.12.7208`), and the pin in
+`tools/moomoo/requirements-opend.txt` / `docs/engineering/DEPENDENCIES.md` now matches the verified version.
+
+**End-to-end verification** (candidate API on `8790`, isolated state, live observational, real gateway):
+
+| Universe | Catalog | Admitted | Evidence |
+|---|---|---|---|
+| Futures | `HEALTHY` (13,423 contracts) | **182** | real symbols (`ZWZ26`, `ZTZ26`, `ESZ26`); `search=ES` narrows to 13; quote source still `UNAVAILABLE` |
+| US ETFs | `HEALTHY` (6,426 rows) | 0 in isolation | admission needs the Finviz classification reference; the isolated state has no Finviz key, so it fails closed with `CLASSIFICATION_UNAVAILABLE` — the production instance reports `FINVIZ_ELITE=HEALTHY` with 4,617 equities |
+
+Classification: futures catalog = `WORKING_REAL`; ETF catalog = `WORKING_REAL`, ETF admission = `WORKING_PARTIAL`
+until verified in the installed application, where the classification key exists.
