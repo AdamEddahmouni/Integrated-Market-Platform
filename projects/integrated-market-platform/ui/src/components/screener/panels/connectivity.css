@@ -1,4 +1,4 @@
-@import "./..\screenerTokens.css";
+@import "../screenerTokens.css";
 .connectivity { padding: 8px 12px; }
 .connectivity-graph { width: min(100%, 600px); height: 420px; position: relative; margin: 12px auto; }
 .connectivity-graph svg { position: absolute; width: 100%; height: 100%; }

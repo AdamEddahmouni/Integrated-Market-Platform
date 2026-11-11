@@ -1,4 +1,4 @@
-@import "./..\screenerTokens.css";
+@import "../screenerTokens.css";
 /* S10 Crypto Quick Preview: the shared preview shell with compact spot-pair sections. */
 .crypto-preview-subtitle{margin:3px 0 0;color:var(--scr-blue-178);font-size:11px}
 .crypto-preview-section{padding:8px 14px 4px}

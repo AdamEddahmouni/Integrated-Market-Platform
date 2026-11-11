@@ -374,3 +374,10 @@ Fixed by awaiting `findByRole` (23/23 tests in that file pass locally). The exit
 `validate-python-changed`: now runs and fails on runner-environment items unrelated to this diff — `pandas` and `moomoo`
 are not installed, `test_validate_scheduler::test_worker_count_clamp` asserts a CPU-derived count (`2 != 3`), and
 `test_pf01_supervision_scenarios::ScenarioD` fails on the Linux runner. `validate-workflows`: success.
+
+### Follow-up in the same step: cross-platform CSS imports
+
+With the fetch failure gone, `validate-ui` next failed in 17 test files on one shared cause: `@import "./..\screenerTokens.css";`
+in seven screener stylesheets. The backslash path resolves only on Windows, and `vite:css` raised
+`ENOENT: no such file or directory, open './..\screenerTokens.css'` on the Linux runner. All seven now use
+`@import "../screenerTokens.css";`; 532 tests in `src/components/screener` pass locally.

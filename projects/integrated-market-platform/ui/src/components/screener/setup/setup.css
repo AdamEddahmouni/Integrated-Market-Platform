@@ -1,4 +1,4 @@
-@import "./..\screenerTokens.css";
+@import "../screenerTokens.css";
 .setup-remedy{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .setup-remedy strong{font-weight:700}
 .setup-remedy.compact{font-size:11px}

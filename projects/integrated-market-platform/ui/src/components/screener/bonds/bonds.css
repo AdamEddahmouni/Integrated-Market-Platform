@@ -1,4 +1,4 @@
-@import "./..\screenerTokens.css";
+@import "../screenerTokens.css";
 /* S9 Bonds: fixed-income Quick Preview and the Rates & Curve panel. Dense workstation layout;
    state is always written as text, colour is never the only carrier. Series colours validated
    (dataviz validator, dark surface var(--scr-neutral-13)): nominal var(--scr-blue-135), real var(--scr-red-8). */
