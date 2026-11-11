@@ -32,9 +32,9 @@ describe("Screener responsive contract", () => {
     expect(coarse).toMatch(/\.screener-control[^{]*\{[^}]*min-height:44px/);
   });
 
-  it("shows the narrow rail as a sheet so the table stays visible", () => {
+  it("pins the narrow rail sheet to the viewport, so it cannot float up over the toolbar", () => {
     const css = sheets["./screener.css"];
-    const sheet = css.slice(css.indexOf(".screener-rail.overlay{top:auto"));
-    expect(sheet.startsWith(".screener-rail.overlay{top:auto;bottom:0")).toBe(true);
+    const sheet = css.slice(css.indexOf(".screener-rail.overlay{position:fixed;top:auto"));
+    expect(sheet.startsWith(".screener-rail.overlay{position:fixed;top:auto;bottom:0")).toBe(true);
   });
 });
