@@ -8,6 +8,7 @@ import { RAIL_TAB_KEY } from "./RightRail";
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(), window: vi.fn(), release: vi.fn(), config: vi.fn(), save: vi.fn(), remove: vi.fn(), last: vi.fn(),
+  viewSave: vi.fn(), viewDelete: vi.fn(),
   aiRuns: vi.fn(), aiLoop: vi.fn(),
 }));
 vi.mock("../../api/screenerAi", async (importOriginal) => ({ ...await importOriginal<typeof import("../../api/screenerAi")>(), fetchAiScreenerRuns: mocks.aiRuns,
@@ -19,6 +20,8 @@ vi.mock("../../api/screener", async (importOriginal) => ({
   fetchScreenerConfig: mocks.config,
   saveScreenerScreen: mocks.save,
   deleteScreenerScreen: mocks.remove,
+  saveScreenerView: mocks.viewSave,
+  deleteScreenerView: mocks.viewDelete,
   persistLastScreenerConfig: mocks.last,
   persistScreenerPreviewLayout: () => Promise.resolve(),
   updateScreenerWindow: mocks.window,
@@ -153,6 +156,11 @@ describe("ScreenerPage", () => {
         filters: [{ id: "u", field: "rel_volume", operator: "gt", value: 2 }] }], saved: [] });
     mocks.save.mockReset().mockImplementation(async (value) => ({ result: { ...value, id: "user-1", version: 1 }, saved: [{ ...value, id: "user-1", version: 1 }] }));
     mocks.remove.mockReset().mockResolvedValue({ result: true, saved: [] });
+    mocks.viewSave.mockReset().mockImplementation(async (value: { id?: string }) => {
+      const saved = { ...value, id: value.id ?? "user-view-1", version: 1 };
+      return { result: saved, views: [saved] };
+    });
+    mocks.viewDelete.mockReset().mockResolvedValue({ result: true, views: [] });
     mocks.last.mockReset().mockResolvedValue({ result: {}, saved: [] });
     mocks.fetch.mockReset().mockImplementation(async ({ search }: { search: string }) => ({
       ...payload,
@@ -869,6 +877,74 @@ describe("ScreenerPage", () => {
     expect(sort).not.toContainElement(handle);
     fireEvent.click(sort);
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ search: "", sort: "price", descending: true })));
+  });
+
+  it("searches saved screens and built-ins, and says when nothing matches", async () => {
+    const us = { id: "user-9", version: 2, name: "My volume", universe: "US_EQUITIES", filters: [], view: "Overview",
+      sort: { field: "volume", descending: true },
+      columns: { visible: ["symbol", "price", "volume"], order: ["symbol", "price", "volume"], widths: {}, pinned: ["symbol"] } };
+    const futures = { ...us, id: "user-10", name: "Quarterly contracts", universe: "FUTURES", view: "Contract",
+      sort: { field: "root", descending: false },
+      columns: { visible: ["symbol", "root", "expiry", "dte"], order: ["symbol", "root", "expiry", "dte"], widths: {}, pinned: ["symbol"] } };
+    mocks.config.mockResolvedValue({ ...(await mocks.config()), saved: [us, futures] });
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: /Unsaved Screen/ }));
+    const menu = screen.getByRole("dialog", { name: "Saved screens" });
+    const search = within(menu).getByRole("textbox", { name: "Search screens" });
+    expect(search).toHaveFocus();
+    fireEvent.change(search, { target: { value: "quarter" } });
+    expect(within(menu).getByRole("button", { name: "Quarterly contracts · FUTURES" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("button", { name: "My volume · US Equities" })).toBeNull();
+    // Built-ins narrow too, so a search never claims a screen exists that is filtered out.
+    expect(within(menu).queryByRole("button", { name: "Unusual Volume" })).toBeNull();
+    fireEvent.change(search, { target: { value: "nothing matches" } });
+    expect(within(menu).getByText("No screens match this search")).toBeInTheDocument();
+  });
+
+  it("duplicates a saved screen from its stored definition, not the edited grid", async () => {
+    const saved = { id: "user-9", version: 2, name: "My volume", universe: "US_EQUITIES", filters: [], view: "Overview",
+      sort: { field: "volume", descending: true },
+      columns: { visible: ["symbol", "price", "volume"], order: ["symbol", "price", "volume"], widths: {}, pinned: ["symbol"] } };
+    mocks.config.mockResolvedValue({ ...(await mocks.config()), saved: [saved] });
+    mount("/screener?screen=user-9");
+    await screen.findByText("AAPL");
+    // Edit the grid without saving: the copy must still be the screen as it was stored.
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Volume" }));
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Configure columns" })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /My volume/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Saved screens" })).getByRole("button", { name: "Duplicate" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({
+      name: "My volume copy", universe: "US_EQUITIES", view: "Overview", columns: saved.columns,
+    })));
+  });
+
+  it("saves the current columns as a named view, then renames and deletes it", async () => {
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    const columns = screen.getByRole("dialog", { name: "Configure columns" });
+    fireEvent.change(within(columns).getByRole("textbox", { name: "View name" }), { target: { value: "Liquid" } });
+    fireEvent.click(within(columns).getByRole("button", { name: "Save view" }));
+    await waitFor(() => expect(mocks.viewSave).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Liquid", universe: "US_EQUITIES", columns: expect.arrayContaining(["symbol", "price"]),
+    })));
+    // Creating a view must not send an id: a generated one is what makes it a new view.
+    expect(mocks.viewSave.mock.calls[0][0]).not.toHaveProperty("id");
+    // The saved view is offered beside the registry's own views.
+    expect(await screen.findByRole("tab", { name: "Liquid" })).toBeInTheDocument();
+    fireEvent.click(within(columns).getByRole("button", { name: "Rename view Liquid" }));
+    const name = within(columns).getByRole("textbox", { name: "View name" });
+    expect(name).toHaveValue("Liquid");
+    fireEvent.change(name, { target: { value: "Liquid movers" } });
+    fireEvent.click(within(columns).getByRole("button", { name: "Save new name" }));
+    await waitFor(() => expect(mocks.viewSave).toHaveBeenLastCalledWith(expect.objectContaining({ id: "user-view-1", name: "Liquid movers" })));
+    expect(await screen.findByRole("tab", { name: "Liquid movers" })).toBeInTheDocument();
+    fireEvent.click(within(columns).getByRole("button", { name: "Delete view Liquid movers" }));
+    await waitFor(() => expect(mocks.viewDelete).toHaveBeenCalledWith("user-view-1"));
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "Liquid movers" })).toBeNull());
   });
 });
 
