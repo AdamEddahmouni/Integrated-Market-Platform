@@ -364,3 +364,13 @@ was not restarted or re-subscribed from the test runtime.
 `git diff --name-only "$BASE_SHA" "$HEAD_SHA"` needs no credentials. `persist-credentials: false`,
 `permissions: contents: read` and the changed-path semantics are unchanged; no token is embedded and
 no `pull_request_target` path was introduced.
+
+### CI outcome — run 43092032741 (head f617f1a9)
+
+`validate-docs`: success; step 3 `Classify CI slices` and step 5 `Check documentation links` both ran.
+`validate-ui`: step 3 `Classify CI slices` ran and step 6 `Typecheck, test, and build UI` executed; the only failure
+was `src/App.test.tsx:349`, where the lazy utility drawer was queried synchronously for the Provider health heading.
+Fixed by awaiting `findByRole` (23/23 tests in that file pass locally). The exit-128 fetch failure is gone in both jobs.
+`validate-python-changed`: now runs and fails on runner-environment items unrelated to this diff — `pandas` and `moomoo`
+are not installed, `test_validate_scheduler::test_worker_count_clamp` asserts a CPU-derived count (`2 != 3`), and
+`test_pf01_supervision_scenarios::ScenarioD` fails on the Linux runner. `validate-workflows`: success.

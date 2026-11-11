@@ -346,7 +346,8 @@ describe("Lane A unified shell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Diagnostics" }));
     const diagnostics = await screen.findByRole("dialog", { name: "Diagnostics" });
-    expect(within(diagnostics).getByRole("heading", { name: "Provider health content" })).toBeInTheDocument();
+    // The utility drawer is lazy-mounted, so its panel content resolves after the dialog appears.
+    expect(await within(diagnostics).findByRole("heading", { name: "Provider health content" })).toBeInTheDocument();
     expect(screen.getByLabelText("Screener probe")).toBe(probe);
   });
 
