@@ -55,7 +55,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 1
+          # Full history so both the base and head commits are present locally.
+          # A manual `git fetch` of $BASE_SHA has no credentials here
+          # (`persist-credentials: false`) and exits 128.
+          fetch-depth: 0
       - name: Classify CI slices
         id: ci_slices
         working-directory: projects/integrated-market-platform
@@ -71,7 +74,6 @@ jobs:
               --json .local/developer-workflow/ci-job-selection.json
             exit 0
           fi
-          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$BASE_SHA"
           git -C "$GITHUB_WORKSPACE" diff --name-only "$BASE_SHA" "$HEAD_SHA" \
             > .local/developer-workflow/changed-paths.txt
           python3 tools/ci_job_selector.py \
@@ -98,7 +100,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 1
+          # Full history so both the base and head commits are present locally.
+          # A manual `git fetch` of $BASE_SHA has no credentials here
+          # (`persist-credentials: false`) and exits 128.
+          fetch-depth: 0
       - name: Classify CI slices
         id: ci_slices
         working-directory: projects/integrated-market-platform
@@ -114,7 +119,6 @@ jobs:
               --json .local/developer-workflow/ci-job-selection.json
             exit 0
           fi
-          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$BASE_SHA"
           git -C "$GITHUB_WORKSPACE" diff --name-only "$BASE_SHA" "$HEAD_SHA" \
             > .local/developer-workflow/changed-paths.txt
           python3 tools/ci_job_selector.py \
