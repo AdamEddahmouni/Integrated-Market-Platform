@@ -330,6 +330,8 @@
 .screener-heading-filter {
   flex: 0 0 auto; border: 0; background: transparent; color: var(--scr-blue-149);
   font-size: 12px; line-height: 1; padding: 0 4px; cursor: pointer;
+  /* WCAG 2.2 target size: the glyph alone was a 12 px-tall target. */
+  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px;
 }
 .screener-heading-filter:hover { color: var(--scr-blue-255); }/* A decorative glyph keeps the button's content empty, so it never joins the header's text. */
 .screener-heading-filter::before { content: "≡"; }
