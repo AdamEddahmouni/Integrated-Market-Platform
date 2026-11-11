@@ -381,3 +381,52 @@ With the fetch failure gone, `validate-ui` next failed in 17 test files on one s
 in seven screener stylesheets. The backslash path resolves only on Windows, and `vite:css` raised
 `ENOENT: no such file or directory, open './..\screenerTokens.css'` on the Linux runner. All seven now use
 `@import "../screenerTokens.css";`; 532 tests in `src/components/screener` pass locally.
+
+## Continuation pass — 2026-11-11 (after f71622a8)
+
+### Moomoo/OpenD ETF and Futures catalogs — traced, still `UNAVAILABLE`
+
+Request path: `GET /screener?universe=US_ETFS|FUTURES` → `screener_multi._catalog_state` →
+`tools/moomoo/opend_quote_transport.OpenDQuoteTransport.fetch_etf_catalog()` /
+`fetch_future_contracts([])` → vendor `ctx.get_stock_basicinfo(Market.US, SecurityType.ETF|FUTURE, codes)`
+(security metadata only, no quote or history subscription).
+
+`MOOMOO_PROTOCOL_ERROR` is emitted only when that vendor call raises, or when it returns non-`RET_OK`
+after `_vendor_reason`; `_context()` failures return their own codes (`MOOMOO_SDK_MISSING`,
+`MOOMOO_NOT_CONNECTED`, …). So the installed `source_error=MOOMOO_PROTOCOL_ERROR` means the vendor call
+itself failed, not that the gateway was absent. `_catalog_state` keeps only `reason_code` and discards
+`vendor_ret_msg`, so the production response carries no vendor text. Both universes stay `UNAVAILABLE`.
+
+Reproducing or repairing this needs one authorized read against the production OpenD gateway (a second
+client is not permitted under the current authorization) or the founder-run `tools/moomoo/probe.py`.
+No provider configuration was changed and no fallback source was substituted.
+
+### Bonds — unchanged `NOT_CONFIGURED`
+
+`US_TREASURY_FISCAL_DATA=NOT_CONFIGURED`, `US_TREASURY_DAILY_RATES=UNAVAILABLE`,
+`FINRA_TRACE=FINRA_TERMS_REQUIRED`, `SEC_FORM_NPORT=NOT_CONFIGURED`; `treasury` is `OFF` in
+`/operator/config`. Enabling it requires Treasury/FINRA credentials or accepted terms. No code defect is
+demonstrated and no bond prices or yields were fabricated.
+
+### CI `validate-python-changed`
+
+Measured on the runner (2 vCPU, Python 3.11), two root causes:
+
+1. `test_validate_scheduler::test_worker_count_clamp` asserted
+   `resolve_workers(0, IMP_VALIDATION_WORKERS=3) == 3`, but the scheduler clamps to
+   `min(MAX_WORKERS_CLAMP, os.cpu_count())` = 2. Fixed by injecting `os.cpu_count` (8 and 2); the test now
+   asserts the request clamp and that the machine core count remains a real cap.
+2. `test_moomoo_snapshot_nan` imported pandas at module import; the runner does not install it. Guarded
+   like `test_moomoo_push_cost`: the module is optional and the DataFrame case skips.
+
+Still failing on the runner, recorded not suppressed: `test_moomoo_sdk_logging` (its child process imports
+the vendor `moomoo` SDK, absent there) and `test_pf01_supervision_scenarios::ScenarioD` (its detail could
+not be retrieved because the run's artifact upload itself failed with `CreateArtifact` 5xx).
+
+### Hermetic OpenD isolation
+
+`tests/support/hermetic_environment.py` gains `refuse_production_opend()`: it patches
+`socket.socket.connect` and raises when a test dials `127.0.0.1|localhost|::1:11111` on the default
+production port, yielding the refused addresses. `tests/platform/test_hermetic_opend_guard.py` proves the
+guard refuses that port, allows a closed hermetic loopback port, and that `unreachable_opend_env()` is what
+`moomoo_port()` reads. 26 focused tests pass (2 pandas-conditioned skips).

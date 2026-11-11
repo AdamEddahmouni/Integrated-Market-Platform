@@ -14,7 +14,10 @@ sys.path.insert(0, str(ROOT / 'src'))
 if str(ROOT / 'tools/moomoo') not in sys.path:
     sys.path.insert(0, str(ROOT / 'tools/moomoo'))
 
-import pandas as pd  # noqa: E402
+try:  # the CI runner has no pandas; the DataFrame cases run only where it exists
+    import pandas as pd  # noqa: E402
+except ModuleNotFoundError:  # pragma: no cover - runner without pandas
+    pd = None  # type: ignore[assignment]
 import push_feed  # noqa: E402
 from market_platform_foundation.local_state.connection import LocalStateConnection  # noqa: E402
 from market_platform_foundation.market_data.persistence import MarketStreamWriter  # noqa: E402
@@ -28,7 +31,8 @@ SNAPSHOT = {'code': 'US.AAPL', 'update_time': '2026-10-14 01:57:00.699', 'last_p
 
 class SnapshotNaNTests(unittest.TestCase):
     def test_payload_rows_turns_non_finite_numbers_into_none(self):
-        for data in (pd.DataFrame([SNAPSHOT]), [SNAPSHOT], SNAPSHOT):
+        frames = (pd.DataFrame([SNAPSHOT]),) if pd is not None else ()
+        for data in frames + ([SNAPSHOT], SNAPSHOT):
             row = push_feed.payload_rows(data)[0]
             self.assertIsNone(row['pe_ratio'])
             self.assertIsNone(row['enable_margin'])
@@ -54,6 +58,8 @@ class SnapshotNaNTests(unittest.TestCase):
         return accepted, stored, invalid
 
     def test_snapshot_l1_with_bbo_is_stored_after_normalization(self):
+        if pd is None:
+            self.skipTest('pandas not installed')
         self.assertEqual(self._store(push_feed.payload_rows(pd.DataFrame([SNAPSHOT]))[0]), (True, 1, 0))
 
     def test_raw_nan_row_is_what_the_writer_refused(self):

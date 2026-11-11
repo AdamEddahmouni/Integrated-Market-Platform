@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import contextlib
 import os
+import socket
 from collections.abc import Iterator
 from unittest.mock import patch
 
 UNREACHABLE_LOOPBACK_PORT = "1"
+PRODUCTION_OPEND_PORT = 11111
+PRODUCTION_OPEND_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _MOOMOO_ENV = ("IMP_MOOMOO_HOST", "IMP_MOOMOO_PORT")
 
 
@@ -52,6 +55,41 @@ def cleared_moomoo_endpoint_env() -> Iterator[None]:
         for name, value in previous.items():
             if value is not None:
                 os.environ[name] = value
+
+
+def _address(address: object) -> tuple[str, int] | None:
+    try:
+        host, port = address[0], int(address[1])  # type: ignore[index]
+    except (TypeError, IndexError, ValueError):
+        return None
+    return str(host), port
+
+
+@contextlib.contextmanager
+def refuse_production_opend(*, port: int = PRODUCTION_OPEND_PORT) -> Iterator[list[tuple[str, int]]]:
+    """Fail closed if a test dials the live OpenD gateway instead of a hermetic endpoint.
+
+    ``tools/imp.py validate`` runs the offline tiers against a developer machine where
+    ``127.0.0.1:11111`` is the production daemon. A test that forgets to inject rows or
+    an unreachable endpoint would otherwise read production data; here it raises instead.
+    Yields the refused addresses so a test can assert the attempt happened.
+    """
+
+    real_connect = socket.socket.connect
+    refused: list[tuple[str, int]] = []
+
+    def guarded_connect(sock: socket.socket, address: object) -> None:
+        target = _address(address)
+        if target is not None and target[1] == port and target[0] in PRODUCTION_OPEND_HOSTS:
+            refused.append(target)
+            raise AssertionError(
+                f"hermetic test dialled the production OpenD gateway at {target[0]}:{target[1]}; "
+                "use unreachable_opend_env() or inject the provider rows"
+            )
+        return real_connect(sock, address)  # type: ignore[arg-type]
+
+    with patch.object(socket.socket, "connect", guarded_connect):
+        yield refused
 
 
 @contextlib.contextmanager

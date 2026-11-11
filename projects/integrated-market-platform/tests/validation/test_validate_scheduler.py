@@ -288,9 +288,16 @@ class ValidateSchedulerTests(unittest.TestCase):
         self.assertEqual(schedule_to_dict(first), schedule_to_dict(second))
 
     def test_worker_count_clamp(self) -> None:
-        self.assertEqual(resolve_workers(99, parallel_eligible_count=2), 2)
-        self.assertEqual(resolve_workers(0, env={"IMP_VALIDATION_WORKERS": "3"}), 3)
-        self.assertEqual(resolve_workers(-1, env={"IMP_VALIDATION_WORKERS": "bad"}), 2)
+        # Injected core count: the clamp is a policy, not an assertion about the
+        # machine this runs on (a 2-core CI runner used to fail this test).
+        with patch.object(validate_module.os, "cpu_count", return_value=8):
+            self.assertEqual(resolve_workers(99, parallel_eligible_count=2), 2)
+            self.assertEqual(resolve_workers(0, env={"IMP_VALIDATION_WORKERS": "3"}), 3)
+            self.assertEqual(resolve_workers(-1, env={"IMP_VALIDATION_WORKERS": "bad"}), 2)
+        with patch.object(validate_module.os, "cpu_count", return_value=2):
+            # The machine's core count stays a real cap on the requested workers.
+            self.assertEqual(resolve_workers(0, env={"IMP_VALIDATION_WORKERS": "3"}), 2)
+            self.assertEqual(resolve_workers(99), 2)
 
     def test_plan_mode_executes_zero_tests(self) -> None:
         suite = self.write_suite(
