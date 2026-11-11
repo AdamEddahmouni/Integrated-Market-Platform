@@ -1,6 +1,6 @@
 # Screener UI/UX Gap Audit
 
-**Status:** audit complete against the code at `a10655c2`; findings are code-level only. **Wave 1 is closed at `d99076e7`** — SUX-01, 02, 04, 05, 06 and 13 (6 of 39). The other 33 remain open. The audit itself was a code read; the Wave 1 changes carry unit tests but were not viewed in a browser. No runtime or visual verification was performed.
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`: 19 of 39 are closed and 20 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
 **Date:** 2026-11-11
 **Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
 **Branch:** `fix/lane-a-v14-visual-qa`
@@ -96,9 +96,9 @@ The register is not a rewrite list. These properties should survive every fix be
 
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
-| SUX-29 | Replay is a materially different screen from live. | `ScreenerReplaySurface.tsx` renders a fixed seven-column table: no sort, filters, column configuration, saved screens, CSV, Quick Preview, panels, or virtualization. | Replay supports sorting, filtering, column choice, CSV, and the row preview for the recorded fields it actually holds; anything deliberately excluded says so on screen. |
-| SUX-30 | Two keyboard models for one page name. | Live uses `role="grid"` with arrow navigation; replay uses a `<table>` with `tabIndex` rows and Space/Enter. | Both surfaces use the same row-navigation keys and announce selection the same way. |
-| SUX-31 | Replay polls every 5 s and re-queries on each deferred keystroke without a visible pending state in the table. | `useQuery` with `refetchInterval: 5_000`; `useDeferredValue`; pending handled only in the empty branch. | Search is debounced, the table shows a non-destructive updating state, and polling pauses when the window is hidden. |
+| SUX-29 ✅ | Replay is a materially different screen from live. | `ScreenerReplaySurface.tsx` renders a fixed seven-column table: no sort, filters, column configuration, saved screens, CSV, Quick Preview, panels, or virtualization. | Replay supports sorting, filtering, column choice, CSV, and the row preview for the recorded fields it actually holds; anything deliberately excluded says so on screen. |
+| SUX-30 ✅ | Two keyboard models for one page name. | Live uses `role="grid"` with arrow navigation; replay uses a `<table>` with `tabIndex` rows and Space/Enter. | Both surfaces use the same row-navigation keys and announce selection the same way. |
+| SUX-31 ✅ | Replay polls every 5 s and re-queries on each deferred keystroke without a visible pending state in the table. | `useQuery` with `refetchInterval: 5_000`; `useDeferredValue`; pending handled only in the empty branch. | Search is debounced, the table shows a non-destructive updating state, and polling pauses when the window is hidden. |
 
 ### P5 — Perceived quality and maintainability
 
@@ -168,6 +168,20 @@ The remaining workflow items are closed, including SUX-36. The full UI suite pas
 | SUX-25 | The empty result lists every active rule and offers Clear filters and Clear search directly; its message names the filters and the search separately. | "offers a way out of an empty result and lists the rules that produced it" |
 | SUX-26 | A universe switch keeps the search term (the S5 decision) and now says so in the notice, with a Clear search action beside it. | "says a kept search survived a universe switch and offers to clear it" |
 | SUX-36 | The page's four popovers (filter picker, screens, columns, save dialog) moved to `ScreenerPopovers.tsx` as presentational components, the toolbar to `ScreenerToolbar.tsx`, the empty state to `ScreenerEmptyState.tsx`, and screen/view save, rename, duplicate and delete to `useScreenerScreenCommands.ts`. The page keeps its state, cache writes and URL updates and passes them in, so behaviour is unchanged; it is 1,471 lines, down from 1,549. | Page suite, 55 tests in `ScreenerPage.test.tsx`; full UI suite 206 files, 1,633 tests |
+
+## 5.4 Replay parity (SUX-29 to 31, `89bd6193`)
+
+The recorded surface now carries the workflows its own fields support, and says so where it stops. Every column the recording holds sorts from its header (a missing value stays last in either direction), a recorded-source filter narrows the rows without another request, columns can be shown or hidden, the export writes the visible recording columns under a `replay` filename, and selecting a row shows its recorded values with their basis (row, change, volume) and provenance ids. The scope strip states that saved screens, specialist panels and the current-quote preview are not offered in replay.
+
+The surface also shares the live grid's row keys (arrows, Page Up/Down, Home/End, type-ahead, Enter, Escape) and its `aria-selected` announcement, debounces the search into one request per pause, shows a non-destructive "Updating recorded rows…" state, and pauses its 5 s poll while the window is hidden. The recorded table is a `role="grid"` with `aria-rowcount`, `aria-colcount` and `aria-activedescendant`, and the page keeps the boundary facts (data mode, recorded as of, scope, search, source) above it.
+
+| ID | What changed | Evidence |
+|---|---|---|
+| SUX-29 | Sorting, source filtering, column choice, CSV export and the row detail work on the recorded fields only; the screen names what replay does not offer. | `ScreenerReplaySurface.test.tsx` "sorts recorded rows from a header…", "filters recorded rows by source…", "chooses which recorded columns are shown", "exports the shown recording columns…", "shows the recorded detail…" |
+| SUX-30 | Replay uses the live grid's row-navigation keys and the same `aria-selected` signal; a row is still reachable on its own for Enter. | "uses the live grid's row keys on the recording"; the existing "opens the selected recording with Enter" in `ScreenerEntry.test.tsx` still passes |
+| SUX-31 | Search is debounced to one request per pause, the table stays readable while it updates (`aria-busy` plus a status line), and polling stops while the window is hidden. | The debounce is exercised by `ScreenerEntry.test.tsx` "keeps universe selection and search usable in replay…" (one request after the pause); no test drives `visibilitychange` |
+
+Verification: `ScreenerReplaySurface.test.tsx` 6 tests and `ScreenerEntry.test.tsx` 13 passed together (19/19); `npm run typecheck` exit 0; the full UI suite ran 1,645 passed with one 5 s timeout in `ScreenerPaging`, which passed alone 15/15 immediately afterwards (the load-sensitive pattern already recorded for this branch). Not viewed in a browser.
 
 ## 6. Acceptance for this document
 
