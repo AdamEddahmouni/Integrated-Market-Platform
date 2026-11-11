@@ -509,3 +509,10 @@ forwarded unchanged. 11 tests.
 
 Classification: the transport translation is **verified by test**, the gateway itself is **unverified** — no
 authorized read has observed a successful ETF or Futures catalog.
+
+### Final candidate CI — run `43115130079`, head `902bed8b`
+
+All five jobs succeeded: `validate-ui`, `validate-docs`, `validate-workflows`, `validate-python`,
+`validate-python-changed`. The changed-tier receipt is **7190 tests, 42 skipped, 0 failures,
+0 errors, 385.2 s**. Readiness: development verified for the scoped fixes; genuine OpenD catalog
+connectivity and Bonds remain externally blocked; nothing deployed, merged, or released.
