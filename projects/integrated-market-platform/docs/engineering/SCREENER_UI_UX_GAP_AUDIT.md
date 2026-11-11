@@ -132,7 +132,7 @@ Waves are ordered by risk, not by effort. Each wave should land as its own commi
 
 ## 5.1 Wave 1 closure (`d99076e7`)
 
-Six items closed, each against the "done when" in its row. The full UI suite passed at this commit: 205 files, 1,621 tests, 0 failures; `npm run typecheck` exit 0.
+Six items closed, each against the "done when" in its row. The full UI suite passed at this commit: 205 files, 1,622 tests, 0 failures; `npm run typecheck` exit 0.
 
 | ID | What changed | Evidence |
 |---|---|---|
@@ -143,7 +143,7 @@ Six items closed, each against the "done when" in its row. The full UI suite pas
 | SUX-06 | `screenWriteError` names the server reason for a refused write (`SCREEN_NOT_FOUND`, `BUILTIN_SCREEN_IMMUTABLE`, `LOCAL_STATE_DISABLED`, `INVALID_SCREEN_ID`), otherwise quotes the server's own sentence, and says what to check when the API did not answer. Delete failures are also shown in the Screens menu, not only in the Save dialog. | "names the server's reason when a screen save is rejected" |
 | SUX-13 | `screener.css` gains page-wide `prefers-reduced-motion` (animations, transitions, delays and smooth scrolling neutralised) and `forced-colors` rules for freshness dots, the selected row, the sorted header, panel state badges and the Save dialog. | CSS present and covered by the rendered tests; not verified in a browser or with a real forced-colours mode, so treat the visual result as unverified |
 
-Unchanged by Wave 1 and still open: the 4 P1 responsive items, all six P2 items other than 13, all 12 P3 items, the three replay items, the five quality items and the three verification items. The `ProviderConfig` dialog (`setup/ProviderConfig.tsx`) has the same missing focus trap as the Save dialog had (SUX-02's evidence) and was not changed here.
+Unchanged by Wave 1 and still open: the 4 P1 responsive items, all six P2 items other than 13, all 12 P3 items, the three replay items, the five quality items and the three verification items. The `ProviderConfig` dialog now uses the same trap and dismisses on a pointer press outside it, with a test that keeps Tab inside the form and checks the opener regains focus; SUX-02's evidence therefore covers both dialogs.
 
 ## 6. Acceptance for this document
 
