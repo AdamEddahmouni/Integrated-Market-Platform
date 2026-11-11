@@ -1,6 +1,6 @@
 # Screener UI/UX Gap Audit
 
-**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. A browser pass at the contract widths, and the one defect it found, is recorded in §5.8. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. A browser pass at the contract widths, and the one defect it found, is recorded in §5.8. The 375 px and coarse-pointer pass, with three more defects fixed, closes SUX-08 to 10: 37 of 39 are closed and 2 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
 **Date:** 2026-11-11
 **Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
 **Branch:** `fix/lane-a-v14-visual-qa`
@@ -60,9 +60,9 @@ The register is not a rewrite list. These properties should survive every fix be
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
 | SUX-07 ✅ | The Screener is outside the binding breakpoint scale. | `NARROW_QUERY = "(max-width: 1279px)"` in `ScreenerPage.tsx`; `@media` widths of 1100, 900, 720 in `screener.css`; 1279/1180/1100/640/450 elsewhere. The [responsive contract](../ui-redesign-v2/responsive-contract.md) allows only 720/1024/1440. | Every screener media query uses 720/1024/1440 and the rail drawer triggers at the contract's value; a test asserts no other width appears in `components/screener/**/*.css`. |
-| SUX-08 | There is no handset layout for the live page. | Only the replay page has a `<720px` rule (`screener.css:133`). The live header and toolbar (universe select, session, five actions, search) have no sub-720 arrangement. | At 375×812 and 720×900 the live page has no page-level horizontal scroll, the toolbar wraps or collapses into an overflow menu, and the grid still scrolls internally. |
-| SUX-09 | Touch targets stay at desktop density on coarse pointers. | Rows `height:34px` (`screener.css:67`), tab strip `min-height:35px`, panel header buttons ~24px; no `pointer: coarse` query in any screener stylesheet. | A `pointer: coarse` block raises row and control targets to ≥44 px without changing the desktop layout; verified on a touch device or an emulated coarse pointer. |
-| SUX-10 | One narrow strategy: the rail becomes a covering drawer and the AI tab hides behind the same backdrop. | Overlay branch in `ScreenerPage.tsx` with `.screener-rail-backdrop`; no bottom-sheet or docked alternative and no per-width memory. | At narrow widths an AI run's progress remains visible (docked strip or sheet with a persistent header) and the chosen presentation survives a reload. |
+| SUX-08 ✅ | There is no handset layout for the live page. | Only the replay page has a `<720px` rule (`screener.css:133`). The live header and toolbar (universe select, session, five actions, search) have no sub-720 arrangement. | At 375×812 and 720×900 the live page has no page-level horizontal scroll, the toolbar wraps or collapses into an overflow menu, and the grid still scrolls internally. |
+| SUX-09 ✅ | Touch targets stay at desktop density on coarse pointers. | Rows `height:34px` (`screener.css:67`), tab strip `min-height:35px`, panel header buttons ~24px; no `pointer: coarse` query in any screener stylesheet. | A `pointer: coarse` block raises row and control targets to ≥44 px without changing the desktop layout; verified on a touch device or an emulated coarse pointer. |
+| SUX-10 ✅ | One narrow strategy: the rail becomes a covering drawer and the AI tab hides behind the same backdrop. | Overlay branch in `ScreenerPage.tsx` with `.screener-rail-backdrop`; no bottom-sheet or docked alternative and no per-width memory. | At narrow widths an AI run's progress remains visible (docked strip or sheet with a persistent header) and the chosen presentation survives a reload. |
 
 ### P2 — Accessibility
 
@@ -247,7 +247,28 @@ Also observed in the browser: rows measure 34 px in compact and 44 px in comfort
 
 One defect was found and fixed during the pass. At ≤720 px the sheet kept the base rule's `position:absolute`, so with `height:min(72dvh,560px)` and `bottom:0` it was laid out against the 140 px-tall `.screener-body` and floated 420 px above it, covering the header and the toolbar: the rail's box was `top:232 bottom:792` in a 900 px viewport and `elementFromPoint` at the toolbar's centre returned the preview pane. It is now `position:fixed` with `z-index:13`, and `screenerResponsive.test.ts` pins that. After the fix the rail's box is `top:340 bottom:900`, the bottom of the viewport.
 
-Not verified, with reasons: **375×812** could not be rendered — the window floors at 240 device px, which is 480 CSS at this scale, and a 375 px iframe sharing the lab's main thread blocked the evaluation. A **coarse pointer** could not be emulated: this browser tooling exposes no CDP control and `agent-browser` is not installed, so SUX-09 stays unverified in a browser and only its stylesheet rule is covered by the responsive test. Reload persistence of the chosen rail presentation was not exercised. Screenshots from the pass are in `artifacts/screener-browser-verify/` (untracked local evidence).
+That pass could not reach 375×812 or a coarse pointer in the preview harness. Both were verified later with real browser automation over CDP in §5.9, which also fixed the defects that pass exposed. Screenshots from both passes are in `artifacts/screener-browser-verify/` (untracked local evidence).
+
+## 5.9 The 375 px and coarse-pointer pass (SUX-08 to 10)
+
+Driven with real browser automation: headless Edge over the DevTools protocol, the built bundle served by an in-process static server and fixture stub, with device metrics 375×812 at device scale 2, mobile layout, five touch points, and `pointer: coarse` / `hover: none` emulated. The production API was never contacted. The harness is temporary; a committed viewport/axe gate is still SUX-37.
+
+| Check | Measured |
+|---|---|
+| 375 page scroll | none: `scrollWidth` 375, no control outside the viewport |
+| 375 toolbar | 207 px tall, wrapped; every control at least 44 px |
+| 375 grid | internal scroll only (361 px wide body) |
+| 375 rows | 44 px with a coarse pointer, although compact density (34 px) is the stored preference |
+| 375 drawer | sheet 375 px wide, `position: fixed`, bottom at the 812 px viewport bottom, backdrop present, no page scroll |
+| 375 Escape | closes the sheet from its own bar and returns focus to `.screener-grid` |
+| 375 reload | the AI tab chosen before the reload is still chosen, the sheet reopens, `imp.screener.railTab` is `ai` |
+| 375 AI progress | the status strip is on screen with "Running · starting · claude-sonnet · 2 of 5 batches done" while the sheet is closed |
+| 720 fine pointer | toolbar 76 px wrapped, no page scroll, grid internal scroll, rows 34 px |
+| 1280 fine pointer | toolbar 38 px single row, docked 400 px rail, rows 34 px, `(pointer: coarse)` false |
+
+Three defects were found and fixed in this pass. The toolbar was a shrinkable flex child of a page that clips its overflow, so at 375 it collapsed to `offsetHeight` 13 px; it is now `flex:0 0 auto` and measures 207 px. Coarse rows stayed 34 px because the row height was an inline style that beat the coarse-pointer rule; the page now raises the row to at least 44 px when the pointer is coarse, and a test pins that. Escape only closed the rail from inside the preview panel, not from the rail's own tabs or close button; the rail handles it at its root, with a test.
+
+Evidence: `node ui/scripts/qa-cdp-verify.mjs` (temporary) exited 0 with every check above; `artifacts/screener-browser-verify/cdp-report.json` and `cdp-375x812-closed.png`, `cdp-375x812-sheet.png`, `cdp-720x900.png` hold the output. Verification for the change: `npm run typecheck` exit 0, 75 tests across the page, rail and responsive suites, and `npm run build` at 284.87 KiB gzip for the Screener graph.
 
 ## 6. Acceptance for this document
 
