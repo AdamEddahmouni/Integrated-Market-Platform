@@ -224,6 +224,24 @@ describe("Provider settings in Setup", () => {
     expect(dialog).toHaveTextContent("Your existing subscription");
   });
 
+  it("keeps focus inside the form and cancels a press on the backdrop", async () => {
+    mount(<ProviderSetupList enabled />);
+    const list = await screen.findByRole("region", { name: "Provider settings" });
+    const opener = within(list).getByRole("button", { name: "Configure SEC EDGAR" });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("heading", { name: "SEC EDGAR" });
+    const close = within(dialog).getByRole("button", { name: "Close" });
+    // The last control in the form wraps back to the first instead of leaving the dialog.
+    within(dialog).getByRole("button", { name: "Save & enable" }).focus();
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(close).toHaveFocus();
+    fireEvent.pointerDown(document.querySelector(".setup-config-backdrop")!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
   it("closes on Escape", async () => {
     mount(<ProviderSetupList enabled />);
     await openProvider("Configure SEC EDGAR");

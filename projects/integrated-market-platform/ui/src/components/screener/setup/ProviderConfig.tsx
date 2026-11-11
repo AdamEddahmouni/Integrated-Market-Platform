@@ -11,6 +11,7 @@ import {
   type ProviderSetup,
   type SaveResult,
 } from "../../../api/providerConfig";
+import { useFocusTrap } from "../../../lib/useFocusTrap";
 import { refreshProviderQueries } from "./refresh";
 import "./setup.css";
 
@@ -228,20 +229,21 @@ export function ProviderConfigDialog({ provider, onClose }: { provider: string; 
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // The form is modal: Tab stays inside it, and closing returns focus to whatever opened the dialog.
+  useFocusTrap(true, panel);
   useEffect(() => {
-    // Escape closes; focus returns to whatever opened the dialog.
-    const previous = document.activeElement as HTMLElement | null;
+    // Escape closes wherever focus sits inside the form.
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close.current(); };
     document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); previous?.focus?.(); };
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
   const entry = query.data?.providers.find((item) => item.provider === provider);
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>("input:not([disabled]), button")?.focus();
   }, [entry?.provider]);
-  return createPortal(<div className="setup-config-backdrop" onMouseDown={(event) => {
-    if (event.target === event.currentTarget) onClose();
-  }}>
+  return createPortal(<div className="setup-config-backdrop"
+    // Pointer, not mouse: a press outside cancels on touch and pen too. The target must be the backdrop itself.
+    onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div ref={panel} className="setup-config-dialog" role="dialog" aria-modal="true" aria-labelledby={headingId}>
       <button type="button" className="setup-config-close" aria-label="Close" onClick={onClose}>×</button>
       {entry ? <ProviderConfigDetail provider={entry} headingId={headingId} />
