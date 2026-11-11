@@ -297,8 +297,4 @@ table and every provider-independent path resolves; `/paper/automation/*` resolv
    five universes stay `NOT_CONFIGURED` for real data.
 2. **Isolated HTTP re-verification of Paper read paths** (`/paper/equity-history`,
    `/paper/order-history`, `/paper/trades`, `/paper/trace`) and the opportunity/workspace
-   read paths would close the remaining `UNVERIFIED` rows. No mutation is involved.
-3. **CI:** `validate-ui` / `validate-docs` never ran for this head. The canonical workflow's
-   changed-path selection fails with `could not read Username for 'https://github.com'`
-   (`persist-credentials: false` plus `git fetch origin "$BASE_SHA"`). That file is at the
-   monorepo root, outside this worktree, and needs separate authorization.
+   read paths would close the remaining `UNVERIFIED` rows. No mutation is involved.3. **CI:** on head `a5ca9557` (run `43083345158`) `validate-python` passed in 29 s and `validate-workflows` in 12 s, while `validate-ui` (job `130741309076`) and `validate-docs` (job `130741308521`) both failed within 8-9 s with `Process completed with exit code 128`. That signature matches the canonical workflow's changed-path selection, which runs `git fetch origin "$BASE_SHA"` under `persist-credentials: false` and reports `could not read Username for 'https://github.com'`. `validate-python-changed` was still pending at that observation. The workflow file is at the monorepo root, outside this worktree, and needs separate authorization; it was not modified here.
