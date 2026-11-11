@@ -276,7 +276,12 @@ class ScenarioD(ScenarioCase):
                 self.assertGreaterEqual(len(healthy), 2)
                 for feed in healthy:
                     self.assertEqual(jobs[feed]['state'], 'HEALTHY', feed)
-                    self.assertEqual(jobs[feed]['next_due'] - jobs[feed]['last_success'], 300, feed)
+                    cadence = jobs[feed]['next_due'] - jobs[feed]['last_success']
+                    # The message carries the observed numbers: this assertion failed on the 2-core
+                    # Linux runner while passing locally, and its bare feed name hid the value.
+                    self.assertEqual(cadence, 300,
+                                     f"{feed}: next_due-last_success={cadence} "
+                                     f"interval={jobs[feed].get('interval')}")
                 self.assertGreater(jobs['coindesk']['next_due'], max(jobs[feed]['next_due'] for feed in healthy))
                 self.assertEqual((status['coverage'], status['sources']['BACKOFF'], status['worker_alive']),
                                  ('PARTIAL', 1, True))
