@@ -19,7 +19,7 @@ from typing import Any
 _TOOLS_MOOMOO_DIR = Path(__file__).resolve().parent
 REQUIREMENTS_OPEND = _TOOLS_MOOMOO_DIR / "requirements-opend.txt"
 VENDOR_SDK_DISTRIBUTION = "moomoo-api"
-VENDOR_SDK_PIN = "10.10.7008"
+VENDOR_SDK_PIN = "10.12.7208"
 HOP_RUNTIME_MODULE = "sklearn"
 
 HOP_SKLEARN_MISSING = "HOP_SKLEARN_MISSING"

@@ -190,7 +190,7 @@ Optional extra on the IMP interpreter (not a `market_platform_foundation`
 dependency; not installed by cloud/default bootstrap):
 
 - CPython 3.11 IMP `.venv` (already has sklearn / intelligence BUILD deps)
-- `python tools/imp.py env install-opend` → `moomoo-api==10.10.7008` matching OpenD `10.10.7008`
+- `python tools/imp.py env install-opend` → `moomoo-api==10.12.7208`, the version verified against the running gateway on 2026-11-11
 
 `import moomoo` must resolve to the vendor package (`OpenQuoteContext`). The
 local `tools/moomoo` directory is never the SDK. Missing SDK fail-closes
