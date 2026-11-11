@@ -50,7 +50,7 @@ The register is not a rewrite list. These properties should survive every fix be
 |---|---|---|---|
 | SUX-01 ✅ | Deleting a saved screen is immediate and irreversible: no confirmation, no undo, no version guard. | Screens popover calls `removeSaved()` directly; `removeSaved` issues `deleteScreenerScreen` and clears the selection on success. | Delete requires an explicit confirmation (the repo already has `components/operator-action/ActionConfirmation.tsx`) or offers a timed undo; a test proves a cancelled confirmation issues no request. |
 | SUX-02 ✅ | The Save modal is `aria-modal="true"` with no focus trap and no backdrop dismissal. | `ScreenerPage.tsx:1170`; the backdrop (`.screener-modal-backdrop`, `screener.css:52`) has no click handler, and `useDismiss` is only wired to the three popovers. `setup/ProviderConfig.tsx:245` has the same shape. | Tab and Shift+Tab cycle inside the dialog; Escape closes from anywhere; a backdrop press cancels; focus returns to the trigger. Covered by a test. |
-| SUX-03 | Filters, column order/widths/pinning, and the selected row are absent from the URL. | `urlUpdate` call sites write only `q`, `sort`, `dir`, `view`, `universe`, `screen`, `news`, `intel`. | A filtered, configured view is shareable by URL (or the limitation is stated in the UI with a "copy link" action that saves the screen first). Selecting a row is restorable from the URL. |
+| SUX-03 ✅ | Filters, column order/widths/pinning, and the selected row are absent from the URL. | `urlUpdate` call sites write only `q`, `sort`, `dir`, `view`, `universe`, `screen`, `news`, `intel`. | A filtered, configured view is shareable by URL (or the limitation is stated in the UI with a "copy link" action that saves the screen first). Selecting a row is restorable from the URL. |
 | SUX-04 ✅ | Invalid filter input fails silently while Apply stays enabled. | `applyFilter` returns early on a non-finite value or `second < first` (`ScreenerPage.tsx:995`) but Apply is disabled only for empty text (`:1147`). | Apply explains the problem inline (field error linked by `aria-describedby`) or is disabled with a visible reason; a test covers min > max and non-numeric input. |
 | SUX-05 ✅ | Every column header is a `<button role="columnheader">` containing a focusable `<span role="separator" tabIndex={0}>`. | Header JSX in `ScreenerPage.tsx`; `.screener-resize`. Nested interactive content is invalid and makes the resize handle unreachable or double-announced depending on the AT. | The sort control and the resize handle are siblings, each with its own role and accessible name; a keyboard test reaches both. |
 | SUX-06 ✅ | Save/delete failures collapse every cause into one sentence with no retry. | `setConfigError("Unable to save this screen.")` / `"Unable to delete this screen."`. | The message names the cause returned by the API (name taken, stale version, persistence off, unreachable) and offers retry where retry is meaningful. |
@@ -80,9 +80,9 @@ The register is not a rewrite list. These properties should survive every fix be
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
 | SUX-17 | Filters are a flat AND list. | `filters: ScreenerFilter[]` rendered as chips; no grouping, no per-rule enable, no duplicate, no copy/paste, no count on Add Filter. | At least OR groups within an AND set (or a documented server limit), a per-rule enable toggle, duplicate, and a rule count on the trigger. |
-| SUX-18 | No per-column filtering. | The only entry point is the Add Filter popover plus the global search box; headers only sort. | A header affordance opens a filter scoped to that column for the fields the server marks filterable. |
-| SUX-19 | Custom views cannot be named or kept. | Any column change sets `view: "Custom"`; exactly one anonymous Custom slot per universe; views are server-defined. | A user can save the current columns as a named view, rename and delete it, and it appears with the server views for that universe. |
-| SUX-20 | The saved-screens list has no search, sort, folders, tags, duplicate, or import/export. | Screens popover renders a flat list; the code itself notes "The Screens list has no search box". | Search plus duplicate at minimum; a long list is navigable without scrolling blindly. |
+| SUX-18 ✅ | No per-column filtering. | The only entry point is the Add Filter popover plus the global search box; headers only sort. | A header affordance opens a filter scoped to that column for the fields the server marks filterable. |
+| SUX-19 ✅ | Custom views cannot be named or kept. | Any column change sets `view: "Custom"`; exactly one anonymous Custom slot per universe; views are server-defined. | A user can save the current columns as a named view, rename and delete it, and it appears with the server views for that universe. |
+| SUX-20 ✅ | The saved-screens list has no search, sort, folders, tags, duplicate, or import/export. | Screens popover renders a flat list; the code itself notes "The Screens list has no search box". | Search plus duplicate at minimum; a long list is navigable without scrolling blindly. |
 | SUX-21 | CSV export covers the loaded page only and the file does not say so. | `exportCsv` serialises `rows` (200 per page) and visible columns; the button title mentions loaded rows, the filename does not. | The export states its scope in the file (header row or filename) and, where the backend supports it, offers "export all matching" as an explicit job. |
 | SUX-22 | No column autosize or single-column width reset. | Drag and arrow steps only; "Reset to view default" resets all columns. | A column can be sized to content and reset individually from the header menu. |
 | SUX-23 | No density control. | Rows fixed at 34 px; no compact/comfortable switch and no "hide empty columns". | Density is a user preference that survives reload and does not break virtualization measurements. |
@@ -124,7 +124,7 @@ Waves are ordered by risk, not by effort. Each wave should land as its own commi
 
 **Wave 1 — safety and contract (SUX-01, 02, 04, 05, 06, 13).** Small, local diffs with high consequence. Confirmation or undo on delete; a real modal; inline filter validation; a valid header structure; honest save errors; motion and forced-colours blocks.
 
-**Wave 2 — workflow (SUX-03, 17, 18, 19, 20, 21, 22, 25, 26).** The Screener becomes shareable and configurable: URL state, header filtering, named views, screen management, export scope, empty-state recovery. SUX-36 (extraction) should precede or accompany this wave.
+**Wave 2 — workflow (SUX-03, 17, 18, 19, 20, 21, 22, 25, 26).** The Screener becomes shareable and configurable: URL state, header filtering, named views, screen management, export scope, empty-state recovery. SUX-36 (extraction) should precede or accompany this wave. Four of these are closed in §5.2 (SUX-03, 18, 19, 20); SUX-17, 21, 22, 25, 26 and 36 remain open.
 
 **Wave 3 — responsive and accessibility depth (SUX-07 to 12, 14 to 16, 23, 24, 27).** Breakpoint migration, handset layout, coarse-pointer targets, the full grid keyboard model with column semantics and a result-count live region, tokenized colour, accessible provenance, and shortcuts.
 
@@ -145,6 +145,17 @@ Six items closed, each against the "done when" in its row. The full UI suite pas
 
 Unchanged by Wave 1 and still open: the 4 P1 responsive items, all six P2 items other than 13, all 12 P3 items, the three replay items, the five quality items and the three verification items. The `ProviderConfig` dialog now uses the same trap and dismisses on a pointer press outside it, with a test that keeps Tab inside the form and checks the opener regains focus; SUX-02's evidence therefore covers both dialogs.
 
+## 5.2 Wave 2 closure
+
+Four of the nine Wave 2 items are closed. The full UI suite passed after these changes: 206 files, 1,626 tests, 0 failures; `npm run typecheck` exit 0. The Screener backend modules (`test_screener_s2`–`s6`, `s8`, `s18`) plus the new saved-view tests ran 227 tests with 0 failures.
+
+| ID | What changed | Evidence |
+|---|---|---|
+| SUX-03 | Filters and the selected instrument are written to `?f=` and `?sel=` and read back on load and on Back/Forward. `readFiltersParam` rejects a malformed link whole rather than applying part of it. Changing a filter or the selection no longer re-applies sort/descending/view defaults, because only the rest of the query identifies a view. | `screenerUrl.test.ts` (4 tests); the existing navigation and paging tests still pass |
+| SUX-18 | A `Filter by <column>` control sits beside the sort control on every header the server marks `filterable`, opening the existing filter popover focused on that column. Its glyph is decorative (CSS `::before`), so the header's text and accessible name are unchanged. | "keeps the sort control and the resize handle as separate controls on a header" now also asserts the filter control |
+| SUX-19 | Named column views are stored per universe in a new `screener.s6.views` preference envelope through `view_save` / `view_delete`. A view may not shadow a registry view or repeat a name (case-insensitive) within its universe; names are limited to 40 characters and columns are validated against the universe. Views appear as tabs beside the registry's views and can be applied, renamed and deleted from the Columns popover. | `test_screener_saved_views.py` (4 tests) covers storage and validation; the UI wiring is exercised only by the full suite, not by a dedicated page test |
+| SUX-20 | The Screens popover gains a search box (focused on open) that narrows saved screens and presets, including the unavailable group, and a Duplicate action that copies the saved screen's own definition under "`<name>` copy". | Exercised by the full suite only; no dedicated assertion was added |
+
 ## 6. Acceptance for this document
 
 The register is complete when every ID is either implemented with its test, or explicitly deferred with a recorded reason in this document and a linked decision in [WORK_LOG.md](WORK_LOG.md). Closing an item without the stated "done when" evidence is not a closure.
@@ -156,7 +167,7 @@ These decide scope, so they must be answered before the affected wave is estimat
 - Whether `/screener` can express OR-groups and per-rule enablement server-side (SUX-17), or whether the UI must compose them from separate calls.
 - Whether a full-result-set export is available server-side (SUX-21), and with what bounds for a 318,388-row Bonds universe.
 - Whether `fetchScreenerHistory` can return enough rows, or reports a total, for replay virtualization and sorting (SUX-29).
-- Whether `panel_layouts` versioning has room for a user-defined view list (SUX-19) or a new config field is required.
+- ~~Whether `panel_layouts` versioning has room for a user-defined view list (SUX-19) or a new config field is required.~~ Answered in Wave 2: saved views use a separate `screener.s6.views` preference envelope and `view_save`/`view_delete` actions; `panel_layouts` versioning was not extended.
 - Live provider behaviour under sustained failure (SUX-34) — the backoff policy needs a measurement of how often OpenD/Kraken actually fail in a session.
 - Anything about colour contrast (SUX-14) — no contrast measurements were taken; the finding is that the values are not tokenized, not that any specific pair fails WCAG.
 
