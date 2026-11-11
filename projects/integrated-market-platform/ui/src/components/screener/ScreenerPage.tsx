@@ -35,6 +35,8 @@ import { csvFileName, csvText, downloadCsv } from "./screenerCsv";
 import { useDismiss } from "../../lib/useDismiss";
 import { useFocusTrap } from "../../lib/useFocusTrap";
 import { ScreenerReplaySurface, type ScreenerSessionGate } from "./ScreenerReplaySurface";
+import { ScreenerEmptyState } from "./ScreenerEmptyState";
+import { ScreenerToolbar } from "./ScreenerToolbar";
 import { FILTERS_PARAM, SELECTION_PARAM, readFiltersParam, readSelectionParam, writeFiltersParam } from "./screenerUrl";
 import "./screener.css";
 
@@ -370,6 +372,9 @@ function ScreenerCurrentMarketPage() {
   const [filterSearch, setFilterSearch] = useState("");
   const [columnSearch, setColumnSearch] = useState("");
   const [editFilterId, setEditFilterId] = useState<string | null>(null);
+  // Disabled rules stay visible and editable but never reach the query or a saved screen.
+  const [disabledFilters, setDisabledFilters] = useState<Set<string>>(() => new Set());
+  const activeFilters = filters.filter((rule) => !disabledFilters.has(rule.id));
   const [draftField, setDraftField] = useState("");
   const [draftOperator, setDraftOperator] = useState("gt");
   const [draftValue, setDraftValue] = useState("");
@@ -441,7 +446,7 @@ function ScreenerCurrentMarketPage() {
   // Equities are one Finviz export; only their bid/ask/spread come from an OpenD market snapshot.
   const fromMarketSnapshot = (field: string) => fieldCaps?.[field]?.execution === "SNAPSHOT" &&
     (universe !== "US_EQUITIES" || field === "bid" || field === "ask" || field === "spread_pct");
-  const snapshotQuery = Boolean(fieldCaps) && (fromMarketSnapshot(effectiveSort) || filters.some((rule) => fromMarketSnapshot(rule.field)));
+  const snapshotQuery = Boolean(fieldCaps) && (fromMarketSnapshot(effectiveSort) || activeFilters.some((rule) => fromMarketSnapshot(rule.field)));
   // News & Analysis is universe-agnostic; the server lists it for every universe.
   // Stable identity: this set is passed to panels and gates a query, so rebuilding it
   // every render defeats every downstream memo comparison.
@@ -675,7 +680,11 @@ function ScreenerCurrentMarketPage() {
       const spec = config.data?.universes?.find((item) => item.id === nextUniverse);
       setUniverse(nextUniverse); setSelected(null); setSelectedCache(null); setQuotes({}); setQuoteError(false);
       if (!screenInUrl) {
-        if (filters.length) setFilterNotice("Filters were cleared when the universe changed.");
+        // Filters never carry across a universe; a search term deliberately does (S5). Say both.
+        const keptSearch = (params.get("q") ?? "").trim();
+        const notices = [filters.length ? "Filters were cleared when the universe changed." : "",
+          keptSearch ? `Your search \u201c${keptSearch}\u201d was kept.` : ""].filter(Boolean);
+        if (notices.length) setFilterNotice(notices.join(" "));
         setFilters([]);
         const rememberedView = remembered ? canonicalScreenerView(remembered.view, nextUniverse, spec?.view_aliases) : null;
         if (remembered && rememberedView) {
@@ -770,10 +779,11 @@ function ScreenerCurrentMarketPage() {
     }
     initialized.current = true; setRestored(true);
   }, [config.data, selectedScreenId]);
-  const queryInput = { universe, search, sort: effectiveSort, descending, filters };
+  const queryInput = { universe, search, sort: effectiveSort, descending, filters: activeFilters };
   const query = useInfiniteQuery({
     // Every page belongs to this canonical query identity; a change starts a new chain.
-    queryKey: ["main-screener", universe, search, effectiveSort, descending, filters],
+    // The key names the query the server will actually run: disabled rules are not part of it.
+    queryKey: ["main-screener", universe, search, effectiveSort, descending, activeFilters],
     initialPageParam: { offset: 0, resultSet: null } as ScreenerPageParam,
     queryFn: ({ pageParam, signal }) => {
       const first = pageParam.offset === 0;
@@ -882,7 +892,7 @@ function ScreenerCurrentMarketPage() {
     columnResizeMode: "onChange" });
   const exportCsv = () => {
     const shown = table.getVisibleLeafColumns().map((column) => definitions.find((definition) => definition.key === column.id)!);
-    downloadCsv(csvFileName(universe), csvText(shown.map((definition) => definition.label), rows.map((item) => shown.map((definition) => {
+    downloadCsv(csvFileName(universe, new Date(), { rows: rows.length, total: resultCount }), csvText(shown.map((definition) => definition.label), rows.map((item) => shown.map((definition) => {
       if (definition.key === "symbol") return item.symbol;
       if (textColumns.has(definition.key)) return item[definition.key as TextKey] ?? null;
       if (definition.key === "lead") return item.lead ? "Lead" : null;
@@ -1130,6 +1140,23 @@ function ScreenerCurrentMarketPage() {
     setColumnVisibility((current) => ({ ...current, [key]: visible }));
     setView("Custom"); urlUpdate({ view: "Custom" });
   };
+  // Per-column sizing: reset to the view's default width, or fit the header and loaded cells.
+  const resizeColumn = (key: ColumnKey, fit: boolean) => {
+    setColumnSizing((current) => {
+      const next = { ...current };
+      if (!fit) { delete next[key]; return next; }
+      const texts = [columnByKey[key]?.label ?? key];
+      for (const item of rows) {
+        const text = key === "symbol" ? item.symbol : textColumns.has(key) ? String(item[key as TextKey] ?? "")
+          : String(fieldFor(item, key, quotes[item.instrument.instrument_id])?.value ?? "");
+        texts.push(text);
+      }
+      const longest = texts.reduce((length, text) => Math.max(length, text.length), 0);
+      next[key] = Math.min(600, Math.max(50, longest * 8 + 18));
+      return next;
+    });
+    setView("Custom");
+  };
   const moveColumn = (key: ColumnKey, direction: number) => {
     const order = [...columnOrder]; const index = order.indexOf(key);
     const next = index + direction;
@@ -1138,7 +1165,7 @@ function ScreenerCurrentMarketPage() {
     setColumnOrder(order); setView("Custom"); urlUpdate({ view: "Custom" });
   };
   const { snapshot: currentSnapshot, serialized: lastSerialized } = useScreenSnapshot({
-    filters, view, sort, descending, keys: availableKeys, visibility: columnVisibility,
+    filters: activeFilters, view, sort, descending, keys: availableKeys, visibility: columnVisibility,
     order: columnOrder, sizing: columnSizing, pinning: columnPinning,
   });
   useEffect(() => {
@@ -1258,37 +1285,53 @@ function ScreenerCurrentMarketPage() {
     </div>}
     {supportedPanels.has("ai_screener") && <ScreenerErrorBoundary label="AI status" resetKey={universe}>
       <AiStatusStrip scope={aiScreenerScope} onOpen={openAiRail} /></ScreenerErrorBoundary>}
-    <div className="screener-toolbar"><label>Universe <select aria-label="Screener universe" value={universe} onChange={(event) => {
-      const next = event.target.value as ScreenerUniverse;
-      setSelectedScreenId(""); loadedScreen.current = null; setSavedBase("");
-      // News mode, window, and sort survive a universe switch; News filters reset. An intelligence
-      // view survives only if the next universe offers it; its window, sort, and filters reset.
-      const nextViews = config.data?.universes.find((item) => item.id === next)?.intelligence_views ?? [];
-      urlUpdate({ universe: next, screen: null, view: null, sort: null, dir: null, ...resetNewsFilterUpdates(),
-        ...(intel && nextViews.includes(intel) ? resetIntelUpdates() : exitIntelUpdates()) });
-    }}>{(config.data?.universes ?? Object.entries(UNIVERSE_LABELS).map(([id, label]) => ({ id, label })))
-      .map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><span title={sessionTitle}>Session <strong>{session}</strong></span>
-      <div className="screener-toolbar-end"><button type="button" className="screener-control" onClick={(event) => { transientTrigger.current = event.currentTarget; setScreenOpen(!screenOpen); setColumnOpen(false); setFilterOpen(false); }} aria-expanded={screenOpen} aria-haspopup="dialog">{selectedName}{changed ? " *" : ""} ▾</button>
-        <button type="button" className="screener-control screener-primary" disabled={!config.data?.persistence_available} onClick={(event) => { transientTrigger.current = event.currentTarget; setSaveName(selectedSaved?.name ?? ""); setSaveMode(selectedSaved ? "save" : "save-as"); }}>Save</button>
-        <button type="button" className="screener-control" onClick={(event) => { transientTrigger.current = event.currentTarget; setColumnOpen(!columnOpen); setFilterOpen(false); setScreenOpen(false); }} aria-expanded={columnOpen} aria-haspopup="dialog">Columns</button>
-        <button type="button" className="screener-control" disabled={!rows.length} title={rows.length ? `Export the ${rows.length} loaded rows and visible columns as CSV` : "No rows to export"} onClick={exportCsv}>Export</button>
-        <button type="button" className="screener-control" aria-pressed={previewOpen} onClick={togglePreview}>Preview</button></div></div>
+    <ScreenerToolbar universe={universe}
+      universes={config.data?.universes ?? Object.entries(UNIVERSE_LABELS).map(([id, label]) => ({ id: id as ScreenerUniverse, label }))}
+      onUniverse={(next) => {
+        setSelectedScreenId(""); loadedScreen.current = null; setSavedBase("");
+        // News mode, window, and sort survive a universe switch; News filters reset. An intelligence
+        // view survives only if the next universe offers it; its window, sort, and filters reset.
+        const nextViews = config.data?.universes.find((item) => item.id === next)?.intelligence_views ?? [];
+        urlUpdate({ universe: next, screen: null, view: null, sort: null, dir: null, ...resetNewsFilterUpdates(),
+          ...(intel && nextViews.includes(intel) ? resetIntelUpdates() : exitIntelUpdates()) });
+      }}
+      session={session} sessionTitle={sessionTitle} selectedName={selectedName} changed={changed}
+      persistenceAvailable={Boolean(config.data?.persistence_available)}
+      screensOpen={screenOpen}
+      onScreens={(event) => { transientTrigger.current = event.currentTarget; setScreenOpen(!screenOpen); setColumnOpen(false); setFilterOpen(false); }}
+      onSave={(event) => { transientTrigger.current = event.currentTarget; setSaveName(selectedSaved?.name ?? ""); setSaveMode(selectedSaved ? "save" : "save-as"); }}
+      columnsOpen={columnOpen}
+      onColumns={(event) => { transientTrigger.current = event.currentTarget; setColumnOpen(!columnOpen); setFilterOpen(false); setScreenOpen(false); }}
+      onExport={exportCsv} exportDisabled={!rows.length}
+      exportTitle={rows.length ? `Export ${rows.length} loaded${resultCount !== null && resultCount > rows.length ? ` of ${resultCount.toLocaleString()} matching` : ""} rows and visible columns as CSV` : "No rows to export"}
+      previewOpen={previewOpen} onTogglePreview={togglePreview} />
     <div className="screener-tabs" role="tablist" aria-label="Screener views">{viewNames.filter((name) => activeViews[name]).map((name) => <button key={name} type="button" role="tab" aria-selected={!newsMode && !intel && view === name} onClick={() => chooseView(name)}>{name}</button>)}
       <button type="button" role="tab" aria-selected={newsMode} className="screener-news-tab" onClick={() => { if (!newsMode) urlUpdate({ news: "1", ...exitIntelUpdates() }); }}
         aria-label={newsNewCount ? `News, ${newsNewCount} new ${newsNewCount === 1 ? "story" : "stories"} since last view` : undefined}>
         News{newsNewCount > 0 && <span className="screener-news-count" aria-hidden="true">{newsNewCount > 99 ? "99+" : newsNewCount} new</span>}</button>
       {(activeSpec?.intelligence_views ?? []).map((id) => <button key={id} type="button" role="tab" aria-selected={intel === id}
         className="screener-news-tab screener-intel-tab" onClick={() => { if (intel !== id) urlUpdate({ intel: id, ...resetIntelUpdates(), ...exitNewsUpdates() }); }}>{INTEL_LABELS[id as IntelView] ?? id}</button>)}</div>
-    {filterNotice && <div className="screener-filter-notice" role="status">{filterNotice}<button type="button" onClick={() => setFilterNotice("")} aria-label="Dismiss filter notice">×</button></div>}
-    <div className="screener-filters" aria-label="Active filters">{filters.map((rule) => <span className="screener-chip" key={rule.id}>
-      <button type="button" onClick={(event) => { transientTrigger.current = event.currentTarget; beginFilter(rule.field, rule); setFilterOpen(true); }} aria-label={`Edit ${catalogEntry(rule.field)?.label ?? rule.field}`}>{labelFilter(rule)}</button>
-      <button type="button" onClick={() => setFilters((current) => current.filter((item) => item.id !== rule.id))} aria-label={`Remove ${catalogEntry(rule.field)?.label ?? rule.field}`}>×</button></span>)}
-      <button type="button" className="screener-add" onClick={(event) => { transientTrigger.current = event.currentTarget; setFilterOpen(!filterOpen); setColumnOpen(false); setScreenOpen(false); setDraftField(""); setFilterSearch(""); }} aria-expanded={filterOpen} aria-haspopup="dialog">+ Add Filter</button>
+    {filterNotice && <div className="screener-filter-notice" role="status">{filterNotice}
+      {search.trim() && <button type="button" onClick={() => { setSearch(""); urlUpdate({ q: null }, true); }}>Clear search</button>}
+      <button type="button" onClick={() => setFilterNotice("")} aria-label="Dismiss filter notice">×</button></div>}
+    <div className="screener-filters" aria-label="Active filters">{filters.map((rule) => {
+      const ruleLabel = catalogEntry(rule.field)?.label ?? rule.field;
+      const off = disabledFilters.has(rule.id);
+      return <span className={`screener-chip${off ? " disabled" : ""}`} key={rule.id}>
+      <button type="button" aria-pressed={!off} onClick={() => setDisabledFilters((current) => {
+        const next = new Set(current); if (next.has(rule.id)) next.delete(rule.id); else next.add(rule.id); return next;
+      })} aria-label={`${off ? "Enable" : "Disable"} ${ruleLabel}`} title={off ? "This rule is not applied" : "This rule is applied"}>{off ? "○" : "●"}</button>
+      <button type="button" onClick={(event) => { transientTrigger.current = event.currentTarget; beginFilter(rule.field, rule); setFilterOpen(true); }} aria-label={`Edit ${ruleLabel}`}>{labelFilter(rule)}</button>
+      <button type="button" onClick={() => setFilters((current) => [...current, { ...rule, id: crypto.randomUUID().replace(/-/g, "") }])} aria-label={`Duplicate ${ruleLabel}`}>⧉</button>
+      <button type="button" onClick={() => setFilters((current) => current.filter((item) => item.id !== rule.id))} aria-label={`Remove ${ruleLabel}`}>×</button></span>;
+    })}
+      <button type="button" className="screener-add" onClick={(event) => { transientTrigger.current = event.currentTarget; setFilterOpen(!filterOpen); setColumnOpen(false); setScreenOpen(false); setDraftField(""); setFilterSearch(""); }} aria-expanded={filterOpen} aria-haspopup="dialog">+ Add Filter{filters.length ? ` (${filters.length})` : ""}</button>
       {filters.length > 0 && <button type="button" className="screener-clear" onClick={() => setFilters([])}>Clear All</button>}
     </div>
     {filterOpen && <div ref={popoverRef} className="screener-popover screener-filter-popover" role="dialog" aria-label={draftField ? "Edit filter" : "Add filter"}>
       <button type="button" className="screener-popover-close" onClick={() => closeTransient()} aria-label="Close filter picker">×</button>
       {!draftField ? <><input autoFocus aria-label="Search filters" placeholder="Search filters..." value={filterSearch} onChange={(event) => setFilterSearch(event.target.value)} />
+        <p className="screener-popover-note">Rules combine with AND. OR groups need a server-side filter change.</p>
         <div className="screener-picker-list">{[...new Set(availableFilters.map((item) => item.category))].map((category) => <div key={category}><h3>{category}</h3>{availableFilters.filter((item) => item.category === category && item.label.toLowerCase().includes(filterSearch.toLowerCase())).map((item) => <button key={item.field} type="button" onClick={() => beginFilter(item.field)}>{item.label}</button>)}</div>)}</div></> : <>
         <h3>{catalogEntry(draftField)?.label}</h3>
         <label>Operator <select aria-label="Filter operator" value={draftOperator} onChange={(event) => setDraftOperator(event.target.value)}>{catalogEntry(draftField)?.operators.map((operator) => <option key={operator} value={operator}>{({ eq: "Equals", ne: "Not equals", gt: "Greater than", gte: "At least", lt: "Less than", lte: "At most", between: "Between", in: "In", not_in: "Not in", contains: "Contains" } as Record<string, string>)[operator]}</option>)}</select></label>
@@ -1394,7 +1437,12 @@ function ScreenerCurrentMarketPage() {
                 </button>
               : <span className="screener-heading-label" title={hint}>{flexRender(header.column.columnDef.header, header.getContext())}</span>}
             <span className="screener-resize" role="separator" tabIndex={0} aria-orientation="vertical" aria-valuenow={header.getSize()} aria-label={`Resize ${headerLabel}`}
-              onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); event.stopPropagation(); const width = Math.max(50, header.getSize() + (event.key === "ArrowRight" ? 10 : -10)); setColumnSizing((current) => ({ ...current, [key]: width })); setView("Custom"); } }}
+              title="Drag to resize; double-click resets this column, Shift+double-click fits its content"
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); event.stopPropagation(); const width = Math.max(50, header.getSize() + (event.key === "ArrowRight" ? 10 : -10)); setColumnSizing((current) => ({ ...current, [key]: width })); setView("Custom"); }
+                else if (event.key === "Home" || event.key === "End") { event.preventDefault(); event.stopPropagation(); resizeColumn(key, event.key === "End"); }
+              }}
+              onDoubleClick={(event) => { event.preventDefault(); event.stopPropagation(); resizeColumn(key, event.shiftKey); }}
               onMouseDown={(event) => { event.stopPropagation(); header.getResizeHandler()(event); }} onTouchStart={header.getResizeHandler()} />
           </div>;
         })}
@@ -1416,7 +1464,8 @@ function ScreenerCurrentMarketPage() {
             : firstPage?.source_error && ENV_SWITCHES[firstPage.source_error] ? <HowToTurnOn reason={firstPage.source_error} />
             : <button onClick={() => { forceNextRefresh.current = true; void query.refetch(); }}>Retry source</button>}
         </div> :
-        rows.length === 0 ? <div className="screener-message">No instruments match {filters.length ? "these filters or this search" : "this search"}.</div> :
+        rows.length === 0 ? <ScreenerEmptyState search={search} filters={filters} describe={labelFilter}
+          onClearFilters={() => setFilters([])} onClearSearch={() => { setSearch(""); urlUpdate({ q: null }, true); }} /> :
         <div className="screener-virtual" style={{ height: virtualizer.getTotalSize(), width: table.getTotalSize() }}>
           {virtualRows.map((virtual) => {
             if (virtual.index === rows.length) {

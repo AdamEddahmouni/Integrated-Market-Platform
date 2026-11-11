@@ -946,6 +946,60 @@ describe("ScreenerPage", () => {
     await waitFor(() => expect(mocks.viewDelete).toHaveBeenCalledWith("user-view-1"));
     await waitFor(() => expect(screen.queryByRole("tab", { name: "Liquid movers" })).toBeNull());
   });
+
+  it("offers a way out of an empty result and lists the rules that produced it", async () => {
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: /Add Filter/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Add filter" })).getByRole("button", { name: "Price" }));
+    fireEvent.change(screen.getByLabelText("Filter value"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply Filter" }));
+    expect(screen.getByRole("button", { name: /Add Filter \(1\)/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search instruments" }), { target: { value: "NO_MATCH" } });
+    expect(await screen.findByText("No instruments match these filters and this search.")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Active filters" })).toHaveTextContent("Price");
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("No instruments match this search.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    await waitFor(() => expect(screen.getByText("AAPL")).toBeInTheDocument());
+  });
+
+  it("disables, duplicates and counts filter rules without changing their text", async () => {
+    mocks.fetch.mockImplementation(async (query: { filters: { field: string; value: number }[] }) => {
+      const minimum = query.filters.find((rule) => rule.field === "price")?.value;
+      const shown = minimum === undefined ? rows : rows.filter((row) => (row.fields.price.value ?? 0) >= minimum);
+      return { ...payload, rows: shown, result_count: shown.length, unfiltered_count: rows.length };
+    });
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: /Add Filter/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Add filter" })).getByRole("button", { name: "Price" }));
+    fireEvent.change(screen.getByLabelText("Filter value"), { target: { value: "12.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply Filter" }));
+    await waitFor(() => expect(screen.queryByText("AAPL")).toBeNull());
+    expect(screen.getByRole("button", { name: /Add Filter \(1\)/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Disable Price" }));
+    // The disabled rule leaves the query, so the unfiltered result comes back from the cache.
+    await waitFor(() => expect(screen.getByText("AAPL")).toBeInTheDocument());
+    // It stays in the list, so it can be enabled again.
+    fireEvent.click(screen.getByRole("button", { name: "Enable Price" }));
+    await waitFor(() => expect(screen.queryByText("AAPL")).toBeNull());
+    const applied = () => (mocks.fetch.mock.calls.at(-1)![0] as { filters: unknown[] }).filters.length;
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate Price" }));
+    await waitFor(() => expect(applied()).toBe(2));
+    expect(screen.getByRole("button", { name: /Add Filter \(2\)/ })).toBeInTheDocument();
+  });
+
+  it("says a kept search survived a universe switch and offers to clear it", async () => {
+    mockS5();
+    mount("/screener?q=AAPL");
+    await screen.findByText("AAPL");
+    fireEvent.change(screen.getByRole("combobox", { name: "Screener universe" }), { target: { value: "US_ETFS" } });
+    const notice = (await screen.findByText(/was kept\./)).closest(".screener-filter-notice")!;
+    expect(notice).toHaveTextContent("Your search \u201cAAPL\u201d was kept.");
+    fireEvent.click(within(notice as HTMLElement).getByRole("button", { name: "Clear search" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Search instruments" })).toHaveValue(""));
+  });
 });
 
 describe("Canonical current-price continuity", () => {
