@@ -36,5 +36,101 @@ class AssistantServiceTests(unittest.TestCase):
             self.assertEqual(rows[0]["message_count"], 2)
 
 
+class AssistantProvenanceResponseAuditTests(unittest.TestCase):
+    """The API response guard must not refuse the assistant's own usage counters.
+
+    ``assistant.service._message_payload`` publishes ``tokens_prompt`` and
+    ``tokens_completion`` as whole-number counters. The leak audit scans key
+    names containing ``token``, so before these two names were allowlisted every
+    assistant message read (and prompt response) returned 500
+    ``UI_SECRET_LEAK_BLOCKED`` while a valid answer was stored.
+    """
+
+    @staticmethod
+    def _guard():  # noqa: ANN205 - thin re-export for readability
+        from market_platform_foundation.platform.security.leak_audit import (
+            SecretLeakError,
+            assert_no_secrets_in_payload,
+        )
+
+        return SecretLeakError, assert_no_secrets_in_payload
+
+    def test_message_read_payload_passes_the_response_leak_audit(self) -> None:
+        _, assert_no_secrets_in_payload = self._guard()
+        with tempfile.TemporaryDirectory() as tmp:
+            service = AssistantResearchService(AssistantAuditStore(Path(tmp)))
+            conversation = service.create_conversation("Audit")
+            service.submit_prompt(conversation["conversation_id"], "What changed?")
+            payload = service.list_messages(conversation["conversation_id"])
+            assistant = [row for row in payload["messages"] if row["role"] == "assistant"][-1]
+            self.assertEqual(assistant["provenance"]["tokens_prompt"], 0)
+            self.assertEqual(assistant["provenance"]["tokens_completion"], 0)
+            assert_no_secrets_in_payload(payload)
+
+    def test_prompt_response_payload_passes_the_response_leak_audit(self) -> None:
+        _, assert_no_secrets_in_payload = self._guard()
+        with tempfile.TemporaryDirectory() as tmp:
+            service = AssistantResearchService(AssistantAuditStore(Path(tmp)))
+            conversation = service.create_conversation("Audit")
+            result = service.submit_prompt(conversation["conversation_id"], "What changed?")
+            assert_no_secrets_in_payload(result)
+
+    def test_a_credential_string_under_a_counter_name_is_still_blocked(self) -> None:
+        SecretLeakError, assert_no_secrets_in_payload = self._guard()
+        for key in ("tokens_prompt", "tokens_completion"):
+            with self.subTest(key=key):
+                with self.assertRaises(SecretLeakError):
+                    assert_no_secrets_in_payload({"provenance": {key: "sk-live-0123456789"}})
+
+    def test_a_fractional_counter_is_still_blocked(self) -> None:
+        SecretLeakError, assert_no_secrets_in_payload = self._guard()
+        for key in ("tokens_prompt", "tokens_completion"):
+            with self.subTest(key=key):
+                with self.assertRaises(SecretLeakError):
+                    assert_no_secrets_in_payload({"provenance": {key: 1.5}})
+
+
+class AssistantResponseGuardHttpTests(unittest.TestCase):
+    """The message body must survive the API's own response guard, not just the audit function."""
+
+    def test_messages_body_is_served_instead_of_500_ui_secret_leak_blocked(self) -> None:
+        import http.client
+        import json
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        from market_platform_foundation.ui_api.server import UiApiHandler
+
+        with tempfile.TemporaryDirectory() as tmp:
+            service = AssistantResearchService(AssistantAuditStore(Path(tmp)))
+            conversation = service.create_conversation("HTTP")
+            service.submit_prompt(conversation["conversation_id"], "What changed?")
+            payload = service.list_messages(conversation["conversation_id"])
+
+        class Handler(UiApiHandler):
+            def do_GET(self) -> None:  # noqa: N802 - stdlib handler contract
+                self._send_json(payload)
+
+            def log_message(self, *_args: object) -> None:
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+            connection.request("GET", "/assistant/conversations/test/messages")
+            response = connection.getresponse()
+            body = response.read().decode("utf-8")
+            connection.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+        self.assertEqual(response.status, 200)
+        self.assertNotIn("UI_SECRET_LEAK_BLOCKED", body)
+        self.assertEqual(json.loads(body)["messages"][-1]["provenance"]["tokens_prompt"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

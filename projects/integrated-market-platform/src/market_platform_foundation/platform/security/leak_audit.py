@@ -117,6 +117,9 @@ _MODEL_TOKEN_COUNT_KEYS: frozenset[str] = frozenset(
         # Exact local send-time counts: refused-before-generation input and the task's configured output maximum.
         "counted_not_sent_tokens",
         "configured_max_tokens",
+        # Research assistant provenance usage counters emitted by assistant.service._message_payload.
+        "tokens_prompt",
+        "tokens_completion",
         # AUTO-01 owner policy: the daily paid-inference allowance, a whole-number count.
         "max_paid_tokens_per_day",
     )
