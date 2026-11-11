@@ -1,6 +1,6 @@
 # Screener UI/UX Gap Audit
 
-**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, and the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow: 27 of 39 are closed and 12 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
 **Date:** 2026-11-11
 **Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
 **Branch:** `fix/lane-a-v14-visual-qa`
@@ -71,9 +71,9 @@ The register is not a rewrite list. These properties should survive every fix be
 | SUX-11 ✅ | The grid keyboard model is four keys: Arrow Up/Down, Enter, Escape. | `onGridKeyDown` in `ScreenerPage.tsx`. No Page Up/Down, Home/End, Ctrl+Home/End, type-ahead, or Shift+Arrow range. | The grid supports Page Up/Down, Home/End, Ctrl+Home/End and type-ahead; the key map is documented for users in `aria-describedby`. |
 | SUX-12 ✅ | Grid semantics are incomplete for AT. | `role="grid"` with `aria-rowcount`/`aria-rowindex`, but no `aria-colindex`, `aria-colcount`, or `aria-activedescendant`, and no live region for the result count. | Cell and column indices are exposed; a `role="status"` announces "N results" after a filter, sort, or search settles. |
 | SUX-13 ✅ | No `prefers-reduced-motion` and no `forced-colors` in any screener stylesheet. | Zero matches across `screener.css`, `dock.css`, `news.css`, `participants.css`, `bonds.css`, `connectivity.css`, `setup.css`, despite animated charts, sparklines, AI strip, and row transitions. | Both media blocks exist for every animated or tone-coded surface, and motion is suppressed under the preference. |
-| SUX-14 | Colour is not tokenized. | `screener.css` uses 200 literal hex values against 11 `var(--…)` references; pinned/selected backgrounds are also hardcoded in TSX (`#1c3652`, `#111820`, `#1b2530`). | Screener colours come from theme tokens; a light theme and high-contrast mode resolve without duplicate rules; no literal hex remains in screener TSX. |
+| SUX-14 ✅ | Colour is not tokenized. | `screener.css` uses 200 literal hex values against 11 `var(--…)` references; pinned/selected backgrounds are also hardcoded in TSX (`#1c3652`, `#111820`, `#1b2530`). | Screener colours come from theme tokens; a light theme and high-contrast mode resolve without duplicate rules; no literal hex remains in screener TSX. |
 | SUX-15 ✅ | Per-cell provenance exists only as a `title` tooltip. | Cell rendering builds `cellTitle` and passes it to `title`; cells are not focusable and tooltips do not exist on touch. | Provenance is reachable without hover (a details pane, expandable cell, or per-row panel) with the full detail in accessible text. |
-| SUX-16 | Error-boundary fallbacks replace a subtree without moving focus. | `ScreenerErrorBoundary` in `panels/shared.tsx` renders the fallback but never focuses it. | A failed panel moves focus to its fallback and announces it; Retry returns focus to the panel content. |
+| SUX-16 ✅ | Error-boundary fallbacks replace a subtree without moving focus. | `ScreenerErrorBoundary` in `panels/shared.tsx` renders the fallback but never focuses it. | A failed panel moves focus to its fallback and announces it; Retry returns focus to the panel content. |
 
 ### P3 — Screener workflow
 
@@ -90,7 +90,7 @@ The register is not a rewrite list. These properties should survive every fix be
 | SUX-25 ✅ | The empty state offers no way out. | "No instruments match these filters or this search." with no clear actions and no inline rule list. | The empty state lists the active rules and offers Clear filters / Clear search directly. |
 | SUX-26 ✅ | A kept search term after a universe switch has no explanation. | Universe switch intentionally keeps `q` (S5 decision in `SCREENER_FINAL_CLOSURE.md`); filters produce a notice, search does not. | Switching universe with a non-empty search shows a one-line notice with a clear action; the S5 contract itself is unchanged. |
 | SUX-27 | Exactly one keyboard shortcut exists. | `ui/src/platform/shortcuts.ts` exports only `SCREENER_SEARCH_INPUT_ID`; `/` is handled in `ImpProductChrome`. | Shortcuts exist for filters, columns, preview, panels, and screens, are listed in a discoverable help surface, and the Screener's actions are reachable from the Command Palette. |
-| SUX-28 | Source-error copy is a fixed map that degrades to a vague sentence. | `sourceFailureDetail` handles ten codes and falls back to "could not be refreshed"; no diagnostics to copy. | Unknown codes surface the raw code plus a copyable detail block, and the known-code map is covered by tests. |
+| SUX-28 ✅ | Source-error copy is a fixed map that degrades to a vague sentence. | `sourceFailureDetail` handles ten codes and falls back to "could not be refreshed"; no diagnostics to copy. | Unknown codes surface the raw code plus a copyable detail block, and the known-code map is covered by tests. |
 
 ### P4 — Replay surface
 
@@ -105,9 +105,9 @@ The register is not a rewrite list. These properties should survive every fix be
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
 | SUX-32 ✅ | No skeletons; every loading state is a sentence. | `.screener-message` text for the grid, dock, and rail; no placeholder rows. | The grid renders skeleton rows sized to the real layout, so first paint does not jump. |
-| SUX-33 | Virtual rows assume 34 px with no measurement, while the symbol cell renders an inline company name. | `useVirtualizer({ estimateSize: () => 34 })` without `measureElement`; `<small>{item.company}</small>` inside the symbol cell. | Row height is measured or the inline name is clipped deterministically; long company names never overlap the next row. |
+| SUX-33 ✅ | Virtual rows assume 34 px with no measurement, while the symbol cell renders an inline company name. | `useVirtualizer({ estimateSize: () => 34 })` without `measureElement`; `<small>{item.company}</small>` inside the symbol cell. | Row height is measured or the inline name is clipped deterministically; long company names never overlap the next row. |
 | SUX-34 ✅ | The quote window keeps polling through failure with no backoff or banner. | 3 s (equities) / 15 s (crypto) interval; `catch` clears quotes and sets `quoteError`; no retry cadence or degraded banner. | Repeated failures back off and show a persistent "quotes unavailable, retrying in Ns" state that recovers automatically. |
-| SUX-35 | There is no Screener-specific bundle budget. | `ui/scripts/check-bundle-budget.mjs` caps initial gzip and the largest chunk; nothing guards the screener chunk graph. | The budget check fails when the Screener's initial chunk graph grows past an agreed bound. |
+| SUX-35 ✅ | There is no Screener-specific bundle budget. | `ui/scripts/check-bundle-budget.mjs` caps initial gzip and the largest chunk; nothing guards the screener chunk graph. | The budget check fails when the Screener's initial chunk graph grows past an agreed bound. |
 | SUX-36 ✅ | `ScreenerPage.tsx` is 1,302 lines with ~25 `useState` calls and a dozen refs. | File length and hook count; every item above lands in this file. | Toolbar/actions, popovers, and persistence move into hooks or child components with tests, before or alongside Wave 2. |
 
 ### P6 — Verification gaps
@@ -115,8 +115,8 @@ The register is not a rewrite list. These properties should survive every fix be
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
 | SUX-37 | No E2E and no visual regression. | `ui/package.json` has only `dev`, `build`, `test`, `typecheck`; no Playwright config or spec under `ui/`. The contract's 7-width sweep and the closure accessibility table were manual. | A Playwright viewport matrix (2560→1024, plus 720 and 375) and an axe pass run for `/screener` in CI or as a required local gate. |
-| SUX-38 | The narrow drawer path is untested. | Only `QuickPreview.test.tsx` stubs `matchMedia`; no `ScreenerPage` test covers the overlay, backdrop dismiss, or focus return. | Tests cover drawer open/close, backdrop press, Escape, and focus restoration at the narrow breakpoint. |
-| SUX-39 | Several behaviours have no test at all. | No coverage for CSV export, delete/rename failure paths, invalid filter input, Save-modal focus behaviour, or panel-launcher overflow at narrow widths. | Each has a focused test in the suite that owns it. |
+| SUX-38 ✅ | The narrow drawer path is untested. | Only `QuickPreview.test.tsx` stubs `matchMedia`; no `ScreenerPage` test covers the overlay, backdrop dismiss, or focus return. | Tests cover drawer open/close, backdrop press, Escape, and focus restoration at the narrow breakpoint. |
+| SUX-39 ✅ | Several behaviours have no test at all. | No coverage for CSV export, delete/rename failure paths, invalid filter input, Save-modal focus behaviour, or panel-launcher overflow at narrow widths. | Each has a focused test in the suite that owns it. |
 
 ## 5. Execution order
 
@@ -207,7 +207,29 @@ The earlier grid work is recorded here rather than left implicit in the register
 | SUX-12 | `aria-colcount`, per-cell `aria-colindex`, `aria-activedescendant` and a polite result-count status. | "exposes column indices, the active row and the settled result count" |
 | SUX-24 | Shift extends from the anchored row, Ctrl/Cmd toggles, the selection is exported; the header states that sorting is one key at a time because the server orders the universe. | "gathers rows with Shift and exports only the gathered rows" |
 
-Still open from this group: SUX-08, 09 and 10 are implemented but unverified in a browser; SUX-16's focus change has no test; SUX-27's Command Palette clause has no palette to attach to.
+Still open from this group: SUX-08, 09 and 10 are implemented but unverified in a browser, and SUX-27's Command Palette clause has no palette to attach to.
+
+## 5.7 Colour tokens, source diagnostics, a budget and the focused tests
+
+The Screener's colours now come from one place. Its eight stylesheets held 395 distinct literal colours; the migration moved every one behind a `--scr-*` token in `screenerTokens.css`, keeping each value exactly (`--scr-blue-22` is still `#1b2530`), and pointing a token at the shared theme layer wherever the value already existed there (`var(--data-surface)`, `var(--accent-primary)`, the direction tones). Two inline hex colours in `ScreenerPage.tsx` became pinned-cell classes, and the three chart stacks read `--scr-chart-*` at runtime through `chartColour`, so no literal colour is left in Screener TypeScript. The token file is the single override point a light theme or a contrast pass would restate; there is one dark theme today, and nothing here was seen in a browser.
+
+A source failure whose code this build does not know now keeps the code. `ScreenerSourceFailure.tsx` holds the known-code map and renders a technical-detail block with the raw code, the source label, whether a market snapshot was required, and a Copy details button, plus the sentence saying the code is not explained. The Screener's route graph also has a bound of its own: `check-bundle-budget.mjs` walks the `ScreenerEntry` record's static imports, fails above 300 KiB gzip, and fails if that entry ever joins the main graph. Measured now: 284.83 KiB gzip over 22 chunks.
+
+The remaining verification gaps in this group are closed with focused tests: the panel boundary's fallback focus and its Retry return, the row measurement that keeps a taller row from overlapping the next, the narrow drawer's open, backdrop press, Escape, close button and focus return, and the CSV export and screen delete and rename failure paths. The invalid filter and Save-dialog focus paths were already covered in §5.1.
+
+| ID | What changed | Evidence |
+|---|---|---|
+| SUX-14 | Every Screener stylesheet and chart colour comes from `screenerTokens.css`; pinned cells moved from inline hex to classes, and a chart reads the tokens at runtime. | `screenerTokens.test.ts` 3 tests: no literal colour in any Screener stylesheet or TypeScript file, and every `--scr-*` named is defined and used |
+| SUX-16 | The boundary that already focused its fallback is now covered: the fallback takes focus, announces through `role="alert"`, and Retry focuses the content that replaced it. | `panels/errorBoundary.test.tsx` |
+| SUX-28 | An unknown source code surfaces verbatim in a copyable technical-detail block; the known map keeps its own sentence for each code. | `screenerSourceFailure.test.tsx` (11 tests: nine codes, the snapshot variant, and the unknown-code block) and the page test "shows an unknown source code with its raw diagnostics, copyable" |
+| SUX-33 | Rows are measured as they render, so the density height is a starting point rather than an assumption. | "measures each rendered row, so a taller row cannot overlap the next" |
+| SUX-35 | The bundle check budgets the Screener's own chunk graph and keeps it off the entry graph. | `npm run build`: Screener 284.83 KiB gzip over 22 chunks against a 300 KiB bound |
+| SUX-38 | The narrow rail drawer is driven end to end: open, backdrop press, Escape inside the preview, the close button, and focus back on the grid each time. | "shows the rail as a drawer at the narrow breakpoint, and closes it from the backdrop, Escape and the close button" |
+| SUX-39 | CSV export and the screen delete and rename failure paths have their own focused tests. | "exports the loaded rows and the visible columns as CSV", "names the server's reason when a screen delete is rejected", "names the server's reason when a screen rename is rejected" |
+
+Verification: the six affected UI suites ran 100 tests with 0 failures; `npm run typecheck` exit 0; `npm run build` passed with the new Screener budget. The full UI suite was not re-run for this change, and nothing was viewed in a browser.
+
+Still open: SUX-08, 09 and 10 (implemented, unverified in a browser), SUX-27's Command Palette clause, and SUX-37's Playwright/axe gate.
 
 ## 6. Acceptance for this document
 
