@@ -67,6 +67,9 @@ const MEASURE = String.raw`(() => {
 })()`;
 
 async function main() {
+  if (typeof WebSocket !== "function") {
+    throw new Error(`The gate needs Node 22+ for the global WebSocket (running ${process.version}).`);
+  }
   try {
     readFileSync(new URL("../dist/index.html", import.meta.url));
   } catch {
