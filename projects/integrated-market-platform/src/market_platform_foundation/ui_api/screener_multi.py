@@ -41,6 +41,36 @@ CATALOG_TTL_SECONDS = 900
 # A failed catalog fetch is retried soon, so OpenD coming back (or finishing its login) shows up within a poll.
 CATALOG_ERROR_TTL_SECONDS = 30
 CATALOG_RETAINED = 2
+DIAGNOSTIC_DETAIL_LIMIT = 160
+# The vendor's own words are useful; anything credential-shaped is not. Redact, then bound.
+# Deliberately free of backslash classes so the patterns stay readable across edit layers.
+_DETAIL_SECRET_PATTERNS = (
+    re.compile("(?i)bearer[ 	]+[^ 	]{8,}"),
+    re.compile("(?i)(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}"),
+    re.compile("(?i)(?:token|secret|password|passwd|api[_-]?key|access[_-]?key)[ 	]*[=:][ 	]*[^ 	]+"),
+    re.compile("[0-9A-Fa-f]{32,}"),
+    re.compile("[A-Za-z0-9+/_-]{40,}={0,2}"),
+)
+
+
+def _provider_detail(value: Any) -> str | None:
+    """A vendor message safe to show beside a provider reason code.
+
+    Single line, bounded, and with credential-shaped fragments redacted, so the Screener can
+    explain an OpenD refusal without leaking an account, token, or arbitrary vendor payload.
+    """
+
+    if not isinstance(value, str):
+        return None
+    text = " ".join(value.split())
+    if not text:
+        return None
+    for pattern in _DETAIL_SECRET_PATTERNS:
+        text = pattern.sub("[redacted]", text)
+    text = " ".join(text.split())
+    if len(text) > DIAGNOSTIC_DETAIL_LIMIT:
+        text = text[: DIAGNOSTIC_DETAIL_LIMIT - 3].rstrip() + "..."
+    return text or None
 QUOTE_REFUSAL_TTL_SECONDS = 300
 MARKET_STATE_TTL_SECONDS = 30
 _MAIN_CODE = re.compile(r"^US\.([A-Za-z0-9]+)main$", re.IGNORECASE)
@@ -299,6 +329,7 @@ class MultiUniverseScreener:
         self._projected: dict[str, OrderedDict[tuple[str, date], list[dict[str, Any]]]] = {}
         self._admissions: dict[str, dict[str, Any]] = {}
         self._reference_errors: dict[str, str | None] = {}
+        self._catalog_details: dict[str, str | None] = {}
         self._ordered: OrderedDict[tuple[Any, ...], list[dict[str, Any]]] = OrderedDict()
         self._snapshots = EtfSnapshotSource(transport_getter=transport_getter, clock=clock, wall=wall)
         self._quote_refusal: tuple[float, str] | None = None
@@ -341,6 +372,10 @@ class MultiUniverseScreener:
                 except Exception:  # noqa: BLE001 — provider boundary fails closed
                     result = {"reason_code": "PROVIDER_UNAVAILABLE"}
                 error = str(result.get("reason_code")) if result.get("reason_code") else None
+                # Keep the vendor's own words beside the reason code: without them a
+                # MOOMOO_PROTOCOL_ERROR cannot be told from an entitlement refusal.
+                self._catalog_details[universe] = (_provider_detail(result.get("vendor_ret_msg"))
+                                                  if error else None)
                 if error:
                     if cached:
                         raw, as_of = cached[2], cached[1]
@@ -432,6 +467,7 @@ class MultiUniverseScreener:
         with self._lock:
             reference_error = self._reference_errors.get(universe) if universe == US_ETFS else None
             admission = self._admissions.get(universe) if universe == US_ETFS else None
+            catalog_detail = self._catalog_details.get(universe)
         # Provider catalog loaded, but no row can be proven an ETF: say so, never an empty "healthy" universe.
         empty_error = error or (CLASSIFICATION_UNAVAILABLE if reference_error else None)
         envelope = {"schema_version": SCHEMA_VERSION, "universe": universe, "generated_at": self._now(),
@@ -444,7 +480,7 @@ class MultiUniverseScreener:
                     "provider_health": [
                         {"provider": spec.source, "role": "IDENTITY_SOURCE",
                          "state": "DEGRADED" if error and rows else "UNAVAILABLE" if error else "HEALTHY",
-                         "reason": error},
+                         "reason": error, "detail": catalog_detail},
                         {"provider": "MOOMOO_OPEND", "role": "QUOTE_SOURCE",
                          "state": "UNAVAILABLE" if universe == FUTURES else "WINDOW_ONLY",
                          "reason": "NOT_ENTITLED_OR_UNVERIFIED" if universe == FUTURES else None},

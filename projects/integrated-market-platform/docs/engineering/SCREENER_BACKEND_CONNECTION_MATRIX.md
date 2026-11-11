@@ -439,3 +439,24 @@ All five jobs green: `validate-docs`, `validate-ui`, `validate-workflows`, `vali
 assertion: ScenarioD asserted `HEALTHY` while `sec_press` was still `COLLECTING` (it now waits for the collector to
 settle, not just for `PENDING` to clear), and the vendor-SDK test's `find_spec` saw the `tools/moomoo` namespace
 package that a sibling test had put on `sys.path` (it now probes importability in a child interpreter).
+
+### OpenD catalog diagnostic repair (ETF/Futures)
+
+Failing behaviour: `GET /screener?universe=US_ETFS|FUTURES` reported `source_error=MOOMOO_PROTOCOL_ERROR` and
+nothing else, so a refused request, an unsupported security type and a broken gateway were indistinguishable.
+The transport (`tools/moomoo/opend_quote_transport.py`) already returned `vendor_ret_msg` beside `reason_code`;
+`screener_multi._catalog_state` kept only the reason code, dropping the diagnostic before projection.
+
+Correction: `_catalog_state` stores `vendor_ret_msg` in `_catalog_details[universe]`, and the identity-source
+`provider_health` row carries it as an additive `detail` field. `_provider_detail()` collapses whitespace,
+redacts bearer / `sk-` / `token=` / long-hex fragments, and bounds the text to 160 characters. The normalized
+`reason` is unchanged and still the classification; a successful catalog read clears a stale detail so an old
+refusal cannot outlive a reconnect.
+
+Tests (`tests/platform/test_screener_catalog_diagnostics.py`): plain message kept; multiline and 5k messages
+collapsed and bounded; bearer, `sk-`, `token=` and 32-hex fragments redacted; non-string, empty and oversized
+payloads ignored; the redacted detail passes the response guard; a refusal is captured beside the reason code;
+a connection failure carries no detail; a good catalog clears it.
+
+Evidence class: `WORKING_PARTIAL` — transport translation and the diagnostic path are tested; genuine catalog
+availability remains `UNAVAILABLE` until an authorized read reaches the production gateway.
