@@ -1,6 +1,6 @@
 # Screener UI/UX Gap Audit
 
-**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. A browser pass at the contract widths, and the one defect it found, is recorded in §5.8. The 375 px and coarse-pointer pass, with three more defects fixed, closes SUX-08 to 10: 37 of 39 are closed and 2 remain open. The committed browser gate in §5.10 closes SUX-37: 38 of 39 are closed and 1 remains open (SUX-27's Command Palette clause). The audit itself was a code read; the responsive and touch changes were then verified in a browser, and §5.10 makes that verification repeatable.
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. A browser pass at the contract widths, and the one defect it found, is recorded in §5.8. The 375 px and coarse-pointer pass, with three more defects fixed, closes SUX-08 to 10: 37 of 39 are closed and 2 remain open. The committed browser gate in §5.10 closes SUX-37: 38 of 39 are closed and 1 remains open (SUX-27's Command Palette clause). The palette, the Alt+O panel shortcut and the shortcut help close SUX-27 (§5.11): all 39 are closed. The audit itself was a code read; the responsive and touch changes were then verified in a browser, and §5.10 makes that verification repeatable.
 **Date:** 2026-11-11
 **Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
 **Branch:** `fix/lane-a-v14-visual-qa`
@@ -89,7 +89,7 @@ The register is not a rewrite list. These properties should survive every fix be
 | SUX-24 ✅ | No multi-select and no multi-sort. | Single `selected` id; single `sort`/`descending` state; TanStack multi-sort is not enabled. | Shift-click or Ctrl-click selects a range for export/compare, and the header supports an ordered multi-key sort or the limitation is stated. |
 | SUX-25 ✅ | The empty state offers no way out. | "No instruments match these filters or this search." with no clear actions and no inline rule list. | The empty state lists the active rules and offers Clear filters / Clear search directly. |
 | SUX-26 ✅ | A kept search term after a universe switch has no explanation. | Universe switch intentionally keeps `q` (S5 decision in `SCREENER_FINAL_CLOSURE.md`); filters produce a notice, search does not. | Switching universe with a non-empty search shows a one-line notice with a clear action; the S5 contract itself is unchanged. |
-| SUX-27 | Exactly one keyboard shortcut exists. | `ui/src/platform/shortcuts.ts` exports only `SCREENER_SEARCH_INPUT_ID`; `/` is handled in `ImpProductChrome`. | Shortcuts exist for filters, columns, preview, panels, and screens, are listed in a discoverable help surface, and the Screener's actions are reachable from the Command Palette. |
+| SUX-27 ✅ | Exactly one keyboard shortcut exists. | `SCREENER_SHORTCUTS` is the single map for search, commands, filters, columns, screens, preview, panels and row detail; the help dialog renders it, `Alt+K` opens the palette, and every palette row runs the same handler as its control. Tests cover opening, filtering, running, arrow navigation, focus restore and the panel shortcut; §5.11. | Shortcuts exist for filters, columns, preview, panels, and screens, are listed in a discoverable help surface, and the Screener's actions are reachable from the Command Palette. |
 | SUX-28 ✅ | Source-error copy is a fixed map that degrades to a vague sentence. | `sourceFailureDetail` handles ten codes and falls back to "could not be refreshed"; no diagnostics to copy. | Unknown codes surface the raw code plus a copyable detail block, and the known-code map is covered by tests. |
 
 ### P4 — Replay surface
@@ -207,7 +207,7 @@ The earlier grid work is recorded here rather than left implicit in the register
 | SUX-12 | `aria-colcount`, per-cell `aria-colindex`, `aria-activedescendant` and a polite result-count status. | "exposes column indices, the active row and the settled result count" |
 | SUX-24 | Shift extends from the anchored row, Ctrl/Cmd toggles, the selection is exported; the header states that sorting is one key at a time because the server orders the universe. | "gathers rows with Shift and exports only the gathered rows" |
 
-Still open from this group: SUX-08, 09 and 10 are implemented but unverified in a browser, and SUX-27's Command Palette clause has no palette to attach to.
+Closed from this group: SUX-08, 09 and 10 were verified in a browser (§5.8 and §5.9), and SUX-27's palette and shortcut help are recorded in §5.11.
 
 ## 5.7 Colour tokens, source diagnostics, a budget and the focused tests
 
@@ -229,7 +229,7 @@ The remaining verification gaps in this group are closed with focused tests: the
 
 Verification: the six affected UI suites ran 100 tests with 0 failures; `npm run typecheck` exit 0; `npm run build` passed with the new Screener budget. The full UI suite was not re-run for this change, and nothing was viewed in a browser.
 
-Still open: SUX-27's Command Palette clause.
+No items in this register remain open.
 
 ## 5.8 Browser verification at the contract widths
 
@@ -279,6 +279,14 @@ At 2560, 1920, 1600, 1440, 1366, 1280, 1024, 720 and 375 it asserts: no page-lev
 The requirement names Playwright; this gate drives the same matrix and the same axe rules over the DevTools protocol from Node against the browser that is already installed, so there is no browser download and no second test runner. The coverage is the gate, and the substitution is recorded here rather than implied. CI wiring would go in the monorepo-root `imp-validate.yml` (`working-directory: projects/integrated-market-platform`), which is outside this worktree, so the local gate recorded in §6 is the required one.
 
 The first full run found one violation, `target-size` on the column filter control: the glyph was a 12 px-tall target. It now has a 24×24 minimum, and the gate passes 26 of 26 checks with axe clean at both widths.
+
+## 5.11 The command palette and shortcut help (SUX-27)
+
+The Screener's actions have one keyboard surface. `SCREENER_SHORTCUTS` in `ui/src/platform/shortcuts.ts` is the single map: search (`/`), commands (`Alt+K`), filters (`Alt+F`), columns (`Alt+C`), screens (`Alt+S`), preview (`Alt+P`), panels (`Alt+O`), row detail (`Alt+D`) and the help itself (`?`). The help dialog renders that map directly, so the documented keys cannot drift from the handled ones, and the toolbar's Commands button advertises `Alt+K` through `aria-keyshortcuts`.
+
+`Alt+K` opens `ScreenerCommandPalette`, which lists search, filters, columns, screens, preview, panels, row detail, density, clear search, CSV export, help and every supported panel, each running the same handler as its toolbar control or shortcut rather than a second implementation. Typing filters across label, hint and keywords; arrows, Home/End and Enter move and run; Escape closes and restores focus; the list is a combobox/listbox pair with `aria-activedescendant`. `Alt+O` puts focus on the first enabled Open Panels button, and the same action is a palette row, so the launcher is reachable without leaving the keyboard.
+
+Tests: `ScreenerCommandPalette.test.tsx` covers the matching, and the page suite covers `Alt+K` opening and running a filtered command, arrow navigation with focus restoration, `Alt+O` and the palette both landing on the Open Panels row, and the help dialog listing the map including `Alt+O` and Panels. The browser gate in §5.10 exercises the page around this surface; the palette itself is jsdom-tested.
 
 ## 6. Acceptance for this document
 
