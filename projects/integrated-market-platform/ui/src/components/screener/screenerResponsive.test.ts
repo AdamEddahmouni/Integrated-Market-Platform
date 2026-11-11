@@ -23,6 +23,8 @@ describe("Screener responsive contract", () => {
     expect(handset).toContain(".screener-topline{flex-wrap:wrap");
     expect(handset).toContain(".screener-toolbar{flex-wrap:wrap");
     expect(handset).toContain(".screener-search input{width:100%}");
+    // The page clips its overflow, so a toolbar allowed to shrink would collapse to a sliver instead of wrapping.
+    expect(css).toMatch(/\.screener-toolbar\{[^}]*flex:0 0 auto/);
   });
 
   it("raises touch targets on a coarse pointer", () => {

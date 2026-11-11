@@ -55,7 +55,12 @@ export default function RightRail({ tab, onTab, aiSupported, overlay, width, pan
     onTab(TABS[next].id); tabRefs.current[TABS[next].id]?.focus();
   };
   const className = `screener-rail${overlay ? " overlay" : ""}${aiSupported ? " with-tabs" : ""}`;
-  return <div className={className} ref={paneRef} style={overlay ? undefined : { width }}>
+  return <div className={className} ref={paneRef} style={overlay ? undefined : { width }}
+    // Escape closes from the rail's own bar (tabs, close button) as well as from inside a panel.
+    onKeyDown={(event) => {
+      const target = event.target as HTMLElement;
+      if (event.key === "Escape" && !["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) { event.stopPropagation(); onClose(); }
+    }}>
     {aiSupported && <div className="screener-rail-bar">
       <div className="screener-rail-tabs" role="tablist" aria-label="Right rail" onKeyDown={onTabKey}>
         {TABS.map((item) => <button key={item.id} type="button" role="tab" id={`screener-rail-tab-${item.id}`} aria-controls={`screener-rail-panel-${item.id}`}

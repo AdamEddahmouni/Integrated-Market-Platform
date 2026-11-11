@@ -1060,6 +1060,18 @@ describe("ScreenerPage", () => {
     expect(window.localStorage.getItem("imp.screener.density")).toBe("compact");
   });
 
+  it("raises rows to the touch height on a coarse pointer, whatever density is stored", async () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    try {
+      mockS5();
+      mount();
+      await screen.findByText("AAPL");
+      await waitFor(() => expect(rowOf("AAPL").style.height).toBe("44px"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows a selected row's provenance as text, without a hover", async () => {
     mockS5();
     mount();

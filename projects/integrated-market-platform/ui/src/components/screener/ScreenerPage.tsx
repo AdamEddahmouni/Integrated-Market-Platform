@@ -146,6 +146,7 @@ const PREVIEW_MIN = 320;
 const PREVIEW_MAX = 720;
 const TABLE_MIN = 560;
 const NARROW_QUERY = "(max-width: 1024px)";
+const COARSE_QUERY = "(pointer: coarse)";
 const clampPreview = (width: number, bodyWidth: number) =>
   Math.round(Math.max(PREVIEW_MIN, Math.min(PREVIEW_MAX, bodyWidth ? bodyWidth - TABLE_MIN : PREVIEW_MAX, width)));
 function useNarrow() {
@@ -158,6 +159,18 @@ function useNarrow() {
     return () => query.removeEventListener?.("change", update);
   }, []);
   return narrow;
+}
+/** Touch pointers get the taller row whatever density is stored; the grid measures the height it produces. */
+function useCoarsePointer() {
+  const query = typeof window !== "undefined" && window.matchMedia ? window.matchMedia(COARSE_QUERY) : null;
+  const [coarse, setCoarse] = useState(Boolean(query?.matches));
+  useEffect(() => {
+    if (!query) return;
+    const update = () => setCoarse(query.matches);
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+  return coarse;
 }
 
 type ColumnKey = "symbol" | "company" | "sector" | "industry" | "country" | "price" | "change_pct" | "volume" | "avg_volume" | "rel_volume" | "float_shares" | "shares_outstanding" | "market_cap" | "short_float_pct" | "short_ratio" | "rsi_14" | "eps_ttm" | "pe" | "fwd_pe" | "perf_week" | "earnings_date" | "recommendation" | "bid" | "ask" | "spread_pct" | "root" | "exchange" | "contract_month" | "expiry" | "dte" | "lead" | "tick_size" | "multiplier" | "open_interest"
@@ -830,7 +843,9 @@ function ScreenerCurrentMarketPage() {
   }, [resultCount, rows.length, query.isSuccess, query.isFetching, query.isPending, firstPage?.source_error, search]);
   // Density is per viewer; the virtualizer measures whatever height the rows actually render.
   const [density, setDensity] = useState<ScreenerDensity>(readDensity);
-  const rowHeight = ROW_HEIGHT[density];
+  const coarsePointer = useCoarsePointer();
+  // A coarse pointer raises the row to the touch target size even when compact density is stored.
+  const rowHeight = coarsePointer ? Math.max(ROW_HEIGHT[density], 44) : ROW_HEIGHT[density];
   const [helpOpen, setHelpOpen] = useState(false);
   const [rowDetailOpen, setRowDetailOpen] = useState(false);
   // A later page whose pinned snapshot is gone restarts the chain at page 1; loaded rows stay until it lands.

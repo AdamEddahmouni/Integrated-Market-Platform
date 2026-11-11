@@ -21,7 +21,7 @@
 .screener-search{margin-left:auto}
 .screener-search input:focus,.screener-grid:focus-visible,.screener-heading:focus-visible{outline:2px solid var(--scr-blue-151);outline-offset:-2px}
 .screener-search input::placeholder{color:var(--scr-blue-153)}
-.screener-toolbar{display:flex;align-items:center;gap:22px;min-height:38px;padding:0 18px;color:var(--scr-blue-157);border-bottom:1px solid var(--scr-blue-53)}
+.screener-toolbar{display:flex;flex:0 0 auto;align-items:center;gap:22px;min-height:38px;padding:0 18px;color:var(--scr-blue-157);border-bottom:1px solid var(--scr-blue-53)}
 .screener-toolbar strong{margin-left:5px;color:var(--scr-blue-259);font-weight:600}
 .screener-toolbar select{margin-left:6px;border:1px solid var(--scr-blue-104);border-radius:3px;padding:4px 24px 4px 7px;background:var(--scr-blue-27);color:var(--scr-blue-259);font:inherit;cursor:pointer}
 .screener-toolbar select:focus-visible{outline:2px solid var(--scr-blue-195);outline-offset:2px}
@@ -372,6 +372,8 @@
 }
 @media (pointer: coarse){
   .screener-row{height:44px}
+  /* The toolbar's selects and buttons are targets too, not only the ones already marked as controls. */
+  .screener-toolbar button,.screener-toolbar select{min-height:44px}
   .screener-header,.screener-heading{height:44px}
   .screener-tabs{min-height:44px}
   .screener-tabs button,.screener-control,.screener-add,.screener-clear,.screener-heading-sort,
