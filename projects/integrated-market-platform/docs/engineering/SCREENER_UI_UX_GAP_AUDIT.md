@@ -1,0 +1,150 @@
+# Screener UI/UX Gap Audit
+
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. No issue in this register is closed, and no runtime, browser, or visual verification was performed for this document.
+**Date:** 2026-11-11
+**Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
+**Branch:** `fix/lane-a-v14-visual-qa`
+**Scope:** the canonical Main Screener only — `ui/src/components/screener/**`, its styles, the `/screener` route pair (current-market and replay), the specialist panel dock, and the right rail. Not in scope: the Workspace, Portfolio, Research, or any backend behaviour change.
+**Supersedes nothing.** Extends [Screener final closure](SCREENER_FINAL_CLOSURE.md), which closed the S1–S16 programme and recorded manual acceptance on 2026-09-29. That document describes delivered capability; this one records what is still missing from the operator experience.
+
+## 1. Method and confidence
+
+Every entry below comes from reading the shipping code, not from a design review of intentions:
+
+- `ScreenerPage.tsx` (1,302 lines), `ScreenerEntry.tsx`, `ScreenerReplaySurface.tsx`, `RightRail.tsx`, `QuickPreview.tsx`, `DecisionFreshness.tsx`, and `panels/{ScreenerDock,PanelLauncher,registry,shared}.tsx`.
+- All seven screener stylesheets (`screener.css` 300 lines, `dock.css` 222 lines, `news.css`, `participants.css`, `bonds.css`, `connectivity.css`, `setup.css`).
+- `api/screener.ts`, `api/screenerHistory.ts`, `platform/shortcuts.ts`, `lib/useDismiss.ts`.
+- The 44 tests in `ScreenerPage.test.tsx` plus the sibling suites, and `ui/package.json` for available gates.
+- The binding contracts the Screener is supposed to meet: [responsive contract](../ui-redesign-v2/responsive-contract.md), [accessibility expectations](ACCESSIBILITY.md), and the S5/S11/S12/S16 decisions in [final closure](SCREENER_FINAL_CLOSURE.md).
+
+**Confidence.** Anything stated as absent was confirmed absent by search across the component tree (for example: zero `prefers-reduced-motion` rules, zero `aria-colindex` attributes, one export in `platform/shortcuts.ts`, no Playwright configuration in `ui/`). Anything requiring a live provider or a running backend is listed in §7 as unverified rather than guessed.
+
+## 2. What is already sound
+
+The register is not a rewrite list. These properties should survive every fix below:
+
+- The authoritative-session gate in `ScreenerEntry` never substitutes a current quote for historical data, and the replay shell is a real surface rather than an error page.
+- Universe capabilities are registry-driven (`panels/registry.ts`): a universe without a capability cannot open the corresponding panel or hand off to a Workspace.
+- Quote demand is reference-counted, debounced by `PANEL_SETTLE_MS` (250 ms) and kept alive by a 15 s heartbeat, with `pagehide` release; arrow-keying past rows does not open subscriptions.
+- Panels are lazily imported through `reloadableLazy`, which re-imports after a failed chunk load instead of caching the rejection forever, and each panel has its own error boundary.
+- Saved screens are versioned and per universe; URL `screen` wins over a conflicting `universe`; legacy `Short` links restore as `Short Squeeze`.
+- Row provenance is present and honest (source, state, basis, observation time, raw codes); missing values render as `UNAVAILABLE`/`—`, never zero.
+- The dock persists per universe, writes through a debounce, flushes on unmount, and never re-renders the table on a layout change.
+
+## 3. Severity definitions
+
+| Level | Meaning |
+|---|---|
+| **P0** | Data or work can be lost, a modal can trap (or fail to trap) the user incorrectly, or a stated contract is violated in the shipped build. |
+| **P1** | The surface does not adapt to a supported window class or input device. |
+| **P2** | A keyboard or assistive-technology user cannot do something a mouse user can, or the visual system cannot meet a contrast/theme requirement. |
+| **P3** | A screener workflow an operator expects is missing or materially weaker than the standard set by competing screeners. |
+| **P4** | Replay and live disagree about how the same page behaves. |
+| **P5** | Perceived quality, performance feedback, or maintainability that will block the items above. |
+
+## 4. Gap register
+
+### P0 — Risk and contract violations
+
+| ID | Gap | Evidence | Done when |
+|---|---|---|---|
+| SUX-01 | Deleting a saved screen is immediate and irreversible: no confirmation, no undo, no version guard. | Screens popover calls `removeSaved()` directly; `removeSaved` issues `deleteScreenerScreen` and clears the selection on success. | Delete requires an explicit confirmation (the repo already has `components/operator-action/ActionConfirmation.tsx`) or offers a timed undo; a test proves a cancelled confirmation issues no request. |
+| SUX-02 | The Save modal is `aria-modal="true"` with no focus trap and no backdrop dismissal. | `ScreenerPage.tsx:1170`; the backdrop (`.screener-modal-backdrop`, `screener.css:52`) has no click handler, and `useDismiss` is only wired to the three popovers. `setup/ProviderConfig.tsx:245` has the same shape. | Tab and Shift+Tab cycle inside the dialog; Escape closes from anywhere; a backdrop press cancels; focus returns to the trigger. Covered by a test. |
+| SUX-03 | Filters, column order/widths/pinning, and the selected row are absent from the URL. | `urlUpdate` call sites write only `q`, `sort`, `dir`, `view`, `universe`, `screen`, `news`, `intel`. | A filtered, configured view is shareable by URL (or the limitation is stated in the UI with a "copy link" action that saves the screen first). Selecting a row is restorable from the URL. |
+| SUX-04 | Invalid filter input fails silently while Apply stays enabled. | `applyFilter` returns early on a non-finite value or `second < first` (`ScreenerPage.tsx:995`) but Apply is disabled only for empty text (`:1147`). | Apply explains the problem inline (field error linked by `aria-describedby`) or is disabled with a visible reason; a test covers min > max and non-numeric input. |
+| SUX-05 | Every column header is a `<button role="columnheader">` containing a focusable `<span role="separator" tabIndex={0}>`. | Header JSX in `ScreenerPage.tsx`; `.screener-resize`. Nested interactive content is invalid and makes the resize handle unreachable or double-announced depending on the AT. | The sort control and the resize handle are siblings, each with its own role and accessible name; a keyboard test reaches both. |
+| SUX-06 | Save/delete failures collapse every cause into one sentence with no retry. | `setConfigError("Unable to save this screen.")` / `"Unable to delete this screen."`. | The message names the cause returned by the API (name taken, stale version, persistence off, unreachable) and offers retry where retry is meaningful. |
+
+### P1 — Responsive and input-device contract
+
+| ID | Gap | Evidence | Done when |
+|---|---|---|---|
+| SUX-07 | The Screener is outside the binding breakpoint scale. | `NARROW_QUERY = "(max-width: 1279px)"` in `ScreenerPage.tsx`; `@media` widths of 1100, 900, 720 in `screener.css`; 1279/1180/1100/640/450 elsewhere. The [responsive contract](../ui-redesign-v2/responsive-contract.md) allows only 720/1024/1440. | Every screener media query uses 720/1024/1440 and the rail drawer triggers at the contract's value; a test asserts no other width appears in `components/screener/**/*.css`. |
+| SUX-08 | There is no handset layout for the live page. | Only the replay page has a `<720px` rule (`screener.css:133`). The live header and toolbar (universe select, session, five actions, search) have no sub-720 arrangement. | At 375×812 and 720×900 the live page has no page-level horizontal scroll, the toolbar wraps or collapses into an overflow menu, and the grid still scrolls internally. |
+| SUX-09 | Touch targets stay at desktop density on coarse pointers. | Rows `height:34px` (`screener.css:67`), tab strip `min-height:35px`, panel header buttons ~24px; no `pointer: coarse` query in any screener stylesheet. | A `pointer: coarse` block raises row and control targets to ≥44 px without changing the desktop layout; verified on a touch device or an emulated coarse pointer. |
+| SUX-10 | One narrow strategy: the rail becomes a covering drawer and the AI tab hides behind the same backdrop. | Overlay branch in `ScreenerPage.tsx` with `.screener-rail-backdrop`; no bottom-sheet or docked alternative and no per-width memory. | At narrow widths an AI run's progress remains visible (docked strip or sheet with a persistent header) and the chosen presentation survives a reload. |
+
+### P2 — Accessibility
+
+| ID | Gap | Evidence | Done when |
+|---|---|---|---|
+| SUX-11 | The grid keyboard model is four keys: Arrow Up/Down, Enter, Escape. | `onGridKeyDown` in `ScreenerPage.tsx`. No Page Up/Down, Home/End, Ctrl+Home/End, type-ahead, or Shift+Arrow range. | The grid supports Page Up/Down, Home/End, Ctrl+Home/End and type-ahead; the key map is documented for users in `aria-describedby`. |
+| SUX-12 | Grid semantics are incomplete for AT. | `role="grid"` with `aria-rowcount`/`aria-rowindex`, but no `aria-colindex`, `aria-colcount`, or `aria-activedescendant`, and no live region for the result count. | Cell and column indices are exposed; a `role="status"` announces "N results" after a filter, sort, or search settles. |
+| SUX-13 | No `prefers-reduced-motion` and no `forced-colors` in any screener stylesheet. | Zero matches across `screener.css`, `dock.css`, `news.css`, `participants.css`, `bonds.css`, `connectivity.css`, `setup.css`, despite animated charts, sparklines, AI strip, and row transitions. | Both media blocks exist for every animated or tone-coded surface, and motion is suppressed under the preference. |
+| SUX-14 | Colour is not tokenized. | `screener.css` uses 200 literal hex values against 11 `var(--…)` references; pinned/selected backgrounds are also hardcoded in TSX (`#1c3652`, `#111820`, `#1b2530`). | Screener colours come from theme tokens; a light theme and high-contrast mode resolve without duplicate rules; no literal hex remains in screener TSX. |
+| SUX-15 | Per-cell provenance exists only as a `title` tooltip. | Cell rendering builds `cellTitle` and passes it to `title`; cells are not focusable and tooltips do not exist on touch. | Provenance is reachable without hover (a details pane, expandable cell, or per-row panel) with the full detail in accessible text. |
+| SUX-16 | Error-boundary fallbacks replace a subtree without moving focus. | `ScreenerErrorBoundary` in `panels/shared.tsx` renders the fallback but never focuses it. | A failed panel moves focus to its fallback and announces it; Retry returns focus to the panel content. |
+
+### P3 — Screener workflow
+
+| ID | Gap | Evidence | Done when |
+|---|---|---|---|
+| SUX-17 | Filters are a flat AND list. | `filters: ScreenerFilter[]` rendered as chips; no grouping, no per-rule enable, no duplicate, no copy/paste, no count on Add Filter. | At least OR groups within an AND set (or a documented server limit), a per-rule enable toggle, duplicate, and a rule count on the trigger. |
+| SUX-18 | No per-column filtering. | The only entry point is the Add Filter popover plus the global search box; headers only sort. | A header affordance opens a filter scoped to that column for the fields the server marks filterable. |
+| SUX-19 | Custom views cannot be named or kept. | Any column change sets `view: "Custom"`; exactly one anonymous Custom slot per universe; views are server-defined. | A user can save the current columns as a named view, rename and delete it, and it appears with the server views for that universe. |
+| SUX-20 | The saved-screens list has no search, sort, folders, tags, duplicate, or import/export. | Screens popover renders a flat list; the code itself notes "The Screens list has no search box". | Search plus duplicate at minimum; a long list is navigable without scrolling blindly. |
+| SUX-21 | CSV export covers the loaded page only and the file does not say so. | `exportCsv` serialises `rows` (200 per page) and visible columns; the button title mentions loaded rows, the filename does not. | The export states its scope in the file (header row or filename) and, where the backend supports it, offers "export all matching" as an explicit job. |
+| SUX-22 | No column autosize or single-column width reset. | Drag and arrow steps only; "Reset to view default" resets all columns. | A column can be sized to content and reset individually from the header menu. |
+| SUX-23 | No density control. | Rows fixed at 34 px; no compact/comfortable switch and no "hide empty columns". | Density is a user preference that survives reload and does not break virtualization measurements. |
+| SUX-24 | No multi-select and no multi-sort. | Single `selected` id; single `sort`/`descending` state; TanStack multi-sort is not enabled. | Shift-click or Ctrl-click selects a range for export/compare, and the header supports an ordered multi-key sort or the limitation is stated. |
+| SUX-25 | The empty state offers no way out. | "No instruments match these filters or this search." with no clear actions and no inline rule list. | The empty state lists the active rules and offers Clear filters / Clear search directly. |
+| SUX-26 | A kept search term after a universe switch has no explanation. | Universe switch intentionally keeps `q` (S5 decision in `SCREENER_FINAL_CLOSURE.md`); filters produce a notice, search does not. | Switching universe with a non-empty search shows a one-line notice with a clear action; the S5 contract itself is unchanged. |
+| SUX-27 | Exactly one keyboard shortcut exists. | `ui/src/platform/shortcuts.ts` exports only `SCREENER_SEARCH_INPUT_ID`; `/` is handled in `ImpProductChrome`. | Shortcuts exist for filters, columns, preview, panels, and screens, are listed in a discoverable help surface, and the Screener's actions are reachable from the Command Palette. |
+| SUX-28 | Source-error copy is a fixed map that degrades to a vague sentence. | `sourceFailureDetail` handles ten codes and falls back to "could not be refreshed"; no diagnostics to copy. | Unknown codes surface the raw code plus a copyable detail block, and the known-code map is covered by tests. |
+
+### P4 — Replay surface
+
+| ID | Gap | Evidence | Done when |
+|---|---|---|---|
+| SUX-29 | Replay is a materially different screen from live. | `ScreenerReplaySurface.tsx` renders a fixed seven-column table: no sort, filters, column configuration, saved screens, CSV, Quick Preview, panels, or virtualization. | Replay supports sorting, filtering, column choice, CSV, and the row preview for the recorded fields it actually holds; anything deliberately excluded says so on screen. |
+| SUX-30 | Two keyboard models for one page name. | Live uses `role="grid"` with arrow navigation; replay uses a `<table>` with `tabIndex` rows and Space/Enter. | Both surfaces use the same row-navigation keys and announce selection the same way. |
+| SUX-31 | Replay polls every 5 s and re-queries on each deferred keystroke without a visible pending state in the table. | `useQuery` with `refetchInterval: 5_000`; `useDeferredValue`; pending handled only in the empty branch. | Search is debounced, the table shows a non-destructive updating state, and polling pauses when the window is hidden. |
+
+### P5 — Perceived quality and maintainability
+
+| ID | Gap | Evidence | Done when |
+|---|---|---|---|
+| SUX-32 | No skeletons; every loading state is a sentence. | `.screener-message` text for the grid, dock, and rail; no placeholder rows. | The grid renders skeleton rows sized to the real layout, so first paint does not jump. |
+| SUX-33 | Virtual rows assume 34 px with no measurement, while the symbol cell renders an inline company name. | `useVirtualizer({ estimateSize: () => 34 })` without `measureElement`; `<small>{item.company}</small>` inside the symbol cell. | Row height is measured or the inline name is clipped deterministically; long company names never overlap the next row. |
+| SUX-34 | The quote window keeps polling through failure with no backoff or banner. | 3 s (equities) / 15 s (crypto) interval; `catch` clears quotes and sets `quoteError`; no retry cadence or degraded banner. | Repeated failures back off and show a persistent "quotes unavailable, retrying in Ns" state that recovers automatically. |
+| SUX-35 | There is no Screener-specific bundle budget. | `ui/scripts/check-bundle-budget.mjs` caps initial gzip and the largest chunk; nothing guards the screener chunk graph. | The budget check fails when the Screener's initial chunk graph grows past an agreed bound. |
+| SUX-36 | `ScreenerPage.tsx` is 1,302 lines with ~25 `useState` calls and a dozen refs. | File length and hook count; every item above lands in this file. | Toolbar/actions, popovers, and persistence move into hooks or child components with tests, before or alongside Wave 2. |
+
+### P6 — Verification gaps
+
+| ID | Gap | Evidence | Done when |
+|---|---|---|---|
+| SUX-37 | No E2E and no visual regression. | `ui/package.json` has only `dev`, `build`, `test`, `typecheck`; no Playwright config or spec under `ui/`. The contract's 7-width sweep and the closure accessibility table were manual. | A Playwright viewport matrix (2560→1024, plus 720 and 375) and an axe pass run for `/screener` in CI or as a required local gate. |
+| SUX-38 | The narrow drawer path is untested. | Only `QuickPreview.test.tsx` stubs `matchMedia`; no `ScreenerPage` test covers the overlay, backdrop dismiss, or focus return. | Tests cover drawer open/close, backdrop press, Escape, and focus restoration at the narrow breakpoint. |
+| SUX-39 | Several behaviours have no test at all. | No coverage for CSV export, delete/rename failure paths, invalid filter input, Save-modal focus behaviour, or panel-launcher overflow at narrow widths. | Each has a focused test in the suite that owns it. |
+
+## 5. Execution order
+
+Waves are ordered by risk, not by effort. Each wave should land as its own commit with its tests; none requires a backend change except where noted in §7.
+
+**Wave 1 — safety and contract (SUX-01, 02, 04, 05, 06, 13).** Small, local diffs with high consequence. Confirmation or undo on delete; a real modal; inline filter validation; a valid header structure; honest save errors; motion and forced-colours blocks.
+
+**Wave 2 — workflow (SUX-03, 17, 18, 19, 20, 21, 22, 25, 26).** The Screener becomes shareable and configurable: URL state, header filtering, named views, screen management, export scope, empty-state recovery. SUX-36 (extraction) should precede or accompany this wave.
+
+**Wave 3 — responsive and accessibility depth (SUX-07 to 12, 14 to 16, 23, 24, 27).** Breakpoint migration, handset layout, coarse-pointer targets, the full grid keyboard model with column semantics and a result-count live region, tokenized colour, accessible provenance, and shortcuts.
+
+**Wave 4 — replay parity and the verification harness (SUX-29 to 31, 32 to 35, 37 to 39).** Replay gains the workflows it can honestly support; the viewport matrix and axe gate make regressions visible.
+
+## 6. Acceptance for this document
+
+The register is complete when every ID is either implemented with its test, or explicitly deferred with a recorded reason in this document and a linked decision in [WORK_LOG.md](WORK_LOG.md). Closing an item without the stated "done when" evidence is not a closure.
+
+## 7. Not verified by this audit
+
+These decide scope, so they must be answered before the affected wave is estimated:
+
+- Whether `/screener` can express OR-groups and per-rule enablement server-side (SUX-17), or whether the UI must compose them from separate calls.
+- Whether a full-result-set export is available server-side (SUX-21), and with what bounds for a 318,388-row Bonds universe.
+- Whether `fetchScreenerHistory` can return enough rows, or reports a total, for replay virtualization and sorting (SUX-29).
+- Whether `panel_layouts` versioning has room for a user-defined view list (SUX-19) or a new config field is required.
+- Live provider behaviour under sustained failure (SUX-34) — the backoff policy needs a measurement of how often OpenD/Kraken actually fail in a session.
+- Anything about colour contrast (SUX-14) — no contrast measurements were taken; the finding is that the values are not tokenized, not that any specific pair fails WCAG.
+
+## 8. Relationship to the closure record
+
+[Screener final closure](SCREENER_FINAL_CLOSURE.md) remains the record of what S1–S16 delivered and of the decisions taken when something was deliberately not built (OCR of scanned PTRs, House amendment linkage, missing futures venues, the kept search term). This audit does not reopen those decisions. It records the operator-experience debt that sits on top of a delivered capability set, and it treats the S5 search decision (SUX-26) as a communication gap rather than a defect.
