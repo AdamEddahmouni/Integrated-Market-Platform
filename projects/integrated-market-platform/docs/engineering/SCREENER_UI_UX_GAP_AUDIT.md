@@ -1,6 +1,6 @@
 # Screener UI/UX Gap Audit
 
-**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`: 19 of 39 are closed and 20 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, and the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow: 27 of 39 are closed and 12 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
 **Date:** 2026-11-11
 **Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
 **Branch:** `fix/lane-a-v14-visual-qa`
@@ -59,7 +59,7 @@ The register is not a rewrite list. These properties should survive every fix be
 
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
-| SUX-07 | The Screener is outside the binding breakpoint scale. | `NARROW_QUERY = "(max-width: 1279px)"` in `ScreenerPage.tsx`; `@media` widths of 1100, 900, 720 in `screener.css`; 1279/1180/1100/640/450 elsewhere. The [responsive contract](../ui-redesign-v2/responsive-contract.md) allows only 720/1024/1440. | Every screener media query uses 720/1024/1440 and the rail drawer triggers at the contract's value; a test asserts no other width appears in `components/screener/**/*.css`. |
+| SUX-07 ✅ | The Screener is outside the binding breakpoint scale. | `NARROW_QUERY = "(max-width: 1279px)"` in `ScreenerPage.tsx`; `@media` widths of 1100, 900, 720 in `screener.css`; 1279/1180/1100/640/450 elsewhere. The [responsive contract](../ui-redesign-v2/responsive-contract.md) allows only 720/1024/1440. | Every screener media query uses 720/1024/1440 and the rail drawer triggers at the contract's value; a test asserts no other width appears in `components/screener/**/*.css`. |
 | SUX-08 | There is no handset layout for the live page. | Only the replay page has a `<720px` rule (`screener.css:133`). The live header and toolbar (universe select, session, five actions, search) have no sub-720 arrangement. | At 375×812 and 720×900 the live page has no page-level horizontal scroll, the toolbar wraps or collapses into an overflow menu, and the grid still scrolls internally. |
 | SUX-09 | Touch targets stay at desktop density on coarse pointers. | Rows `height:34px` (`screener.css:67`), tab strip `min-height:35px`, panel header buttons ~24px; no `pointer: coarse` query in any screener stylesheet. | A `pointer: coarse` block raises row and control targets to ≥44 px without changing the desktop layout; verified on a touch device or an emulated coarse pointer. |
 | SUX-10 | One narrow strategy: the rail becomes a covering drawer and the AI tab hides behind the same backdrop. | Overlay branch in `ScreenerPage.tsx` with `.screener-rail-backdrop`; no bottom-sheet or docked alternative and no per-width memory. | At narrow widths an AI run's progress remains visible (docked strip or sheet with a persistent header) and the chosen presentation survives a reload. |
@@ -68,11 +68,11 @@ The register is not a rewrite list. These properties should survive every fix be
 
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
-| SUX-11 | The grid keyboard model is four keys: Arrow Up/Down, Enter, Escape. | `onGridKeyDown` in `ScreenerPage.tsx`. No Page Up/Down, Home/End, Ctrl+Home/End, type-ahead, or Shift+Arrow range. | The grid supports Page Up/Down, Home/End, Ctrl+Home/End and type-ahead; the key map is documented for users in `aria-describedby`. |
-| SUX-12 | Grid semantics are incomplete for AT. | `role="grid"` with `aria-rowcount`/`aria-rowindex`, but no `aria-colindex`, `aria-colcount`, or `aria-activedescendant`, and no live region for the result count. | Cell and column indices are exposed; a `role="status"` announces "N results" after a filter, sort, or search settles. |
+| SUX-11 ✅ | The grid keyboard model is four keys: Arrow Up/Down, Enter, Escape. | `onGridKeyDown` in `ScreenerPage.tsx`. No Page Up/Down, Home/End, Ctrl+Home/End, type-ahead, or Shift+Arrow range. | The grid supports Page Up/Down, Home/End, Ctrl+Home/End and type-ahead; the key map is documented for users in `aria-describedby`. |
+| SUX-12 ✅ | Grid semantics are incomplete for AT. | `role="grid"` with `aria-rowcount`/`aria-rowindex`, but no `aria-colindex`, `aria-colcount`, or `aria-activedescendant`, and no live region for the result count. | Cell and column indices are exposed; a `role="status"` announces "N results" after a filter, sort, or search settles. |
 | SUX-13 ✅ | No `prefers-reduced-motion` and no `forced-colors` in any screener stylesheet. | Zero matches across `screener.css`, `dock.css`, `news.css`, `participants.css`, `bonds.css`, `connectivity.css`, `setup.css`, despite animated charts, sparklines, AI strip, and row transitions. | Both media blocks exist for every animated or tone-coded surface, and motion is suppressed under the preference. |
 | SUX-14 | Colour is not tokenized. | `screener.css` uses 200 literal hex values against 11 `var(--…)` references; pinned/selected backgrounds are also hardcoded in TSX (`#1c3652`, `#111820`, `#1b2530`). | Screener colours come from theme tokens; a light theme and high-contrast mode resolve without duplicate rules; no literal hex remains in screener TSX. |
-| SUX-15 | Per-cell provenance exists only as a `title` tooltip. | Cell rendering builds `cellTitle` and passes it to `title`; cells are not focusable and tooltips do not exist on touch. | Provenance is reachable without hover (a details pane, expandable cell, or per-row panel) with the full detail in accessible text. |
+| SUX-15 ✅ | Per-cell provenance exists only as a `title` tooltip. | Cell rendering builds `cellTitle` and passes it to `title`; cells are not focusable and tooltips do not exist on touch. | Provenance is reachable without hover (a details pane, expandable cell, or per-row panel) with the full detail in accessible text. |
 | SUX-16 | Error-boundary fallbacks replace a subtree without moving focus. | `ScreenerErrorBoundary` in `panels/shared.tsx` renders the fallback but never focuses it. | A failed panel moves focus to its fallback and announces it; Retry returns focus to the panel content. |
 
 ### P3 — Screener workflow
@@ -85,8 +85,8 @@ The register is not a rewrite list. These properties should survive every fix be
 | SUX-20 ✅ | The saved-screens list has no search, sort, folders, tags, duplicate, or import/export. | Screens popover renders a flat list; the code itself notes "The Screens list has no search box". | Search plus duplicate at minimum; a long list is navigable without scrolling blindly. |
 | SUX-21 ✅ | CSV export covers the loaded page only and the file does not say so. | `exportCsv` serialises `rows` (200 per page) and visible columns; the button title mentions loaded rows, the filename does not. | The export states its scope in the file (header row or filename) and, where the backend supports it, offers "export all matching" as an explicit job. |
 | SUX-22 ✅ | No column autosize or single-column width reset. | Drag and arrow steps only; "Reset to view default" resets all columns. | A column can be sized to content and reset individually from the header menu. |
-| SUX-23 | No density control. | Rows fixed at 34 px; no compact/comfortable switch and no "hide empty columns". | Density is a user preference that survives reload and does not break virtualization measurements. |
-| SUX-24 | No multi-select and no multi-sort. | Single `selected` id; single `sort`/`descending` state; TanStack multi-sort is not enabled. | Shift-click or Ctrl-click selects a range for export/compare, and the header supports an ordered multi-key sort or the limitation is stated. |
+| SUX-23 ✅ | No density control. | Rows fixed at 34 px; no compact/comfortable switch and no "hide empty columns". | Density is a user preference that survives reload and does not break virtualization measurements. |
+| SUX-24 ✅ | No multi-select and no multi-sort. | Single `selected` id; single `sort`/`descending` state; TanStack multi-sort is not enabled. | Shift-click or Ctrl-click selects a range for export/compare, and the header supports an ordered multi-key sort or the limitation is stated. |
 | SUX-25 ✅ | The empty state offers no way out. | "No instruments match these filters or this search." with no clear actions and no inline rule list. | The empty state lists the active rules and offers Clear filters / Clear search directly. |
 | SUX-26 ✅ | A kept search term after a universe switch has no explanation. | Universe switch intentionally keeps `q` (S5 decision in `SCREENER_FINAL_CLOSURE.md`); filters produce a notice, search does not. | Switching universe with a non-empty search shows a one-line notice with a clear action; the S5 contract itself is unchanged. |
 | SUX-27 | Exactly one keyboard shortcut exists. | `ui/src/platform/shortcuts.ts` exports only `SCREENER_SEARCH_INPUT_ID`; `/` is handled in `ImpProductChrome`. | Shortcuts exist for filters, columns, preview, panels, and screens, are listed in a discoverable help surface, and the Screener's actions are reachable from the Command Palette. |
@@ -104,9 +104,9 @@ The register is not a rewrite list. These properties should survive every fix be
 
 | ID | Gap | Evidence | Done when |
 |---|---|---|---|
-| SUX-32 | No skeletons; every loading state is a sentence. | `.screener-message` text for the grid, dock, and rail; no placeholder rows. | The grid renders skeleton rows sized to the real layout, so first paint does not jump. |
+| SUX-32 ✅ | No skeletons; every loading state is a sentence. | `.screener-message` text for the grid, dock, and rail; no placeholder rows. | The grid renders skeleton rows sized to the real layout, so first paint does not jump. |
 | SUX-33 | Virtual rows assume 34 px with no measurement, while the symbol cell renders an inline company name. | `useVirtualizer({ estimateSize: () => 34 })` without `measureElement`; `<small>{item.company}</small>` inside the symbol cell. | Row height is measured or the inline name is clipped deterministically; long company names never overlap the next row. |
-| SUX-34 | The quote window keeps polling through failure with no backoff or banner. | 3 s (equities) / 15 s (crypto) interval; `catch` clears quotes and sets `quoteError`; no retry cadence or degraded banner. | Repeated failures back off and show a persistent "quotes unavailable, retrying in Ns" state that recovers automatically. |
+| SUX-34 ✅ | The quote window keeps polling through failure with no backoff or banner. | 3 s (equities) / 15 s (crypto) interval; `catch` clears quotes and sets `quoteError`; no retry cadence or degraded banner. | Repeated failures back off and show a persistent "quotes unavailable, retrying in Ns" state that recovers automatically. |
 | SUX-35 | There is no Screener-specific bundle budget. | `ui/scripts/check-bundle-budget.mjs` caps initial gzip and the largest chunk; nothing guards the screener chunk graph. | The budget check fails when the Screener's initial chunk graph grows past an agreed bound. |
 | SUX-36 ✅ | `ScreenerPage.tsx` is 1,302 lines with ~25 `useState` calls and a dozen refs. | File length and hook count; every item above lands in this file. | Toolbar/actions, popovers, and persistence move into hooks or child components with tests, before or alongside Wave 2. |
 
@@ -182,6 +182,32 @@ The surface also shares the live grid's row keys (arrows, Page Up/Down, Home/End
 | SUX-31 | Search is debounced to one request per pause, the table stays readable while it updates (`aria-busy` plus a status line), and polling stops while the window is hidden. | The debounce is exercised by `ScreenerEntry.test.tsx` "keeps universe selection and search usable in replay…" (one request after the pause); no test drives `visibilitychange` |
 
 Verification: `ScreenerReplaySurface.test.tsx` 6 tests and `ScreenerEntry.test.tsx` 13 passed together (19/19); `npm run typecheck` exit 0; the full UI suite ran 1,645 passed with one 5 s timeout in `ScreenerPaging`, which passed alone 15/15 immediately afterwards (the load-sensitive pattern already recorded for this branch). Not viewed in a browser.
+
+## 5.5 Density, provenance, shortcuts, skeletons and quote backoff
+
+Five items landed together. Row density is a persisted per-viewer preference (`imp.screener.density`: compact 34 px, comfortable 44 px) and the virtualizer measures the rendered rows, so the taller setting cannot drift from the positions. A selected row's detail is a dialog listing every visible column with its value, source, state, basis, observation time and raw codes as ordinary text, so provenance no longer needs a hover. A shortcut map in `platform/shortcuts.ts` drives both the page listener and the help dialog: `/`, `Alt+F`, `Alt+C`, `Alt+S`, `Alt+P`, `Alt+D` and `?`, and the help renders that same map. The first page paints fourteen skeleton rows at the real row height instead of a sentence. The quote window backs off from 3 s by doubling to 30 s while the provider keeps failing, shows a persistent "Quotes unavailable for the visible rows; retrying in Ns" banner, and restores the steady cadence on the next success; a changed visible window still refreshes immediately.
+
+| ID | What changed | Evidence |
+|---|---|---|
+| SUX-15 | A selected row's visible columns are also offered as a dialog of plain text with their provenance, so no detail needs a hover or a touch. | "shows a selected row's provenance as text, without a hover" |
+| SUX-23 | Density is a persisted preference and the virtualizer measures the rows, so it survives reload without breaking positions. | "keeps a comfortable density across reloads and applies it to the rows" |
+| SUX-32 | The first page renders skeleton rows at the real row height, with the previous sentence kept for assistive technology. | "paints skeleton rows while the first page loads" |
+| SUX-34 | Failures double the quote delay up to 30 s and raise a persistent banner that clears on recovery. | "backs off and says so when the quote window keeps failing"; recovery itself is not exercised by a test |
+
+Verification: the full UI suite ran 1,650 passed with one 5 s timeout in `ScreenerPaging`, which passed alone 15/15 immediately afterwards (the load-sensitive pattern already recorded for this branch); `npm run typecheck` exit 0; nothing was viewed in a browser.
+
+## 5.6 Grid, breakpoint and selection depth
+
+The earlier grid work is recorded here rather than left implicit in the register. Every Screener media query now uses the contract scale (720/1024/1440) and the narrow threshold is 1024, pinned by `screenerResponsive.test.ts`. The live page has a sub-720 layout, coarse-pointer targets and a narrow rail sheet, and grid rows are measured, so a 44 px touch row cannot overlap the next; none of that has been seen in a browser. The grid supports Page Up/Down, Home/End, Shift+Arrow ranges and type-ahead, with the key map and the single-key server sort stated through `aria-describedby`; it exposes column indices, an active row and an announced result count. Shift or Ctrl/Cmd gathers rows for export and the CSV states its scope.
+
+| ID | What changed | Evidence |
+|---|---|---|
+| SUX-07 | All nine media queries migrated to 720/1024/1440; the code test fails on any other width. | `screenerResponsive.test.ts` "uses only the contract's breakpoint scale" |
+| SUX-11 | Page, boundary, range and type-ahead keys, with the key map in `aria-describedby`. | "moves by page and boundary, and jumps to a typed symbol prefix" |
+| SUX-12 | `aria-colcount`, per-cell `aria-colindex`, `aria-activedescendant` and a polite result-count status. | "exposes column indices, the active row and the settled result count" |
+| SUX-24 | Shift extends from the anchored row, Ctrl/Cmd toggles, the selection is exported; the header states that sorting is one key at a time because the server orders the universe. | "gathers rows with Shift and exports only the gathered rows" |
+
+Still open from this group: SUX-08, 09 and 10 are implemented but unverified in a browser; SUX-16's focus change has no test; SUX-27's Command Palette clause has no palette to attach to.
 
 ## 6. Acceptance for this document
 
