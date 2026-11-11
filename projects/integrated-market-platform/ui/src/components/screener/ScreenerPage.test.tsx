@@ -324,9 +324,9 @@ describe("ScreenerPage", () => {
     expect(screen.getByText("-3.00%")).toHaveClass("screener-negative");
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     const priceHeader = () => screen.getByRole("columnheader", { name: /Price/ });
-    fireEvent.click(within(priceHeader()).getByRole("button", { name: /Price/ }));
+    fireEvent.click(within(priceHeader()).getByRole("button", { name: /^Price/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ search: "", sort: "price", descending: true })));
-    fireEvent.click(within(priceHeader()).getByRole("button", { name: /Price/ }));
+    fireEvent.click(within(priceHeader()).getByRole("button", { name: /^Price/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ search: "", sort: "price", descending: false })));
     const grid = screen.getByRole("grid");
     fireEvent.keyDown(grid, { key: "ArrowDown" });
@@ -540,7 +540,8 @@ describe("ScreenerPage", () => {
     const trigger = screen.getByRole("button", { name: /Unsaved Screen/ });
     fireEvent.click(trigger);
     const menu = screen.getByRole("dialog", { name: "Saved screens" });
-    expect(within(menu).getByRole("button", { name: "Unusual Volume" })).toHaveFocus();
+    // The list has a search box now, so typing narrows it without pressing Tab first.
+    expect(within(menu).getByRole("textbox", { name: "Search screens" })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Saved screens" })).toBeNull();
     expect(trigger).toHaveFocus();
@@ -861,7 +862,9 @@ describe("ScreenerPage", () => {
     mount();
     await screen.findByText("AAPL");
     const header = screen.getByRole("columnheader", { name: /Price/ });
-    const sort = within(header).getByRole("button", { name: /Price/ });
+    const sort = within(header).getByRole("button", { name: "Price" });
+    // Filtering is a third, sibling control on the same header.
+    expect(within(header).getByRole("button", { name: "Filter by Price" })).toBeInTheDocument();
     const handle = within(header).getByRole("separator", { name: "Resize Price" });
     expect(sort).not.toContainElement(handle);
     fireEvent.click(sort);

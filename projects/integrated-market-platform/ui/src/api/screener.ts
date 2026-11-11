@@ -141,6 +141,11 @@ export const ScreenerScreenSchema = z.object({
     widths: z.record(z.string(), z.number()), pinned: z.array(z.string()) }),
 });
 export type ScreenerScreen = z.infer<typeof ScreenerScreenSchema>;
+/** A named column list beside the registry's own views; it selects columns only. */
+export const ScreenerViewSchema = z.object({
+  id: z.string(), version: z.number(), name: z.string(), universe: ScreenerUniverseSchema, columns: z.array(z.string()),
+});
+export type ScreenerView = z.infer<typeof ScreenerViewSchema>;
 const ScreenerConfigSchema = z.object({
   schema_version: z.number(), persistence_available: z.boolean(),
   universes: z.array(z.object({ id: ScreenerUniverseSchema, label: z.string(), asset_class: z.string(),
@@ -162,6 +167,7 @@ const ScreenerConfigSchema = z.object({
     status: z.enum(["SUPPORTED", "UNSUPPORTED"]), reason: z.string().nullable(),
     filters: z.array(ScreenerFilterSchema) })),
   saved: z.array(ScreenerScreenSchema),
+  saved_views: z.array(ScreenerViewSchema).optional(),
   last: ScreenerScreenSchema.nullable(),
   /** Last screen per universe; the single `last` is the most recent in any universe. */
   last_by_universe: z.record(z.string(), ScreenerScreenSchema).optional(),
@@ -223,7 +229,17 @@ export function saveScreenerScreen(screen: Omit<ScreenerScreen, "id" | "version"
 
 export function deleteScreenerScreen(id: string) {
   return postJson("/screener/config", { action: "delete", id },
-    z.object({ result: z.boolean(), saved: z.array(ScreenerScreenSchema) }));
+    z.object({ result: z.boolean(), saved: z.array(ScreenerScreenSchema), views: z.array(ScreenerViewSchema) }));
+}
+
+export function saveScreenerView(view: { id?: string; name: string; universe: ScreenerUniverse; columns: string[] }) {
+  return postJson("/screener/config", { action: "view_save", view },
+    z.object({ result: ScreenerViewSchema, views: z.array(ScreenerViewSchema) }));
+}
+
+export function deleteScreenerView(id: string) {
+  return postJson("/screener/config", { action: "view_delete", id },
+    z.object({ result: z.boolean(), views: z.array(ScreenerViewSchema) }));
 }
 
 export function persistLastScreenerConfig(screen: Omit<ScreenerScreen, "id" | "version">) {

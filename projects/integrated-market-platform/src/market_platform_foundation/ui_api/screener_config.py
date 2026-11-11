@@ -13,6 +13,8 @@ from .screener_universes import US_EQUITIES, canonical_view, universe_payload, u
 
 PREF_KEY = "screener.s2.screens"
 LAST_KEY = "screener.s2.last"
+# User-defined column views: a named column list per universe, kept beside the registry's own views.
+VIEW_KEY = "screener.s6.views"
 PREVIEW_KEY = "screener.s3.preview"
 PREVIEW_WIDTH = (320, 720)
 DEFAULT_PREVIEW = {"version": 1, "open": True, "width": 400}
@@ -36,6 +38,9 @@ COLUMNS = frozenset((*FIELD_NAMES, "symbol", "company", "sector", "industry", "c
 # a screen saved while the grid was ordered by one of them must restore that same order.
 QUOTE_SORTS = ("bid", "ask", "spread_pct")
 SORTS = frozenset((*FIELD_NAMES, "symbol", "company", *QUOTE_SORTS))
+USER_VIEW_ID = "user-view-"
+VIEW_NAME_LIMIT = 40
+MAX_SAVED_VIEWS = 40
 
 
 def validate_screen(raw: Any, *, identity: str | None = None) -> dict[str, Any]:
@@ -78,6 +83,31 @@ def validate_screen(raw: Any, *, identity: str | None = None) -> dict[str, Any]:
             "filters": validate_filters(raw.get("filters"), universe=universe), "view": view,
             "sort": {"field": sort["field"], "descending": sort["descending"]},
             "columns": {"visible": list(visible), "order": list(order), "widths": dict(widths), "pinned": list(pinned)}}
+
+
+def validate_view(raw: Any) -> dict[str, Any]:
+    """A named column list. It selects columns; it never names an instrument or a market fact."""
+
+    if not isinstance(raw, dict):
+        raise ValueError("INVALID_VIEW")
+    universe = raw.get("universe", US_EQUITIES)
+    spec = universe_spec(universe)
+    name = raw.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > VIEW_NAME_LIMIT:
+        raise ValueError("INVALID_VIEW_NAME")
+    # A user view must not shadow a registry view: both are offered by name in the same picker.
+    if name.strip() in spec.views:
+        raise ValueError("VIEW_NAME_TAKEN")
+    columns = raw.get("columns")
+    allowed = COLUMNS if universe == US_EQUITIES else spec.columns
+    if not isinstance(columns, list) or not columns or any(not isinstance(column, str) or column not in allowed for column in columns):
+        raise ValueError("INVALID_VIEW_COLUMNS")
+    if len(set(columns)) != len(columns):
+        raise ValueError("DUPLICATE_VIEW_COLUMN")
+    view_id = raw.get("id") or f"{USER_VIEW_ID}{uuid4().hex}"
+    if not isinstance(view_id, str) or len(view_id) > 80 or not view_id.startswith(USER_VIEW_ID):
+        raise ValueError("INVALID_VIEW_ID")
+    return {"id": view_id, "version": 1, "name": name.strip(), "universe": universe, "columns": list(columns)}
 
 
 def validate_preview_layout(raw: Any) -> dict[str, Any]:
@@ -252,6 +282,47 @@ class ScreenerConfigRepository:
         self._store.set_preference(PANEL_BY_UNIVERSE_KEY, by_universe)
         return layout
 
+    def list_views(self) -> list[dict[str, Any]]:
+        envelope = self._store.get_preferences().get(VIEW_KEY)
+        if not isinstance(envelope, dict) or envelope.get("version") != 1 or not isinstance(envelope.get("views"), list):
+            return []
+        views = []
+        for raw in envelope["views"]:
+            try:
+                views.append(validate_view(raw))
+            except ValueError:
+                continue
+        return deepcopy(views)
+
+    def save_view(self, raw: Any) -> dict[str, Any]:
+        """Creates a view, or replaces the one named by ``id`` (rename and column edits included)."""
+
+        view = validate_view(raw)
+        views = self.list_views()
+        existing = next((index for index, item in enumerate(views) if item["id"] == view["id"]), None)
+        clashes = next((item for item in views if item["id"] != view["id"] and item["universe"] == view["universe"]
+                        and item["name"].casefold() == view["name"].casefold()), None)
+        if clashes is not None:
+            raise ValueError("VIEW_NAME_TAKEN")
+        if existing is None:
+            if isinstance(raw, dict) and raw.get("id") is not None:
+                raise ValueError("VIEW_NOT_FOUND")
+            if len(views) >= MAX_SAVED_VIEWS:
+                raise ValueError("TOO_MANY_VIEWS")
+            views.append(view)
+        else:
+            views[existing] = view
+        self._store.set_preference(VIEW_KEY, {"version": 1, "views": views})
+        return deepcopy(view)
+
+    def delete_view(self, view_id: str) -> bool:
+        views = self.list_views()
+        remaining = [view for view in views if view["id"] != view_id]
+        if len(remaining) == len(views):
+            return False
+        self._store.set_preference(VIEW_KEY, {"version": 1, "views": remaining})
+        return True
+
     def save(self, raw: Any) -> dict[str, Any]:
         screen = validate_screen(raw)
         screens = self.list_saved()
@@ -288,6 +359,7 @@ def read_config() -> dict[str, Any]:
     return {"schema_version": SCHEMA_VERSION, "catalog": filter_catalog(None), "universes": universes,
             "query": {"default_limit": DEFAULT_PAGE_LIMIT, "max_limit": MAX_PAGE_LIMIT},
             "presets": builtin_presets(), "saved": ScreenerConfigRepository(store).list_saved() if store else [],
+            "saved_views": repository.list_views() if repository else [],
             "last": repository.get_last() if repository else None,
             "last_by_universe": repository.get_last_by_universe() if repository else {},
             "preview_layout": repository.get_preview_layout() if repository else dict(DEFAULT_PREVIEW),
@@ -312,6 +384,13 @@ def write_config(body: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(screen_id, str):
             raise ValueError("INVALID_SCREEN_ID")
         result = repository.delete(screen_id)
+    elif action == "view_save":
+        result = repository.save_view(body.get("view"))
+    elif action == "view_delete":
+        view_id = body.get("id")
+        if not isinstance(view_id, str):
+            raise ValueError("INVALID_VIEW_ID")
+        result = repository.delete_view(view_id)
     elif action == "last":
         result = repository.save_last(body.get("screen"))
     elif action == "preview_layout":
@@ -323,4 +402,4 @@ def write_config(body: dict[str, Any]) -> dict[str, Any]:
         result = repository.save_panel_layout(body.get("layout"), universe)
     else:
         raise ValueError("INVALID_SCREEN_ACTION")
-    return {"result": result, "saved": repository.list_saved()}
+    return {"result": result, "saved": repository.list_saved(), "views": repository.list_views()}

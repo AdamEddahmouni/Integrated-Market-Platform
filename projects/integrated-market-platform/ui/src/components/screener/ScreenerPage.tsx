@@ -11,7 +11,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
-import { deleteScreenerScreen, fetchScreener, fetchScreenerConfig, type ScreenerPageParam, persistLastScreenerConfig, persistScreenerPanelLayout, persistScreenerPreviewLayout, releaseScreenerWindow, releaseScreenerWindowOnUnload, saveScreenerScreen, updateScreenerWindow, type PanelId, type PanelLayout, type ScreenerFilter, type ScreenerField, type ScreenerQuote, type ScreenerRow, type ScreenerScreen, type ScreenerUniverse } from "../../api/screener";
+import { deleteScreenerScreen, deleteScreenerView, fetchScreener, fetchScreenerConfig, type ScreenerPageParam, persistLastScreenerConfig, persistScreenerPanelLayout, persistScreenerPreviewLayout, releaseScreenerWindow, releaseScreenerWindowOnUnload, saveScreenerScreen, saveScreenerView, updateScreenerWindow, type PanelId, type PanelLayout, type ScreenerFilter, type ScreenerField, type ScreenerQuote, type ScreenerRow, type ScreenerScreen, type ScreenerUniverse } from "../../api/screener";
 import { SCREENER_SEARCH_INPUT_ID } from "../../platform/shortcuts";
 import { usePublishScreenerInstrument } from "../../platform/instrumentSelection";
 import { PERSIST_FLOATING_GROUPS, layoutForPost } from "../../platform/dockviewLayoutRules";
@@ -35,6 +35,7 @@ import { csvFileName, csvText, downloadCsv } from "./screenerCsv";
 import { useDismiss } from "../../lib/useDismiss";
 import { useFocusTrap } from "../../lib/useFocusTrap";
 import { ScreenerReplaySurface, type ScreenerSessionGate } from "./ScreenerReplaySurface";
+import { FILTERS_PARAM, SELECTION_PARAM, readFiltersParam, readSelectionParam, writeFiltersParam } from "./screenerUrl";
 import "./screener.css";
 
 // Dockview and the specialist panels load only when a panel is first opened.
@@ -100,6 +101,27 @@ function filterDraftProblem(operator: string, type: string | undefined, value: s
   const maximum = Number(second);
   if (!Number.isFinite(maximum)) return "Enter a number for the maximum.";
   return maximum < first ? "The maximum must be at least the minimum." : "";
+}
+/** Server reasons a saved view write can fail, said beside the field that caused them. */
+const VIEW_ERROR_TEXT: Record<string, string> = {
+  INVALID_VIEW_NAME: "Give the view a name of up to 40 characters.",
+  VIEW_NAME_TAKEN: "That name is already used by a view in this universe; choose another.",
+  INVALID_VIEW_COLUMNS: "A view needs at least one column this universe offers.",
+  DUPLICATE_VIEW_COLUMN: "A column can only appear once in a view.",
+  INVALID_VIEW_ID: "The view identifier was missing or invalid.",
+  VIEW_NOT_FOUND: "That view no longer exists on this workstation. Save it again.",
+  TOO_MANY_VIEWS: "This workstation has reached its saved-view limit; delete one first.",
+  LOCAL_STATE_DISABLED: "View saving is turned off for this workstation (local state is disabled).",
+};
+function viewWriteError(error: unknown): string {
+  const seen = error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.message}` : "";
+  const known = Object.keys(VIEW_ERROR_TEXT).find((key) => seen.includes(key));
+  if (known) return `Unable to save this view. ${VIEW_ERROR_TEXT[known]}`;
+  const detail = error instanceof Error ? error.message.trim() : "";
+  if (!detail || /^Request failed/.test(detail) || detail.length > 160) {
+    return "Unable to save this view. The API did not answer; check that it is running and try again.";
+  }
+  return `Unable to save this view. The server said: ${detail}`;
 }
 const DOCK_TABLE_RESERVE = 420;
 const NOT_SORTABLE_HINT = "Not sortable";
@@ -332,7 +354,8 @@ function ScreenerCurrentMarketPage() {
     const requested = canonicalScreenerView(initialParams.get("view"), universe);
     return requested && views[requested] ? requested : "Overview";
   });
-  const [filters, setFilters] = useState<ScreenerFilter[]>([]);
+  // A shared link carries its filters and selection, so the table is reproduced, not approximated.
+  const [filters, setFilters] = useState<ScreenerFilter[]>(() => readFiltersParam(location.search) ?? []);
   const [selectedScreenId, setSelectedScreenId] = useState(initialParams.get("screen") ?? "");
   const [savedBase, setSavedBase] = useState("");
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() => viewVisibility(view));
@@ -343,6 +366,7 @@ function ScreenerCurrentMarketPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [columnOpen, setColumnOpen] = useState(false);
   const [screenOpen, setScreenOpen] = useState(false);
+  const [screenSearch, setScreenSearch] = useState("");
   const [filterSearch, setFilterSearch] = useState("");
   const [columnSearch, setColumnSearch] = useState("");
   const [editFilterId, setEditFilterId] = useState<string | null>(null);
@@ -353,6 +377,11 @@ function ScreenerCurrentMarketPage() {
   const [saveMode, setSaveMode] = useState<"save" | "save-as" | "rename" | null>(null);
   const [saveName, setSaveName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
+  const [viewName, setViewName] = useState("");
+  const [editingViewId, setEditingViewId] = useState<string | null>(null);
+  const [viewError, setViewError] = useState("");
+  const [viewBusy, setViewBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [configError, setConfigError] = useState("");
   const [filterNotice, setFilterNotice] = useState("");
@@ -360,13 +389,17 @@ function ScreenerCurrentMarketPage() {
   // Coming back from an opened instrument (browser Back) returns to the row it was opened from.
   const [selected, setSelected] = useState<string | null>(() => {
     const returned = (location.state as { screenerSelected?: unknown } | null)?.screenerSelected;
-    return typeof returned === "string" ? returned : null;
+    return readSelectionParam(location.search) ?? (typeof returned === "string" ? returned : null);
   });
   // The selected row survives page boundaries: Preview and panels never depend on page presence.
   const [selectedCache, setSelectedCache] = useState<ScreenerRow | null>(null);
   const aiNewsSelection = useRef<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
+  // The query identity behind the current URL, ignoring the filter and selection parameters.
+  const lastIdentity = useRef("");
+  const filtersRef = useRef<ScreenerFilter[]>(filters);
+  filtersRef.current = filters;
   const [quotes, setQuotes] = useState<Record<string, ScreenerQuote>>({});
   const [quoteError, setQuoteError] = useState(false);
   const [windowSession, setWindowSession] = useState<string | null>(null);
@@ -385,7 +418,13 @@ function ScreenerCurrentMarketPage() {
   const loadedScreen = useRef<string | null>(null);
   const config = useQuery({ queryKey: ["main-screener-config"], queryFn: fetchScreenerConfig, staleTime: 60_000, retry: 1 });
   const activeSpec = config.data?.universes?.find((item) => item.id === universe);
-  const activeViews = activeSpec?.views ?? views;
+  // The registry's views plus this universe's saved column views; both are offered by name.
+  const savedViews = useMemo(() => (config.data?.saved_views ?? []).filter((item) => item.universe === universe),
+    [config.data?.saved_views, universe]);
+  const activeViews = useMemo(() => ({ ...(activeSpec?.views ?? views),
+    ...Object.fromEntries(savedViews.map((item) => [item.name, item.columns])) }), [activeSpec, savedViews]);
+  const viewNames = useMemo(() => [...(activeSpec?.view_order ?? Object.keys(activeSpec?.views ?? views)),
+    ...savedViews.map((item) => item.name)], [activeSpec, savedViews]);
   const availableKeys = useMemo(() => activeSpec?.default_columns ? allKeys.filter((key) => activeSpec.views.Custom?.includes(key) ||
     Object.values(activeSpec.views).some((fields) => fields.includes(key))) : allKeys, [activeSpec]);
   // Sort/filter support is server metadata: a live-window column may display but never order the universe.
@@ -604,10 +643,27 @@ function ScreenerCurrentMarketPage() {
     pendingSearch.current = search;
     navigate({ pathname: "/screener", search }, { replace });
   };
+  const filtersParam = writeFiltersParam(filters);
+  // Filters and the selected instrument live in the URL, so a link reproduces this table.
+  useEffect(() => {
+    const current = new URLSearchParams(location.search).get(FILTERS_PARAM);
+    // Absent and "no filters" are the same state: never rewrite an already-clean URL.
+    if ((current ?? null) !== filtersParam) urlUpdate({ [FILTERS_PARAM]: filtersParam }, true);
+  }, [filtersParam]);
+  useEffect(() => {
+    if (readSelectionParam(location.search) !== (selected ?? null)) urlUpdate({ [SELECTION_PARAM]: selected }, true);
+  }, [selected]);
   useEffect(() => {
     const committedSearch = location.search.startsWith("?") ? location.search.slice(1) : location.search;
     if (pendingSearch.current === committedSearch) pendingSearch.current = null;
     const params = new URLSearchParams(location.search);
+    // `f` and `sel` belong in this URL, but editing a filter or clicking a row must not re-apply
+    // the sort, descending, or view defaults: everything else in the query identifies the view.
+    const identity = new URLSearchParams(params);
+    identity.delete(FILTERS_PARAM); identity.delete(SELECTION_PARAM);
+    const identityChanged = identity.toString() !== lastIdentity.current;
+    lastIdentity.current = identity.toString();
+    if (identityChanged) {
     const nextUniverse = universeFromUrl(params.get("universe"));
     const screenInUrl = params.get("screen");
     // Columns, view, and sort come back as this universe last had them; filters never carry across.
@@ -651,6 +707,12 @@ function ScreenerCurrentMarketPage() {
       setView(nextView);
       setColumnVisibility(viewVisibility(nextView, nextViews));
     }
+    }
+    // History navigation (Back/Forward) restores the filters and selection of that entry. Compared
+    // with the current values first, so a re-render never replaces an equal filter list with a new one.
+    if (writeFiltersParam(filtersRef.current) !== (params.get(FILTERS_PARAM) ?? null)) setFilters(readFiltersParam(location.search) ?? []);
+    const urlSelection = readSelectionParam(location.search);
+    if (urlSelection && urlSelection !== selectedRef.current) setSelected(urlSelection);
   }, [location.search]);
   useEffect(() => {
     if (!config.data) return;
@@ -1051,17 +1113,17 @@ function ScreenerCurrentMarketPage() {
   };
   const closeTransient = (restoreFocus = true) => {
     setFilterOpen(false); setColumnOpen(false); setScreenOpen(false); setSaveMode(null); setConfirmDelete(false);
+    setScreenSearch("");
     if (restoreFocus) transientTrigger.current?.focus();
   };
   // Escape anywhere, or a press outside, closes the open popover (Screens, Columns, Add Filter).
   useDismiss(filterOpen || columnOpen || screenOpen, popoverRef, transientTrigger, closeTransient);
   // The Save dialog is modal: Tab stays inside it, and closing returns focus to the Save button.
   useFocusTrap(Boolean(saveMode), saveDialogRef);
-  // The Screens list has no search box to autofocus: focus its first available screen (else its close button).
+  // The Screens list has a search box: focus it, so typing narrows the list immediately.
   useEffect(() => {
     if (!screenOpen) return;
-    const popover = popoverRef.current;
-    (popover?.querySelector<HTMLElement>("h3 ~ button:not(:disabled)") ?? popover?.querySelector<HTMLElement>("button"))?.focus();
+    popoverRef.current?.querySelector<HTMLElement>('input[aria-label="Search screens"]')?.focus();
   }, [screenOpen]);
   const modifyColumn = (key: ColumnKey, visible: boolean) => {
     if (key === "symbol" && !visible) return;
@@ -1125,6 +1187,42 @@ function ScreenerCurrentMarketPage() {
       setConfigError(screenWriteError(error, "delete"));
     } finally { setDeleting(false); }
   };
+  const saveView = async () => {
+    const name = viewName.trim();
+    if (!name) return;
+    const columns = columnOrder.filter((key) => availableKeys.includes(key as ColumnKey) && columnVisibility[key] !== false);
+    if (!columns.length) { setViewError("Show at least one column before saving a view."); return; }
+    setViewBusy(true);
+    try {
+      const response = await saveScreenerView({ ...(editingViewId ? { id: editingViewId } : {}), name, universe, columns });
+      queryClient.setQueryData(["main-screener-config"], (old: typeof config.data) => old ? { ...old, saved_views: response.views } : old);
+      setViewName(""); setEditingViewId(null); setViewError("");
+    } catch (error) { setViewError(viewWriteError(error)); }
+    finally { setViewBusy(false); }
+  };
+  const removeView = async (id: string) => {
+    const removed = config.data?.saved_views?.find((item) => item.id === id)?.name;
+    try {
+      const response = await deleteScreenerView(id);
+      queryClient.setQueryData(["main-screener-config"], (old: typeof config.data) => old ? { ...old, saved_views: response.views } : old);
+      setViewError("");
+      // The deleted view cannot stay the active tab: fall back to the registry's Overview.
+      if (removed && view === removed) chooseView("Overview");
+    } catch (error) { setViewError(viewWriteError(error)); }
+  };
+  // Duplicate copies the saved screen's own definition, not whatever the grid shows now.
+  const duplicateSaved = async () => {
+    if (!selectedSaved) return;
+    setDuplicating(true);
+    try {
+      const response = await saveScreenerScreen({ name: `${selectedSaved.name} copy`.slice(0, 80),
+        universe: selectedSaved.universe, filters: selectedSaved.filters, view: selectedSaved.view,
+        sort: selectedSaved.sort, columns: selectedSaved.columns });
+      queryClient.setQueryData(["main-screener-config"], (old: typeof config.data) => old ? { ...old, saved: response.saved } : old);
+      setConfigError("");
+    } catch (error) { setConfigError(screenWriteError(error, "save")); }
+    finally { setDuplicating(false); }
+  };
   const labelFilter = (rule: { field: string; operator: string; value: unknown }) => filterText(rule, catalogEntry(rule.field));
   // Futures read one source only: the quote window's session, which the server derives from the visible contracts'
   // own market states. The page's PROVIDER_SPECIFIC describes the universe, not the rows, so mixing the two flipped.
@@ -1175,7 +1273,7 @@ function ScreenerCurrentMarketPage() {
         <button type="button" className="screener-control" onClick={(event) => { transientTrigger.current = event.currentTarget; setColumnOpen(!columnOpen); setFilterOpen(false); setScreenOpen(false); }} aria-expanded={columnOpen} aria-haspopup="dialog">Columns</button>
         <button type="button" className="screener-control" disabled={!rows.length} title={rows.length ? `Export the ${rows.length} loaded rows and visible columns as CSV` : "No rows to export"} onClick={exportCsv}>Export</button>
         <button type="button" className="screener-control" aria-pressed={previewOpen} onClick={togglePreview}>Preview</button></div></div>
-    <div className="screener-tabs" role="tablist" aria-label="Screener views">{(activeSpec?.view_order ?? Object.keys(activeViews)).filter((name) => activeViews[name]).map((name) => <button key={name} type="button" role="tab" aria-selected={!newsMode && !intel && view === name} onClick={() => chooseView(name)}>{name}</button>)}
+    <div className="screener-tabs" role="tablist" aria-label="Screener views">{viewNames.filter((name) => activeViews[name]).map((name) => <button key={name} type="button" role="tab" aria-selected={!newsMode && !intel && view === name} onClick={() => chooseView(name)}>{name}</button>)}
       <button type="button" role="tab" aria-selected={newsMode} className="screener-news-tab" onClick={() => { if (!newsMode) urlUpdate({ news: "1", ...exitIntelUpdates() }); }}
         aria-label={newsNewCount ? `News, ${newsNewCount} new ${newsNewCount === 1 ? "story" : "stories"} since last view` : undefined}>
         News{newsNewCount > 0 && <span className="screener-news-count" aria-hidden="true">{newsNewCount > 99 ? "99+" : newsNewCount} new</span>}</button>
@@ -1205,11 +1303,12 @@ function ScreenerCurrentMarketPage() {
     </div>}
     {screenOpen && <div ref={popoverRef} className="screener-popover screener-screen-popover" role="dialog" aria-label="Saved screens">
       <button type="button" className="screener-popover-close" onClick={() => closeTransient()} aria-label="Close saved screens">×</button>
-      <h3>My Screens</h3>{config.data?.saved.length ? config.data.saved.map((item) => <button key={item.id} type="button" onClick={() => { loadedScreen.current = null; setSelectedScreenId(item.id); urlUpdate({ screen: item.id, universe: item.universe, view: null, sort: null, dir: null }); closeTransient(); }}>{item.name} · {config.data?.universes?.find((spec) => spec.id === item.universe)?.label ?? item.universe}</button>) : <span className="screener-popover-note">No personal screens</span>}
-      <h3>Built-in</h3>{config.data?.presets.filter((item) => item.status === "SUPPORTED").map((item) => <button key={item.id} type="button" onClick={() => { loadedScreen.current = null; setSelectedScreenId(item.id); urlUpdate({ screen: item.id, universe: item.universe ?? "US_EQUITIES", view: null, sort: null, dir: null }); closeTransient(); }}>{item.name}</button>)}
+      <input autoFocus aria-label="Search screens" placeholder="Search screens..." value={screenSearch} onChange={(event) => setScreenSearch(event.target.value)} />
+      <h3>My Screens</h3>{config.data?.saved.filter((item) => item.name.toLowerCase().includes(screenSearch.trim().toLowerCase())).length ? config.data.saved.filter((item) => item.name.toLowerCase().includes(screenSearch.trim().toLowerCase())).map((item) => <button key={item.id} type="button" onClick={() => { loadedScreen.current = null; setSelectedScreenId(item.id); urlUpdate({ screen: item.id, universe: item.universe, view: null, sort: null, dir: null }); closeTransient(); }}>{item.name} · {config.data?.universes?.find((spec) => spec.id === item.universe)?.label ?? item.universe}</button>) : <span className="screener-popover-note">{screenSearch.trim() ? "No screens match this search" : "No personal screens"}</span>}
+      <h3>Built-in</h3>{config.data?.presets.filter((item) => item.status === "SUPPORTED" && item.name.toLowerCase().includes(screenSearch.trim().toLowerCase())).map((item) => <button key={item.id} type="button" onClick={() => { loadedScreen.current = null; setSelectedScreenId(item.id); urlUpdate({ screen: item.id, universe: item.universe ?? "US_EQUITIES", view: null, sort: null, dir: null }); closeTransient(); }}>{item.name}</button>)}
       {/* Screens that cannot run yet say why in the list itself, not only on hover; no setting turns them on. */}
       {config.data?.presets.some((item) => item.status !== "SUPPORTED") && <><h3>Not available yet</h3>
-        {config.data.presets.filter((item) => item.status !== "SUPPORTED").map((item) => <div key={item.id} className="screener-preset-unavailable">
+        {config.data.presets.filter((item) => item.status !== "SUPPORTED" && item.name.toLowerCase().includes(screenSearch.trim().toLowerCase())).map((item) => <div key={item.id} className="screener-preset-unavailable">
           <button type="button" disabled aria-describedby={`screener-preset-reason-${item.id}`}>{item.name}</button>
           <small id={`screener-preset-reason-${item.id}`}>{item.reason ?? "Its condition needs data the universe snapshot does not carry."}</small></div>)}</>}
       {configError && <p className="screener-field-error" role="alert">{configError}</p>}
@@ -1222,7 +1321,8 @@ function ScreenerCurrentMarketPage() {
                 onClick={() => { void removeSaved(); }}>{deleting ? "Deleting…" : "Delete screen"}</button>
             </div>
           </div>
-        : <div className="screener-popover-actions"><button type="button" onClick={() => { setSaveName(selectedSaved.name); setSaveMode("rename"); setScreenOpen(false); }}>Rename</button><button type="button" onClick={() => { setConfigError(""); setConfirmDelete(true); }}>Delete</button></div>)}
+        : <div className="screener-popover-actions"><button type="button" disabled={duplicating} aria-busy={duplicating || undefined}
+            onClick={() => { void duplicateSaved(); }}>{duplicating ? "Duplicating…" : "Duplicate"}</button><button type="button" onClick={() => { setSaveName(selectedSaved.name); setSaveMode("rename"); setScreenOpen(false); }}>Rename</button><button type="button" onClick={() => { setConfigError(""); setConfirmDelete(true); }}>Delete</button></div>)}
       {selectedPreset && changed && <button type="button" onClick={() => { setFilters(selectedPreset.filters); setView("Overview"); setColumnVisibility(viewVisibility("Overview", activeViews)); closeTransient(); }}>Reset preset</button>}
     </div>}
     {columnOpen && <div ref={popoverRef} className="screener-popover screener-column-popover" role="dialog" aria-label="Configure columns">
@@ -1233,6 +1333,22 @@ function ScreenerCurrentMarketPage() {
         <button type="button" onClick={() => moveColumn(key as ColumnKey, -1)} aria-label={`Move ${columnByKey[key as ColumnKey].label} up`}>↑</button><button type="button" onClick={() => moveColumn(key as ColumnKey, 1)} aria-label={`Move ${columnByKey[key as ColumnKey].label} down`}>↓</button>
         <button type="button" onClick={() => { setColumnPinning((current) => ({ left: current.left?.includes(key) ? current.left.filter((item) => item !== key) : [...(current.left ?? []), key], right: [] })); setView("Custom"); }} aria-label={`${columnPinning.left?.includes(key) ? "Unpin" : "Pin"} ${columnByKey[key as ColumnKey].label}`}>{columnPinning.left?.includes(key) ? "●" : "○"}</button>
       </div>)}</div><button type="button" onClick={() => { chooseView(view === "Custom" ? "Overview" : view); closeTransient(); }}>Reset to view default</button>
+      <div className="screener-view-save">
+        <h3>My views</h3>
+        <label>View name <input aria-label="View name" maxLength={40} placeholder="Name these columns"
+          value={viewName} onChange={(event) => { setViewName(event.target.value); setViewError(""); }} /></label>
+        <div className="screener-popover-actions">
+          <button type="button" className="screener-primary" disabled={!viewName.trim() || viewBusy}
+            onClick={() => { void saveView(); }}>{viewBusy ? "Saving…" : editingViewId ? "Save new name" : "Save view"}</button>
+          {editingViewId && <button type="button" onClick={() => { setEditingViewId(null); setViewName(""); setViewError(""); }}>Cancel</button>}
+        </div>
+        {savedViews.length > 0 && <ul className="screener-view-list">{savedViews.map((item) => <li key={item.id}>
+          <button type="button" onClick={() => { chooseView(item.name); closeTransient(); }}>{item.name}</button>
+          <button type="button" aria-label={`Rename view ${item.name}`} onClick={() => { setEditingViewId(item.id); setViewName(item.name); setViewError(""); }}>Rename</button>
+          <button type="button" aria-label={`Delete view ${item.name}`} onClick={() => { void removeView(item.id); }}>×</button>
+        </li>)}</ul>}
+        {viewError && <p className="screener-field-error" role="alert">{viewError}</p>}
+      </div>
     </div>}
     {saveMode && <div className="screener-modal-backdrop"
       // A press outside the dialog cancels; the press target must be the backdrop itself, not a child.
@@ -1262,12 +1378,15 @@ function ScreenerCurrentMarketPage() {
           const hint = fieldCaps?.[key]?.execution === "LIVE_WINDOW" ? LIVE_WINDOW_HINT : NOT_SORTABLE_HINT;
           // The header is not itself a button: sorting and resizing are sibling controls, so neither is
           // nested inside the other and each is reachable on its own.
-          return <div role="columnheader" key={header.id}
+          return <div role="columnheader" key={header.id} aria-label={headerLabel}
             className={leftAligned.has(key) ? "screener-heading screener-left" : "screener-heading"}
             style={{ width: header.getSize(), ...(pinned ? { position: "sticky", left: header.column.getStart("left"), zIndex: 4, background: "#1b2530" } : {}) }}
             aria-sort={sortable ? effectiveSort === key ? descending ? "descending" : "ascending" : "none" : undefined}
             aria-disabled={sortable ? undefined : true}
             aria-describedby={sortable ? undefined : fieldCaps?.[key]?.execution === "LIVE_WINDOW" ? "screener-hint-live-window" : "screener-hint-not-sortable"}>
+            {fieldCaps?.[key]?.filterable && catalogEntry(key) && <button type="button" className="screener-heading-filter"
+              aria-label={`Filter by ${headerLabel}`} title={`Filter by ${headerLabel}`}
+              onClick={(event) => { transientTrigger.current = event.currentTarget; beginFilter(key); setFilterOpen(true); setColumnOpen(false); setScreenOpen(false); }} />}
             {sortable
               ? <button type="button" className="screener-heading-sort" onClick={() => sortBy(key as SortKey)}>
                   <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>

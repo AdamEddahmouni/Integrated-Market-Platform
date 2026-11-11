@@ -324,3 +324,17 @@
 .screener-front-badge{margin-left:5px;padding:0 4px;border:1px solid #4b5a6d;border-radius:2px;font-size:11px;line-height:14px;color:#c8d3e0;white-space:nowrap}
 .ai-row-seen{border-style:dotted;color:#7f93a8;font-weight:500}
 .ai-row-badge.expired,.ai-row-seen.expired{opacity:.55;text-decoration:line-through}
+
+/* Wave 2: per-column filtering from the header, and named column views in the Columns popover. */
+.screener-heading-filter {
+  flex: 0 0 auto; border: 0; background: transparent; color: #7d8b99;
+  font-size: 12px; line-height: 1; padding: 0 4px; cursor: pointer;
+}
+.screener-heading-filter:hover { color: #d8e2ea; }/* A decorative glyph keeps the button's content empty, so it never joins the header's text. */
+.screener-heading-filter::before { content: "≡"; }
+.screener-heading-filter:focus-visible { outline: 2px solid #4a9eff; outline-offset: 1px; border-radius: 3px; }
+.screener-view-save { border-top: 1px solid #24313d; margin-top: 8px; padding-top: 8px; }
+.screener-view-save h3 { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #8b98a5; margin: 0 0 6px; }
+.screener-view-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.screener-view-list li { display: flex; align-items: center; gap: 4px; }
+.screener-view-list li > button:first-child { flex: 1; text-align: left; }

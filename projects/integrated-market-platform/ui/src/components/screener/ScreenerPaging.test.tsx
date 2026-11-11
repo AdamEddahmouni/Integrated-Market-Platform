@@ -213,7 +213,7 @@ describe("Screener S6 server paging", () => {
     const calls = mocks.fetch.mock.calls.length;
     fireEvent.click(bid);
     expect(mocks.fetch.mock.calls.length).toBe(calls);
-    fireEvent.click(within(screen.getByRole("columnheader", { name: /Price/ })).getByRole("button", { name: /Price/ }));
+    fireEvent.click(within(screen.getByRole("columnheader", { name: /Price/ })).getByRole("button", { name: /^Price/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenLastCalledWith(
       expect.objectContaining({ sort: "price", descending: true }), { offset: 0, resultSet: null }, expect.anything()));
   });
@@ -244,7 +244,7 @@ describe("Screener S6 server paging", () => {
     await screen.findByText("E0010");
     fireEvent.click(screen.getByText("E0010"));
     expect(within(screen.getByLabelText("Preview")).getByText("Preview E0010")).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole("columnheader", { name: /Symbol/ })).getByRole("button", { name: /Symbol/ }));
+    fireEvent.click(within(screen.getByRole("columnheader", { name: /Symbol/ })).getByRole("button", { name: /^Symbol/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(expect.objectContaining({ descending: true }),
       { offset: 0, resultSet: null }, expect.objectContaining({ selected: "US_ETFS-E0010" })));
     await screen.findByText("E0299", undefined, { timeout: 5_000 });

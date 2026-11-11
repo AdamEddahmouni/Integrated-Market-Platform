@@ -227,7 +227,7 @@ describe("Bonds universe", () => {
     fireEvent.click(ref);
     expect(mocks.fetch).not.toHaveBeenCalledWith(expect.objectContaining({ sort: "reference_rate" }), expect.anything(), expect.anything());
     expect(screen.getAllByText("5.170%")[0].getAttribute("title")).toContain("not this security's yield");
-    fireEvent.click(within(screen.getByRole("columnheader", { name: /Maturity/ })).getByRole("button", { name: /Maturity/ }));
+    fireEvent.click(within(screen.getByRole("columnheader", { name: /Maturity/ })).getByRole("button", { name: /^Maturity/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(expect.objectContaining({ universe: "BONDS", sort: "maturity", descending: true }), expect.anything(), expect.anything()));
     fireEvent.change(screen.getByRole("textbox", { name: "Search instruments" }), { target: { value: "912797" } });
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(expect.objectContaining({ universe: "BONDS", search: "912797" }), expect.anything(), expect.anything()));
