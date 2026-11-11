@@ -23,7 +23,7 @@
 .setup-pill.down{border-color:#7a3f47;color:#f0a0a8}
 .setup-pill.wait{border-color:#7a5c24;color:#f0c36b}
 .setup-ready{color:#78d6ad}
-@media (max-width:640px){.setup-row{grid-template-columns:1fr auto}.setup-row>.setup-row-step{grid-column:1/-1}}
+@media (max-width:720px){.setup-row{grid-template-columns:1fr auto}.setup-row>.setup-row-step{grid-column:1/-1}}
 .setup-section-title{margin:0;padding:8px 10px 4px;border-top:1px solid #27313d;color:#9fb2c6;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .setup-group>summary{display:flex;justify-content:space-between;gap:8px;padding:5px 10px;border-bottom:1px solid #1f2a36;color:#d4dfeb;font-weight:600;cursor:pointer}
 .setup-group>summary:focus-visible{outline:2px solid #70afff;outline-offset:-2px}

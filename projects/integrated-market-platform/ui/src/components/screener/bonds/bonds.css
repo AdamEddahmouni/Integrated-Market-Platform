@@ -79,4 +79,4 @@
 .bond-curve-hit{fill:transparent;cursor:crosshair}
 .bond-curve-tooltip{position:absolute;top:22px;right:4px;display:grid;gap:1px;padding:4px 7px;border:1px solid #33475c;border-radius:3px;background:#141c26;color:#dce8f3;font-size:11px;font-variant-numeric:tabular-nums;pointer-events:none}
 .bond-curve .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media (max-width:1279px){.bond-panel{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1024px){.bond-panel{grid-template-columns:minmax(0,1fr)}}

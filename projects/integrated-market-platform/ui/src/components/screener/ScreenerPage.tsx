@@ -128,7 +128,11 @@ function viewWriteError(error: unknown): string {
   return `Unable to save this view. The server said: ${detail}`;
 }
 const DOCK_TABLE_RESERVE = 420;
+/** Desktop row height; a coarse pointer renders taller rows, which the virtualizer measures. */
+const ROW_HEIGHT = 34;
 const NOT_SORTABLE_HINT = "Not sortable";
+/** The grid key map, reachable through aria-describedby so it is discoverable without a help page. */
+const GRID_KEYS = "Arrow Up and Arrow Down move between rows. Page Up and Page Down move a screenful. Home and End go to the first and last loaded row. Shift with an arrow key extends the selection. Typing letters jumps to the next symbol that starts with them. Enter opens the selected instrument. Escape clears the selection. Sorting uses one column at a time; the server orders the universe by that key.";
 const LIVE_WINDOW_HINT = "Current quotes for visible rows only; not sortable across the universe";
 /** Best-effort layout write: never throws, even if the client call does not return a promise. */
 const layoutSaveReporter: { current: (failed: boolean) => void } = { current: () => undefined };
@@ -150,7 +154,7 @@ const ACTIVITY_BUCKET = 200;
 const PREVIEW_MIN = 320;
 const PREVIEW_MAX = 720;
 const TABLE_MIN = 560;
-const NARROW_QUERY = "(max-width: 1279px)";
+const NARROW_QUERY = "(max-width: 1024px)";
 const clampPreview = (width: number, bodyWidth: number) =>
   Math.round(Math.max(PREVIEW_MIN, Math.min(PREVIEW_MAX, bodyWidth ? bodyWidth - TABLE_MIN : PREVIEW_MAX, width)));
 function useNarrow() {
@@ -399,6 +403,8 @@ function ScreenerCurrentMarketPage() {
   const [selectedCache, setSelectedCache] = useState<ScreenerRow | null>(null);
   const aiNewsSelection = useRef<string | null>(null);
   const selectedRef = useRef<string | null>(null);
+  // Reset when a keystroke pauses; typed letters then start a new symbol search.
+  const typeAhead = useRef({ text: "", until: 0 });
   selectedRef.current = selected;
   // The query identity behind the current URL, ignoring the filter and selection parameters.
   const lastIdentity = useRef("");
@@ -677,7 +683,7 @@ function ScreenerCurrentMarketPage() {
     const remembered = nextUniverse !== universe && !screenInUrl ? lastScreenFor(config.data, nextUniverse) : null;
     if (nextUniverse !== universe) {
       const spec = config.data?.universes?.find((item) => item.id === nextUniverse);
-      setUniverse(nextUniverse); setSelected(null); setSelectedCache(null); setQuotes({}); setQuoteError(false);
+      setUniverse(nextUniverse); setSelected(null); setSelectedCache(null); setPicked(new Set()); setQuotes({}); setQuoteError(false);
       if (!screenInUrl) {
         // Filters never carry across a universe; a search term deliberately does (S5). Say both.
         const keptSearch = (params.get("q") ?? "").trim();
@@ -816,6 +822,14 @@ function ScreenerCurrentMarketPage() {
   const resultCount = firstPage?.source_error ? null : firstPage?.result_count ?? null;
   // First and last grid page on screen (as row offsets), set from the virtualizer below.
   const [visibleRange, setVisibleRange] = useState<[number, number]>([0, 0]);
+  // Rows gathered with Shift or Ctrl/Cmd click for export, independent of the preview selection.
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  // Announced once a query settles, so the new result count is heard without moving focus.
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    if (!query.isSuccess || query.isFetching || query.isPending || firstPage?.source_error) return;
+    setAnnouncement(`${(resultCount ?? rows.length).toLocaleString()} results${search.trim() ? ` for ${search.trim()}` : ""}`);
+  }, [resultCount, rows.length, query.isSuccess, query.isFetching, query.isPending, firstPage?.source_error, search]);
   // A later page whose pinned snapshot is gone restarts the chain at page 1; loaded rows stay until it lands.
   useEffect(() => {
     if (query.isFetchNextPageError && resultSetChanged(query.error)) void query.refetch();
@@ -891,7 +905,9 @@ function ScreenerCurrentMarketPage() {
     columnResizeMode: "onChange" });
   const exportCsv = () => {
     const shown = table.getVisibleLeafColumns().map((column) => definitions.find((definition) => definition.key === column.id)!);
-    downloadCsv(csvFileName(universe, new Date(), { rows: rows.length, total: resultCount }), csvText(shown.map((definition) => definition.label), rows.map((item) => shown.map((definition) => {
+    // A gathered selection is what the operator asked to take away; otherwise the loaded page is exported.
+    const exported = picked.size ? rows.filter((item) => picked.has(item.instrument.instrument_id)) : rows;
+    downloadCsv(csvFileName(universe, new Date(), { rows: exported.length, total: picked.size || resultCount }), csvText(shown.map((definition) => definition.label), exported.map((item) => shown.map((definition) => {
       if (definition.key === "symbol") return item.symbol;
       if (textColumns.has(definition.key)) return item[definition.key as TextKey] ?? null;
       if (definition.key === "lead") return item.lead ? "Lead" : null;
@@ -905,7 +921,10 @@ function ScreenerCurrentMarketPage() {
     : query.isFetchNextPageError ? `Showing ${rows.length.toLocaleString()} of ${resultCount!.toLocaleString()}: loading more failed`
     : !query.hasNextPage ? `Showing ${rows.length.toLocaleString()} of ${resultCount!.toLocaleString()}: the source returned no further pages`
     : null;
-  const virtualizer = useVirtualizer({ count: rows.length + loaderRow, getScrollElement: () => scrollRef.current, estimateSize: () => 34, overscan: 5 });
+  const virtualizer = useVirtualizer({ count: rows.length + loaderRow, getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT, overscan: 5,
+    // Measured, so taller coarse-pointer rows and long inline company names never overlap the next row.
+    measureElement: (element) => element.getBoundingClientRect().height });
   const virtualRows = virtualizer.getVirtualItems();
   const indices = virtualRows.map((item) => item.index).join(",");
   const quoteStartIndex = virtualizer.range?.startIndex ?? 0;
@@ -1065,12 +1084,58 @@ function ScreenerCurrentMarketPage() {
     event.preventDefault();
     commitWidth(event.key === "Home" ? PREVIEW_MAX : event.key === "End" ? PREVIEW_MIN : previewWidth + steps[event.key]);
   };
+  const pageRows = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? 340) / (virtualRows[0]?.size ?? 34)) - 1);
+  const moveTo = (index: number) => {
+    if (!rows.length) return;
+    activate(Math.min(rows.length - 1, Math.max(0, index)));
+  };
+  // Shift extends from the focused row to the new one, so a block can leave together.
+  const extendTo = (index: number) => {
+    if (!rows.length) return;
+    const target = Math.min(rows.length - 1, Math.max(0, index));
+    const from = selectedIndex < 0 ? target : selectedIndex;
+    const [start, end] = from <= target ? [from, target] : [target, from];
+    setPicked((current) => {
+      const next = new Set(current);
+      for (let cursor = start; cursor <= end; cursor += 1) { const item = rows[cursor]; if (item) next.add(item.instrument.instrument_id); }
+      return next;
+    });
+    setSelected(rows[target].instrument.instrument_id);
+    virtualizer.scrollToIndex(target, { align: "auto" });
+  };
   const onGridKeyDown = (event: KeyboardEvent) => {
+    const from = selectedIndex < 0 ? 0 : selectedIndex;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      activate(Math.min(rows.length - 1, Math.max(0, selectedIndex < 0 ? 0 : selectedIndex + (event.key === "ArrowDown" ? 1 : -1))));
-    } else if (event.key === "Enter" && selectedIndex >= 0) open(rows[selectedIndex]);
-    else if (event.key === "Escape") setSelected(null);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      // With nothing selected either arrow starts at the first row, as before the extended map.
+      if (selectedIndex < 0) { moveTo(0); return; }
+      if (event.shiftKey) { extendTo(from + step); return; }
+      moveTo(from + step);
+      return;
+    }
+    if (event.key === "PageDown" || event.key === "PageUp") {
+      event.preventDefault();
+      moveTo(from + (event.key === "PageDown" ? pageRows : -pageRows));
+      return;
+    }
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      moveTo(event.key === "Home" ? 0 : rows.length - 1);
+      return;
+    }
+    if (event.key === "Enter" && selectedIndex >= 0) open(rows[selectedIndex]);
+    else if (event.key === "Escape") { setSelected(null); setPicked(new Set()); return; }
+    else if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // Type-ahead: printable characters jump to the next symbol with that prefix, wrapping once.
+      const buffer = typeAhead.current.text + event.key;
+      typeAhead.current = { text: buffer, until: Date.now() + 700 };
+      const needle = buffer.toUpperCase();
+      for (let offset = 1; offset <= rows.length; offset += 1) {
+        const index = (from + offset) % rows.length;
+        if (rows[index]?.symbol.toUpperCase().startsWith(needle)) { moveTo(index); break; }
+      }
+    }
   };
   const sortBy = (key: SortKey) => {
     const nextDescending = sort === key ? !descending : key !== "symbol";
@@ -1272,7 +1337,7 @@ function ScreenerCurrentMarketPage() {
       columnsOpen={columnOpen}
       onColumns={(event) => { transientTrigger.current = event.currentTarget; setColumnOpen(!columnOpen); setFilterOpen(false); setScreenOpen(false); }}
       onExport={exportCsv} exportDisabled={!rows.length}
-      exportTitle={rows.length ? `Export ${rows.length} loaded${resultCount !== null && resultCount > rows.length ? ` of ${resultCount.toLocaleString()} matching` : ""} rows and visible columns as CSV` : "No rows to export"}
+      exportTitle={picked.size ? `Export ${picked.size} selected row${picked.size === 1 ? "" : "s"} as CSV` : rows.length ? `Export ${rows.length} loaded${resultCount !== null && resultCount > rows.length ? ` of ${resultCount.toLocaleString()} matching` : ""} rows and visible columns as CSV` : "No rows to export"}
       previewOpen={previewOpen} onTogglePreview={togglePreview} />
     <div className="screener-tabs" role="tablist" aria-label="Screener views">{viewNames.filter((name) => activeViews[name]).map((name) => <button key={name} type="button" role="tab" aria-selected={!newsMode && !intel && view === name} onClick={() => chooseView(name)}>{name}</button>)}
       <button type="button" role="tab" aria-selected={newsMode} className="screener-news-tab" onClick={() => { if (!newsMode) urlUpdate({ news: "1", ...exitIntelUpdates() }); }}
@@ -1331,9 +1396,12 @@ function ScreenerCurrentMarketPage() {
     </Suspense></ScreenerErrorBoundary> : newsMode ? <ScreenerErrorBoundary label="The News view" resetKey={universe}><Suspense fallback={<div className="screener-message" role="status">Loading news view…</div>}>
       <NewsView universe={universe} universeLabel={activeSpec?.label ?? UNIVERSE_LABELS[universe]} search={location.search} onUpdate={(updates) => urlUpdate(updates)} />
     </Suspense></ScreenerErrorBoundary> :
-    <div className="screener-grid" role="grid" aria-label={universe === "US_EQUITIES" ? "US equity screener" : `${activeSpec?.label ?? universe} screener`} aria-rowcount={(resultCount ?? rows.length) + 1} aria-busy={query.isFetching} tabIndex={0}
+    <div className="screener-grid" role="grid" aria-label={universe === "US_EQUITIES" ? "US equity screener" : `${activeSpec?.label ?? universe} screener`} aria-rowcount={(resultCount ?? rows.length) + 1} aria-colcount={table.getVisibleLeafColumns().length}
+      aria-activedescendant={selected ? `screener-row-${selected}` : undefined} aria-describedby="screener-grid-keys"
+      aria-busy={query.isFetching} tabIndex={0}
       onKeyDown={onGridKeyDown} ref={scrollRef}>
       <span id="screener-hint-not-sortable" hidden>{NOT_SORTABLE_HINT}</span><span id="screener-hint-live-window" hidden>{LIVE_WINDOW_HINT}</span>
+      <span id="screener-grid-keys" hidden>{GRID_KEYS}</span>
       <div className="screener-header" role="row" style={{ width: table.getTotalSize() }}>
         {table.getHeaderGroups()[0]?.headers.map((header) => {
           const key = header.id as ColumnKey;
@@ -1400,16 +1468,29 @@ function ScreenerCurrentMarketPage() {
             }
             const row = table.getRowModel().rows[virtual.index];
             if (!row) return null;
-            return <div role="row" key={row.id} aria-rowindex={virtual.index + 2} aria-selected={row.id === selected}
-              className={`screener-row${row.id === selected ? " selected" : ""}`}
+            const isPicked = picked.has(row.id);
+            return <div role="row" key={row.id} id={`screener-row-${row.id}`} aria-rowindex={virtual.index + 2}
+              aria-selected={row.id === selected || isPicked}
+              className={`screener-row${row.id === selected ? " selected" : ""}${isPicked ? " picked" : ""}`}
+              data-index={virtual.index}
+              ref={(node) => { const measure = virtualizer.measureElement as ((element: HTMLElement | null) => void) | undefined; measure?.(node); }}
               style={{ transform: `translateY(${virtual.start}px)`, width: table.getTotalSize() }}
-              onClick={() => {
+              onClick={(event) => {
+                // Shift or Ctrl/Cmd gathers rows for export; a plain click selects one row.
+                // Shift extends from the focused row, so a click and a shift-click take the rows between.
+                if (event.shiftKey) { extendTo(rows.findIndex((item) => item.instrument.instrument_id === row.id)); return; }
+                if (event.ctrlKey || event.metaKey) {
+                  setPicked((current) => { const next = new Set(current); if (next.has(row.id)) next.delete(row.id); else next.add(row.id); return next; });
+                  setSelected(row.id);
+                  return;
+                }
+                setPicked(new Set());
                 // A row click only selects and previews. Leaving the Screener takes a deliberate
                 // action (Enter, or Open Instrument in the preview), never a repeated click.
                 setSelected(row.id);
                 if (!previewOpen) { setPreviewOpen(true); persistLayout(true, previewWidth); }
               }}>
-              {row.getVisibleCells().map((cell) => <div role="gridcell" key={cell.id}
+              {row.getVisibleCells().map((cell, index) => <div role="gridcell" key={cell.id} aria-colindex={index + 1}
                 className={leftAligned.has(cell.column.id) ? "screener-cell screener-left" : "screener-cell"}
                 style={{ width: cell.column.getSize(), ...(cell.column.getIsPinned() === "left" ? { position: "sticky", left: cell.column.getStart("left"), zIndex: 1, background: row.id === selected ? "#1c3652" : "#111820" } : {}) }}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>)}
             </div>;
@@ -1458,6 +1539,7 @@ function ScreenerCurrentMarketPage() {
     </>}
     <PanelLauncher open={openPanels} supported={supportedPanels} onLaunch={onLauncher} onReset={resetPanels} resetDisabled={!openPanels.length && dockHeight === DOCK_HEIGHT_DEFAULT} />
     {setupProvider && <ProviderConfigDialog provider={setupProvider} onClose={() => setSetupProvider(null)} />}
+    <span className="screener-sr-only" role="status" aria-live="polite">{announcement}</span>
     <footer className="screener-footer"><span>{resultCount?.toLocaleString() ?? "—"}{filters.length && resultCount !== null && firstPage?.unfiltered_count !== undefined ? ` of ${firstPage.unfiltered_count.toLocaleString()}` : ""} results{resultCount !== null && rows.length < resultCount ? ` · ${rows.length.toLocaleString()} loaded` : ""}</span>
       {truncated && <span className="screener-truncated" role="status">{truncated}</span>}
       {firstPage?.snapshot && <span title={`${firstPage.snapshot.priced.toLocaleString()} priced · ${firstPage.snapshot.refused.toLocaleString()} without an entitled quote · filters and order use this snapshot; visible rows stream current quotes`}>Market snapshot {clock(firstPage.snapshot.as_of, universe)} (<Age iso={firstPage.snapshot.as_of} staleMs={300_000} /> ago) · {firstPage.snapshot.priced.toLocaleString()} of {firstPage.snapshot.total.toLocaleString()} priced</span>}
@@ -1466,6 +1548,6 @@ function ScreenerCurrentMarketPage() {
       <span>Quotes {!streamingQuotes ? "none · publication data" : universe === "FUTURES" && quoteLabel === "unavailable" && quoteReasons.includes("MOOMOO_QUOTE_NOT_ENTITLED") ? "unavailable · entitlement required" : quoteLabel}</span>
       <span title={sessionTitle}>Session {session}</span>
       <span>Universe {firstPage?.universe_as_of ? <>as of {clock(firstPage.universe_as_of, universe)} (<Age iso={firstPage.universe_as_of} /> ago)</> : "unavailable"}</span>
-      <span title={firstPage?.provider_health[0]?.state}>Source {firstPage?.provider_health[0] ? codeWords(firstPage.provider_health[0].state).toLowerCase() : "checking"} · {sourceLabel(activeSpec?.source)}</span></footer>
+      <span title={firstPage?.provider_health[0]?.state}>Source {firstPage?.provider_health[0] ? codeWords(firstPage.provider_health[0].state).toLowerCase() : "checking"} · {sourceLabel(activeSpec?.source)}</span>{picked.size ? <span>{picked.size} selected</span> : null}</footer>
   </section>;
 }

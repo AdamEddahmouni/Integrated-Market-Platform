@@ -252,18 +252,26 @@ export class ScreenerErrorBoundary extends Component<BoundaryProps, BoundaryStat
   componentDidUpdate(previous: BoundaryProps) {
     if (this.state.error && previous.resetKey !== this.props.resetKey) this.setState({ error: null });
   }
+  private section: HTMLElement | null = null;
   componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Contained; the fallback below states the failure.
+    // A subtree replaced by a fallback must not leave focus behind on an element that no longer exists.
+    window.requestAnimationFrame(() => this.section?.focus());
   }
   retry = () => {
     this.props.onRetry?.();
-    this.setState((current) => ({ error: null, generation: current.generation + 1 }));
+    this.setState((current) => ({ error: null, generation: current.generation + 1 }), () => {
+      // Back on the panel content once it has re-rendered, not on the fallback that is now gone.
+      window.requestAnimationFrame(() => {
+        const content = this.props.anchorId ? document.getElementById(this.props.anchorId) : null;
+        (content ?? this.section)?.focus();
+      });
+    });
   };
   render() {
     const { error, generation } = this.state;
     if (!error) return <RetryGeneration.Provider value={generation}><Fragment key={generation}>{this.props.children}</Fragment></RetryGeneration.Provider>;
     const chunk = /dynamically imported module|Loading chunk|Importing a module script failed/i.test(error.message);
-    return <section className="screener-panel" id={this.props.anchorId} tabIndex={-1}>
+    return <section className="screener-panel" id={this.props.anchorId} tabIndex={-1} ref={(node) => { this.section = node; }}>
       <PanelMessage tone="error" role="alert">{this.props.label} {chunk ? "could not load its code (network or a new deployment)." : "failed to render."}
         {error instanceof SchemaMismatchError ? <ErrorDetail error={error} /> : null}
         {" "}<button type="button" onClick={this.retry}>Retry</button>{this.props.actions}</PanelMessage>

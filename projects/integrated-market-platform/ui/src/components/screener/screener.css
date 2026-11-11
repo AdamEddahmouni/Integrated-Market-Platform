@@ -9,7 +9,7 @@
 .screener-squeeze-coverage{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0 8px}.screener-squeeze-coverage span{padding:3px 6px;border:1px solid #354556;background:#17212d;border-radius:2px;color:#afc0d1;font-size:11px}.screener-squeeze-coverage strong{color:#f0f5fb;font-variant-numeric:tabular-nums}
 .screener-squeeze-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.screener-squeeze-section{min-width:0;padding:6px;border:1px solid #2d3b4b;background:#141c26}.screener-squeeze-section h3{margin:0 0 5px;color:#ceddee;font-size:11px}.screener-squeeze-section h4{margin:4px 0;color:#a9bdd1;font-size:11px}.screener-squeeze-section dl{margin:0}.screener-squeeze-section dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;border-top:1px solid #273442}.screener-squeeze-section dt{color:#a5b8cb;font-size:11px}.screener-squeeze-section dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.screener-squeeze-section dd strong{color:#ecf3fa;font-size:11px}.screener-squeeze-section dd small{display:block;max-width:300px;color:#90a2b6;font-size:11px;line-height:1.3}.screener-squeeze-section .unavailable dd strong{color:#91a1b2}.screener-squeeze-section ul{padding-left:15px;margin:4px 0;color:#b6c7d7;font-size:11px}.screener-squeeze-section li{margin:3px 0}.screener-squeeze-evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .screener-squeeze-preview{display:grid;gap:7px}.screener-squeeze-preview .screener-squeeze-section{padding:5px}.screener-squeeze-preview .screener-squeeze-section dl>div{gap:5px}.screener-squeeze-preview .screener-control{justify-self:start}
-@media(max-width:1100px){.screener-squeeze-grid,.screener-squeeze-evidence-grid{grid-template-columns:1fr}.screener-squeeze-detail{padding:5px}}
+@media(max-width:1024px){.screener-squeeze-grid,.screener-squeeze-evidence-grid{grid-template-columns:1fr}.screener-squeeze-detail{padding:5px}}
 .screener-squeeze-grid,.screener-squeeze-evidence-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .screener-topline{display:flex;align-items:center;gap:20px;padding:12px 18px;border-bottom:1px solid #27313d;background:#151b23}
 .screener-brand{display:flex;align-items:center;gap:15px}.screener-brand>a{color:#f2a94d;font-size:15px;font-weight:850;letter-spacing:.08em;text-decoration:none}.screener-brand>a:focus-visible{outline:2px solid #5294eb}.screener-brand-divider{height:21px;border-left:1px solid #3a4551}
@@ -109,7 +109,7 @@
 .screener-message button{margin-left:8px;padding:5px 9px;border:1px solid #477cb8;background:#1b344e;color:#b9d9fc;border-radius:3px;cursor:pointer}
 .screener-footer{display:flex;align-items:center;gap:18px;min-height:29px;padding:0 14px;border-top:1px solid #2b3745;background:#171f29;color:#9baec1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:auto}
 .screener-footer span+span:before{content:"·";margin-right:18px;color:#52667b}
-@media(max-width:900px){.screener-topline{padding:9px 12px}.screener-toolbar{padding:0 12px}.screener-search input{width:220px}.screener-footer{gap:10px}.screener-footer span+span:before{margin-right:10px}}
+@media(max-width:1024px){.screener-topline{padding:9px 12px}.screener-toolbar{padding:0 12px}.screener-search input{width:220px}.screener-footer{gap:10px}.screener-footer span+span:before{margin-right:10px}}
 
 /* Replay-safe Screener: mounted without current-market queries. */
 .screener-replay-page{background:var(--data-surface,#101c2e);color:var(--text-primary,#dce5ef)}
@@ -347,3 +347,39 @@
 /* A disabled rule stays readable but is visibly not applied. */
 .screener-chip.disabled { opacity: .55; }
 .screener-chip.disabled > button:nth-child(2) { text-decoration: line-through; }
+
+/* Wave 3: handset layout, coarse-pointer targets and the narrow rail sheet (SUX-07 to 10). */
+@media(max-width:720px){
+  .screener-topline{flex-wrap:wrap;gap:8px 12px;padding:8px 10px}
+  .screener-topline h1{font-size:15px}
+  .screener-search{margin-left:0;order:5;flex:1 1 100%}
+  .screener-search input{width:100%}
+  .screener-toolbar{flex-wrap:wrap;gap:6px 14px;min-height:0;padding:6px 10px}
+  .screener-toolbar-end{margin-left:0;flex-wrap:wrap;gap:6px}
+  .screener-filters{flex-wrap:wrap;overflow-x:visible;padding:6px 10px}
+  .screener-tabs{padding:0 8px}
+  .screener-footer{flex-wrap:wrap;white-space:normal;gap:6px;padding:4px 10px;overflow:visible}
+  .screener-footer span+span:before{margin-right:6px}
+  /* The rail becomes a sheet from the bottom, so the table and the AI strip stay in view above it. */
+  .screener-rail.overlay{top:auto;bottom:0;left:0;right:0;width:auto;height:min(72dvh,560px);border-left:0;
+    border-top:1px solid #2a3542;border-radius:10px 10px 0 0;box-shadow:0 -18px 36px #03080dcc}
+  .screener-preview.overlay{top:auto;bottom:0;left:0;width:auto;height:min(72dvh,560px);border-radius:10px 10px 0 0}
+  .screener-preview{min-width:0}
+  .screener-dock{max-height:60dvh}
+  .screener-key-data{grid-template-columns:1fr}
+}
+@media (pointer: coarse){
+  .screener-row{height:44px}
+  .screener-header,.screener-heading{height:44px}
+  .screener-tabs{min-height:44px}
+  .screener-tabs button,.screener-control,.screener-add,.screener-clear,.screener-heading-sort,
+  .screener-heading-filter,.screener-chip button,.screener-launcher-button,.screener-launcher-reset,
+  .screener-rail-tabs button,.screener-preview-close,.screener-popover-close{min-height:44px;min-width:44px}
+  .screener-resize{width:14px;right:-7px}
+  .screener-launcher{min-height:44px}
+}
+
+/* Wave 3: a screen-reader-only region on the page itself, and rows gathered for export. */
+.screener-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.screener-row.picked{box-shadow:inset 0 0 0 1px #c9a24a}
+.screener-row.picked.selected{box-shadow:inset 3px 0 #61a7ff,inset 0 0 0 1px #c9a24a}

@@ -1000,6 +1000,48 @@ describe("ScreenerPage", () => {
     fireEvent.click(within(notice as HTMLElement).getByRole("button", { name: "Clear search" }));
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Search instruments" })).toHaveValue(""));
   });
+
+  it("exposes column indices, the active row and the settled result count", async () => {
+    mockS5();
+    mount();
+    const grid = await screen.findByRole("grid");
+    await screen.findByText("AAPL");
+    expect(grid).toHaveAttribute("aria-colcount");
+    expect(Number(grid.getAttribute("aria-colcount"))).toBeGreaterThan(0);
+    const first = rowOf("AAPL");
+    expect(first.querySelector("[role=gridcell]")).toHaveAttribute("aria-colindex", "1");
+    fireEvent.keyDown(grid, { key: "ArrowDown" });
+    expect(grid).toHaveAttribute("aria-activedescendant", "screener-row-AAPL");
+    await waitFor(() => expect(screen.getAllByText("2 results")
+      .some((node) => node.getAttribute("role") === "status")).toBe(true));
+  });
+
+  it("moves by page and boundary, and jumps to a typed symbol prefix", async () => {
+    mockS5();
+    mount();
+    const grid = await screen.findByRole("grid");
+    await screen.findByText("AAPL");
+    fireEvent.keyDown(grid, { key: "End" });
+    expect(rowOf("MSFT")).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(grid, { key: "Home" });
+    expect(rowOf("AAPL")).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(grid, { key: "PageDown" });
+    expect(rowOf("MSFT")).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(grid, { key: "m" });
+    expect(rowOf("MSFT")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("gathers rows with Shift and exports only the gathered rows", async () => {
+    mockS5();
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(rowOf("AAPL"));
+    fireEvent.click(rowOf("MSFT"), { shiftKey: true });
+    await waitFor(() => expect(screen.getByText("2 selected")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /Export/ })).toHaveAttribute("title", "Export 2 selected rows as CSV");
+    expect(rowOf("AAPL")).toHaveAttribute("aria-selected", "true");
+    expect(rowOf("MSFT")).toHaveAttribute("aria-selected", "true");
+  });
 });
 
 describe("Canonical current-price continuity", () => {

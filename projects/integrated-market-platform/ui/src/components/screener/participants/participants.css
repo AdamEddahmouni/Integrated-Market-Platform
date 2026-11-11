@@ -27,7 +27,7 @@
 .participant-positive{color:#78d6ad}.participant-negative{color:#f0a0a8}
 .participant-preview{display:flex;flex-direction:column;gap:4px}
 .participant-preview .participant-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-@media (max-width:1180px){.participant-table td.news-ellipsis{max-width:160px}}
+@media (max-width:1024px){.participant-table td.news-ellipsis{max-width:160px}}
 .participant-list{margin:0;padding:0;list-style:none}
 .participant-list li{padding:2px 0;border-bottom:1px solid #1f2a36;color:#c3d1df}
 .participant-list small{color:#8395a8}
