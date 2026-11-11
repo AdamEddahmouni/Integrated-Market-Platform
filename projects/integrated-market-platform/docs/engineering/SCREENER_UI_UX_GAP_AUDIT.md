@@ -147,7 +147,7 @@ Unchanged by Wave 1 and still open: the 4 P1 responsive items, all six P2 items 
 
 ## 5.2 Wave 2 closure
 
-Four of the nine Wave 2 items are closed. The full UI suite passed after these changes: 206 files, 1,629 tests, 0 failures; `npm run typecheck` exit 0. The Screener backend modules (`test_screener_s2`–`s6`, `s8`, `s18`) plus the new saved-view tests ran 227 tests with 0 failures. The canonical `validate changed` gate passed at `7d3c282f`: 9,308 tests, 44 skipped, 0 failures, 0 errors in 716.941 s (`perf=NORMAL`).
+Four of the nine Wave 2 items are closed. The full UI suite passed after these changes: 206 files, 1,629 tests, 0 failures; `npm run typecheck` exit 0. The Screener backend modules (`test_screener_s2`–`s6`, `s8`, `s18`) plus the new saved-view tests ran 227 tests with 0 failures. The canonical `validate changed` gate was re-run at `e806c402` over the 748-path merge-base selection: 9,308 tests, 44 skipped, 0 failures, 0 errors in 728.440 s (`perf=NORMAL`).
 
 | ID | What changed | Evidence |
 |---|---|---|
