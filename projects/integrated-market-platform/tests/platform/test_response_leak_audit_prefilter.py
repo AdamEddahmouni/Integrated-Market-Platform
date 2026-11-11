@@ -230,6 +230,38 @@ class AuditTextPrefilterTests(unittest.TestCase):
 
 
 
+class ParticipantSkillGroupKeyTests(unittest.TestCase):
+    """PI5 grouping ids are upper-cased display names, not credentials.
+
+    `/workspace/{symbol}/disclosure` returned 500 ``UI_SECRET_LEAK_BLOCKED`` because
+    ``participant_skill_summary.*.skill_group_key`` is a real payload field whose name
+    contains ``key``. The field is derived from a participant display name, so only the
+    all-caps shape is benign; anything else under that exact name still fails closed.
+    """
+
+    def test_uppercase_participant_group_id_is_benign(self) -> None:
+        leak_audit.assert_no_secrets_in_payload({
+            "participant_skill_summary": {
+                "snapshots": [{"skill_group_key": "JANE OFFICER"}],
+                "participants": {"Activist Capital LP": {"skill_group_key": "ACTIVIST CAPITAL LP"}},
+            }
+        })
+
+    def test_a_credential_like_value_under_the_same_name_is_blocked(self) -> None:
+        for value in ("sk-live-0123456789", "Bearer abcdef", "mixedCaseToken"):
+            with self.subTest(value=value):
+                with self.assertRaises(leak_audit.SecretLeakError):
+                    leak_audit.assert_no_secrets_in_payload({"skill_group_key": value})
+
+    def test_a_non_string_under_the_same_name_is_blocked(self) -> None:
+        with self.assertRaises(leak_audit.SecretLeakError):
+            leak_audit.assert_no_secrets_in_payload({"skill_group_key": 1234})
+
+    def test_the_allowlist_is_scoped_to_the_exact_field_name(self) -> None:
+        with self.assertRaises(leak_audit.SecretLeakError):
+            leak_audit.assert_no_secrets_in_payload({"other_key": "JANE OFFICER"})
+
+
 class LeakGateTests(unittest.TestCase):
     def test_clean_payload_passes_and_live_secret_is_blocked(self) -> None:
         leak_audit.assert_no_secrets_in_payload({"rows": [{"symbol": "AAPL", "price": 10.0}]})

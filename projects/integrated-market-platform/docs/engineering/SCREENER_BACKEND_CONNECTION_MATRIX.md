@@ -277,9 +277,10 @@ table and every provider-independent path resolves; `/paper/automation/*` resolv
 
 ## Verification boundary — what this document does not claim
 
-- No external provider was contacted. Every provider credential is absent from this
-  worktree (`NEEDS_SETUP`/`OFF`/`EXTERNAL`), so real-provider connectivity for all five
-  universes is `NOT_CONFIGURED` here, not "working" and not "broken".
+- The isolated runtime contacted no external provider and holds no credential
+  (`NEEDS_SETUP`/`OFF`/`EXTERNAL`). The installed environment does have credentials, and a
+  separate read-only probe of its own API is recorded under "Second verification pass"
+  below; that probe is the only real-provider evidence in this document.
 - The current-market grid, config/setup, the fourteen panels, and the AI/news paths are
   `UNAVAILABLE` in replay by the documented gate. Their contracts are traced, not proven at
   the provider wire.
@@ -297,4 +298,69 @@ table and every provider-independent path resolves; `/paper/automation/*` resolv
    five universes stay `NOT_CONFIGURED` for real data.
 2. **Isolated HTTP re-verification of Paper read paths** (`/paper/equity-history`,
    `/paper/order-history`, `/paper/trades`, `/paper/trace`) and the opportunity/workspace
-   read paths would close the remaining `UNVERIFIED` rows. No mutation is involved.3. **CI:** on head `a5ca9557` (run `43083345158`) `validate-python` passed in 29 s and `validate-workflows` in 12 s, while `validate-ui` (job `130741309076`) and `validate-docs` (job `130741308521`) both failed within 8-9 s with `Process completed with exit code 128`. That signature matches the canonical workflow's changed-path selection, which runs `git fetch origin "$BASE_SHA"` under `persist-credentials: false` and reports `could not read Username for 'https://github.com'`. `validate-python-changed` was still pending at that observation. The workflow file is at the monorepo root, outside this worktree, and needs separate authorization; it was not modified here.
+   read paths would close the remaining `UNVERIFIED` rows. No mutation is involved.3. **CI item selection — repaired (see "Second verification pass"):** the repair replaces the unauthenticated manual fetch with full-history checkout in `.github/workflows/imp-validate.yml`; the remaining check is a green GitHub Actions run on the pushed head.
+## Second verification pass — 2026-11-11
+
+Isolated API `127.0.0.1:8792` on a disposable state directory (`.local/lane-a-verify-b`,
+`.local/lane-a-verify-c`), plus a read-only probe of the installed API on `127.0.0.1:8766`
+(masked status only, no refresh, no subscription, no order).
+
+### Defect repaired: the disclosure lane refused its own payload
+
+| Field | Value |
+|---|---|
+| Failing request | `GET /workspace/BIYA/disclosure` → `500 UI_SECRET_LEAK_BLOCKED` |
+| Audit finding | 28 × `participant_skill_summary.*.skill_group_key:SECRET_SHAPED_KEY_WITH_LIVE_VALUE` |
+| Cause | The PI5 grouping id is `display_name.upper()` or a participant id (`participant/skill.py:135`); the response guard treats any `key`-shaped name as credential-shaped |
+| Fix | Shape-checked allowlist `_is_public_skill_group_key`: only that exact field, only an all-caps participant-name shape. Lower-case, mixed-case and non-string values under the same name still fail closed |
+| Result | **200**, `available=true`, `event_count=8`, 7 participant groups (`ACTIVIST CAPITAL LP`, `ALPHA FUND LP`, `FUTURE INSIDER`, `GRANT EXECUTIVE`, `JANE OFFICER`, `JOHN DIRECTOR`, `PASSIVE INDEX FUND LLC`) |
+| Tests | 4 new cases (upper-case passes; credential-like, non-string and other field names blocked); 32 focused tests pass |
+
+### Read-only family sweep (isolated, R1)
+
+| Family | Result |
+|---|---|
+| Paper reads | 13/13 **200**: `/paper/portfolio?view_mode=PAPER` and `DEMO`, `/paper/account`, `/paper/positions`, `/paper/risk`, `/paper/journal`, `/paper/equity-history`, `/paper/order-history`, `/paper/trades`, `/paper/experiments/current` (`NO_ACTIVE_PAPER_EXPERIMENT`), `/paper/strategy-profitability`, `/paper/forward-tests`, `/paper/fills` |
+| Opportunities | `/opportunities/summary` **200** (`feed_status`, `quality_summary`), `/attention` **200** (`tier_summary`), `/operator/investigations` **200**, `/operator/state` **200** |
+| Workspace / instrument | 17/17 **200** after the repair: `squeeze`, `order-flow`, `evidence`, `options`, `disclosure`, `institutional-flow`, `catalyst`, `fund-etf`, `order-book`, `large-transactions`, `futures`, `market-context`, plus `/instruments/BIYA/overview`, `/capabilities`, `/market-state/BIYA`, `/symbols/search`, `/instruments/search` |
+| Evaluation | `/evaluation/paper-performance/runs` **200**, `/evaluation/prospective/runs` **200**, and all six `/evaluation/evidence/*` views (`status`, `knowledge`, `plan`, `intelligence`, `journal`, `replay`) **200** |
+| Provider / operator | `/provider/finviz/health` **200**, `/provider/health` **200** (`FIXTURE_REPLAY`, `NOT_APPLICABLE`), `/accounts`, `/capabilities`, `/state/startup`, and `/operator/{diagnostics,readiness,config,lifecycle/status}` **200** |
+
+Four probed paths returned `404 UI_ROUTE_NOT_FOUND` (`/operator/workspace`, `/operator/watchlist`,
+`/operator/recent`, `/operator/preferences`). They were guesses from the route-literal dump and no
+frontend client calls them, so they are not defects; the live equivalents are `/operator/state`
+(200) and the `/workspace/*` lanes. `GET /evaluation/evidence/summary` is
+`400 EVIDENCE_REVIEW_UNAVAILABLE` because `summary` is not a view; the six valid views all return
+200.
+
+### Genuine provider evidence — installed environment only (read-only, masked)
+
+`GET /context` on `8766`: `data_mode=LIVE_OBSERVATIONAL`, `mode=SIMULATION`, session as-of
+`2026-11-07T01:59:04Z`. `GET /operator/config` returned `secrets_included=false`: `finviz`, `sec`
+and `finnhub` are `CONFIGURED`; `kraken` and `rss` are `ON`; `newsapi`, `finra`, `fred`, `eia`,
+`tradier`, `anthropic`, `openai`, `gemini` and `paid_ai` are `NEEDS_SETUP`; `treasury` is `OFF`;
+`openfigi` and `noaa` are `OPTIONAL`; `opend`, `ibkr` and `senate_efd` are `EXTERNAL`.
+
+Five-universe reads (`GET /screener?universe=…&limit=5`, no `refresh`), installed source:
+
+| Universe | Rows | Source / health | Status |
+|---|---|---|---|
+| US Equities | **4,617** | `FINVIZ_ELITE=HEALTHY`, screener as-of `2026-11-11T19:33:07Z` | `WORKING_REAL` |
+| Crypto | **1,348** | `KRAKEN_SPOT_PUBLIC=CURRENT`, snapshot complete, `priced=1311`, `refused=0`, as-of `2026-11-11T19:34:39Z` | `WORKING_REAL` |
+| US ETFs | 0 | `MOOMOO_OPEND_ETF_CATALOG=UNAVAILABLE`, `MOOMOO_OPEND=WINDOW_ONLY`, `source_error=MOOMOO_PROTOCOL_ERROR`; Finviz healthy | `UNAVAILABLE` (OpenD ETF catalog) |
+| Futures | 0 | `MOOMOO_OPEND_CONTRACT_CATALOG=UNAVAILABLE`, `MOOMOO_OPEND=UNAVAILABLE`, `source_error=MOOMOO_PROTOCOL_ERROR` | `UNAVAILABLE` (OpenD contract catalog) |
+| Bonds | 0 | `US_TREASURY_FISCAL_DATA=NOT_CONFIGURED`, `US_TREASURY_DAILY_RATES=UNAVAILABLE`, `FINRA_TRACE=FINRA_TERMS_REQUIRED`, `SEC_FORM_NPORT=NOT_CONFIGURED` | `NOT_CONFIGURED` |
+
+The two real universes are provider-backed observations with reported sources and timestamps. The
+three unavailable universes report their own reason codes; nothing was filled in. The OpenD protocol
+errors are a gateway/catalog condition, not a Screener query defect, and the production OpenD session
+was not restarted or re-subscribed from the test runtime.
+
+### CI item selection repaired
+
+`.github/workflows/imp-validate.yml` (`validate-docs`, `validate-ui`): `fetch-depth: 1` became
+`fetch-depth: 0`, and the unauthenticated `git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin
+"$BASE_SHA"` line was removed from both jobs. Both commits are now present locally, so
+`git diff --name-only "$BASE_SHA" "$HEAD_SHA"` needs no credentials. `persist-credentials: false`,
+`permissions: contents: read` and the changed-path semantics are unchanged; no token is embedded and
+no `pull_request_target` path was introduced.

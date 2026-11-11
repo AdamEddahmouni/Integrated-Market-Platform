@@ -59,6 +59,13 @@ _PUBLIC_POLICY_TOKEN_KEYS: frozenset[str] = frozenset(
     )
 )
 
+# Participant-intelligence grouping id (PI5). The producer upper-cases a participant
+# display name (`skill_group_key_for_action`) or falls back to a participant id, so the
+# value is public attribution metadata, never a credential. Only the all-caps shape is
+# benign; a lower-case or mixed-case value under this exact name still fails closed.
+_PUBLIC_SKILL_GROUP_KEY = "skillgroupkey"
+_PUBLIC_SKILL_GROUP_VALUE_RE = re.compile(r"^[A-Z0-9][A-Z0-9 .,'&()_\-/]{0,127}$")
+
 # Uppercase status / policy enums (credential_state, status_token, …).
 _PUBLIC_POLICY_ENUM_VALUE_RE = re.compile(r"^[A-Z][A-Z0-9_]{2,127}$")
 # Backward-compatible alias used by older call sites / docs.
@@ -211,6 +218,16 @@ def _is_public_policy_token_field(key: str, value: Any) -> bool:
     return bool(_PUBLIC_POLICY_ENUM_VALUE_RE.fullmatch(value.strip()))
 
 
+def _is_public_skill_group_key(key: str, value: Any) -> bool:
+    """PI5 participant grouping ids are upper-cased display names, not credentials."""
+
+    if normalize_key(key) != _PUBLIC_SKILL_GROUP_KEY:
+        return False
+    if not isinstance(value, str):
+        return False
+    return bool(_PUBLIC_SKILL_GROUP_VALUE_RE.fullmatch(value.strip()))
+
+
 def _is_backend_authority_module_path(key: str, value: Any) -> bool:
     """``backend_authority`` holds dotted public module paths, not bearer secrets."""
 
@@ -269,6 +286,8 @@ def _structural_secret_key_is_benign(
     if normalized in BENIGN_SECRET_SHAPED_KEYS:
         return True
     if _is_model_token_count(str(key), value):
+        return True
+    if _is_public_skill_group_key(str(key), value):
         return True
     if _is_public_credential_state_field(str(key), value):
         return True
