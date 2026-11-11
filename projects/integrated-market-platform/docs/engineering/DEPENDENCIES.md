@@ -33,7 +33,7 @@
 
 ## Provider SDKs
 
-Optional OpenD hop extra: install `moomoo-api==10.10.7008` into the **IMP**
+Optional OpenD hop extra: install `moomoo-api==10.12.7208` into the **IMP**
 `.venv` (`python tools/imp.py env install-opend` or
 `python -m pip install -r tools/moomoo/requirements-opend.txt`). Path A hop then
 uses that one interpreter (`PYTHONPATH=src` only). Do not mix IMP `.venv` with

@@ -1,5 +1,7 @@
 # Optional OpenD hop extra — not a market_platform_foundation dependency.
 # Install into the IMP CPython 3.11 .venv (sklearn already lives there).
 # Do not mix a second venv or PYTHONPATH-append another venv's site-packages.
-# Pin matches OpenD 10.10.7008. Missing SDK stays fail-closed; never mock ticks.
-moomoo-api==10.10.7008
+# Pin matches the OpenD gateway verified on 2026-11-11: quote login VALID, qot entitled,
+# ETF catalog 6,426 rows and futures catalog 13,423 rows returned in under 10 s each.
+# Missing SDK stays fail-closed; never mock ticks.
+moomoo-api==10.12.7208
