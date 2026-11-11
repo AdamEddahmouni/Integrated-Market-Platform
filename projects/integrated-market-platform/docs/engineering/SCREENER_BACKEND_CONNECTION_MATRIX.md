@@ -460,3 +460,40 @@ a connection failure carries no detail; a good catalog clears it.
 
 Evidence class: `WORKING_PARTIAL` — transport translation and the diagnostic path are tested; genuine catalog
 availability remains `UNAVAILABLE` until an authorized read reaches the production gateway.
+
+### Current five-universe read (installed API, `8766`, no refresh)
+
+Session context: `LIVE_OBSERVATIONAL` / `SIMULATION`, as-of `2026-11-07T01:59:04Z`. Provider configuration:
+`finviz` CONFIGURED, `kraken` ON, `opend` EXTERNAL, `treasury` OFF, `finra` NEEDS_SETUP.
+
+| Universe | Rows | Source / health | Timestamp | Status |
+|---|---|---|---|---|
+| US Equities | **4,617** | `FINVIZ_ELITE=HEALTHY` | `2026-11-11T22:49:11Z` | `WORKING_REAL` |
+| Crypto | **1,348** | `KRAKEN_SPOT_PUBLIC=CURRENT` | `2026-11-11T22:49:33Z` | `WORKING_REAL` |
+| US ETFs | 0 | `MOOMOO_OPEND_ETF_CATALOG=UNAVAILABLE` / `MOOMOO_PROTOCOL_ERROR`, no `detail` on the installed build | — | `UNAVAILABLE` |
+| Futures | 0 | `MOOMOO_OPEND_CONTRACT_CATALOG=UNAVAILABLE` / `MOOMOO_PROTOCOL_ERROR`, quote source `NOT_ENTITLED_OR_UNVERIFIED` | — | `UNAVAILABLE` |
+| Bonds | 0 | `TREASURY_NOT_CONFIGURED`, `FINRA_TERMS_REQUIRED` (`LICENSED_TRACE_FEED_REQUIRED`) | — | `NOT_CONFIGURED` |
+
+The installed API predates this branch, so it still returns `detail: null` for the catalog rows — the diagnostic
+repair is verified in tests, and appears in production only after a separately authorized deploy.
+
+### Specialist panel evidence (unchanged contracts)
+
+| Panel | Evidence today | Status |
+|---|---|---|
+| connectivity | `/provider/health`, `/provider/finviz/health`, `/operator/{diagnostics,readiness,lifecycle/status}` 200 (isolated) | `WORKING_FIXTURE` |
+| order_flow | `/workspace/{symbol}/order-flow` 200 (isolated) | `WORKING_FIXTURE` |
+| cvd | CVD/CVD-history routes 200 (isolated) | `WORKING_FIXTURE` |
+| level2 | order-book lane 200 (isolated) | `WORKING_FIXTURE` |
+| charts | charts/current-kline routes 200 (isolated); OpenD bars `UNAVAILABLE` | `WORKING_PARTIAL` |
+| futures | futures lane 200 (isolated); catalog `UNAVAILABLE` on installed OpenD | `UNAVAILABLE` |
+| options | options lane 200 (isolated) | `WORKING_FIXTURE` |
+| short_squeeze | squeeze lane 200 (isolated) | `WORKING_FIXTURE` |
+| rates_curve | `/workspace/{symbol}/disclosure`, rates lanes 200 (isolated) | `WORKING_FIXTURE` |
+| news | RSS collector + `/screener/news` contract; `newsapi` `NEEDS_SETUP` | `WORKING_PARTIAL` |
+| ai_screener | `/screener/ai` status routes 200; `anthropic`/`openai` `NEEDS_SETUP`, no paid calls | `WORKING_FIXTURE` |
+| institutional | institutional-flow lane 200 (isolated) | `WORKING_FIXTURE` |
+| congress_gov | disclosure lane 200 after the guard repair | `WORKING_FIXTURE` |
+| setup | `/operator/config` (`secrets_included=false`), readiness, setup checklist 200 | `WORKING_REAL` (diagnostics only) |
+
+No `403 MODE_BLOCKED` replay response is counted as a defect or as live evidence.
