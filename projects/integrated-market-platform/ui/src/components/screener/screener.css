@@ -381,6 +381,7 @@
   .screener-tabs button,.screener-control,.screener-add,.screener-clear,.screener-heading-sort,
   .screener-heading-filter,.screener-chip button,.screener-launcher-button,.screener-launcher-reset,
   .screener-rail-tabs button,.screener-preview-close,.screener-popover-close{min-height:44px;min-width:44px}
+  .screener-command-input,.screener-command button{min-height:44px}
   .screener-resize{width:14px;right:-7px}
   .screener-launcher{min-height:44px}
 }
@@ -445,3 +446,14 @@
 .screener-source-diagnostics summary{cursor:pointer}
 .screener-source-diagnostics pre{margin:6px 0;padding:8px;border:1px solid var(--border-subtle);border-radius:4px;background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere}
 .screener-source-diagnostics button{margin-top:2px}
+
+/* Command palette (SUX-27): a modal list that runs the same handlers as the toolbar. */
+.screener-command{display:flex;flex-direction:column;gap:10px;width:min(520px,92vw);max-height:min(70vh,560px)}
+.screener-command-input{width:100%;min-height:32px}
+.screener-command-list{flex:1 1 auto;min-height:0;max-height:46vh;overflow-y:auto;margin:0;padding:2px 0;list-style:none;border-top:1px solid var(--scr-blue-38);border-bottom:1px solid var(--scr-blue-38)}
+.screener-command-list li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:3px;cursor:pointer}
+.screener-command-list li[aria-selected="true"]{background:var(--scr-blue-35)}
+.screener-command-list li[aria-disabled="true"]{opacity:.5;cursor:default}
+.screener-command-hint{color:var(--scr-blue-165);font-size:11px}
+.screener-command-empty{margin:0;color:var(--scr-blue-165)}
+.screener-command button{min-height:32px}
