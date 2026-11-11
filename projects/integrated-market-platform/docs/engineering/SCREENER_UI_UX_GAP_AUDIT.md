@@ -1,6 +1,6 @@
 # Screener UI/UX Gap Audit
 
-**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
+**Status:** audit complete against the code at `a10655c2`; findings are code-level only. Waves 1 and 2 are closed, and replay parity (SUX-29 to 31) lands at `89bd6193`, the grid depth, density, provenance, shortcuts, skeletons and quote backoff follow, and the colour tokens, source diagnostics, Screener budget and the remaining focused tests close seven more: 34 of 39 are closed and 5 remain open. A browser pass at the contract widths, and the one defect it found, is recorded in §5.8. The audit itself was a code read, and no surface has been viewed in a browser, so the responsive, touch and replay changes carry tests but no visual verification.
 **Date:** 2026-11-11
 **Worktree:** `D:\IMP\w-qa` (`projects/integrated-market-platform`)
 **Branch:** `fix/lane-a-v14-visual-qa`
@@ -230,6 +230,24 @@ The remaining verification gaps in this group are closed with focused tests: the
 Verification: the six affected UI suites ran 100 tests with 0 failures; `npm run typecheck` exit 0; `npm run build` passed with the new Screener budget. The full UI suite was not re-run for this change, and nothing was viewed in a browser.
 
 Still open: SUX-08, 09 and 10 (implemented, unverified in a browser), SUX-27's Command Palette clause, and SUX-37's Playwright/axe gate.
+
+## 5.8 Browser verification at the contract widths
+
+Checked the built bundle in the local Chromium with the window resized through the contract scale. The bundle was served by a temporary static server that proxied every API call to a local stub on port 8781; the production API (8766) and control service (8767) were never contacted, and every row on screen was a fixture row. The harness renders at `devicePixelRatio` 0.5, so a viewport request maps to twice its CSS width.
+
+| CSS width | Page horizontal scroll | Toolbar | Grid | Rail |
+|---|---|---|---|---|
+| 2560 | none (`scrollWidth` 2560) | 38 px, one row, no control outside the viewport | fits (2131 = 2131), no internal scroll | docked, 400 px |
+| 1440 | none | 38 px, one row | internal scroll (1126 > 1011) | docked, 400 px |
+| 1024 | none | 50 px, wrapped, no control outside | internal scroll, 1004 px wide | overlay 420 px, inside the viewport, backdrop present |
+| 720 | none | 78 px, wrapped, no control outside | internal scroll, 704 px wide | bottom sheet, fixed, 720 × 560, bottom at the viewport bottom |
+| 480 | none | 92 px, wrapped, launcher 464 px inside | internal scroll | bottom sheet, 464 px wide |
+
+Also observed in the browser: rows measure 34 px in compact and 44 px in comfortable (the preference written to `imp.screener.density`); a row's background resolves to `rgb(12, 23, 40)` from the shared `--surface-1`/`--data-surface` token and the pinned and selected tokens resolve (`#111820`, `#1c3652`), so the token layer renders; on the narrow drawer the backdrop and the close button both dismiss it and focus lands on the grid each time; the AI tab opens inside the sheet and writes `ai` to `imp.screener.railTab`.
+
+One defect was found and fixed during the pass. At ≤720 px the sheet kept the base rule's `position:absolute`, so with `height:min(72dvh,560px)` and `bottom:0` it was laid out against the 140 px-tall `.screener-body` and floated 420 px above it, covering the header and the toolbar: the rail's box was `top:232 bottom:792` in a 900 px viewport and `elementFromPoint` at the toolbar's centre returned the preview pane. It is now `position:fixed` with `z-index:13`, and `screenerResponsive.test.ts` pins that. After the fix the rail's box is `top:340 bottom:900`, the bottom of the viewport.
+
+Not verified, with reasons: **375×812** could not be rendered — the window floors at 240 device px, which is 480 CSS at this scale, and a 375 px iframe sharing the lab's main thread blocked the evaluation. A **coarse pointer** could not be emulated: this browser tooling exposes no CDP control and `agent-browser` is not installed, so SUX-09 stays unverified in a browser and only its stylesheet rule is covered by the responsive test. Reload persistence of the chosen rail presentation was not exercised. Screenshots from the pass are in `artifacts/screener-browser-verify/` (untracked local evidence).
 
 ## 6. Acceptance for this document
 
