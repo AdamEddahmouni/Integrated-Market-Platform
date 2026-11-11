@@ -33,6 +33,7 @@ import { exitIntelUpdates, INTEL_LABELS, intelView, resetIntelUpdates, type Inte
 import { ExitPlatformButton } from "../shared/ExitPlatformButton";
 import { csvFileName, csvText, downloadCsv } from "./screenerCsv";
 import { useDismiss } from "../../lib/useDismiss";
+import { useFocusTrap } from "../../lib/useFocusTrap";
 import { ScreenerReplaySurface, type ScreenerSessionGate } from "./ScreenerReplaySurface";
 import "./screener.css";
 
@@ -60,6 +61,45 @@ function sourceFailureDetail(code: string | null | undefined, label: string, sna
   if (code?.startsWith("NETWORK_ERROR")) return `The ${label} source could not be reached. No rows were substituted.`;
   if (snapshotBlocked && code) return `A complete ${label} market snapshot could not be taken, so market filters and sorts cannot be evaluated across the universe. Remove them to browse the catalog.`;
   return `The current ${label} source could not be refreshed.`;
+}
+
+/** Server reasons a screen write can fail, said in words the operator can act on. */
+const SCREEN_ERROR_TEXT: Record<string, string> = {
+  SCREEN_NOT_FOUND: "That screen no longer exists on this workstation. Reload the list and save it again.",
+  BUILTIN_SCREEN_IMMUTABLE: "Built-in screens cannot be deleted; only your own screens can be.",
+  LOCAL_STATE_DISABLED: "Screen saving is turned off for this workstation (local state is disabled).",
+  INVALID_SCREEN_ID: "The screen identifier was missing or invalid.",
+};
+/**
+ * The backend answers a rejected screen write with `SCREENER_CONFIG_INVALID` and the specific reason in the
+ * message. Naming that reason is the difference between a dead end and a fix, so an unknown failure still
+ * carries the server's own sentence rather than a generic apology.
+ */
+function screenWriteError(error: unknown, action: "save" | "rename" | "delete"): string {
+  const opening = action === "delete" ? "Unable to delete this screen."
+    : action === "rename" ? "Unable to rename this screen." : "Unable to save this screen.";
+  const seen = error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.message}` : "";
+  const known = Object.keys(SCREEN_ERROR_TEXT).find((key) => seen.includes(key));
+  if (known) return `${opening} ${SCREEN_ERROR_TEXT[known]}`;
+  const detail = error instanceof Error ? error.message.trim() : "";
+  // A transport failure carries only the path; say what to check instead of echoing it.
+  if (!detail || /^Request failed/.test(detail) || detail.length > 160) {
+    return `${opening} The API did not answer; check that it is running and try again.`;
+  }
+  return `${opening} The server said: ${detail}`;
+}
+/**
+ * An empty value keeps Apply disabled (a visible reason); any other value that cannot run says why beside
+ * the field, so Apply never appears to do nothing.
+ */
+function filterDraftProblem(operator: string, type: string | undefined, value: string, second: string): string {
+  if (!value.trim() || type !== "number") return "";
+  const first = Number(value);
+  if (!Number.isFinite(first)) return "Enter a number for this filter.";
+  if (operator !== "between" || !second.trim()) return "";
+  const maximum = Number(second);
+  if (!Number.isFinite(maximum)) return "Enter a number for the maximum.";
+  return maximum < first ? "The maximum must be at least the minimum." : "";
 }
 const DOCK_TABLE_RESERVE = 420;
 const NOT_SORTABLE_HINT = "Not sortable";
@@ -312,6 +352,8 @@ function ScreenerCurrentMarketPage() {
   const [draftSecond, setDraftSecond] = useState("");
   const [saveMode, setSaveMode] = useState<"save" | "save-as" | "rename" | null>(null);
   const [saveName, setSaveName] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [configError, setConfigError] = useState("");
   const [filterNotice, setFilterNotice] = useState("");
   const [restored, setRestored] = useState(false);
@@ -338,6 +380,7 @@ function ScreenerCurrentMarketPage() {
   const forceNextRefresh = useRef(false);
   const transientTrigger = useRef<HTMLElement | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const saveDialogRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const loadedScreen = useRef<string | null>(null);
   const config = useQuery({ queryKey: ["main-screener-config"], queryFn: fetchScreenerConfig, staleTime: 60_000, retry: 1 });
@@ -986,9 +1029,12 @@ function ScreenerCurrentMarketPage() {
     setDraftSecond(existing && Array.isArray(existing.value) ? String(existing.value[1]) : "");
     setEditFilterId(existing?.id ?? null);
   };
+  const draftProblem = filterDraftProblem(draftOperator, catalogEntry(draftField)?.type, draftValue, draftSecond);
   const applyFilter = () => {
     const definition = catalogEntry(draftField);
     if (!definition) return;
+    // Stated beside the value; Apply never appears to do nothing.
+    if (filterDraftProblem(draftOperator, definition.type, draftValue, draftSecond)) return;
     let value: ScreenerFilter["value"];
     if (definition.type === "number") {
       const first = Number(draftValue); const second = Number(draftSecond);
@@ -1004,11 +1050,13 @@ function ScreenerCurrentMarketPage() {
     transientTrigger.current?.focus();
   };
   const closeTransient = (restoreFocus = true) => {
-    setFilterOpen(false); setColumnOpen(false); setScreenOpen(false); setSaveMode(null);
+    setFilterOpen(false); setColumnOpen(false); setScreenOpen(false); setSaveMode(null); setConfirmDelete(false);
     if (restoreFocus) transientTrigger.current?.focus();
   };
   // Escape anywhere, or a press outside, closes the open popover (Screens, Columns, Add Filter).
   useDismiss(filterOpen || columnOpen || screenOpen, popoverRef, transientTrigger, closeTransient);
+  // The Save dialog is modal: Tab stays inside it, and closing returns focus to the Save button.
+  useFocusTrap(Boolean(saveMode), saveDialogRef);
   // The Screens list has no search box to autofocus: focus its first available screen (else its close button).
   useEffect(() => {
     if (!screenOpen) return;
@@ -1061,17 +1109,21 @@ function ScreenerCurrentMarketPage() {
       setSaveMode(null); setConfigError("");
       urlUpdate({ screen: response.result.id });
       transientTrigger.current?.focus();
-    } catch { setConfigError("Unable to save this screen."); }
+    } catch (error) { setConfigError(screenWriteError(error, saveMode === "rename" ? "rename" : "save")); }
   };
   const removeSaved = async () => {
     if (!selectedSaved) return;
+    setDeleting(true);
     try {
       const response = await deleteScreenerScreen(selectedSaved.id);
       queryClient.setQueryData(["main-screener-config"], (old: typeof config.data) => old ? { ...old, saved: response.saved } : old);
-      setSelectedScreenId(""); setSavedBase(""); closeTransient();
+      setSelectedScreenId(""); setSavedBase(""); setConfigError(""); closeTransient();
       loadedScreen.current = null;
       urlUpdate({ screen: null });
-    } catch { setConfigError("Unable to delete this screen."); }
+    } catch (error) {
+      // The confirmation stays open so the reason is visible beside the button that failed.
+      setConfigError(screenWriteError(error, "delete"));
+    } finally { setDeleting(false); }
   };
   const labelFilter = (rule: { field: string; operator: string; value: unknown }) => filterText(rule, catalogEntry(rule.field));
   // Futures read one source only: the quote window's session, which the server derives from the visible contracts'
@@ -1142,8 +1194,13 @@ function ScreenerCurrentMarketPage() {
         <div className="screener-picker-list">{[...new Set(availableFilters.map((item) => item.category))].map((category) => <div key={category}><h3>{category}</h3>{availableFilters.filter((item) => item.category === category && item.label.toLowerCase().includes(filterSearch.toLowerCase())).map((item) => <button key={item.field} type="button" onClick={() => beginFilter(item.field)}>{item.label}</button>)}</div>)}</div></> : <>
         <h3>{catalogEntry(draftField)?.label}</h3>
         <label>Operator <select aria-label="Filter operator" value={draftOperator} onChange={(event) => setDraftOperator(event.target.value)}>{catalogEntry(draftField)?.operators.map((operator) => <option key={operator} value={operator}>{({ eq: "Equals", ne: "Not equals", gt: "Greater than", gte: "At least", lt: "Less than", lte: "At most", between: "Between", in: "In", not_in: "Not in", contains: "Contains" } as Record<string, string>)[operator]}</option>)}</select></label>
-        <label>Value <input autoFocus aria-label="Filter value" type={catalogEntry(draftField)?.type === "number" ? "number" : "text"} value={draftValue} onChange={(event) => setDraftValue(event.target.value)} /></label>
-        {draftOperator === "between" && <label>Maximum <input aria-label="Filter maximum" type="number" value={draftSecond} onChange={(event) => setDraftSecond(event.target.value)} /></label>}
+        <label>Value <input autoFocus aria-label="Filter value" type={catalogEntry(draftField)?.type === "number" ? "number" : "text"} value={draftValue}
+          aria-invalid={Boolean(draftProblem)} aria-describedby={draftProblem ? "screener-filter-value-error" : undefined}
+          onChange={(event) => setDraftValue(event.target.value)} /></label>
+        {draftOperator === "between" && <label>Maximum <input aria-label="Filter maximum" type="number" value={draftSecond}
+          aria-invalid={Boolean(draftProblem)} aria-describedby={draftProblem ? "screener-filter-value-error" : undefined}
+          onChange={(event) => setDraftSecond(event.target.value)} /></label>}
+        {draftProblem && <p className="screener-field-error" id="screener-filter-value-error" role="alert">{draftProblem}</p>}
         <div className="screener-popover-actions"><button type="button" onClick={() => setDraftField("")}>Back</button><button type="button" className="screener-primary" onClick={applyFilter} disabled={!draftValue.trim() || (draftOperator === "between" && !draftSecond.trim())}>Apply Filter</button></div></>}
     </div>}
     {screenOpen && <div ref={popoverRef} className="screener-popover screener-screen-popover" role="dialog" aria-label="Saved screens">
@@ -1155,7 +1212,17 @@ function ScreenerCurrentMarketPage() {
         {config.data.presets.filter((item) => item.status !== "SUPPORTED").map((item) => <div key={item.id} className="screener-preset-unavailable">
           <button type="button" disabled aria-describedby={`screener-preset-reason-${item.id}`}>{item.name}</button>
           <small id={`screener-preset-reason-${item.id}`}>{item.reason ?? "Its condition needs data the universe snapshot does not carry."}</small></div>)}</>}
-      {selectedSaved && <div className="screener-popover-actions"><button type="button" onClick={() => { setSaveName(selectedSaved.name); setSaveMode("rename"); setScreenOpen(false); }}>Rename</button><button type="button" onClick={() => { void removeSaved(); }}>Delete</button></div>}
+      {configError && <p className="screener-field-error" role="alert">{configError}</p>}
+      {selectedSaved && (confirmDelete
+        ? <div className="screener-confirm-delete" role="group" aria-label={`Delete ${selectedSaved.name}`}>
+            <p>Delete “{selectedSaved.name}”? Its filters, columns and widths are removed. This cannot be undone.</p>
+            <div className="screener-popover-actions">
+              <button type="button" onClick={() => { setConfirmDelete(false); setConfigError(""); }}>Keep screen</button>
+              <button type="button" className="screener-danger" disabled={deleting} aria-busy={deleting || undefined}
+                onClick={() => { void removeSaved(); }}>{deleting ? "Deleting…" : "Delete screen"}</button>
+            </div>
+          </div>
+        : <div className="screener-popover-actions"><button type="button" onClick={() => { setSaveName(selectedSaved.name); setSaveMode("rename"); setScreenOpen(false); }}>Rename</button><button type="button" onClick={() => { setConfigError(""); setConfirmDelete(true); }}>Delete</button></div>)}
       {selectedPreset && changed && <button type="button" onClick={() => { setFilters(selectedPreset.filters); setView("Overview"); setColumnVisibility(viewVisibility("Overview", activeViews)); closeTransient(); }}>Reset preset</button>}
     </div>}
     {columnOpen && <div ref={popoverRef} className="screener-popover screener-column-popover" role="dialog" aria-label="Configure columns">
@@ -1167,13 +1234,16 @@ function ScreenerCurrentMarketPage() {
         <button type="button" onClick={() => { setColumnPinning((current) => ({ left: current.left?.includes(key) ? current.left.filter((item) => item !== key) : [...(current.left ?? []), key], right: [] })); setView("Custom"); }} aria-label={`${columnPinning.left?.includes(key) ? "Unpin" : "Pin"} ${columnByKey[key as ColumnKey].label}`}>{columnPinning.left?.includes(key) ? "●" : "○"}</button>
       </div>)}</div><button type="button" onClick={() => { chooseView(view === "Custom" ? "Overview" : view); closeTransient(); }}>Reset to view default</button>
     </div>}
-    {saveMode && <div className="screener-modal-backdrop"><div className="screener-save-dialog" role="dialog" aria-modal="true" aria-label="Save screen" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeTransient(); } }}>
+    {saveMode && <div className="screener-modal-backdrop"
+      // A press outside the dialog cancels; the press target must be the backdrop itself, not a child.
+      onPointerDown={(event) => { if (event.target === event.currentTarget) closeTransient(); }}>
+      <div className="screener-save-dialog" ref={saveDialogRef} role="dialog" aria-modal="true" aria-label="Save screen" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeTransient(); } }}>
       <h2>{saveMode === "rename" ? "Rename Screen" : saveMode === "save-as" ? "Save As" : "Save Screen"}</h2>
-      <label>Screen name <input autoFocus aria-label="Screen name" value={saveName} onChange={(event) => setSaveName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void saveCurrent(); }} /></label>
+      <label>Screen name <input aria-label="Screen name" value={saveName} onChange={(event) => setSaveName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void saveCurrent(); }} /></label>
       {configError && <p role="alert">{configError}</p>}
       <div className="screener-popover-actions"><button type="button" onClick={() => closeTransient()}>Cancel</button><button type="button" className="screener-primary" disabled={!saveName.trim()} onClick={() => void saveCurrent()}>Save</button></div>
       {selectedSaved && saveMode === "save" && <button type="button" onClick={() => { setSaveName(""); setSaveMode("save-as"); }}>Save As</button>}
-    </div></div>}
+      </div></div>}
     <div className="screener-body" ref={bodyRef}>
     {intel ? <ScreenerErrorBoundary label={`The ${INTEL_LABELS[intel]} view`} resetKey={`${universe}|${intel}`}><Suspense fallback={<div className="screener-message" role="status">Loading {INTEL_LABELS[intel].toLowerCase()} view…</div>}>
       <IntelligenceView universe={universe} universeLabel={activeSpec?.label ?? UNIVERSE_LABELS[universe]} view={intel} search={location.search} onUpdate={(updates) => urlUpdate(updates)} />
@@ -1187,18 +1257,27 @@ function ScreenerCurrentMarketPage() {
         {table.getHeaderGroups()[0]?.headers.map((header) => {
           const key = header.id as ColumnKey;
           const pinned = header.column.getIsPinned() === "left";
-          return <button type="button" role="columnheader" key={header.id}
+          const headerLabel = typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : columnByKey[key].label;
+          const sortable = availableKeys.includes(key) && isSortable(key);
+          const hint = fieldCaps?.[key]?.execution === "LIVE_WINDOW" ? LIVE_WINDOW_HINT : NOT_SORTABLE_HINT;
+          // The header is not itself a button: sorting and resizing are sibling controls, so neither is
+          // nested inside the other and each is reachable on its own.
+          return <div role="columnheader" key={header.id}
             className={leftAligned.has(key) ? "screener-heading screener-left" : "screener-heading"}
             style={{ width: header.getSize(), ...(pinned ? { position: "sticky", left: header.column.getStart("left"), zIndex: 4, background: "#1b2530" } : {}) }}
-            aria-sort={isSortable(key) ? effectiveSort === key ? descending ? "descending" : "ascending" : "none" : undefined}
-            aria-disabled={isSortable(key) ? undefined : true}
-            aria-describedby={isSortable(key) ? undefined : fieldCaps?.[key]?.execution === "LIVE_WINDOW" ? "screener-hint-live-window" : "screener-hint-not-sortable"}
-            onClick={() => { if (availableKeys.includes(key) && isSortable(key)) sortBy(key as SortKey); }}>
-            <span title={isSortable(key) ? undefined : fieldCaps?.[key]?.execution === "LIVE_WINDOW" ? LIVE_WINDOW_HINT : NOT_SORTABLE_HINT}>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-            <span className="screener-sort">{effectiveSort === key ? descending ? "▼" : "▲" : ""}</span>
-            <span className="screener-resize" role="separator" tabIndex={0} aria-orientation="vertical" aria-valuenow={header.getSize()} aria-label={`Resize ${typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : columnByKey[key].label}`}
+            aria-sort={sortable ? effectiveSort === key ? descending ? "descending" : "ascending" : "none" : undefined}
+            aria-disabled={sortable ? undefined : true}
+            aria-describedby={sortable ? undefined : fieldCaps?.[key]?.execution === "LIVE_WINDOW" ? "screener-hint-live-window" : "screener-hint-not-sortable"}>
+            {sortable
+              ? <button type="button" className="screener-heading-sort" onClick={() => sortBy(key as SortKey)}>
+                  <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                  <span className="screener-sort">{effectiveSort === key ? descending ? "▼" : "▲" : ""}</span>
+                </button>
+              : <span className="screener-heading-label" title={hint}>{flexRender(header.column.columnDef.header, header.getContext())}</span>}
+            <span className="screener-resize" role="separator" tabIndex={0} aria-orientation="vertical" aria-valuenow={header.getSize()} aria-label={`Resize ${headerLabel}`}
               onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); event.stopPropagation(); const width = Math.max(50, header.getSize() + (event.key === "ArrowRight" ? 10 : -10)); setColumnSizing((current) => ({ ...current, [key]: width })); setView("Custom"); } }}
-              onMouseDown={(event) => { event.stopPropagation(); header.getResizeHandler()(event); }} onTouchStart={header.getResizeHandler()} /></button>;
+              onMouseDown={(event) => { event.stopPropagation(); header.getResizeHandler()(event); }} onTouchStart={header.getResizeHandler()} />
+          </div>;
         })}
       </div>
       {query.isPending ? <div className="screener-message">{snapshotQuery

@@ -323,9 +323,10 @@ describe("ScreenerPage", () => {
     expect(screen.getByText("+2.00%")).toHaveClass("screener-positive");
     expect(screen.getByText("-3.00%")).toHaveClass("screener-negative");
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("columnheader", { name: /Price/ }));
+    const priceHeader = () => screen.getByRole("columnheader", { name: /Price/ });
+    fireEvent.click(within(priceHeader()).getByRole("button", { name: /Price/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ search: "", sort: "price", descending: true })));
-    fireEvent.click(screen.getByRole("columnheader", { name: /Price/ }));
+    fireEvent.click(within(priceHeader()).getByRole("button", { name: /Price/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ search: "", sort: "price", descending: false })));
     const grid = screen.getByRole("grid");
     fireEvent.keyDown(grid, { key: "ArrowDown" });
@@ -441,7 +442,7 @@ describe("ScreenerPage", () => {
     mount();
     await screen.findByText("AAPL");
     fireEvent.click(screen.getByRole("button", { name: /Add Filter/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Price" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Add filter" })).getByRole("button", { name: "Price" }));
     const operator = screen.getByRole("combobox", { name: "Filter operator" }) as HTMLSelectElement;
     expect(operator.value).toBe("gte");
     expect(operator.selectedOptions[0]).toHaveTextContent("At least");
@@ -506,7 +507,7 @@ describe("ScreenerPage", () => {
     mount();
     await screen.findByText("AAPL");
     fireEvent.click(screen.getByRole("button", { name: /Add Filter/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Price" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Add filter" })).getByRole("button", { name: "Price" }));
     fireEvent.change(screen.getByLabelText("Filter value"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply Filter" }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ sort: "volume", descending: true,
@@ -749,7 +750,7 @@ describe("ScreenerPage", () => {
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Contract", "Performance", "Custom", "News"]);
     expect(screen.queryByRole("tab", { name: "Fundamentals" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Add Filter/ }));
-    expect(screen.getByRole("button", { name: "Root" })).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog", { name: "Add filter" })).getByRole("button", { name: "Root" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Price" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Screener universe" }), { target: { value: "US_ETFS" } });
     await waitFor(() => expect(screen.getByText("SPY")).toBeInTheDocument());
@@ -793,9 +794,80 @@ describe("ScreenerPage", () => {
     expect(screen.getByRole("button", { name: /Edit Days to Expiry/ })).toBeInTheDocument();
     expect(mocks.fetch).toHaveBeenCalledWith(...called({ universe: "FUTURES", sort: "root", descending: false,
       filters: [expect.objectContaining({ field: "dte", value: 90 })] }));
+  });  it("asks before deleting a saved screen, and deletes only after the confirmation", async () => {
+    const saved = { id: "user-9", version: 2, name: "My volume", universe: "US_EQUITIES", filters: [], view: "Overview",
+      sort: { field: "volume", descending: true },
+      columns: { visible: equityViews.Overview, order: equityViews.Overview, widths: {}, pinned: ["symbol"] } };
+    mocks.config.mockResolvedValue({ ...(await mocks.config()), saved: [saved] });
+    mount("/screener?screen=user-9");
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: /My volume/ }));
+    const menu = screen.getByRole("dialog", { name: "Saved screens" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Delete" }));
+    expect(within(menu).getByRole("group", { name: "Delete My volume" })).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole("button", { name: "Keep screen" }));
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(within(menu).queryByRole("group", { name: "Delete My volume" })).toBeNull();
+    fireEvent.click(within(menu).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Delete screen" }));
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(1));
+    expect(mocks.remove).toHaveBeenCalledWith("user-9");
+  });
+
+  it("traps focus in the Save dialog, and a press on the backdrop cancels", async () => {
+    mount();
+    await screen.findByText("AAPL");
+    const trigger = screen.getByRole("button", { name: "Save" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "Save screen" });
+    const name = within(dialog).getByLabelText("Screen name");
+    await waitFor(() => expect(name).toHaveFocus());
+    within(dialog).getByRole("button", { name: "Save" }).focus();
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(name).toHaveFocus();
+    fireEvent.pointerDown(document.querySelector(".screener-modal-backdrop")!);
+    expect(screen.queryByRole("dialog", { name: "Save screen" })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("names the server's reason when a screen save is rejected", async () => {
+    mocks.save.mockRejectedValue(Object.assign(new Error("SCREEN_NOT_FOUND"), { name: "ApiRequestError", code: "SCREENER_CONFIG_INVALID" }));
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByLabelText("Screen name"), { target: { value: "Gone" } });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Save screen" })).getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That screen no longer exists");
+  });
+
+  it("explains an invalid filter range instead of silently ignoring Apply", async () => {
+    mocks.config.mockResolvedValue({ ...(await mocks.config()), catalog: [{ field: "price", label: "Price", category: "Price & Movement", type: "number",
+      unit: "USD", operators: ["between"], universes: ["US_EQUITIES"], availability: "SNAPSHOT" }] });
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("button", { name: /Add Filter/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Add filter" })).getByRole("button", { name: "Price" }));
+    fireEvent.change(screen.getByLabelText("Filter value"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Filter maximum"), { target: { value: "5" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("The maximum must be at least the minimum.");
+    const calls = mocks.fetch.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Apply Filter" }));
+    expect(screen.getByRole("dialog", { name: "Edit filter" })).toBeInTheDocument();
+    expect(mocks.fetch.mock.calls.length).toBe(calls);
+  });
+
+  it("keeps the sort control and the resize handle as separate controls on a header", async () => {
+    mount();
+    await screen.findByText("AAPL");
+    const header = screen.getByRole("columnheader", { name: /Price/ });
+    const sort = within(header).getByRole("button", { name: /Price/ });
+    const handle = within(header).getByRole("separator", { name: "Resize Price" });
+    expect(sort).not.toContainElement(handle);
+    fireEvent.click(sort);
+    await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(...called({ search: "", sort: "price", descending: true })));
   });
 });
-
 
 describe("Canonical current-price continuity", () => {
   it("keeps a stale provider price over timeless Finviz while preserving reference fields", () => {
