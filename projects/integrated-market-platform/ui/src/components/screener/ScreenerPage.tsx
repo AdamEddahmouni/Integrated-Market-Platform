@@ -25,8 +25,9 @@ import AiStatusStrip from "./ai/AiStatusStrip";
 import { AiRowBadge, useAiRowMarks } from "./ai/aiRowMarks";
 import { useAiScreenerRuns } from "./ai/useAiScreenerRuns";
 import { PanelLauncher } from "./panels/PanelLauncher";
+import { ScreenerCommandPalette, type ScreenerCommand } from "./ScreenerCommandPalette";
 import { Age, marketPrice, reloadableLazy, ScreenerErrorBoundary } from "./panels/shared";
-import { ALWAYS_PANELS, clampDockHeight, DEFAULT_PANEL_LAYOUT, DOCK_HEIGHT_DEFAULT, DOCK_SLIM_HEIGHT, lastScreenFor, panelLayoutFor, WORKSTATION_PANELS } from "./panels/registry";
+import { PANEL_TITLES, ALWAYS_PANELS, clampDockHeight, DEFAULT_PANEL_LAYOUT, DOCK_HEIGHT_DEFAULT, DOCK_SLIM_HEIGHT, lastScreenFor, panelLayoutFor, WORKSTATION_PANELS } from "./panels/registry";
 import { NewsBadge } from "./news/NewsBadge";
 import type { NewsActivityRow } from "../../api/screenerNews";
 import type { DockHandle } from "./panels/ScreenerDock";
@@ -434,6 +435,7 @@ function ScreenerCurrentMarketPage() {
   const popoverRef = useRef<HTMLDivElement>(null);
   const saveDialogRef = useRef<HTMLDivElement>(null);
   const helpDialogRef = useRef<HTMLDivElement>(null);
+  const commandDialogRef = useRef<HTMLDivElement>(null);
   const rowDetailRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const loadedScreen = useRef<string | null>(null);
@@ -847,6 +849,7 @@ function ScreenerCurrentMarketPage() {
   // A coarse pointer raises the row to the touch target size even when compact density is stored.
   const rowHeight = coarsePointer ? Math.max(ROW_HEIGHT[density], 44) : ROW_HEIGHT[density];
   const [helpOpen, setHelpOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [rowDetailOpen, setRowDetailOpen] = useState(false);
   // A later page whose pinned snapshot is gone restarts the chain at page 1; loaded rows stay until it lands.
   useEffect(() => {
@@ -1188,6 +1191,12 @@ function ScreenerCurrentMarketPage() {
       }
     }
   };
+  // Alt+O and the palette both land on the Open Panels row, which stays visible under the grid.
+  const focusLauncher = useCallback(() => {
+    const launcher = document.querySelector<HTMLElement>(".screener-launcher");
+    const first = launcher?.querySelector<HTMLButtonElement>(".screener-launcher-button:not(:disabled)");
+    (first ?? launcher)?.focus();
+  }, []);
   // Page shortcuts, listed by the help dialog from the same map. While a field or the grid has focus, plain
   // letters stay type-ahead, so every page shortcut carries a modifier.
   useEffect(() => {
@@ -1197,6 +1206,8 @@ function ScreenerCurrentMarketPage() {
       if (event.key === "?") { event.preventDefault(); setHelpOpen((open) => !open); return; }
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       const key = event.key.toLowerCase();
+      if (key === "k") { event.preventDefault(); setCommandOpen((open) => !open); return; }
+      if (key === "o") { event.preventDefault(); focusLauncher(); return; }
       if (key === "f") { event.preventDefault(); transientTrigger.current = null; setFilterOpen((open) => !open); setColumnOpen(false); setScreenOpen(false); }
       else if (key === "c") { event.preventDefault(); transientTrigger.current = null; setColumnOpen((open) => !open); setFilterOpen(false); setScreenOpen(false); }
       else if (key === "s") { event.preventDefault(); transientTrigger.current = null; setScreenOpen((open) => !open); setFilterOpen(false); setColumnOpen(false); }
@@ -1205,7 +1216,7 @@ function ScreenerCurrentMarketPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePreview]);
+  }, [togglePreview, focusLauncher]);
   const sortBy = (key: SortKey) => {
     const nextDescending = sort === key ? !descending : key !== "symbol";
     setSort(key); setDescending(nextDescending);
@@ -1264,6 +1275,7 @@ function ScreenerCurrentMarketPage() {
   // The Save dialog is modal: Tab stays inside it, and closing returns focus to the Save button.
   useFocusTrap(Boolean(saveMode), saveDialogRef);
   useFocusTrap(helpOpen, helpDialogRef);
+  useFocusTrap(commandOpen, commandDialogRef);
   useFocusTrap(rowDetailOpen, rowDetailRef);
   // The Screens list has a search box: focus it, so typing narrows the list immediately.
   useEffect(() => {
@@ -1377,6 +1389,26 @@ function ScreenerCurrentMarketPage() {
     // Crypto visible rows refresh from the venue's public REST ticker, not a stream.
     quoteStates.includes("SNAPSHOT") ? "REST snapshot for visible rows" :
     quoteStates.includes("STALE") ? "stale" : "unavailable";
+  // The palette runs the same handlers as the toolbar and the shortcuts; nothing here is a second implementation.
+  const commands: ScreenerCommand[] = [
+    { id: "search", label: "Focus instrument search", hint: "/", keywords: "symbol find", run: () => document.getElementById(SCREENER_SEARCH_INPUT_ID)?.focus() },
+    { id: "filters", label: filterOpen ? "Close filters" : "Open filters", hint: "Alt+F", keywords: "rules criteria",
+      run: () => { transientTrigger.current = null; setFilterOpen((open) => !open); setColumnOpen(false); setScreenOpen(false); } },
+    { id: "columns", label: columnOpen ? "Close columns" : "Open columns", hint: "Alt+C", keywords: "fields show hide",
+      run: () => { transientTrigger.current = null; setColumnOpen((open) => !open); setFilterOpen(false); setScreenOpen(false); } },
+    { id: "screens", label: screenOpen ? "Close saved screens" : "Open saved screens", hint: "Alt+S", keywords: "save load rename delete",
+      run: () => { transientTrigger.current = null; setScreenOpen((open) => !open); setFilterOpen(false); setColumnOpen(false); } },
+    { id: "panels", label: "Focus the Open Panels row", hint: "Alt+O", keywords: "launcher dock add panel", run: focusLauncher },
+    { id: "preview", label: previewOpen ? "Hide quick preview" : "Show quick preview", hint: "Alt+P", keywords: "rail instrument", run: togglePreview },
+    ...(selected ? [{ id: "row-detail", label: `Row detail for ${selected}`, hint: "Alt+D", keywords: "fields provenance", run: () => setRowDetailOpen(true) }] : []),
+    { id: "density", label: density === "compact" ? "Use comfortable rows" : "Use compact rows", keywords: "density row height",
+      run: () => { const next = density === "compact" ? "comfortable" : "compact"; setDensity(next); writeDensity(next); } },
+    ...(search.trim() ? [{ id: "clear-search", label: `Clear search \u201c${search.trim()}\u201d`, keywords: "reset", run: () => { setSearch(""); urlUpdate({ q: null }, true); } }] : []),
+    { id: "export", label: "Export loaded rows to CSV", disabled: !rows.length, keywords: "download file", run: exportCsv },
+    { id: "help", label: "Show keyboard shortcuts", hint: "?", keywords: "keys help", run: () => setHelpOpen(true) },
+    ...[...supportedPanels].map((id) => ({ id: `panel-${id}`, label: `${openPanels.includes(id) ? "Focus" : "Open"} ${PANEL_TITLES[id]} panel`,
+      keywords: `panel dock ${id}`, run: () => launchPanel(id) })),
+  ];
   return <section className="screener-page" aria-label="Screener">
     <header className="screener-topline"><div className="screener-brand"><Link to="/screener" aria-label="IMP home">IMP</Link><span className="screener-brand-divider" /><h1>Screener</h1></div>
       <label className="screener-search"><span className="sr-only">Search instruments</span>
@@ -1411,7 +1443,7 @@ function ScreenerCurrentMarketPage() {
       exportTitle={picked.size ? `Export ${picked.size} selected row${picked.size === 1 ? "" : "s"} as CSV` : rows.length ? `Export ${rows.length} loaded${resultCount !== null && resultCount > rows.length ? ` of ${resultCount.toLocaleString()} matching` : ""} rows and visible columns as CSV` : "No rows to export"}
       previewOpen={previewOpen} onTogglePreview={togglePreview}
       density={density} onDensity={(next) => { setDensity(next); writeDensity(next); }}
-      onRowDetail={() => setRowDetailOpen(true)} rowDetailEnabled={Boolean(selectedRow)} onHelp={() => setHelpOpen(true)} />
+      onRowDetail={() => setRowDetailOpen(true)} rowDetailEnabled={Boolean(selectedRow)} onCommands={() => setCommandOpen(true)} onHelp={() => setHelpOpen(true)} />
     <div className="screener-tabs" role="tablist" aria-label="Screener views">{viewNames.filter((name) => activeViews[name]).map((name) => <button key={name} type="button" role="tab" aria-selected={!newsMode && !intel && view === name} onClick={() => chooseView(name)}>{name}</button>)}
       <button type="button" role="tab" aria-selected={newsMode} className="screener-news-tab" onClick={() => { if (!newsMode) urlUpdate({ news: "1", ...exitIntelUpdates() }); }}
         aria-label={newsNewCount ? `News, ${newsNewCount} new ${newsNewCount === 1 ? "story" : "stories"} since last view` : undefined}>
@@ -1468,6 +1500,7 @@ function ScreenerCurrentMarketPage() {
       onCancel={() => closeTransient()} onSaveAs={() => { setSaveName(""); setSaveMode("save-as"); }} />}
     {rowDetailOpen && selectedRow ? <ScreenerRowDetail symbol={selectedRow.symbol} items={rowDetailItems}
       onClose={() => setRowDetailOpen(false)} dialogRef={rowDetailRef} /> : null}
+    {commandOpen && <ScreenerCommandPalette commands={commands} onClose={() => setCommandOpen(false)} dialogRef={commandDialogRef} />}
     {helpOpen ? <div className="screener-modal-backdrop" role="presentation"
       onPointerDown={(event) => { if (event.target === event.currentTarget) setHelpOpen(false); }}>
       <div className="screener-save-dialog screener-help" role="dialog" aria-modal="true" aria-labelledby="screener-help-title"

@@ -26,13 +26,14 @@ export type ScreenerToolbarProps = {
   onDensity: (next: ScreenerDensity) => void;
   onRowDetail: () => void;
   rowDetailEnabled: boolean;
+  onCommands: () => void;
   onHelp: () => void;
 };
 
 export function ScreenerToolbar({
   universe, universes, onUniverse, session, sessionTitle, selectedName, changed, persistenceAvailable,
   screensOpen, onScreens, onSave, columnsOpen, onColumns, onExport, exportDisabled, exportTitle,
-  previewOpen, onTogglePreview, density, onDensity, onRowDetail, rowDetailEnabled, onHelp,
+  previewOpen, onTogglePreview, density, onDensity, onRowDetail, rowDetailEnabled, onCommands, onHelp,
 }: ScreenerToolbarProps) {
   return <div className="screener-toolbar">
     <label>Universe <select aria-label="Screener universe" value={universe}
@@ -53,6 +54,7 @@ export function ScreenerToolbar({
         title={rowDetailEnabled ? "Show every visible column's value with its source, state and basis" : "Select a row to see its field detail"}>Row detail</button>
       <button type="button" className="screener-control" disabled={exportDisabled} title={exportTitle} onClick={onExport}>Export</button>
       <button type="button" className="screener-control" aria-pressed={previewOpen} onClick={onTogglePreview}>Preview</button>
+      <button type="button" className="screener-control" onClick={onCommands} aria-haspopup="dialog" aria-keyshortcuts="Alt+K" title="Command palette (Alt+K)">Commands</button>
       <button type="button" className="screener-control" onClick={onHelp} aria-haspopup="dialog" title="Keyboard shortcuts (?)">Shortcuts</button>
     </div>
   </div>;

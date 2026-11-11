@@ -1072,6 +1072,49 @@ describe("ScreenerPage", () => {
     }
   });
 
+  it("opens the command palette with Alt+K and runs the filtered command", async () => {
+    mockS5(); mount(); await screen.findByText("AAPL");
+    fireEvent.keyDown(window, { key: "k", altKey: true });
+    expect(await screen.findByRole("dialog", { name: "Screener commands" })).toBeInTheDocument();
+    const search = screen.getByRole("combobox", { name: "Search commands" });
+    fireEvent.change(search, { target: { value: "column" } });
+    expect(screen.getByRole("option", { name: /Open columns/ })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Screener commands" })).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog", { name: "Configure columns" })).toBeInTheDocument();
+  });
+
+  it("moves through the palette with the arrow keys and restores focus on Escape", async () => {
+    mockS5(); mount(); await screen.findByText("AAPL");
+    const grid = screen.getByRole("grid", { name: /US equity screener/ });
+    grid.focus();
+    fireEvent.keyDown(window, { key: "k", altKey: true });
+    const search = screen.getByRole("combobox", { name: "Search commands" });
+    // Scope to the dialog: the toolbar's selects also expose listbox options.
+    const dialog = screen.getByRole("dialog", { name: "Screener commands" });
+    const options = [...dialog.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(search, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Screener commands" })).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(grid));
+  });
+
+  it("puts focus on the Open Panels row from Alt+O and from the palette", async () => {
+    mockS5();
+    mount();
+    await screen.findByText("AAPL");
+    fireEvent.keyDown(window, { key: "o", altKey: true });
+    await waitFor(() => expect(document.activeElement?.closest(".screener-launcher")).not.toBeNull());
+    fireEvent.keyDown(window, { key: "k", altKey: true });
+    const search = screen.getByRole("combobox", { name: "Search commands" });
+    fireEvent.change(search, { target: { value: "panels" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Screener commands" })).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement?.closest(".screener-launcher")).not.toBeNull());
+  });
+
   it("shows a selected row's provenance as text, without a hover", async () => {
     mockS5();
     mount();
@@ -1090,6 +1133,9 @@ describe("ScreenerPage", () => {
     fireEvent.keyDown(document.body, { key: "?" });
     const help = screen.getByRole("dialog", { name: "Screener shortcuts" });
     expect(help).toHaveTextContent("Alt+F");
+    expect(help).toHaveTextContent("Alt+K");
+    expect(help).toHaveTextContent("Alt+O");
+    expect(help).toHaveTextContent("Panels");
     expect(help).toHaveTextContent("Row detail");
     fireEvent.keyDown(help, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Screener shortcuts" })).not.toBeInTheDocument());

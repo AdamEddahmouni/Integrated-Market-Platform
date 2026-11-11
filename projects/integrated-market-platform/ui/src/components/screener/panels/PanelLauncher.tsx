@@ -12,7 +12,8 @@ type Props = {
 
 /** The single Open Panels row. Each button is a toggle: a closed panel opens; an open panel closes. */
 function PanelLauncherInner({ open, supported, onLaunch, onReset, resetDisabled }: Props) {
-  return <nav className="screener-launcher" aria-label="Open panels">
+  // tabIndex -1 lets Alt+O land here when every panel button is disabled for the universe.
+  return <nav className="screener-launcher" aria-label="Open panels" tabIndex={-1}>
     <span className="screener-launcher-label" aria-hidden="true">Open Panels</span>
     {PANELS.map((panel) => {
       const isOpen = open.includes(panel.id);
