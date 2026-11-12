@@ -549,3 +549,19 @@ problem — the vendor serves both catalogs.
 
 Classification: futures catalog = `WORKING_REAL`; ETF catalog = `WORKING_REAL`, ETF admission = `WORKING_PARTIAL`
 until verified in the installed application, where the classification key exists.
+
+### Candidate CI and release readiness — run `43123238747`, head `4afe0949`
+
+All five jobs succeeded (`validate-ui`, `validate-docs`, `validate-workflows`, `validate-python`,
+`validate-python-changed`) after aligning `VENDOR_SDK_PIN` with the requirements pin; the earlier head `6fe6b6c1`
+had failed the changed tier on exactly that split.
+
+**Installed runtime state (changed, reversible).** `moomoo-api 10.12.7208` is now installed in the portable
+runtime. The installed application still returns `MOOMOO_PROTOCOL_ERROR` for both catalogs because its code
+predates the catalog diagnostic and SDK-shadowing fixes — the SDK alone does not repair the old code path.
+
+**Release rehearsal.** `git archive HEAD` staged 6,903 files at `D:\IMP-20261111-lane-a-v14`; `compileall`
+on `src` and `tools` exited 0 and the installed runtime imported `ui_api.server`, `ui_api.screener_multi` and
+`load_vendor_sdk()` (10.12.7208) from the staged tree. The staged tree differs from the installed tree in
+**3,591** source files, so the release is a full upgrade with a state/schema migration assessment, not a file
+sync. Production (`8766`→1476, `8767`→8940, `11111`→28396) was not restarted, stopped or reconfigured.
