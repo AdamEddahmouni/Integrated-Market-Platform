@@ -168,29 +168,56 @@ class EtfSnapshotSource:
         pending = [code for code in by_code if code not in refused]
         started, calls = self._clock(), 0
         vendor: dict[str, dict[str, Any]] = {}
-        for index in range(0, len(pending), SNAPSHOT_BATCH):
-            batch = pending[index:index + SNAPSHOT_BATCH]
-            while batch:
-                if calls >= SNAPSHOT_MAX_CALLS:
-                    with self._lock:
-                        # Keep what this attempt learned so the next one spends no calls on it.
-                        self._known_refused |= refused
-                    return None, "MARKET_SNAPSHOT_CALL_BUDGET"
-                calls += 1
-                try:
-                    result = fetch(batch)
-                except Exception:  # noqa: BLE001 — provider boundary fails closed
-                    return None, "MARKET_SNAPSHOT_UNAVAILABLE"
-                named = [code for code in result.get("refused_codes") or [] if code in batch]
-                if result.get("reason_code"):
-                    if not named:
-                        return None, str(result["reason_code"])
-                    refused.update(named)
-                    batch = [code for code in batch if code not in named]
+        queue = [pending[index:index + SNAPSHOT_BATCH] for index in range(0, len(pending), SNAPSHOT_BATCH)]
+        retried: set[tuple[str, ...]] = set()
+        failure_reason: str | None = None
+        while queue:
+            batch = queue.pop(0)
+            if calls >= SNAPSHOT_MAX_CALLS:
+                with self._lock:
+                    # Keep what this attempt learned so the next one spends no calls on it.
+                    self._known_refused |= refused
+                return None, "MARKET_SNAPSHOT_CALL_BUDGET"
+            calls += 1
+            try:
+                result = fetch(batch)
+            except Exception:  # noqa: BLE001 — provider boundary fails closed
+                return None, "MARKET_SNAPSHOT_UNAVAILABLE"
+            named = [code for code in result.get("refused_codes") or [] if code in batch]
+            if named:
+                refused.update(named)
+                rest = [code for code in batch if code not in named]
+                if rest:
+                    queue.insert(0, rest)
+                continue
+            if result.get("reason_code"):
+                failure_reason = failure_reason or str(result["reason_code"])
+                if self._require_complete:
+                    # A complete catalog snapshot (ETF price filters) is all-or-nothing by contract.
+                    return None, str(result["reason_code"])
+                key = tuple(batch)
+                if key not in retried:
+                    # The vendor can refuse a whole batch transiently; one immediate retry is a new
+                    # request, not a re-read of the refusal, and costs the same one call.
+                    retried.add(key)
+                    queue.insert(0, batch)
                     continue
-                for item in result.get("rows") or []:
-                    vendor[str(item.get("code"))] = item
-                break
+                if len(batch) > 1:
+                    # A batch the vendor keeps refusing without naming a code (an unquoted OTC
+                    # listing is the usual one). Narrow it instead of discarding every row built
+                    # so far: the offender is isolated and the rest keep their quotes.
+                    middle = len(batch) // 2
+                    queue.insert(0, batch[middle:])
+                    queue.insert(0, batch[:middle])
+                    continue
+                # A single code the vendor will not quote: that row has no value in this snapshot
+                # and is retried on the next build, never remembered as permanently refused.
+                continue
+            for item in result.get("rows") or []:
+                vendor[str(item.get("code"))] = item
+        if not vendor:
+            # An isolated refusal leaves the rest usable; nothing at all is the provider being down.
+            return None, failure_reason or "MARKET_SNAPSHOT_UNAVAILABLE"
         # Complete means every catalog code was returned or refused by name.
         missing = [code for code in pending if code not in vendor and code not in refused]
         if missing and self._require_complete:
