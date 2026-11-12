@@ -30,7 +30,7 @@ from market_platform_foundation.ui_api.screener_config import (
 )
 from market_platform_foundation.ui_api.screener_filters import apply_filters, builtin_presets, validate_filters
 from market_platform_foundation.ui_api.screener_futures_context import (
-    FuturesContextService, related_futures, resolve_contract,
+    ROOTS, FuturesContextService, related_futures, resolve_contract,
 )
 from market_platform_foundation.ui_api.screener_preview import (
     ScreenerPreviewService, explain_matches, explain_movement, move_window_start,
@@ -671,13 +671,41 @@ class ContextualFuturesTests(unittest.TestCase):
         roots = lambda **kw: [r.root for r in related_futures(**kw)]  # noqa: E731
         self.assertEqual(roots(sector="Technology", industry="Semiconductors", market_cap=1e9), ["NQ", "RTY", "ES"])
         self.assertEqual(roots(sector="Energy", industry="Oil & Gas E&P", market_cap=5e10), ["CL", "NG", "ES"])
-        self.assertEqual(roots(sector="Basic Materials", industry="Gold", market_cap=5e9), ["GC", "ES"])
-        self.assertEqual(roots(sector="Basic Materials", industry="Silver", market_cap=1e9), ["SI", "RTY", "ES"])
+        self.assertEqual(roots(sector="Basic Materials", industry="Gold", market_cap=5e9), ["GC", "SI", "HG", "ES"])
+        self.assertEqual(roots(sector="Basic Materials", industry="Silver", market_cap=1e9), ["SI", "GC", "HG", "RTY", "ES"])
         self.assertEqual(roots(sector="Healthcare", industry="Biotechnology", market_cap=5e10), ["ES"])
         self.assertEqual(roots(sector="Financial", industry="Banks - Regional", market_cap=None), ["ZN", "ES"])
         for relation in related_futures(sector="Energy", industry="Oil & Gas E&P", market_cap=1e9):
             self.assertTrue(relation.reason.endswith("context."))
             self.assertIn(relation.relationship_type, {"BROAD_MARKET", "SECTOR", "UNDERLYING", "MACRO_FACTOR", "STYLE_FACTOR"})
+
+    def test_sector_links_carry_several_roots_with_their_own_reason(self):
+        # A non-oil industry, so the rows come from the Energy sector link rather than an industry trigger.
+        energy = related_futures(sector="Energy", industry="Solar", market_cap=5e10)
+        self.assertEqual([(relation.root, relation.relationship_type) for relation in energy],
+                         [("CL", "UNDERLYING"), ("NG", "UNDERLYING"), ("ES", "BROAD_MARKET")])
+        self.assertEqual([relation.reason for relation in energy[:2]],
+                         ["Energy sector: crude-oil underlying context.",
+                          "Energy sector: natural-gas underlying context."])
+        materials = related_futures(sector="Basic Materials", industry="Specialty Chemicals", market_cap=5e10)
+        self.assertEqual([relation.root for relation in materials], ["GC", "SI", "HG", "ES"])
+        self.assertTrue(all(relation.reason.startswith("Basic Materials sector:") for relation in materials[:3]))
+        # A more specific industry trigger owns the root and keeps its reason.
+        gold = related_futures(sector="Basic Materials", industry="Gold", market_cap=5e10)
+        self.assertEqual(gold[0].reason, ROOTS["GC"][2])
+        # One root is listed once per instrument, whatever the trigger.
+        for sector in ("Energy", "Basic Materials", "Technology"):
+            roots = [relation.root for relation in related_futures(sector=sector, industry="Gold", market_cap=1e9)]
+            self.assertEqual(len(set(roots)), len(roots))
+
+    def test_sector_links_reach_the_payload_as_distinct_rows(self):
+        items = futures_service(FuturesTransport()).read(
+            sector="Energy", industry="Solar", market_cap=5e10)["items"]
+        self.assertEqual([(item["root"], item["relationship_type"], item["relationship_reason"]) for item in items],
+                         [("CL", "UNDERLYING", "Energy sector: crude-oil underlying context."),
+                          ("NG", "UNDERLYING", "Energy sector: natural-gas underlying context."),
+                          ("ES", "BROAD_MARKET", "Broad US equity market context.")])
+        self.assertEqual(len({(item["root"], item["relationship_type"]) for item in items}), len(items))
 
     def test_contract_identity_resolution_and_expiry(self):
         main = {"name": "E-mini S&P 500 Futures (DEC6)"}

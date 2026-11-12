@@ -27,7 +27,11 @@ vi.mock("../../platform/windowBridge", () => ({
   },
 }));
 vi.mock("../ModePortfolioRoute", () => ({
-  ModePortfolioRoute: () => <div data-testid="portfolio-body">portfolio body</div>,
+  ModePortfolioRoute: ({ mode }: { mode: string }) => (
+    <div data-testid="portfolio-body" data-mode={mode}>
+      portfolio body
+    </div>
+  ),
 }));
 vi.mock("../ModeResearchRoute", () => ({ ModeResearchRoute: () => null }));
 vi.mock("../ModeLabRoute", () => ({ ModeLabRoute: () => null }));
@@ -115,6 +119,16 @@ describe("DetachedWindow frame facts (QA-001)", () => {
       for (const handler of uiMode.handlers) handler("LIVE");
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Selected LIVE; backend reports DATA FIXTURE_REPLAY");
+  });
+
+  it("passes the synced UI mode to the panel route, not only to the alert", () => {
+    renderWindow();
+    expect(screen.getByTestId("portfolio-body")).toHaveAttribute("data-mode", "DEMO");
+    act(() => {
+      uiMode.value = "PAPER";
+      for (const handler of uiMode.handlers) handler("PAPER");
+    });
+    expect(screen.getByTestId("portfolio-body")).toHaveAttribute("data-mode", "PAPER");
   });
 
   it("shows the backend mismatch alert when the UI mode is Live over a replay backend", () => {

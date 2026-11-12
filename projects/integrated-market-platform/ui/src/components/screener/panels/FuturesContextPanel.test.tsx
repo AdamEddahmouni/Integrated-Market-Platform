@@ -195,6 +195,45 @@ describe("Futures Context panel", () => {
     }
   });
 
+  it("renders several sector-linked underlyings, each with the sector reason it carries", async () => {
+    const underlying = (root: string, contractId: string, reason: string) => ({
+      root,
+      name: `${root} contract`,
+      relationship_type: "UNDERLYING",
+      relationship_reason: reason,
+      contract: { state: "CURRENT", reason: null, contract_id: contractId, last_trade_date: "2026-11-20" },
+      quote: null,
+      availability: "UNAVAILABLE",
+      unavailable_reason: "NO_CURRENT_FEED",
+    });
+    const payload = equityPayload("XOM");
+    mocks.futures.mockResolvedValue({
+      ...payload,
+      futures: {
+        mapping_version: "FUTURES_CONTEXT_MAP_V1",
+        causal_note: "Context only.",
+        items: [underlying("CL", "CLX26", "Energy sector: crude-oil underlying context."),
+                underlying("NG", "NGX26", "Energy sector: natural-gas underlying context.")],
+      },
+    });
+    renderPanel({ row: row("XOM", "EQUITY"), universe: "US_EQUITIES" });
+
+    expect(await screen.findByText("Energy sector: crude-oil underlying context.")).toBeInTheDocument();
+    expect(screen.getByText("Energy sector: natural-gas underlying context.")).toBeInTheDocument();
+    expect(screen.getAllByText("Underlying")).toHaveLength(2);
+    expect(screen.getByText("0/2 priced")).toBeInTheDocument();
+  });
+
+  it("states an empty relationship list instead of inventing rows", async () => {
+    const payload = equityPayload();
+    mocks.futures.mockResolvedValue({ ...payload, futures: { ...payload.futures, items: [] } });
+    renderPanel({ row: row("AAPL", "EQUITY"), universe: "US_EQUITIES" });
+
+    expect(await screen.findByText(/Related because AAPL is classified Technology/)).toBeInTheDocument();
+    expect(screen.getByText("0/0 priced")).toBeInTheDocument();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  });
+
   it("states a failed request and offers a retry", async () => {
     mocks.futures.mockRejectedValue(new Error("boom"));
     renderPanel({ row: row("ESZ26"), universe: "FUTURES" });

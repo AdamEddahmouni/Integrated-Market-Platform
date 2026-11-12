@@ -277,8 +277,9 @@ describe("Screener S6 server paging", () => {
     const grid = screen.getByRole("grid");
     fireEvent.click(screen.getByText("E0199"));
     fireEvent.keyDown(grid, { key: "ArrowDown" });
-    expect(screen.getByRole("row", { name: /E0200/ })).toHaveAttribute("aria-selected", "true");
-  });
+    // The next page lands asynchronously, so the appended row can arrive after the key press.
+    await waitFor(() => expect(screen.getByRole("row", { name: /E0200/ })).toHaveAttribute("aria-selected", "true"));
+  }, 20_000); // Two page fetches plus a full 201-row render exceed the 5s default under a parallel suite.
 
   it("labels a market-snapshot result with its own clock and coverage", async () => {
     mocks.fetch.mockImplementation(async (query: Query, requested: Page) => page(query, [row("SPY")], requested.offset, 1, {

@@ -671,6 +671,19 @@ still returns the `FUTURES_CONTEXT_MAP_V1` items). Console is clean after the ru
 the first pass because both spec rows shared the contract root as their React key, fixed by keying on
 `root:relationship_type`.
 
+### Sector links carry several roots (2026-11-12T23:59Z)
+
+`FUTURES_CONTEXT_MAP_V1` keyed each sector to a single index root, so only industry triggers could produce two rows of
+the same relationship type. The sector table is now an ordered list of `(root, reason)` pairs: Energy → `CL` + `NG`,
+Basic Materials → `GC` + `SI` + `HG`, Technology and Communication Services → `NQ`. Every row states the reason its
+own trigger carries (`Energy sector: crude-oil underlying context.`), so a two-`UNDERLYING` payload explains each root
+separately. When an industry and its sector reach the same root, the more specific industry reason is kept and the root
+is listed once, which keeps `root:relationship_type` unique for the panel's React keys.
+
+Covered by `test_screener_s3` (sector links, precedence, dedupe, payload rows) and `test_screener_s4` (payload pair
+uniqueness); 133 backend tests pass across s3/s4/s5. `FuturesContextPanel.test.tsx` renders a two-`UNDERLYING` payload
+and checks both sector reasons plus the `0/2 priced` clock, and pins an empty list as `0/0 priced` with no rows.
+
 ### Futures quote entitlement: what it needs, and what was prepared (2026-11-12T02:40Z)
 
 **The requirement is account-side, not code.** Moomoo's permission table gates US futures quotes on two things: an opened

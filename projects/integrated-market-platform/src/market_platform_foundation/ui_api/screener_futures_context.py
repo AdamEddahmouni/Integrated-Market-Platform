@@ -58,41 +58,68 @@ ROOTS: dict[str, tuple[str, str, str]] = {
 }
 
 
-def _relation(root: str, requires_current_data: bool = False) -> Relation:
-    name, kind, reason = ROOTS[root]
-    return Relation(root, name, kind, reason, requires_current_data)
+"""Sector -> roots, each with the sector's own reason.
+
+A sector may carry several roots (Energy -> crude oil and natural gas; Basic
+Materials -> gold, silver, and copper), so one sector can justify more than one
+row of the same relationship type. The first trigger for a root wins, which
+keeps a more specific industry reason instead of replacing it with the sector's.
+"""
+SECTOR_LINKS: dict[str, tuple[tuple[str, str], ...]] = {
+    "technology": (("NQ", "Technology sector: Nasdaq-100 technology/growth index context."),),
+    "communication services": (("NQ", "Communication Services sector: Nasdaq-100 technology/growth index context."),),
+    "energy": (("CL", "Energy sector: crude-oil underlying context."),
+               ("NG", "Energy sector: natural-gas underlying context.")),
+    "basic materials": (("GC", "Basic Materials sector: gold underlying context."),
+                        ("SI", "Basic Materials sector: silver underlying context."),
+                        ("HG", "Basic Materials sector: copper underlying context.")),
+}
+
+
+def _relation(root: str, requires_current_data: bool = False, reason: str | None = None) -> Relation:
+    name, kind, base = ROOTS[root]
+    return Relation(root, name, kind, reason or base, requires_current_data)
 
 
 def related_futures(*, sector: str | None, industry: str | None, market_cap: float | None) -> list[Relation]:
     """Deterministic relevance map (FUTURES_CONTEXT_MAP_V1), most specific first.
 
-    Underlying commodities come from explicit industry names; NQ from the
-    Technology and Communication Services sectors; RTY from market cap below
+    Underlying commodities come from explicit industry names first and then from
+    the sector links (Energy -> CL, NG; Basic Materials -> GC, SI, HG); NQ from
+    the Technology and Communication Services sectors; RTY from market cap below
     $2B (a documented small-cap proxy, not index membership); ZN only for banks
     and mortgage finance and only when current rates data exists; ES for every
-    US equity as broad-market context.
+    US equity as broad-market context. Each root is listed once, trigger by trigger.
     """
 
     industry_key = (industry or "").strip().casefold()
     sector_key = (sector or "").strip().casefold()
     roots: list[Relation] = []
+    seen: set[str] = set()
+
+    def add(root: str, reason: str | None = None, requires_current_data: bool = False) -> None:
+        if root in seen:
+            return
+        seen.add(root)
+        roots.append(_relation(root, requires_current_data, reason))
+
     if industry_key.startswith("oil & gas"):
-        roots.append(_relation("CL"))
+        add("CL")
     if industry_key == "oil & gas e&p" or "natural gas" in industry_key:
-        roots.append(_relation("NG"))
+        add("NG")
     if industry_key in ("gold", "other precious metals & mining"):
-        roots.append(_relation("GC"))
+        add("GC")
     if industry_key in ("silver", "other precious metals & mining"):
-        roots.append(_relation("SI"))
+        add("SI")
     if industry_key == "copper":
-        roots.append(_relation("HG"))
-    if sector_key in ("technology", "communication services"):
-        roots.append(_relation("NQ"))
+        add("HG")
+    for root, reason in SECTOR_LINKS.get(sector_key, ()):
+        add(root, reason)
     if isinstance(market_cap, (int, float)) and math.isfinite(market_cap) and 0 < market_cap < SMALL_CAP_MAX_USD:
-        roots.append(_relation("RTY"))
+        add("RTY")
     if industry_key.startswith("banks") or industry_key == "mortgage finance":
-        roots.append(_relation("ZN", requires_current_data=True))
-    roots.append(_relation("ES"))
+        add("ZN", requires_current_data=True)
+    add("ES")
     return roots
 
 
