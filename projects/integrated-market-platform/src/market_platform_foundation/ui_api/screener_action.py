@@ -38,6 +38,26 @@ def _iso(seconds):
     return datetime.fromtimestamp(seconds, UTC).isoformat().replace('+00:00','Z')
 
 
+def compact_for_window(candidate, conditions):
+    """The candidate without its news stories and alignments, or None when that removes nothing.
+
+    Current-market evidence (quote, spread, risk facts) is never removed, nor any item a condition cites, so every
+    gate reads the evidence it read before. The news summary keeps its state and says it was compacted."""
+    cited = {ref for c in conditions for ref in (c.get('evidence_refs') or [])}
+    reference = list(candidate.get('reference_evidence') or [])
+    kept = [e for e in reference if e.get('capability') not in ('NEWS', 'SENTIMENT') or e.get('evidence_id') in cited]
+    news = candidate.get('news')
+    if len(kept) == len(reference) and not candidate.get('alignments'):
+        return None
+    result = copy.deepcopy(candidate)
+    result['reference_evidence'] = copy.deepcopy(kept)
+    result['alignments'] = []
+    if isinstance(news, dict):
+        result['news'] = {**{k: copy.deepcopy(news[k]) for k in ('state', 'model_id') if k in news}, 'story_count': 0, 'providers': [],
+                          'limitations': list(dict.fromkeys([*(news.get('limitations') or []), 'ACTION_PACKET_COMPACTED']))}
+    return result
+
+
 def capped_exit_quantity(ledger, instrument_id, quantity):
     """Server-sized, lot-aligned close under the frozen crypto order cap."""
     instrument = ledger.instrument_for(instrument_id)
@@ -334,7 +354,7 @@ class ScreenerActionService:
             if latest and latest[0]['input_hash']==b['digest'] and timestamp(latest[0]['valid_until'])>timestamp(now):
                 return dict(latest[0],cache='HIT')
             proposal, error, response = None,None,None
-            reasoning_wire = None
+            reasoning_wire, compacted = None, None
             # OCT1-08: a breached stop is a server risk exit. It needs no model call and no model can veto it;
             # the gate still reports every Paper-preview blocker without erasing the EXIT.
             server_exit = server_exit_condition(b['conditions'])
@@ -344,16 +364,28 @@ class ScreenerActionService:
             elif provider is None: error='LOCAL_NOT_CONFIGURED'
             else:
                 local_input = getattr(provider,'runtime',None)=='LOCAL_MODEL'
-                transport = encode_action_input(b['data']) if local_input else None
-                model_candidate = wire_candidate(b['candidate'], transport) if local_input else b['candidate']
-                schema = wire_schema(model_candidate,b['conditions'],context=b['context'])
-                encoded = json.dumps(transport,sort_keys=True,allow_nan=False,separators=(',',':')) if local_input else b['encoded']
-                rendered = b['prompt'].template.replace('{{evidence_json}}',encoded).replace('{{output_schema}}',json.dumps(schema,separators=(',',':')))
                 config = IntelligenceInferenceConfig(prompt_id=PROMPT_ID,default_task_type=IntelligenceTaskType.SCREENER_ACTION_DECISION,
                     max_tokens=2000, timeout_seconds=300 if getattr(provider,'runtime','')=='LOCAL_MODEL' else 45)
-                packet = ScreenerEvidencePacket(IntelligenceTaskType.SCREENER_ACTION_DECISION,identity,b['digest'],now,
-                    b['context'],[model_candidate],schema)
-                response = provider.infer(packet,rendered_prompt=rendered,config=config)
+
+                def attempt(data):
+                    transport = encode_action_input(data) if local_input else None
+                    model_candidate = wire_candidate(data['candidate'], transport) if local_input else data['candidate']
+                    schema = wire_schema(model_candidate,b['conditions'],context=b['context'])
+                    encoded = json.dumps(transport if local_input else data,sort_keys=True,allow_nan=False,separators=(',',':'))
+                    rendered = b['prompt'].template.replace('{{evidence_json}}',encoded).replace('{{output_schema}}',json.dumps(schema,separators=(',',':')))
+                    packet = ScreenerEvidencePacket(IntelligenceTaskType.SCREENER_ACTION_DECISION,identity,b['digest'],now,
+                        b['context'],[model_candidate],schema)
+                    return transport, provider.infer(packet,rendered_prompt=rendered,config=config)
+
+                transport, response = attempt(b['data'])
+                # 2026-11-12: PEP's packet measured 7,562-7,707 tokens against an 8,192 window with a 768 floor, so every
+                # decision on a liquid, heavily covered name was refused before generation. Retry once on the same
+                # evidence without its news stories and alignments; the decision is then judged on what the model saw.
+                compacted = compact_for_window(b['candidate'], b['conditions']) if (
+                    local_input and response.error_message == 'LOCAL_CONTEXT_EXCEEDED' and not response.inference_dispatched) else None
+                if compacted is not None:
+                    b = dict(b, candidate=compacted, data=dict(b['data'], candidate=compacted))
+                    transport, response = attempt(b['data'])
                 if response.error_code: error=response.error_code.value
                 else:
                     try:
@@ -393,6 +425,8 @@ class ScreenerActionService:
                     input_encoding=ACTION_INPUT_ENCODING if getattr(provider,'runtime',None)=='LOCAL_MODEL' else 'canonical-json/1.0.0')
                 for field in ('tokens_input','tokens_output','latency_ms','provider_request_id','provider_response_id'):
                     model[field]=getattr(response,field,None)
+                if compacted is not None:
+                    model['packet_compaction']='NEWS_AND_ALIGNMENTS_OMITTED_FOR_CONTEXT_WINDOW'
             snapshot = dict(cutoff=now,evidence=b['candidate'],candidate_run_id=body['run_id'],
                             candidate_input_hash=b['run']['input_hash'],candidate_rank=b['pick']['rank'],
                             selection=b['pick'],context=b['context'],model=model)

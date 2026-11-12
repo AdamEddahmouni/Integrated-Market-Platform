@@ -375,6 +375,40 @@ class ActionServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.service.handoff(dict(decision_id=result['decision_id']))
 
+    def test_context_refusal_is_retried_once_without_news_and_judged_on_what_the_model_saw(self):
+        # 2026-11-12: PEP (7,562-7,707 input tokens, 768 floor, 8,192 window) was refused before generation on every
+        # decision and recorded PROVIDER_UNAVAILABLE although its quote was current.
+        from dataclasses import replace
+        from market_platform_foundation.intelligence.inference.errors import InferenceErrorCode
+        covered = candidate()
+        covered['reference_evidence'] = [dict(evidence_id='news-story-1', capability='NEWS', as_of=NOW, valid_until=END,
+            role='REFERENCE', decision_admissibility='ADMISSIBLE', weak_reasons=[], facts=dict(headline='Quarterly results'))]
+        covered['news'] = dict(state='AVAILABLE', story_count=1, providers=['fixture'])
+        self.repo.put('candidate_run','covered', dict(run_id='covered',state='CURRENT',valid_until=END,input_hash='candidate-input',
+            evidence=[covered],candidates=[dict(proposal(),instrument_id='US:NVDA',rank=1)]))
+        refusal = replace(self.response, raw_text='', error_code=InferenceErrorCode.PROVIDER_UNAVAILABLE,
+            error_message='LOCAL_CONTEXT_EXCEEDED', inference_dispatched=False)
+        self.provider.infer.side_effect = [refusal, self.response]
+        result = self.service.run(dict(self.body, run_id='covered'))
+        self.assertEqual(self.provider.infer.call_count, 2)
+        first, second = (call.kwargs['rendered_prompt'] for call in self.provider.infer.call_args_list)
+        self.assertIn('Quarterly results', first)
+        self.assertNotIn('Quarterly results', second)  # the story itself; its id may still be listed in the admission context
+        self.assertEqual(result['action_state'], 'ENTER')
+        self.assertEqual(result['model']['packet_compaction'], 'NEWS_AND_ALIGNMENTS_OMITTED_FOR_CONTEXT_WINDOW')
+        self.assertEqual(result['evidence_snapshot']['evidence']['reference_evidence'], [])
+        self.assertIn('ACTION_PACKET_COMPACTED', result['evidence_snapshot']['evidence']['news']['limitations'])
+
+    def test_context_refusal_without_news_to_remove_is_not_retried(self):
+        from dataclasses import replace
+        from market_platform_foundation.intelligence.inference.errors import InferenceErrorCode
+        self.provider.infer.return_value = replace(self.response, raw_text='', error_code=InferenceErrorCode.PROVIDER_UNAVAILABLE,
+            error_message='LOCAL_CONTEXT_EXCEEDED', inference_dispatched=False)
+        result = self.service.run(self.body)
+        self.assertEqual(self.provider.infer.call_count, 1)
+        self.assertEqual(result['reason_codes'][0], 'PROVIDER_UNAVAILABLE')
+        self.assertNotIn('packet_compaction', result['model'])
+
     def test_only_known_provider_reason_symbols_are_persisted(self):
         from dataclasses import replace
         from market_platform_foundation.intelligence.inference.action_input import provider_diagnostics
