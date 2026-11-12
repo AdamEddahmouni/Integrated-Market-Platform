@@ -324,7 +324,7 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
         work, summary = dict(), dict(actions=[], blockers=[])
         service._candidate_quotes(work, summary)
         self.assertEqual(work['subscriptions'], ['BTC'])
-        self.assertNotIn('quote_refusals', summary)
+        self.assertEqual(summary['quote_refusals'], [])
         self.assertEqual(calls, [('subscribe', 'BTC', ('CRYPTO_BOOK', 'CRYPTO_TRADES'), 'paper-automation-candidates')])
         # A second cycle with the same selection subscribes nothing new.
         service._candidate_quotes(work, summary)
@@ -345,7 +345,7 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
         work,summary={},dict(actions=[],blockers=[])
         service._candidate_quotes(work,summary)
         self.assertEqual(work['subscriptions'], ['DNA/USD','LINK/USD'])
-        self.assertNotIn('quote_refusals',summary)
+        self.assertEqual(summary['quote_refusals'],[])
         self.assertEqual(set(runtime._consumers), {('DNA/USD','CRYPTO_BOOK'),('DNA/USD','CRYPTO_TRADES'),
             ('LINK/USD','CRYPTO_BOOK'),('LINK/USD','CRYPTO_TRADES')})
         service._release_candidate_quotes(work['subscriptions'])
@@ -353,6 +353,55 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
         refusal=runtime.subscribe(instrument_id='DNA/USD',capabilities=['BOOK'],consumer_id='bad')
         self.assertFalse(refusal[0]['accepted'])
         self.assertEqual(refusal[0]['reason'],'UNSUPPORTED_CAPABILITY')
+
+    def equity_service(self, selected):
+        h, service = self.service()
+        service._reevaluation = Mock()
+        service._reevaluation.bound_scope = dict(universe='US_EQUITIES')
+        service._reevaluation._loop.return_value = dict(selected=list(selected), pending_selection=None)
+        return h, service
+
+    def test_equity_scope_holds_the_feed_reference_with_nothing_selected(self):
+        # 2026-11-12 19:48-20:00Z: after a restart, flat and with nothing selected, nothing subscribed, the restored
+        # session never saw a fresh event and Paper authority never released (BLOCKED_BY_AUTHORITY).
+        from unittest.mock import patch
+        calls = []
+
+        class StubRuntime:
+            def subscribe(self, *, instrument_id, capabilities, consumer_id):
+                calls.append(('subscribe', instrument_id, tuple(capabilities), consumer_id))
+                return [dict(accepted=True, reason=None)]
+
+            def unsubscribe(self, **kwargs):
+                calls.append(('unsubscribe', kwargs.get('instrument_id')))
+
+        _h, service = self.equity_service([])
+        work, summary = dict(), dict(actions=[], blockers=[])
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
+            service._candidate_quotes(work, summary)
+            self.assertEqual(work['subscriptions'], ['SPY'])
+            self.assertEqual((summary['subscriptions'], summary['quote_refusals']), (['SPY'], []))
+            # A selection is added beside the reference, and dropping it never releases the reference.
+            service._reevaluation._loop.return_value = dict(selected=['HUBS'], pending_selection=None)
+            service._candidate_quotes(work, summary)
+            self.assertEqual(work['subscriptions'], ['SPY', 'HUBS'])
+            service._reevaluation._loop.return_value = dict(selected=[], pending_selection=None)
+            service._candidate_quotes(work, summary)
+        self.assertEqual(work['subscriptions'], ['SPY'])
+        self.assertEqual(calls, [('subscribe', 'SPY', ('BASIC_QUOTE',), 'paper-automation-candidates'),
+                                 ('subscribe', 'HUBS', ('BASIC_QUOTE',), 'paper-automation-candidates'),
+                                 ('unsubscribe', 'HUBS')])
+
+    def test_status_projects_quotes_and_refusals_of_every_scope(self):
+        from market_platform_foundation.ui_api.paper_automation import candidate_quote_projection
+        controller = dict(subscriptions=None, universes=dict(
+            US_EQUITIES=dict(subscriptions=['SPY', 'HUBS'], last_cycle=dict(quote_refusals=[dict(instrument_id='FSTR', reason='QUOTA')])),
+            CRYPTO=dict(subscriptions=['XA01:1'], last_cycle=dict(quote_refusals=[]))))
+        self.assertEqual(candidate_quote_projection(controller), [
+            dict(universe='US_EQUITIES', instrument_id='SPY', state='SUBSCRIBED', role='FEED_REFERENCE'),
+            dict(universe='US_EQUITIES', instrument_id='HUBS', state='SUBSCRIBED', role='SELECTION_OR_HOLDING'),
+            dict(universe='US_EQUITIES', instrument_id='FSTR', reason='QUOTA', state='REFUSED'),
+            dict(universe='CRYPTO', instrument_id='XA01:1', state='SUBSCRIBED', role='SELECTION_OR_HOLDING')])
 
     def test_crypto_candidate_venue_refusal_is_recorded_not_worked_around(self):
         class StubRuntime:

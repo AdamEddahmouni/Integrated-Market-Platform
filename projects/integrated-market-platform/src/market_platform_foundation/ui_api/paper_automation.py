@@ -63,6 +63,7 @@ WORKER_REVIVE_DELAY_SECONDS = 60
 WORKER_REVIVE_LIMIT = 3
 WORKER_REVIVE_WINDOW_SECONDS = 3600
 CANDIDATE_QUOTE_CONSUMER = 'paper-automation-candidates'
+FEED_REFERENCE_INSTRUMENT = 'SPY'  # always quoted by the equity scope so a restored session can prove its feed
 _WORKING = ('ACTIVATED', 'WORKING', 'PARTIALLY_FILLED', 'REPLACE_PENDING', 'REPLACED')
 _ENDED_UNFILLED = ('REJECTED', 'CANCELLED', 'EXPIRED', 'RISK_REJECTED')
 # After an exit order ends without closing the position, the next exit order for that instrument waits
@@ -163,6 +164,24 @@ def register_catalog_equity(instrument_id, universe, *, catalog_row=_universe_ca
         return register_equity(symbol=instrument_id, venue_id=str(instrument.get('venue_id') or 'US_EQUITY'))
     except Xa01Error:
         return None  # a conflicting identity is never overwritten; admission resolves what is registered or refuses
+
+
+def candidate_quote_projection(controller):
+    """Every quote the controller holds, per scope, with the refusals its last cycle recorded.
+
+    A multi-universe controller keeps subscriptions per scope (``universes[U]``); the legacy top-level field is
+    only the primary's, so reading it alone showed nothing. Values carry tickers, never keys (the leak audit)."""
+    rows = []
+    scopes = controller.get('universes') or {None: controller}
+    for universe, state in scopes.items():
+        state = state or {}
+        receipt = state.get('last_cycle') or {}
+        for iid in state.get('subscriptions') or []:
+            rows.append(dict(universe=universe, instrument_id=iid, state='SUBSCRIBED',
+                             role='FEED_REFERENCE' if iid == FEED_REFERENCE_INSTRUMENT and universe != 'CRYPTO' else 'SELECTION_OR_HOLDING'))
+        for refusal in receipt.get('quote_refusals') or []:
+            rows.append(dict(refusal, universe=universe, state='REFUSED'))
+    return rows
 
 
 def status_universe(universe):
@@ -472,8 +491,12 @@ class PaperAutomationService:
         if watchdog is not None and watchdog.state in {'SILENT', 'UNRECOVERABLE'}:
             bad = True
             reasons.append('LIVE_FEED_SILENT')
+        # The restored-session gate is shown beside the feed: a connected feed with no fresh event keeps it deferred.
+        gate = dict(execution_deferred=bool(getattr(self.store, 'execution_deferred', False)),
+                    execution_authority=str(getattr(self.store, 'execution_authority', None)),
+                    watchdog=getattr(watchdog, 'state', None))
         return dict(state='UNHEALTHY' if bad else 'CONNECTED', data_mode='LIVE_OBSERVATIONAL', connection_state=str(getattr(state, 'value', state)),
-                    reasons=reasons, quota=runtime.subscriptions.quota_report())
+                    reasons=reasons, quota=runtime.subscriptions.quota_report(), detail=gate)
 
     # --- operator controls ---------------------------------------------------------------
     def configure(self, body):
@@ -1459,7 +1482,11 @@ class PaperAutomationService:
             return
         loop = self.reevaluation._loop() or {}
         wanted = [*(loop.get('selected') or []), *((loop.get('pending_selection') or {}).get('chosen') or [])]
-        wanted = list(dict.fromkeys(wanted))[:10]
+        # The feed reference sits outside the candidate bound. After a restart with no stock held and nothing
+        # selected, nothing else subscribes, the restored session never sees a fresh event and Paper authority never
+        # releases (2026-11-12, 19:48-20:00Z). Owner decision 2026-11-12: hold SPY while the equity scope runs.
+        wanted = list(dict.fromkeys([FEED_REFERENCE_INSTRUMENT, *list(dict.fromkeys(wanted))[:10]]))
+        summary['quote_refusals'] = []
         current = list(work.get('subscriptions') or [])
         self._release_candidate_quotes([iid for iid in current if iid not in wanted])
         kept = [iid for iid in current if iid in wanted]
@@ -1474,6 +1501,7 @@ class PaperAutomationService:
                 # Vendor quota or entitlement: recorded, never worked around. The candidate stays unquoted.
                 summary.setdefault('quote_refusals', []).append(dict(instrument_id=iid, reason=str(results[0].get('reason'))))
         work['subscriptions'] = kept
+        summary['subscriptions'] = list(kept)
 
     def _crypto_candidate_quotes(self, work, summary):
         """Crypto candidates subscribe the controller's own Kraken Spot evidence stream (BOOK+TRADES)."""
@@ -1487,6 +1515,7 @@ class PaperAutomationService:
         held = [str(p['instrument_id']) for p in self.store.paper_ledger.project_positions()
                 if p.get('quantity') and p.get('instrument_kind') == 'CRYPTO_PAIR']
         wanted = list(dict.fromkeys([*held, *list(dict.fromkeys(wanted))[:10]]))
+        summary['quote_refusals'] = []
         current = list(work.get('subscriptions') or [])
         self._release_candidate_quotes([iid for iid in current if iid not in wanted])
         kept = [iid for iid in current if iid in wanted]
@@ -1501,6 +1530,7 @@ class PaperAutomationService:
                 # Venue refusal or unresolvable pair: recorded, never worked around. The candidate stays unquoted.
                 summary.setdefault('quote_refusals', []).append(dict(universe='CRYPTO', instrument_id=iid, reason=str(results[0].get('reason'))))
         work['subscriptions'] = kept
+        summary['subscriptions'] = list(kept)
 
     def _release_candidate_quotes(self, instruments):
         if not instruments or self.store.data_mode != 'LIVE_OBSERVATIONAL':
@@ -2286,7 +2316,8 @@ class PaperAutomationService:
                           heartbeat_at=_iso(controller.get('heartbeat_at')), lease_until=_iso(controller.get('lease_until')) if leased else None,
                           cycle_count=controller.get('cycle_count'), consecutive_failures=controller.get('consecutive_failures'),
                           last_error=controller.get('last_error'), last_scheduled=_iso(controller.get('last_scheduled_epoch'))),
-            last_cycle=last or None, universe=status_universe(controller.get('universe')), candidate_quotes=controller.get('subscriptions') or [],
+            last_cycle=last or None, universe=status_universe(controller.get('universe')),
+            candidate_quotes=candidate_quote_projection(controller),
             risk=self.risk_utilization(policy, positions=positions, valuation=valuation, day=controller.get('day')),
             scheduling=self.scheduling(policy, controller),
             day=controller.get('day'), positions=[{k: p.get(k) for k in ('instrument_id', 'symbol', 'side', 'quantity', 'average_fill_minor',
