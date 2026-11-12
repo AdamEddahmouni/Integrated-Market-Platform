@@ -605,3 +605,28 @@ NVDA, SCKT, CENN, CRWV…), the AI status panel and replay controls. Console hel
 React DevTools notice — no errors. The page banner correctly states that the UI mode selection does not change
 backend authority, and flags that the browser's saved `Demo` selection differs from the backend's
 `LIVE_OBSERVATIONAL` session; switching the mode is a local UI choice, not an authority change.
+
+### Browser verification of the ETF and Futures universes (installed backend, 2026-11-12T01:24Z)
+
+Driven through the real universe control on `http://127.0.0.1:5173/screener`, against `8766` via the Vite proxy.
+
+**US ETFs** — grid label `ETFs screener`, **5,809 results**, columns `Symbol, Company, Exchange, Price, Chg %, Volume,
+Bid, Ask`. Rows carry real provider data once the quote window fills (`AAA 24.83 · 1.38K vol · 24.74/25.10 · 1.445%`);
+newly listed symbols honestly show `unavailable`/`stale` rather than a fabricated price. Tabs offered:
+`Overview, Performance, Custom, News, Congress, Preview, AI`. Panels unavailable: `Futures Context`,
+`Short Squeeze`, `Rates & Curve`; the other specialist panels are enabled.
+
+**Futures** — grid label `Futures screener`, **182 results**, columns `Symbol, Root, Company, Exchange, Expiry, DTE,
+Lead, Price, Chg %, Volume`. Identity is real and futures-specific (`10YX26 · 10-Year Yield · CBOT · 2026-11-30 ·
+DTE 19`). Every quote cell reads `unavailable`, matching the backend's `NOT_ENTITLED_OR_UNVERIFIED` quote source.
+Tabs: `Overview, Contract, Performance, Custom, News, Positioning, Preview, AI`. All specialist panels are
+unavailable, including `Futures Context`, so futures has no panel-level evidence surface yet.
+
+**Gaps recorded (not defects in this release).**
+1. Futures quotes are unentitled, so the universe is catalog-only; price/volume stay `unavailable` by design.
+2. `Futures Context` is unavailable in both universes — the panel is not wired for a futures catalog.
+3. ETF `Short Squeeze` and `Rates & Curve` are unavailable; both depend on equity-specific inputs absent from ETFs.
+4. One transient `502` appeared in the console during a universe switch while the backend restarted; no resource
+   currently returns ≥400 and the request set is otherwise all `200`.
+5. The header mode chip keeps a browser-local `Demo` selection while the backend reports `LIVE_OBSERVATIONAL`; the
+   banner flags it and states that the chip does not change authority.
