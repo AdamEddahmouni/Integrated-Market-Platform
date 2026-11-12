@@ -33,6 +33,7 @@ STATUS_SCHEMA = 'reevaluation-status/1.0.0'
 HISTORY_SCHEMA = 'reevaluation-history/1.0.0'
 RUN_SCHEMA = 'reevaluation-candidate-run/1.0.0'
 _COMMITTED = ('ENTER', 'EXIT', 'HOLD')
+SELECTION_QUOTE_MISS_LIMIT = 3  # consecutive decisions lost to an unusable quote before a selected candidate is released
 _CODE = re.compile(r'[A-Z][A-Z0-9_]{2,63}')
 
 
@@ -647,6 +648,8 @@ class ReevaluationService:
 
         # AUTO-01: instruments whose latest decision the driver found bound to inputs that have since changed.
         redecide = loop.setdefault('redecide', {}) if loop.get('candidate_source') == 'FULL_UNIVERSE_SELECTION' else {}
+        # Consecutive decisions a selected, flat candidate lost to an unusable quote (see SELECTION_QUOTE_MISS_LIMIT).
+        quote_misses = loop.setdefault('quote_misses', {})
 
         def plan(iid):
             candidate = by_id.get(iid)
@@ -738,6 +741,11 @@ class ReevaluationService:
                 forced = 'QUOTE_STALE_OR_UNAVAILABLE'
             elif 'AUTHORITY_LOST' in changes:
                 forced = 'PAPER_AUTHORITY_UNAVAILABLE'
+            if position['state'] == 'FLAT' and iid in loop['selected']:
+                if forced == 'QUOTE_STALE_OR_UNAVAILABLE':
+                    quote_misses[iid] = int(quote_misses.get(iid) or 0) + 1
+                elif fingerprint['quote'] == 'MET':
+                    quote_misses.pop(iid, None)
             if forced is None and position['state'] == 'FLAT':
                 duplicate = None
                 if fingerprint['opportunity'] and fingerprint['opportunity'] in consumed:
@@ -878,6 +886,19 @@ class ReevaluationService:
         plans = [plan(iid) for iid in loop['selected'] if iid not in held and iid in by_id]
         for item in sorted(plans, key=lambda p: 0 if p['reasons'] == ['DECISION_AGED_OUT'] else 1):
             execute(item)
+        # 2026-11-12: thin names (FSTR, WRLD, YCBD, RPID) were adopted and never had a current quote again, so they held
+        # selection slots and quote subscriptions for the whole selection lifetime. After the limit they are released;
+        # a later slice may select them again. Nothing is ever acted on: release only removes a hypothesis.
+        released = [iid for iid in loop['selected'] if iid not in held and int(quote_misses.get(iid) or 0) >= SELECTION_QUOTE_MISS_LIMIT]
+        for iid in released:
+            state['material'] += 1
+            note(iid, TransitionClass.CANDIDATE_REMOVED, ['SELECTION_RELEASED_QUOTE_UNAVAILABLE', 'QUOTE_STALE_OR_UNAVAILABLE'],
+                 candidate_run_id=loop.get('last_reduction_run_id'))
+            loop['tracked'].pop(iid, None)
+        if released:
+            loop['selected'] = [iid for iid in loop['selected'] if iid not in released]
+        for iid in [i for i in quote_misses if i not in loop['selected']]:
+            quote_misses.pop(iid, None)
 
         states = provider_states([by_id[i] for i in by_id], now=now, requested=loop['requested_cadence_seconds'])
         classes = {t['classification'] for t in transitions}

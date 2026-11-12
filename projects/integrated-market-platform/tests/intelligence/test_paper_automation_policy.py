@@ -449,6 +449,38 @@ class ReevaluationDriverTests(unittest.TestCase):
                          ('US:NVDA', ['SELECTION_HYPOTHESIS_EXPIRED', 'FULL_UNIVERSE_SELECTION']))
         self.assertEqual(receipt['candidate_count'], 0)
 
+    def test_a_selected_candidate_that_never_has_a_current_quote_is_released(self):
+        # 2026-11-12: FSTR, WRLD, YCBD and RPID were adopted and never had a current quote again.
+        from market_platform_foundation.ui_api.screener_reevaluation import SELECTION_QUOTE_MISS_LIMIT
+        self.attach()
+        self.h.ai.no_quote.add('US:NVDA')
+        self.h.service.adopt_selection(complete('CU-1', ['US:NVDA']), ttl_seconds=7200)
+        forced, removed = 0, None
+        for _ in range(30):
+            receipt = self.cycle()
+            forced += sum(1 for t in receipt['transitions'] if 'QUOTE_STALE_OR_UNAVAILABLE' in t['reason_codes']
+                          and t['classification'] == 'REVALIDATION_REQUIRED')
+            removed = next((t for t in receipt['transitions'] if t['classification'] == 'CANDIDATE_REMOVED'), None)
+            if removed:
+                break
+            self.h.clock.value += 300  # past the decision age, so each cycle decides again
+        self.assertEqual(removed['reason_codes'], ['SELECTION_RELEASED_QUOTE_UNAVAILABLE', 'QUOTE_STALE_OR_UNAVAILABLE'])
+        self.assertEqual(forced, SELECTION_QUOTE_MISS_LIMIT)
+        self.assertEqual((receipt['candidate_count'], self.h.provider.calls), (0, 0))
+        self.assertEqual(self.h.service._loop()['quote_misses'], {})
+
+    def test_a_quote_that_comes_back_resets_the_release_count(self):
+        self.attach()
+        self.h.ai.no_quote.add('US:NVDA')
+        self.h.service.adopt_selection(complete('CU-1', ['US:NVDA']), ttl_seconds=7200)
+        while not self.h.service._loop().get('quote_misses'):
+            self.cycle(); self.h.clock.value += 300
+        self.h.ai.no_quote.discard('US:NVDA')
+        for _ in range(3):
+            self.cycle(); self.h.clock.value += 300
+        self.assertEqual(self.h.service._loop()['selected'], ['US:NVDA'])
+        self.assertNotIn('US:NVDA', self.h.service._loop()['quote_misses'])
+
     def test_a_selection_whose_evidence_names_no_symbol_is_read_by_its_pair_label(self):
         # Crypto candidates carry the pair only as ``company``; without it the selection was never decided.
         self.attach()
