@@ -66,6 +66,12 @@ def capped_exit_quantity(ledger, instrument_id, quantity):
     return close_exact
 
 
+# The page turns over about once a minute. Three reads two seconds apart cover the moment just after one expires
+# without holding a decision for long; every retry still has to produce its own current quote to be used.
+DECISION_QUOTE_ATTEMPTS = 3
+DECISION_QUOTE_RETRY_SECONDS = 2.0
+
+
 def current_quote(candidate, now):
     """Whether this candidate holds a quote that is still current at ``now``.
 
@@ -97,18 +103,32 @@ def targeted_evidence(ai, scope, candidate):
     return next((row for row in rows if row['instrument']['instrument_id'] == instrument.get('instrument_id')), None)
 
 
-def decision_evidence(original, *, ai, scope, now, clock):
+def decision_evidence(original, *, ai, scope, now, clock, wait=None, attempts=DECISION_QUOTE_ATTEMPTS):
     """The evidence a decision is gated on at its own cutoff.
 
     A candidate run is adopted on a snapshot taken when it was selected. A decision taken later would otherwise
-    fail every gate on evidence that merely aged, so a snapshot with no current quote gets one targeted read and
-    is judged at the clock that read finished at. When the read yields nothing, the stored snapshot still decides.
+    fail every gate on evidence that merely aged, so a snapshot with no current quote gets a targeted read, judged
+    at the clock that read finished at.
+
+    The Screener page turns over on its own schedule, so a read taken just after the previous page expired can
+    return that same expired page. A bounded number of retries covers the turn-over window rather than spending
+    the decision on it. Nothing is ever accepted on a page that is not current: a retry that still finds no
+    current quote leaves the freshest read deciding, which fails closed exactly as before.
     """
     scored = snapshot_evidence(original, now)
     if current_quote(scored, now):
         return scored
-    fresh = targeted_evidence(ai, scope, original)
-    return scored if fresh is None else snapshot_evidence(fresh, _iso(clock()))
+    pause = wait if wait is not None else time.sleep
+    for attempt in range(max(1, attempts)):
+        fresh = targeted_evidence(ai, scope, original)
+        if fresh is not None:
+            at = _iso(clock())
+            scored = snapshot_evidence(fresh, at)
+            if current_quote(scored, at):
+                return scored
+        if attempt + 1 < max(1, attempts):
+            pause(DECISION_QUOTE_RETRY_SECONDS)
+    return scored
 
 
 def _capped_close(quantity, maximum, minimum, step):
