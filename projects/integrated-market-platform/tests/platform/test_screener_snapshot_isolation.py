@@ -79,6 +79,15 @@ class SnapshotIsolationTests(unittest.TestCase):
         self.assertIsNone(snapshot)
         self.assertEqual(reason, "MOOMOO_PROTOCOL_ERROR")
 
+    def test_a_provider_outage_is_reported_instead_of_the_call_budget(self):
+        # Narrowing a batch cannot help when the provider itself is unavailable: the outage is the answer,
+        # and one call proves it rather than fifty spent bisecting.
+        transport = Transport()
+        transport.fetch_market_snapshot = lambda codes: {"reason_code": "OPEND_UNAVAILABLE", "rows": None}
+        snapshot, reason = build(transport)
+        self.assertIsNone(snapshot)
+        self.assertEqual(reason, "OPEND_UNAVAILABLE")
+
     def test_a_total_provider_failure_still_produces_no_snapshot(self):
         transport = Transport(bad=set(CODES))
         snapshot, reason = build(transport)

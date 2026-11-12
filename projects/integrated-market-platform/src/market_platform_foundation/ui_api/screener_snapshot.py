@@ -30,6 +30,8 @@ SNAPSHOT_MIN_REFRESH_SECONDS = 15  # explicit refresh cannot re-snapshot faster
 SNAPSHOT_FAILURE_TTL_SECONDS = 30  # a failed build is not retried on every keystroke
 SNAPSHOT_BATCH = 400               # vendor maximum codes per request
 SNAPSHOT_MAX_CALLS = 50            # below the vendor's 60 snapshot requests / 30 s
+#: The one refusal that is about the batch's contents, so narrowing it can find the code at fault.
+BATCH_REFUSAL_REASON = "MOOMOO_PROTOCOL_ERROR"
 SNAPSHOT_RETAINED = 3              # pinned page chains keep their snapshot
 SNAPSHOT_STALE_AFTER = timedelta(days=7)  # a quote untouched this long is not current
 
@@ -194,6 +196,10 @@ class EtfSnapshotSource:
                 failure_reason = failure_reason or str(result["reason_code"])
                 if self._require_complete:
                     # A complete catalog snapshot (ETF price filters) is all-or-nothing by contract.
+                    return None, str(result["reason_code"])
+                if str(result["reason_code"]) != BATCH_REFUSAL_REASON:
+                    # The vendor refused the call itself rather than its contents: narrowing it would only
+                    # spend the call budget and report that instead of the provider's own reason.
                     return None, str(result["reason_code"])
                 key = tuple(batch)
                 if key not in retried:

@@ -38,8 +38,12 @@ class EnumeratedUniverse:
     envelope: dict[str, Any]
 
 
-def enumerate_universe(reader: Any, query: dict[str, Any], *, page_limit: int = MAX_PAGE_LIMIT) -> EnumeratedUniverse:
-    """Every row of ``query``, once, from one result set."""
+def enumerate_universe(reader: Any, query: dict[str, Any], *, page_limit: int = MAX_PAGE_LIMIT,
+                       force_refresh: bool = False) -> EnumeratedUniverse:
+    """Every row of ``query``, once, from one result set.
+
+    ``force_refresh`` re-reads the Screener's own catalog for this enumeration, so the rows carry the catalog's
+    clock rather than the one a previous read left cached. Its membership is still read once, from one result set."""
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
     pinned = query.get('result_set')
@@ -52,7 +56,8 @@ def enumerate_universe(reader: Any, query: dict[str, Any], *, page_limit: int = 
         try:
             page = reader.read(universe=query['universe'], search=query['search'], sort=query['sort'],
                                descending=query['descending'], offset=len(rows), limit=page_limit,
-                               filters=query['filters'], result_set=pinned)
+                               filters=query['filters'], result_set=pinned,
+                               force_refresh=force_refresh and pages == 0)
         except ValueError as exc:
             if str(exc) == 'RESULT_SET_CHANGED':
                 raise UniverseEnumerationError('RESULT_SET_CHANGED', offset=len(rows)) from exc

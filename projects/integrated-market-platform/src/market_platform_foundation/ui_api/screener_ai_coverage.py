@@ -630,14 +630,19 @@ class ScreenerAiCoverage:
                 "coverage": {**(members[0].get("coverage") or {}), "selected": len(candidates)},
                 "composition": {"method": "UNION_OF_GROUP_ANSWERS_WITHIN_SELECTION_CAP", "member_reduction_run_ids": ids}}
 
-    def _current_rows(self, run: _Run, instrument_ids: list[str]) -> list[dict[str, Any]]:
+    def _current_rows(self, run: _Run, instrument_ids: list[str], *, refresh_catalog: bool = False) -> list[dict[str, Any]]:
         """These rows as the Screener serves them now, so a request's row evidence is not older than the request.
 
         The enumeration's membership stands: a row that has since left the result is read from the enumeration and
         its own clocks decide whether it is still admissible. If the result cannot be read again the enumerated rows
-        are used the same way. Nothing is acquired here beyond what the Screener already serves."""
+        are used the same way. Nothing is acquired here beyond what the Screener already serves.
+
+        ``refresh_catalog`` is for the final comparison: a slice can outlive the catalog page it started from, and a
+        finalist compared on that expired page is refused for evidence it could have re-read. The catalog is re-read
+        once for the comparison, not for every batch, so the run's sampling is unchanged."""
         try:
-            now = enumerate_universe(self.service._reader, {**run.query, "result_set": None})
+            now = enumerate_universe(self.service._reader, {**run.query, "result_set": None},
+                                     force_refresh=refresh_catalog)
         except (UniverseEnumerationError, ValueError):
             return [run.rows[key] for key in instrument_ids]
         fresh = {row["instrument"]["instrument_id"]: row for row in now.rows}
@@ -1020,7 +1025,7 @@ class ScreenerAiCoverage:
             run.reduction_requests += 1
 
         service = self.service
-        raw = self._current_rows(run, instrument_ids)
+        raw = self._current_rows(run, instrument_ids, refresh_catalog=stage == "GLOBAL_REDUCTION")
         news = service._news_for(run.universe, raw, refresh=True)
         market, market_reason = service._market(run.universe, raw, acquire=True)
         now = _iso(service._clock())
