@@ -595,3 +595,13 @@ fixture was restored and its sha256 matches the pin (`6895533A…389E3A`). No ca
 **Paper continuity.** After the restart the controller reported `RUNNING` (worker alive, cycle 13,906, heartbeat
 current), the same account `507F5D0E…`, experiment `PPE-8302…`, one restored position and zero working orders.
 Execution authority stayed `PAPER_ONLY`; no order, arming, policy or ledger change was made by this release.
+
+#### Browser acceptance of the installed UI (2026-11-12T00:40Z)
+
+Loaded `http://127.0.0.1:5173/`, which routes to `/screener`. Rendered: IMP header, exactly three primary
+destinations (`Screener` pressed, `Portfolio`, `Research`), `Settings` / `Diagnostics` header utilities, the five
+universe options (`US Equities`, `Futures`, `ETFs`, `Bonds`, `Crypto`), the screener grid with live rows (SHFS,
+NVDA, SCKT, CENN, CRWV…), the AI status panel and replay controls. Console held only the Vite connection and the
+React DevTools notice — no errors. The page banner correctly states that the UI mode selection does not change
+backend authority, and flags that the browser's saved `Demo` selection differs from the backend's
+`LIVE_OBSERVATIONAL` session; switching the mode is a local UI choice, not an authority change.
