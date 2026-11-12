@@ -237,5 +237,19 @@ class WireReducerTests(unittest.TestCase):
         self.assertEqual((first['state'], second['cache'], provider.calls), ('INVALID_OUTPUT', 'HIT', 1))
 
 
+class ConflictDisclosureTests(unittest.TestCase):
+    def test_the_schema_names_the_index_a_conflicting_alignment_makes_mandatory(self):
+        # 2026-11-12: the answer left out the conflict index and the comparison was rejected whole with
+        # NEWS_CONFLICT_NOT_DISCLOSED, though the requirement was stated only for the alignment's evidence id.
+        candidate = instrument('A', extra=[('SENTIMENT', status('sentiment', reference=True), {'score': 0.1}, [])])
+        candidate['alignments'] = [{'result': 'CONFLICTING', 'sentiment_refs': [candidate['reference_evidence'][0]['evidence_id']],
+                                    'news_refs': []}]
+        description = output_schema([candidate])['properties']['candidates']['items']['properties']['conflicting_refs']['description']
+        self.assertIn(f"candidate_key 0 must include [{len(candidate['current_market_evidence'])}]", description)
+        # A confirming alignment demands nothing.
+        candidate['alignments'][0]['result'] = 'CONFIRMING'
+        self.assertNotIn('must include', output_schema([candidate])['properties']['candidates']['items']['properties']['conflicting_refs']['description'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -160,13 +160,25 @@ def output_schema(candidates: list[dict]) -> dict:
     # candidate's own references. Do not invite the model to use weak context as support.
     strong_refs = sorted({i for c in candidates for i, e in enumerate(
         (*c['current_market_evidence'], *c['reference_evidence'])) if not e['weak_reasons']}) or [0]
+    # A CONFLICTING alignment makes some indices mandatory in conflicting_refs. Naming them here is the only
+    # place the model can read that requirement: the alignment names evidence by id, and a conservative
+    # answer that omits the index is rejected whole as NEWS_CONFLICT_NOT_DISCLOSED.
+    required = []
+    for index, c in enumerate(candidates):
+        ids = reference_ids(c)
+        mandatory = sorted({ids.index(ref) for a in c.get('alignments') or [] if a.get('result') == 'CONFLICTING'
+                            for ref in a.get('sentiment_refs') or [] if ref in ids})
+        if mandatory:
+            required.append(f'candidate_key {index} must include {mandatory}')
+    conflict_note = ' Required by a CONFLICTING alignment: ' + '; '.join(required) + '.' if required else ''
     ref_list = dict(type='array', items={'type': 'integer', 'enum': refs}, description='reference_index values of the selected candidate only; at most 12 distinct.')
+    conflict_list = dict(ref_list, description=ref_list['description'] + conflict_note)
     properties = dict(candidate_key={'type': 'integer', 'enum': list(range(len(candidates))) or [0],
             'description': 'The candidate_key of the selected candidate. It binds the instrument and its fixed weak and missing lists.'},
         rank={'type': 'integer', 'enum': list(range(1, MAX_SELECTED+1))}, rationale={'type': 'string',
             'description': 'Grounded solely in cited supporting_refs: a sentence that mentions news or sentiment must have the matching NEWS or SENTIMENT reference_index in supporting_refs or conflicting_refs, and no sentence may describe evidence that is not cited.'},
         supporting_refs={**ref_list, 'items': {'type': 'integer', 'enum': strong_refs}, 'minItems': 1, 'description': 'reference_index values of the selected candidate: at least two strong references including a current quote; at most 12 distinct.'},
-        conflicting_refs=ref_list, uncertainties={'type': 'array', 'items': {'type': 'string'}, 'description': 'At most 12 distinct strings.'})
+        conflicting_refs=conflict_list, uncertainties={'type': 'array', 'items': {'type': 'string'}, 'description': 'At most 12 distinct strings.'})
     items = dict(type='object', additionalProperties=False, required=list(properties), properties=properties)
     return dict(type='object', additionalProperties=False, required=['schema_version', 'candidates', 'limitations'],
                 properties=dict(schema_version={'type': 'string', 'enum': [SCHEMA_VERSION]},
