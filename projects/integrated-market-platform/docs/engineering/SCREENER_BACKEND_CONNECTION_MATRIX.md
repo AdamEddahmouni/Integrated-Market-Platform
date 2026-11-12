@@ -560,8 +560,38 @@ had failed the changed tier on exactly that split.
 runtime. The installed application still returns `MOOMOO_PROTOCOL_ERROR` for both catalogs because its code
 predates the catalog diagnostic and SDK-shadowing fixes — the SDK alone does not repair the old code path.
 
-**Release rehearsal.** `git archive HEAD` staged 6,903 files at `D:\IMP-20261111-lane-a-v14`; `compileall`
+**Release rehearsal.** `git archive HEAD` staged 6,903 files at `D:\IMP
+-20261111-lane-a-v14`; `compileall`
 on `src` and `tools` exited 0 and the installed runtime imported `ui_api.server`, `ui_api.screener_multi` and
 `load_vendor_sdk()` (10.12.7208) from the staged tree. The staged tree differs from the installed tree in
 **3,591** source files, so the release is a full upgrade with a state/schema migration assessment, not a file
 sync. Production (`8766`→1476, `8767`→8940, `11111`→28396) was not restarted, stopped or reconfigured.
+
+### Deployed to the installed application (2026-11-12T00:36Z)
+
+Release executed through the established mechanism: preimage + state backup → `STOP_PORTABLE` → staged-tree sync →
+`START_PORTABLE` → acceptance. Candidate `4afe0949`; schema unchanged (candidate `SCHEMA_VERSION = 13`, live
+`schema_meta` = 13), so no migration ran. Preimage `release-backups/20261111-lane-a-v14/` (3,358 src, 379 tools,
+126 UI files) and `state/imp-state.sqlite3` (+WAL) retained for rollback.
+
+| Universe | Installed result | Source health | Status |
+|---|---|---|---|
+| US Equities | **4,617** | `FINVIZ_ELITE=HEALTHY` | `WORKING_REAL` |
+| Crypto | **1,348** | `KRAKEN_SPOT_PUBLIC=CURRENT` | `WORKING_REAL` |
+| US ETFs | **5,809** | `MOOMOO_OPEND_ETF_CATALOG=HEALTHY`, Finviz classification `HEALTHY` | `WORKING_REAL` |
+| Futures | **182** | catalog `HEALTHY`; quote source `NOT_ENTITLED_OR_UNVERIFIED` | `WORKING_REAL` catalog, quotes `NOT_CONFIGURED` |
+| Bonds | 0 | `TREASURY_NOT_CONFIGURED`, `FINRA_TERMS_REQUIRED` | `NOT_CONFIGURED` |
+
+Session: `LIVE_OBSERVATIONAL`, `INTERNAL_SIMULATION`, authority `PAPER_ONLY`. Paging and search verified in the
+installed app (ETF page 2 from offset 2; futures `search=ES` → 13). UI: Vite dev on `127.0.0.1:5173` serves the
+candidate sources (`/src/components/screener/ScreenerPage.tsx` compiles 200) with the built bundle also deployed
+to `ui/dist`.
+
+**One release defect found and fixed.** The first restart failed with `UI_STORE_SOURCE_MISSING`: the installed
+sibling `projects/short-squeeze-project` was empty, while the pinned replay fixture it needs was only in the dev
+worktree. The old API had been running since before that file disappeared, so only a restart exposed it. The
+fixture was restored and its sha256 matches the pin (`6895533A…389E3A`). No candidate code was at fault.
+
+**Paper continuity.** After the restart the controller reported `RUNNING` (worker alive, cycle 13,906, heartbeat
+current), the same account `507F5D0E…`, experiment `PPE-8302…`, one restored position and zero working orders.
+Execution authority stayed `PAPER_ONLY`; no order, arming, policy or ledger change was made by this release.
