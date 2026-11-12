@@ -867,6 +867,22 @@ class ChartAndFuturesPanelTests(unittest.TestCase):
         self.assertIsNone(CAUSAL.search(json.dumps(payload)))
         self.assertIsNone(service.futures_context("NOPE"))
 
+    def test_futures_context_never_repeats_a_root_and_relationship_pair(self):
+        from collections import Counter
+
+        from market_platform_foundation.ui_api.screener_futures_context import FuturesContextService, related_futures
+
+        # The panel keys its rows on root + relationship type, so the mapping must not repeat that pair.
+        for sector in ("Technology", "Financial Services", "Energy", "Healthcare", "Industrials"):
+            pairs = [(relation.root, relation.relationship_type) for relation in
+                     related_futures(sector=sector, industry="Consumer Electronics", market_cap=3e12)]
+            self.assertEqual([pair for pair, count in Counter(pairs).items() if count > 1], [], sector)
+
+        service = s3.preview_service(futures=FuturesContextService(transport_getter=lambda: None, bridge=lambda: None))
+        items = service.futures_context("RGTI")["futures"]["items"]
+        pairs = [(item["root"], item["relationship_type"]) for item in items]
+        self.assertEqual(len(set(pairs)), len(pairs))
+
     def test_futures_context_reads_admitted_contract_terms_for_a_future(self):
         from market_platform_foundation.ui_api.screener_preview import ScreenerPreviewService
 
@@ -888,6 +904,7 @@ class ChartAndFuturesPanelTests(unittest.TestCase):
         self.assertEqual(payload["futures"]["mapping_version"], "FUTURES_CONTRACT_SPEC_V1")
         items = payload["futures"]["items"]
         self.assertEqual([item["relationship_type"] for item in items], ["CONTRACT_SPEC", "POINT_VALUE"])
+        self.assertEqual(len({(item["root"], item["relationship_type"]) for item in items}), len(items))
         self.assertTrue(all(item["quote"] is None and item["availability"] == "UNAVAILABLE" for item in items))
         self.assertEqual(items[0]["unavailable_reason"], "FUTURES_QUOTES_NOT_ENTITLED")
         self.assertIn("$25.00 per tick", items[1]["relationship_reason"])
