@@ -95,6 +95,24 @@ python tools/platform/imp_keeper.py report --days 7   # the last week
 | `imp_keeper.py once --dry-run` | One pass that says what it would start. It starts nothing, writes nothing and reads no store. |
 | `collector\DISABLED` (existing) | The keeper leaves the collector stopped and records `LEFT_STOPPED` once. |
 
+## Restarting the API after an install
+
+1. `imp_keeper.py pause`.
+2. Stop the API (`run_ui_api.py --serve`) **and its `llama-server` child**. Windows does not end a child with its
+   parent, so a forced API stop leaves the local model answering on its port. Since 2026-11-12 the new API takes
+   that runtime over by itself when the lease names a dead owner and exactly one process runs the pinned binary
+   (it sets the lease aside as `imp-local-runtime.lock.orphan-*`); stopping the child yourself is still the clean
+   path, and the only one when the takeover reports `LOCAL_RUNTIME_ORPHAN_NOT_IDENTIFIED` or
+   `LOCAL_RUNTIME_ORPHAN_STOP_FAILED`.
+3. `imp_keeper.py resume`. The keeper starts the API (about 20 s); the controller resumes under the new process
+   once the old lease runs out (about 3 min, `RUNNING_ELSEWHERE` until then).
+4. Check `GET /paper/automation/status`: `RUNNING`, owner `THIS_PROCESS`, and in a session the equity scope's
+   `candidate_quotes` holds `SPY` as `FEED_REFERENCE` (it proves the feed so a restored session's Paper authority
+   releases; owner decision 2026-11-12). Check that the next AI batch completes.
+5. Re-pin `collector/RELEASE_MANIFEST.json` to the installed files and re-stamp `BUILD-IDENTITY.json`
+   (`tools/release/write_build_identity.py write --replace`); the collector's preflight hashes the tree at every
+   start and refuses `RELEASE_MANIFEST_MISMATCH` otherwise.
+
 ## What it cannot do
 
 - **Sign in to Windows.** Every IMP task runs only while the owner is signed in, and OpenD needs the desktop.
