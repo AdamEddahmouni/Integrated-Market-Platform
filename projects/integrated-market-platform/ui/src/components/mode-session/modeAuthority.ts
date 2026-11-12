@@ -55,6 +55,24 @@ export function evaluateModeContext(
   };
 }
 
+/**
+ * The UI mode a reported backend session implies, or null when the context cannot decide.
+ *
+ * Every answer is a mode `evaluateModeContext` calls compatible, so adopting it cannot
+ * create a mismatch. The chip follows this, rather than a browser-local selection that
+ * may have been saved against a different session.
+ */
+export function modeForContext(context: AsOfContext | undefined): Mode | null {
+  if (!context) return null;
+  if (hasPaperAuthority(context)) return "PAPER";
+  const noExecution =
+    context.execution_mode === "NONE" && context.execution_authority === "BLOCKED";
+  if (!noExecution) return null;
+  if (context.data_mode === "LIVE_OBSERVATIONAL" || context.data_mode === "BROKER_DELAYED") return "LIVE";
+  if (context.data_mode === "FIXTURE_REPLAY" || context.data_mode === "HISTORICAL_CAPTURE") return "DEMO";
+  return null;
+}
+
 export function canUsePaperActions(
   mode: Mode,
   globalPaperPermission: boolean,

@@ -629,8 +629,10 @@ unavailable, including `Futures Context`, so futures has no panel-level evidence
 3. ETF `Short Squeeze` and `Rates & Curve` are unavailable; both depend on equity-specific inputs absent from ETFs.
 4. One transient `502` appeared in the console during a universe switch while the backend restarted; no resource
    currently returns ≥400 and the request set is otherwise all `200`.
-5. The header mode chip keeps a browser-local `Demo` selection while the backend reports `LIVE_OBSERVATIONAL`; the
-   banner flags it and states that the chip does not change authority.
+5. The header mode chip kept a browser-local `Demo` selection while the backend reported `LIVE_OBSERVATIONAL`. Fixed:
+   `ProductEntry` now adopts `modeForContext(as_of_context)` — `PAPER` under paper authority, `LIVE` for live/delayed
+   data without execution, `DEMO` for replay/capture — and re-syncs whenever the session changes, so a reload can no
+   longer outlive the session it was saved against. A deliberate switch still holds until the session moves.
 
 ### Futures Context wired for the Futures universe (2026-11-12T01:52Z)
 

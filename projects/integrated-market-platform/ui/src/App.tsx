@@ -18,7 +18,7 @@ import { ModeResearchRoute } from "./components/ModeResearchRoute";
 import { ModeLabRoute } from "./components/ModeLabRoute";
 import { AuthProvider, useOptionalAuth } from "./auth/AuthProvider";
 import { OperatorLoginGate } from "./auth/OperatorLoginGate";
-import { evaluateModeContext } from "./components/mode-session/modeAuthority";
+import { evaluateModeContext, modeForContext } from "./components/mode-session/modeAuthority";
 import type { Mode } from "./components/mode-session/types";
 import { CapabilityErrorBoundary } from "./platform/capabilityBoundary";
 import { redirectLocation } from "./platform/capabilityModel";
@@ -969,10 +969,22 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
 function ProductEntry() {
   const [uiMode, setUiMode] = useState<Mode>(() => loadUiMode());
   const readiness = useShellReadiness();
+  const contextQuery = useContextQuery();
   const changeMode = (mode: Mode) => {
     setUiMode(mode);
     saveUiMode(mode);
   };
+  // The chip follows the reported backend session. A browser-local selection (typically an old `Demo`) is
+  // adopted over once the session implies another mode, and again whenever the session itself changes; a
+  // deliberate switch after that still holds until the backend session moves.
+  const backendMode = modeForContext(contextQuery.data?.as_of_context);
+  const appliedBackendMode = useRef<Mode | null>(null);
+  useEffect(() => {
+    if (!backendMode || appliedBackendMode.current === backendMode) return;
+    appliedBackendMode.current = backendMode;
+    setUiMode(backendMode);
+    saveUiMode(backendMode);
+  }, [backendMode]);
   return (
     <PlatformStateProvider>
       <div

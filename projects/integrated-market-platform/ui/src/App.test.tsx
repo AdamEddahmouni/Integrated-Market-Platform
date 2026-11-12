@@ -216,7 +216,8 @@ describe("Lane A unified shell", () => {
     const tabs = within(nav).getAllByRole("button");
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Screener", "Portfolio", "Research"]);
     expect(within(nav).getByRole("button", { name: "Screener" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("region", { name: "Session environment" })).toHaveTextContent("DEMO");
+    // The chip follows the reported session (live observations, no execution authority), not a stored Demo.
+    await waitFor(() => expect(screen.getByRole("region", { name: "Session environment" })).toHaveTextContent("LIVE"));
     expect(document.querySelector(".imp-product-sidebar")).toBeNull();
     expect(screen.queryByRole("button", { name: "Command" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Radar" })).not.toBeInTheDocument();
@@ -365,6 +366,39 @@ describe("Lane A unified shell", () => {
     expect(screen.getByTestId("platform-shell")).toBe(shell);
     expect(screen.getByLabelText("Screener probe")).toBe(probe);
     expect(screen.getByLabelText("Screener probe")).toHaveValue("NVDA");
+  });
+
+  it("follows the backend session in the mode chip instead of a stale Demo selection", async () => {
+    localStorage.setItem("imp.platform.ui.mode.v1", "DEMO");
+    await renderShell();
+    const group = screen.getByRole("group", { name: "UI operating mode" });
+    await waitFor(() => expect(within(group).getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByTestId("platform-shell")).toHaveAttribute("data-ui-mode", "LIVE");
+    expect(localStorage.getItem("imp.platform.ui.mode.v1")).toBe("LIVE");
+    // A deliberate switch still holds while the backend session is unchanged.
+    fireEvent.click(within(group).getByRole("button", { name: "Demo" }));
+    expect(screen.getByTestId("platform-shell")).toHaveAttribute("data-ui-mode", "DEMO");
+  });
+
+  it("reads a paper-authorized backend session as the Paper view", async () => {
+    const paperContext = {
+      ...(contextMocks.data as { as_of_context: Record<string, unknown> }),
+      as_of_context: {
+        mode: "PAPER",
+        data_mode: "LIVE_OBSERVATIONAL",
+        execution_mode: "INTERNAL_SIMULATION",
+        execution_authority: "PAPER_ONLY",
+        as_of_time: "2026-10-10T13:00:00Z",
+        timezone: "America/New_York",
+      },
+    };
+    contextMocks.data = paperContext;
+    screenerMocks.context = paperContext;
+    await renderShell();
+    const group = screen.getByRole("group", { name: "UI operating mode" });
+    await waitFor(() => expect(within(group).getByRole("button", { name: "Paper" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByTestId("platform-shell")).toHaveAttribute("data-ui-mode", "PAPER");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("keeps the Screener mounted and scoped in a replay session", async () => {

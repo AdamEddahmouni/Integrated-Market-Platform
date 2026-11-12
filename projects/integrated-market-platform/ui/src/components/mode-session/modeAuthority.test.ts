@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AsOfContext } from "../../api/client";
-import { canUsePaperActions, evaluateModeContext } from "./modeAuthority";
+import { canUsePaperActions, evaluateModeContext, modeForContext } from "./modeAuthority";
 import type { Mode } from "./types";
 
 function context(overrides: Partial<AsOfContext> = {}): AsOfContext {
@@ -11,6 +11,25 @@ function context(overrides: Partial<AsOfContext> = {}): AsOfContext {
     ...overrides,
   };
 }
+
+describe("modeForContext", () => {
+  const noExecution = { execution_mode: "NONE", execution_authority: "BLOCKED" } as const;
+
+  it("reads the backend session the same way the compatibility check does", () => {
+    const live = context({ data_mode: "LIVE_OBSERVATIONAL", ...noExecution });
+    expect(modeForContext(live)).toBe("LIVE");
+    expect(modeForContext(context({ data_mode: "BROKER_DELAYED", ...noExecution }))).toBe("LIVE");
+    expect(modeForContext(context({ data_mode: "FIXTURE_REPLAY", ...noExecution }))).toBe("DEMO");
+    expect(modeForContext(context({ data_mode: "HISTORICAL_CAPTURE", ...noExecution }))).toBe("DEMO");
+    for (const authority of ["PAPER_ONLY", "AUTHORIZED"] as const) {
+      const paper = context({ data_mode: "LIVE_OBSERVATIONAL", execution_mode: "INTERNAL_SIMULATION", execution_authority: authority });
+      expect(modeForContext(paper)).toBe("PAPER");
+      expect(evaluateModeContext("PAPER", paper).status).toBe("compatible");
+    }
+    expect(modeForContext(undefined)).toBeNull();
+    expect(modeForContext(context({ data_mode: "LIVE_OBSERVATIONAL", execution_mode: "NONE", execution_authority: "AUTHORIZED" }))).toBeNull();
+  });
+});
 
 describe("mode authority", () => {
   it.each([
