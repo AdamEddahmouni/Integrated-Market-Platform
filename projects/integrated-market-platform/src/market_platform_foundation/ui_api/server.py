@@ -457,7 +457,7 @@ class UiApiHandler(BaseHTTPRequestHandler):
                     payload = (preview_service().chart(instrument, universe=universe,
                                                        timeframe=(query.get("timeframe") or ["5m"])[0],
                                                        scope=(query.get("scope") or ["EXTENDED"])[0])
-                               if path == "/screener/chart" else preview_service().futures_context(instrument))
+                               if path == "/screener/chart" else preview_service().futures_context(instrument, universe=universe))
                 except ValueError as exc:
                     self._send_error_json("SCREENER_PANEL_INVALID", str(exc), status=HTTPStatus.BAD_REQUEST)
                     return

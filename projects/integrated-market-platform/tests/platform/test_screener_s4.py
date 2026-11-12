@@ -867,6 +867,35 @@ class ChartAndFuturesPanelTests(unittest.TestCase):
         self.assertIsNone(CAUSAL.search(json.dumps(payload)))
         self.assertIsNone(service.futures_context("NOPE"))
 
+    def test_futures_context_reads_admitted_contract_terms_for_a_future(self):
+        from market_platform_foundation.ui_api.screener_preview import ScreenerPreviewService
+
+        row = {"instrument": {"instrument_id": "XA01:ABC", "venue_id": "CBOT", "asset_class": "FUTURE",
+                              "instrument_kind": "FUTURE_CONTRACT"},
+               "symbol": "10YX26", "company": "10-Year Yield", "exchange": "CBOT", "root": "10Y",
+               "contract_month": "2026-12", "expiry": "2026-12-14", "lead": True, "provider_symbol": "US.10YX26",
+               "fields": {"dte": {"value": 32.0}, "tick_size": {"value": 0.25}, "multiplier": {"value": 100.0}}}
+
+        class Multi:
+            def row_for(self, instrument_id, *, universe, snapshot_id=None):
+                return (row if instrument_id == "XA01:ABC" else None), None
+
+        service = ScreenerPreviewService(screener=s3.ScreenerService(source_factory=s3.Source,
+                                                                    runtime_getter=lambda **_: s3.Runtime({})),
+                                         bars=s3.StaticBars({}), futures=s3.StaticFutures(), news=lambda: s3.NEWS,
+                                         now_ns=lambda: s3.ns(2026, 11, 12, 9, 30), multi=Multi())
+        payload = service.futures_context("XA01:ABC", universe="FUTURES")
+        self.assertEqual(payload["futures"]["mapping_version"], "FUTURES_CONTRACT_SPEC_V1")
+        items = payload["futures"]["items"]
+        self.assertEqual([item["relationship_type"] for item in items], ["CONTRACT_SPEC", "POINT_VALUE"])
+        self.assertTrue(all(item["quote"] is None and item["availability"] == "UNAVAILABLE" for item in items))
+        self.assertEqual(items[0]["unavailable_reason"], "FUTURES_QUOTES_NOT_ENTITLED")
+        self.assertIn("$25.00 per tick", items[1]["relationship_reason"])
+        self.assertIn("$100.00 per point", items[1]["relationship_reason"])
+        self.assertEqual(payload["instrument"]["symbol"], "10YX26")
+        self.assertIsNone(service.futures_context("XA01:NOPE", universe="FUTURES"))
+        self.assertIsNone(service.futures_context("XA01:ABC", universe="CRYPTO"))
+
 
 if __name__ == "__main__":
     unittest.main()

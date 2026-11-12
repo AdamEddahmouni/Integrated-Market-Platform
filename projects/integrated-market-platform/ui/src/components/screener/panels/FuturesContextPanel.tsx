@@ -32,13 +32,17 @@ export default function FuturesContextPanel({ api }: IDockviewPanelProps) {
   const gate = selectionGate("futures", row, settledId);
   const data = query.data && query.data.instrument.instrument_id === row?.instrument.instrument_id ? query.data : undefined;
   const priced = data?.futures.items.filter((item) => item.quote).length ?? 0;
+  // A futures selection reads the contract's admitted terms, which are current; it has no priced relationship map.
+  const contractSpec = universe === "FUTURES";
   return <PanelFrame decisionInputs={data?.decision_inputs} id="futures" detail={data ? <span title={`Mapping ${data.futures.mapping_version}`}>context only</span> : null}
-    state={data ? (priced ? "CURRENT" : "UNAVAILABLE") : null} clock={data ? `${priced}/${data.futures.items.length} priced` : null}>
+    state={data ? (contractSpec || priced ? "CURRENT" : "UNAVAILABLE") : null}
+    clock={data ? (contractSpec ? "contract terms" : `${priced}/${data.futures.items.length} priced`) : null}>
     {gate ?? (query.isError && !data ? <PanelMessage tone="error" role="alert">Futures context request failed.<ErrorDetail error={query.error} /> <button type="button" onClick={() => void query.refetch()}>Retry</button></PanelMessage>
       : !data ? <PanelMessage>Loading {row!.symbol}…</PanelMessage>
       : <>
-        <p className="screener-panel-note">Related because {row!.symbol} is classified {data.instrument.sector ?? "without a sector"}{data.instrument.industry ? ` / ${data.instrument.industry}` : ""}.</p>
-        <ul className="screener-futures-list">{data.futures.items.map((item) => <Item key={item.root} item={item} />)}</ul>
+        <p className="screener-panel-note">{contractSpec ? `Verified contract specification for ${row!.symbol}.`
+          : <>Related because {row!.symbol} is classified {data.instrument.sector ?? "without a sector"}{data.instrument.industry ? ` / ${data.instrument.industry}` : ""}.</>}</p>
+        <ul className="screener-futures-list">{data.futures.items.map((item) => <Item key={`${item.root}:${item.relationship_type}`} item={item} />)}</ul>
         <p className="screener-panel-note">{data.futures.causal_note}</p>
       </>)}
   </PanelFrame>;

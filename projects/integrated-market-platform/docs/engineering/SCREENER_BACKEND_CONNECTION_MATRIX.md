@@ -142,7 +142,7 @@ gated by demand while open. Measured on the isolated runtime: `order_flow` and
 | 3 | CVD | `CvdPanel` | `GET /screener/cvd` → `.cvd` | IMP-derived (`DERIVED`) | `UNAVAILABLE` |
 | 4 | Level 2 | `Level2Panel` | `GET /screener/depth` → `.depth` | Moomoo L2 entitlement | `UNAVAILABLE` |
 | 5 | Charts | `ChartsPanel` | `GET /screener/chart` → `preview_service().chart` | provider bars | `UNAVAILABLE` |
-| 6 | Futures Context | `FuturesContextPanel` | `GET /screener/futures-context` | futures mapping | `UNAVAILABLE` |
+| 6 | Futures Context | `FuturesContextPanel` | `GET /screener/futures-context` | equity→futures mapping (`FUTURES_CONTEXT_MAP_V1`); futures→contract terms (`FUTURES_CONTRACT_SPEC_V1`) | `WORKING_PARTIAL`: relationship map `WORKING_REAL` for equities; contract terms `WORKING_REAL` for futures, quotes `NOT_ENTITLED_OR_UNVERIFIED`; other universes `UNAVAILABLE` |
 | 7 | Options | `OptionsPanel` | `GET /screener/options` → `read_options` | option chain provider | `UNAVAILABLE` |
 | 8 | Short Squeeze | `ShortSqueezePanel` | `GET /screener/squeeze` → `read_squeeze` | FINRA/Reg SHO + SEC FTD | `UNAVAILABLE` |
 | 9 | Rates & Curve | `RatesCurvePanel` | `GET /screener/rates-curve` → `bond_screener_service()` | XA-01 + FRED (`NEEDS_SETUP`) | `UNAVAILABLE` |
@@ -624,9 +624,45 @@ unavailable, including `Futures Context`, so futures has no panel-level evidence
 
 **Gaps recorded (not defects in this release).**
 1. Futures quotes are unentitled, so the universe is catalog-only; price/volume stay `unavailable` by design.
-2. `Futures Context` is unavailable in both universes — the panel is not wired for a futures catalog.
+2. `Futures Context` was unavailable in the futures universe at the time of that pass; it is wired now — see the
+   futures-section note below.
 3. ETF `Short Squeeze` and `Rates & Curve` are unavailable; both depend on equity-specific inputs absent from ETFs.
 4. One transient `502` appeared in the console during a universe switch while the backend restarted; no resource
    currently returns ≥400 and the request set is otherwise all `200`.
 5. The header mode chip keeps a browser-local `Demo` selection while the backend reports `LIVE_OBSERVATIONAL`; the
    banner flags it and states that the chip does not change authority.
+
+### Futures Context wired for the Futures universe (2026-11-12T01:52Z)
+
+The panel existed but had no futures path: the `FUTURES` universe spec did not list `futures` in `panels`, the route
+rejected the universe with `PANEL_UNAVAILABLE_FOR_UNIVERSE`, and `ScreenerPreviewService.futures_context` resolved only
+equity rows. Wiring, in four places:
+
+1. `screener_universes.py` — the `FUTURES` spec now admits `futures` alongside `news, institutional, connectivity,
+   ai_screener`.
+2. `server.py` — `GET /screener/futures-context` passes the request's `universe` through instead of always assuming
+   equities.
+3. `screener_preview.py` — `futures_context(instrument_id, *, universe)` resolves a futures selection through
+   `multi_screener_service().row_for(..., universe=FUTURES)` and returns `FUTURES_CONTRACT_SPEC_V1`.
+4. `FuturesContextPanel.tsx` — the futures state reads as current contract terms (`contract terms` clock) and names the
+   surface `Verified contract specification for <symbol>`, instead of claiming a sector-based relationship.
+
+**What it shows, and why it shows that.** The OpenD projection publishes exactly one lead contract per root, so there are
+no sibling contracts to relate and no equity-style sector map to invert. Inventing one would fabricate a relationship the
+data does not carry, so the panel reports the selected contract's own admitted terms — root, venue, contract month, last
+trade date, DTE — plus, when the contract has an IMP futures spec, the arithmetic point value
+(`tick × multiplier`). Quotes are declared `FUTURES_QUOTES_NOT_ENTITLED` and every quote cell renders "Price unavailable —
+futures quotes not entitled" rather than a blank or a stale number.
+
+**Verified in the installed UI** (`127.0.0.1:5173`, API `8766`, reloaded after the restart):
+
+| Selection | Panel header | Content |
+|---|---|---|
+| `10YX26` | `10YX26 · context only`, `CURRENT`, `1 unavailable`, `contract terms` | `CONTRACT SPEC · 10-Year Yield NOV6 · Root 10Y on US_CBOT; contract month 202611; last trade 2026-11-30 (19 days to expiry)` |
+| `ESZ26` | `ESZ26 · context only`, `CURRENT`, `2 unavailable`, `contract terms` | `CONTRACT SPEC · E-mini S&P 500 DEC6 · Root ES on US_CME; 2026-12-18 (37 days)` and `POINT VALUE · Tick 0.25 × multiplier 50 = $12.50 per tick, $50.00 per point` |
+
+`GET /screener/futures-context?instrument=…&universe=FUTURES` returns `200` with `FUTURES_CONTRACT_SPEC_V1`; `universe=CRYPTO`
+still returns `400 PANEL_UNAVAILABLE_FOR_UNIVERSE`; the equity path is unchanged (`/screener/futures-context?instrument=NVDA`
+still returns the `FUTURES_CONTEXT_MAP_V1` items). Console is clean after the run — one duplicate-key warning surfaced during
+the first pass because both spec rows shared the contract root as their React key, fixed by keying on
+`root:relationship_type`.

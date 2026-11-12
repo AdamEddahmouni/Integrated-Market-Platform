@@ -31,6 +31,8 @@ from .screener_universes import BONDS, CRYPTO, FUTURES, US_EQUITIES, US_ETFS, un
 SCHEMA_VERSION = "screener-preview/1.0.0"
 CHART_SCHEMA_VERSION = "screener-chart/1.0.0"
 FUTURES_SCHEMA_VERSION = "screener-futures-context/1.0.0"
+FUTURES_SPEC_VERSION = "FUTURES_CONTRACT_SPEC_V1"
+FUTURES_QUOTE_REASON = "FUTURES_QUOTES_NOT_ENTITLED"
 ET = ZoneInfo("America/New_York")
 STRENGTH_SEMANTICS = "Zone strength 0-100 scores structural evidence (touches, recency, rejection, volume); it is not a probability that the zone holds."
 MAX_HEADLINES = 3
@@ -249,8 +251,9 @@ def _default_news() -> dict[str, Any]:
 class ScreenerPreviewService:
     def __init__(self, *, screener: ScreenerService | None = None, bars: CurrentBarsService | None = None,
                  futures: FuturesContextService | None = None, news: Callable[[], dict[str, Any]] = _default_news,
-                 now_ns: Callable[[], int] = time.time_ns) -> None:
+                 now_ns: Callable[[], int] = time.time_ns, multi: Any | None = None) -> None:
         self._screener = screener or screener_service()
+        self._multi = multi
         self._bars = bars or current_bars_service()
         self._futures = futures or FuturesContextService(transport_getter=self._bars.transport)
         self._news = news
@@ -498,9 +501,59 @@ class ScreenerPreviewService:
                 "instrument": {**row["instrument"], "symbol": row["symbol"], "company": row["company"]},
                 "quote": quote, "bars": series.to_dict(), "levels": self.levels(series, quote)}
 
-    def futures_context(self, instrument_id: str) -> dict[str, Any] | None:
-        """S4 Futures Context panel: the S3 relationship model for one instrument."""
+    def _futures_spec_context(self, row: dict[str, Any]) -> dict[str, Any]:
+        """The admitted contract's own terms, with no relationship or price inferred."""
 
+        def value(name: str) -> float | None:
+            entry = (row.get("fields") or {}).get(name) or {}
+            number = entry.get("value")
+            return float(number) if isinstance(number, (int, float)) else None
+
+        root = str(row.get("root") or "")
+        expiry = str(row.get("expiry") or "")
+        month = str(row.get("contract_month") or "")
+        dte, tick, multiplier = value("dte"), value("tick_size"), value("multiplier")
+        contract = {"state": "CURRENT", "reason": None, "contract_id": str(row.get("symbol") or ""),
+                    "last_trade_date": expiry, "provider_code": str(row.get("provider_symbol") or "")}
+
+        def item(relationship: str, name: str, reason: str) -> dict[str, Any]:
+            return {"root": root, "name": name, "relationship_type": relationship, "relationship_reason": reason,
+                    "contract": dict(contract), "quote": None, "availability": "UNAVAILABLE",
+                    "unavailable_reason": FUTURES_QUOTE_REASON}
+
+        terms = f"Root {root} on {row.get('exchange') or 'an unstated venue'}; contract month {month}; last trade {expiry}"
+        items = [item("CONTRACT_SPEC", str(row.get("company") or contract["contract_id"]),
+                      terms + (f" ({int(dte)} days to expiry)." if dte is not None else "."))]
+        if tick is not None and multiplier is not None and tick > 0 and multiplier > 0:
+            items.append(item("POINT_VALUE", "Point value",
+                              f"Tick {tick:g} × multiplier {multiplier:g} = ${tick * multiplier:,.2f} per tick, "
+                              f"${multiplier:,.2f} per point."))
+        return {"schema_version": FUTURES_SCHEMA_VERSION, "generated_at": _iso(self._now_ns()),
+                "instrument": {**row["instrument"], "symbol": row["symbol"], "company": row.get("company"),
+                               "sector": None, "industry": None},
+                "futures": {"mapping_version": FUTURES_SPEC_VERSION, "items": items,
+                            "causal_note": "The OpenD contract catalog publishes one lead contract per root, so this panel "
+                                           "reports the selected contract's verified terms rather than a relationship "
+                                           "map. Futures quotes are not entitled in this build."}}
+
+    def futures_context(self, instrument_id: str, *, universe: str = US_EQUITIES) -> dict[str, Any] | None:
+        """S4 Futures Context panel: the S3 relationship model for one instrument.
+
+        A futures universe selection has no equity relationship to map, so it reads the
+        contract's admitted catalog terms instead; every other non-equity universe has
+        no such panel and returns nothing.
+        """
+
+        if universe != US_EQUITIES:
+            if universe != FUTURES:
+                return None
+            if self._multi is None:
+                from .screener_multi import multi_screener_service
+                multi = multi_screener_service()
+            else:
+                multi = self._multi
+            row, _error = multi.row_for(instrument_id, universe=FUTURES)
+            return None if row is None else self._futures_spec_context(row)
         row, _error = self._screener.row_for(instrument_id)
         if row is None:
             return None

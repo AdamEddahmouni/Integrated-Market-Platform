@@ -83,7 +83,9 @@ UNIVERSES: dict[str, Universe] = {
             "Custom": ("symbol", "root", "expiry", "dte"),
         },
         # S12: CFTC positioning only; congressional securities disclosures do not map to futures.
-        "US_FUTURES_QUOTE", "FUTURES_CURRENT_KLINE_UNVERIFIED", ("news", "institutional", "connectivity", "ai_screener"),
+        # Futures Context reads the admitted contract's own verified terms: the catalog
+        # projects one lead contract per root, so there is no cross-contract map to draw.
+        "US_FUTURES_QUOTE", "FUTURES_CURRENT_KLINE_UNVERIFIED", ("futures", "news", "institutional", "connectivity", "ai_screener"),
         intelligence_views=("positioning",),
     ),
     US_ETFS: Universe(
