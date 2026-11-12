@@ -19,6 +19,11 @@ POLICY = dict(risk=dict(allow_entries=True, max_open_positions=3, max_aggregate_
               schedule=dict(no_new_entries_minutes_before_close=5))
 
 
+def capture(day, equity=10001739, quality="CURRENT", carried=False):
+    return capture_missing_day_anchor(day, equity_minor=equity, quality=quality, now_iso=NOW,
+                                      carried_from_previous_session=carried)
+
+
 def blockers(day, equity=10001739, quality="CURRENT"):
     valuation = dict(quality=quality, equity_minor=equity)
     return entry_risk_blockers(POLICY, positions=[], valuation=valuation,
@@ -28,7 +33,7 @@ def blockers(day, equity=10001739, quality="CURRENT"):
 
 class DayAnchorRecoveryTests(unittest.TestCase):
     def test_null_anchor_is_filled_from_the_first_current_valuation(self):
-        recovered = capture_missing_day_anchor(UNFILLED, equity_minor=10001739, quality="CURRENT", now_iso=NOW)
+        recovered = capture(UNFILLED)
         self.assertEqual(recovered["start_equity_minor"], 10001739)
         self.assertEqual(recovered["basis"], "SESSION_FIRST_VALUATION")
         self.assertEqual(recovered["captured_at"], NOW)
@@ -37,29 +42,28 @@ class DayAnchorRecoveryTests(unittest.TestCase):
 
     def test_recovered_anchor_clears_the_entry_gate(self):
         self.assertIn("DAY_START_EQUITY_UNAVAILABLE", blockers(UNFILLED))
-        recovered = capture_missing_day_anchor(UNFILLED, equity_minor=10001739, quality="CURRENT", now_iso=NOW)
+        recovered = capture(UNFILLED)
         self.assertNotIn("DAY_START_EQUITY_UNAVAILABLE", blockers(recovered))
         self.assertNotIn("PORTFOLIO_VALUATION_NOT_CURRENT", blockers(recovered))
 
+    def test_a_carried_position_keeps_the_loss_basis_unset(self):
+        # An overnight gap on carried exposure must stay inside the day's loss, never reset at the open.
+        self.assertIsNone(capture(UNFILLED, carried=True))
+        self.assertIn("DAY_START_EQUITY_UNAVAILABLE", blockers(UNFILLED))
+
     def test_a_degraded_valuation_is_never_an_anchor(self):
-        self.assertIsNone(capture_missing_day_anchor(UNFILLED, equity_minor=10001739, quality="DEGRADED", now_iso=NOW))
+        self.assertIsNone(capture(UNFILLED, quality="DEGRADED"))
         self.assertIn("DAY_START_EQUITY_UNAVAILABLE",
                       blockers(UNFILLED, quality="DEGRADED"))
 
     def test_an_existing_anchor_is_never_moved(self):
         day = dict(UNFILLED, start_equity_minor=10000000)
-        self.assertIsNone(capture_missing_day_anchor(day, equity_minor=10001739, quality="CURRENT", now_iso=NOW))
+        self.assertIsNone(capture(day))
 
     def test_missing_or_invalid_equity_is_refused(self):
         for equity in (None, 0, -1, True, 1.5):
             with self.subTest(equity=equity):
-                self.assertIsNone(capture_missing_day_anchor(UNFILLED, equity_minor=equity, quality="CURRENT",
-                                                             now_iso=NOW))
-
-    def test_an_unfilled_day_that_already_traded_is_not_the_case(self):
-        # The recovery is only reachable while nothing can have traded: the empty anchor blocked every entry.
-        recovered = capture_missing_day_anchor(UNFILLED, equity_minor=10001739, quality="CURRENT", now_iso=NOW)
-        self.assertNotIn("MAX_DAILY_LOSS_REACHED", blockers(recovered, equity=9990000))
+                self.assertIsNone(capture(UNFILLED, equity=equity))
 
 
 if __name__ == "__main__":

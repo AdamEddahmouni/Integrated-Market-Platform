@@ -105,16 +105,20 @@ def _iso(seconds):
     return datetime.fromtimestamp(seconds, UTC).isoformat().replace('+00:00', 'Z') if seconds is not None else None
 
 
-def capture_missing_day_anchor(day, *, equity_minor, quality, now_iso):
+def capture_missing_day_anchor(day, *, equity_minor, quality, now_iso, carried_from_previous_session):
     """The honest start of a session date whose rollover found no current equity.
 
-    A rollover that observed no current valuation -- the held position was still degraded at midnight -- leaves
-    ``start_equity_minor`` empty, and that empty anchor is itself what refuses every entry as
-    ``DAY_START_EQUITY_UNAVAILABLE``, so the day can never trade however healthy its data becomes. Nothing can have
-    traded under an empty anchor, so the first current valuation of that date cannot hide a session loss. A
-    degraded or missing valuation never becomes an anchor: the day stays blocked until a current one exists.
+    A rollover that observed no current valuation leaves ``start_equity_minor`` empty, and that empty anchor is
+    itself what refuses every entry as ``DAY_START_EQUITY_UNAVAILABLE``, so the day can never trade however healthy
+    its data becomes. Nothing can have traded under an empty anchor, so this scope's first current valuation cannot
+    hide a loss *it* took today -- but a position carried from a previous session can gap overnight, and anchoring
+    it at the open would reset the loss basis and hide that gap. A scope that carries such a position therefore
+    stays blocked until a previous-session equity exists; a scope with no carried exposure may anchor at its own
+    session open, which is the true start of its trading day. A degraded or missing valuation is never an anchor.
     """
     if not isinstance(day, dict) or day.get('start_equity_minor') is not None:
+        return None
+    if carried_from_previous_session:
         return None
     if quality != 'CURRENT' or type(equity_minor) is not int or equity_minor <= 0:
         return None
@@ -1095,8 +1099,12 @@ class PaperAutomationService:
             self._event('SESSION_ACTIVATED', session_date=session['session_date'], session=session['label'],
                         start_equity_minor=anchor, equity_basis=basis, valuation_quality=valuation['quality'])
         elif work['day'].get('start_equity_minor') is None:
+            carried = any(p.get('quantity') and (p.get('instrument_kind') == 'CRYPTO_PAIR')
+                          == (str(policy['scope'].get('universe')) == 'CRYPTO')
+                          for p in ledger.project_positions())
             recovered = capture_missing_day_anchor(work['day'], equity_minor=valuation.get('equity_minor'),
-                                                   quality=valuation.get('quality'), now_iso=_iso(now))
+                                                   quality=valuation.get('quality'), now_iso=_iso(now),
+                                                   carried_from_previous_session=carried)
             if recovered is not None:
                 work['day'] = recovered
                 self._event('SESSION_ANCHOR_RECOVERED', session_date=recovered['session_date'],
