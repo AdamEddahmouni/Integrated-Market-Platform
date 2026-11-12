@@ -1085,6 +1085,24 @@ class ScreenerAiCoverage:
                                    or estimated + floor > window)
                     if not estimate.get("cached") and near_budget:
                         check = self._reducer.preflight(run.scope, keep, now, should_stop=should_stop)
+                if (check is not None and check.get("context_fit") is False and stage == "GLOBAL_REDUCTION"
+                        and len(keep) > 2 and not compacted):
+                    # A comparison refused only just over the window is compacted before it is split. Halving a group
+                    # costs a refused request each and ends the round comparing pairs and singles, where a lone
+                    # finalist has nothing to be compared against and the slice selects nothing. The same evidence
+                    # rules the pair path already uses apply: the exact count decides again on the compacted packet.
+                    if self._compact_comparison(keep):
+                        compacted = True
+                        run.comparison_compacted += 1
+                        for candidate in [item for item in keep if not item["sufficient"]]:
+                            keep.remove(candidate)
+                            dropped[candidate["instrument"]["instrument_id"]] = [
+                                UNPROCESSED, ["EVIDENCE_THINNED_BY_PACKET_CAP"]]
+                        submitted = [candidate["instrument"]["instrument_id"] for candidate in keep]
+                        if not keep:
+                            result, failure = None, "LOCAL_CONTEXT_EXCEEDED"
+                            break
+                        continue
                 if check is not None and check.get("context_fit") is False:
                     result = self._context_refusal(run, keep, now, check, estimate)
                     run.reduction_not_sent += 1

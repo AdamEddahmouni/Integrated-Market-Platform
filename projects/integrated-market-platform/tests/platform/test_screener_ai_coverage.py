@@ -1680,5 +1680,49 @@ class ContextBoundedReductionTests(unittest.TestCase):
         assert_no_secrets_in_payload(h.result)
 
 
+class CompactionBeforeSplitTests(unittest.TestCase):
+    """2026-11-12 equities: a three-finalist comparison 398 tokens over the window, halved into a lone finalist."""
+
+    class JustOver(ContextBoundedReductionTests.Oversized):
+        @staticmethod
+        def _tokens(packet) -> int:
+            references = sum(len(c.get("reference_evidence") or []) for c in packet.candidates)
+            alignments = sum(len(c.get("alignments") or []) for c in packet.candidates)
+            return 1000 + 500 * len(packet.candidates) + 400 * references + 200 * alignments
+
+        @staticmethod
+        def _floor(packet) -> int:
+            return 512 + 256 * max(1, len(packet.candidates))
+
+    def test_a_group_just_over_the_window_is_compacted_rather_than_halved(self):
+        provider = self.JustOver()
+        h = Harness(universe(100, strong={index: 90.0 + index for index in range(0, 100, 10)}), provider)
+        original = h.service._candidates
+
+        def with_context(*args, **kwargs):
+            candidates, extra = original(*args, **kwargs)
+            for candidate in candidates:
+                identifier = candidate["instrument"]["instrument_id"]
+                candidate["reference_evidence"].extend(
+                    ContextBoundedReductionTests._reference(identifier, index) for index in range(3))
+                candidate["alignments"] = [{"kind": "NEWS_SENTIMENT_VS_PRICE",
+                                             "alignment_id": f"AL:{identifier}:{index}",
+                                             "result": "ALIGNED", "sentiment_refs": []} for index in range(2)]
+                candidate["sufficient"] = True
+            return candidates, extra
+
+        h.service._candidates = with_context
+        h.run()
+
+        reduction = [record for record in h.calls() if record["stage"] == "GLOBAL_REDUCTION"]
+        completed = [record for record in reduction if record["outcome"] == "COMPLETED"]
+        # The comparison is sent whole after compaction instead of being halved into pairs and a lone finalist.
+        self.assertTrue(any(len(record["instrument_ids"]) > 2 for record in completed),
+                        [len(record["instrument_ids"]) for record in reduction])
+        self.assertGreaterEqual(h.block["reduction"]["compacted_comparisons"], 1)
+        self.assertEqual(h.block["status"], "GLOBAL_SELECTION_COMPLETE")
+        self.assertTrue(h.result["candidates"])
+
+
 if __name__ == "__main__":
     unittest.main()
