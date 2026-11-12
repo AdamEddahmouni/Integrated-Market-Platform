@@ -11,6 +11,7 @@ import time
 from datetime import UTC, datetime
 
 from ..intelligence.contracts.common import ContractReference
+from ..market_data.freshness_contract import timestamp
 from ..intelligence.inference.action_decision import (
     ActionDecisionV1, POLICY_ID, PROMPT_ID, SCHEMA, build_conditions,
     decode_wire, gate_proposal, parse_proposal, server_exit_condition, snapshot_evidence, reasoned_wire_schema as wire_schema,
@@ -63,6 +64,51 @@ def capped_exit_quantity(ledger, instrument_id, quantity):
     if close_buffered > 0 and (splits_buffered or not splits_exact):
         return close_buffered
     return close_exact
+
+
+def current_quote(candidate, now):
+    """Whether this candidate holds a quote that is still current at ``now``.
+
+    Judged on the quote's own clocks, not on the status it carried when the candidate was adopted: a stored
+    snapshot keeps the freshness it was acquired with, while ``valid_until`` is what the gates actually read.
+    """
+    cutoff = timestamp(now)
+    for item in candidate.get('current_market_evidence') or ():
+        if item.get('capability') != 'QUOTE' or not isinstance((item.get('facts') or {}).get('price'), (int, float)):
+            continue
+        start, end = timestamp(item.get('as_of')), timestamp(item.get('valid_until'))
+        if cutoff and start and end and start <= cutoff < end and not item.get('weak_reasons') \
+                and item.get('decision_admissibility') not in ('BLOCKED', 'UNAVAILABLE'):
+            return True
+    return False
+
+
+def targeted_evidence(ai, scope, candidate):
+    """One targeted read for this instrument alone, never a universe sweep."""
+    instrument = candidate.get('instrument') or {}
+    symbol = instrument.get('symbol')
+    if ai is None or not symbol:
+        return None
+    try:
+        _, rows, _, _ = ai._packet(dict(scope or {}, search=str(symbol)[:120], filters=[], result_set=None),
+                                   refresh_news=False, include_flow=True)
+    except Exception:  # noqa: BLE001 - no read means the stored snapshot decides, which fails closed
+        return None
+    return next((row for row in rows if row['instrument']['instrument_id'] == instrument.get('instrument_id')), None)
+
+
+def decision_evidence(original, *, ai, scope, now, clock):
+    """The evidence a decision is gated on at its own cutoff.
+
+    A candidate run is adopted on a snapshot taken when it was selected. A decision taken later would otherwise
+    fail every gate on evidence that merely aged, so a snapshot with no current quote gets one targeted read and
+    is judged at the clock that read finished at. When the read yields nothing, the stored snapshot still decides.
+    """
+    scored = snapshot_evidence(original, now)
+    if current_quote(scored, now):
+        return scored
+    fresh = targeted_evidence(ai, scope, original)
+    return scored if fresh is None else snapshot_evidence(fresh, _iso(clock()))
 
 
 def _capped_close(quantity, maximum, minimum, step):
@@ -204,7 +250,7 @@ class ScreenerActionService:
         if run['state']!='CURRENT' or pick is None or original is None:
             raise ValueError('SELECTED_CANDIDATE_REQUIRED')
         now = _iso(self.clock())
-        candidate = snapshot_evidence(original,now)
+        candidate = decision_evidence(original, ai=self.ai, scope=run.get('scope'), now=now, clock=self.clock)
         ledger = self.store.paper_ledger
         from ..paper.preview import portfolio_state_revision
         authority = self._authority()
