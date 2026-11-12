@@ -1,4 +1,5 @@
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { publishInstrument } from "./platform/windowBridge";
@@ -21,6 +22,7 @@ const contextMocks = vi.hoisted(() => ({
     quality_summary: { state: "GOOD" },
     scope_symbols: [],
   } as Record<string, unknown>,
+  listeners: new Set<() => void>(),
 }));
 
 const replayMocks = vi.hoisted(() => ({ data: null as Record<string, unknown> | null }));
@@ -80,10 +82,17 @@ vi.mock("./api/hooks", async (importOriginal) => ({
     assistantConversations: ["assistant-conversations"],
     instrumentSearch: (query: string, limit: number) => ["is", query, String(limit)],
   },
+  // The shell must see a session change mid-test, so the context is a subscribable store.
   useContextQuery: () => ({
     isLoading: false,
     error: null,
-    data: contextMocks.data,
+    data: useSyncExternalStore(
+      (listener) => {
+        contextMocks.listeners.add(listener);
+        return () => contextMocks.listeners.delete(listener);
+      },
+      () => contextMocks.data,
+    ),
     refetch: vi.fn(),
   }),
   useReplaySessionQuery: () => ({ isLoading: false, error: null, data: replayMocks.data }),
@@ -171,6 +180,28 @@ function resetContext() {
   };
   screenerMocks.context = contextMocks.data;
   replayMocks.data = null;
+  contextMocks.listeners.clear();
+}
+
+function contextWith(asOfContext: Record<string, unknown>) {
+  return { ...(contextMocks.data as Record<string, unknown>), as_of_context: asOfContext };
+}
+
+function liveContext() {
+  return contextWith({ mode: "LIVE", data_mode: "LIVE_OBSERVATIONAL", execution_mode: "NONE",
+    execution_authority: "BLOCKED", as_of_time: "2026-10-10T15:00:00Z", timezone: "America/New_York" });
+}
+
+function paperContext() {
+  return contextWith({ mode: "PAPER", data_mode: "LIVE_OBSERVATIONAL", execution_mode: "INTERNAL_SIMULATION",
+    execution_authority: "PAPER_ONLY", as_of_time: "2026-10-10T15:00:00Z", timezone: "America/New_York" });
+}
+
+/** Replace the reported session as a refetch would, and let the shell re-render. */
+function pushContext(next: Record<string, unknown>) {
+  contextMocks.data = next;
+  screenerMocks.context = next;
+  act(() => contextMocks.listeners.forEach((listener) => listener()));
 }
 
 async function renderShell(path = "/screener") {
@@ -399,6 +430,37 @@ describe("Lane A unified shell", () => {
     await waitFor(() => expect(within(group).getByRole("button", { name: "Paper" })).toHaveAttribute("aria-pressed", "true"));
     expect(screen.getByTestId("platform-shell")).toHaveAttribute("data-ui-mode", "PAPER");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("adopts each backend session change once and holds a deliberate switch in between", async () => {
+    localStorage.setItem("imp.platform.ui.mode.v1", "DEMO");
+    await renderShell();
+    const group = () => screen.getByRole("group", { name: "UI operating mode" });
+    const shell = () => screen.getByTestId("platform-shell");
+    await waitFor(() => expect(within(group()).getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true"));
+
+    // A switch away from the reported session holds while that session is unchanged.
+    fireEvent.click(within(group()).getByRole("button", { name: "Demo" }));
+    expect(shell()).toHaveAttribute("data-ui-mode", "DEMO");
+
+    // The session moving to paper authority adopts once, over the deliberate Demo.
+    pushContext(paperContext());
+    await waitFor(() => expect(shell()).toHaveAttribute("data-ui-mode", "PAPER"));
+    expect(within(group()).getByRole("button", { name: "Paper" })).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem("imp.platform.ui.mode.v1")).toBe("PAPER");
+
+    // A switch after the adoption holds again...
+    fireEvent.click(within(group()).getByRole("button", { name: "Demo" }));
+    expect(shell()).toHaveAttribute("data-ui-mode", "DEMO");
+
+    // ...including across a refreshed snapshot of the same session, which is not a change.
+    pushContext(paperContext());
+    expect(shell()).toHaveAttribute("data-ui-mode", "DEMO");
+
+    // The next session change adopts once more.
+    pushContext(liveContext());
+    await waitFor(() => expect(shell()).toHaveAttribute("data-ui-mode", "LIVE"));
+    expect(localStorage.getItem("imp.platform.ui.mode.v1")).toBe("LIVE");
   });
 
   it("keeps the Screener mounted and scoped in a replay session", async () => {
