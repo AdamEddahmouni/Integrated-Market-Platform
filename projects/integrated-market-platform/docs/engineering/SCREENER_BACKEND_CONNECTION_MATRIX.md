@@ -623,7 +623,8 @@ Tabs: `Overview, Contract, Performance, Custom, News, Positioning, Preview, AI`.
 unavailable, including `Futures Context`, so futures has no panel-level evidence surface yet.
 
 **Gaps recorded (not defects in this release).**
-1. Futures quotes are unentitled, so the universe is catalog-only; price/volume stay `unavailable` by design.
+1. Futures quotes are unentitled, so the universe is catalog-only; price/volume stay `unavailable` by design. What the
+   account needs, and the one code change that was required, are recorded in the futures-entitlement note below.
 2. `Futures Context` was unavailable in the futures universe at the time of that pass; it is wired now — see the
    futures-section note below.
 3. ETF `Short Squeeze` and `Rates & Curve` are unavailable; both depend on equity-specific inputs absent from ETFs.
@@ -668,3 +669,39 @@ still returns `400 PANEL_UNAVAILABLE_FOR_UNIVERSE`; the equity path is unchanged
 still returns the `FUTURES_CONTEXT_MAP_V1` items). Console is clean after the run — one duplicate-key warning surfaced during
 the first pass because both spec rows shared the contract root as their React key, fixed by keying on
 `root:relationship_type`.
+
+### Futures quote entitlement: what it needs, and what was prepared (2026-11-12T02:40Z)
+
+**The requirement is account-side, not code.** Moomoo's permission table gates US futures quotes on two things: an opened
+futures account, and a CME Group futures quote package (`CME Group Futures LV2`, covering CME, CBOT, NYMEX and COMEX, or
+the per-exchange LV2 purchases). Without the futures account the vendor returns no futures quotes at all; with it but
+without the package, the snapshot call is refused. Equity/ETF permissions do not cover this — the same login that prices
+6,000 ETFs is refused on `US.ESZ26`. That refusal is what the transport reports as `MOOMOO_QUOTE_NOT_ENTITLED`.
+
+**The data path needed no change.** `fetch_future_quotes` → `MultiUniverseScreener.window` → `_quote_from_futures_snapshot`
+already turns an entitled snapshot row into a `LIVE` quote with price, change, volume, open interest, bid/ask and spread,
+and refuses to invent one when the mode or clock is wrong. The new test
+`test_entitled_futures_quotes_price_the_window_and_the_source_row` drives a transport that returns entitled rows and shows
+the window pricing at `6012.25` with volume, so the only work left on the day entitlement lands is the account purchase.
+
+**The one code fix.** The screener reported the futures quote source as `UNAVAILABLE` / `NOT_ENTITLED_OR_UNVERIFIED`
+unconditionally — a fixed claim that would have kept saying "not entitled" after the account was entitled and the grid was
+priced. `MultiUniverseScreener` now records each futures window's actual outcome (refusal reason, whether any row priced)
+and derives the `QUOTE_SOURCE` row from it:
+
+| Last futures window | Reported source |
+|---|---|
+| none yet | `UNAVAILABLE` / `NOT_ENTITLED_OR_UNVERIFIED` (unverified, not asserted) |
+| priced at least one contract | `HEALTHY`, no reason |
+| refused for entitlement | `UNAVAILABLE` / `NOT_ENTITLED_OR_UNVERIFIED` |
+| any other refusal | `UNAVAILABLE` / that reason (`PROVIDER_UNAVAILABLE`, `NO_CURRENT_FEED`, …) |
+
+`invalidate_catalogs()` clears the observation alongside the refusal cache, so a reconnect re-measures instead of
+repeating a stale verdict.
+
+**To light it up, in order.** (1) Open the futures account at the broker. (2) Buy `CME Group Futures LV2` (or the four
+per-exchange LV2 packages). (3) Restart OpenD so it picks up the new permissions, then run
+`tools/moomoo/probe.py`, which already probes `US_FUTURES_QUOTE` with `get_market_snapshot` on a real futures listing and
+records `account_entitled`. (4) Open the Futures universe: the first `/screener/window` call refreshes quotes, prices the
+visible rows, and flips the reported source to `HEALTHY`; the refusal cache is at most `QUOTE_REFUSAL_TTL_SECONDS` (300 s),
+so a restart or `invalidate_catalogs()` makes it immediate. No deploy is needed for any of those steps.

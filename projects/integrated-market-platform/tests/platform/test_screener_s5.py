@@ -211,6 +211,43 @@ class LiveBoundaryTests(unittest.TestCase):
         self.assertEqual(quote["fields"], {})
         self.assertEqual((quote["session_state"], window["market_session"]), ("CLOSED", "CLOSED"))
 
+    def test_entitled_futures_quotes_price_the_window_and_the_source_row(self) -> None:
+        """With CME futures quote entitlement the same path prices rows; nothing else must change."""
+
+        event = datetime(2026, 9, 27, 10, 0, tzinfo=ZoneInfo("America/New_York"))
+
+        class Transport:
+            def fetch_future_contracts(self, codes: list[str]) -> dict:
+                return {"rows": [future_main(), future_dated()], "reason_code": None}
+
+            def fetch_future_quotes(self, codes: list[str]) -> dict:
+                return {"rows": [{"code": code, "update_time": "2026-09-27 10:00:00", "last_price": 6012.25,
+                                  "prev_close_price": 5980.5, "volume": 4321, "open_interest": 2100,
+                                  "bid_price": 6012.0, "ask_price": 6012.5, "data_mode": "REALTIME"}
+                                 for code in codes], "reason_code": None}
+
+            def fetch_market_states(self, codes: list[str]) -> dict:
+                return {"rows": [{"code": codes[0], "market_state": "FUTURE_OPEN"}], "reason_code": None}
+
+        service = MultiUniverseScreener(transport_getter=Transport, today=lambda: TODAY, now=lambda: AS_OF,
+                                        clock=lambda: 1.0, now_s=lambda: event.timestamp() + 2)
+
+        def source_row() -> dict:
+            return next(row for row in service.read(universe=FUTURES)["provider_health"]
+                        if row["role"] == "QUOTE_SOURCE")
+
+        # No window has asked for a quote yet, so the entitlement stays unverified rather than claimed.
+        self.assertEqual((source_row()["state"], source_row()["reason"]), ("UNAVAILABLE", "NOT_ENTITLED_OR_UNVERIFIED"))
+        rows = service.read(universe=FUTURES)["rows"]
+        with patch("market_platform_foundation.ui_api.screener_multi.screener_service") as equity:
+            equity.return_value.release.return_value = {"released": True}
+            window = service.window("client", [rows[0]["instrument"]["instrument_id"]], universe=FUTURES)
+        quote = next(iter(window["quotes"].values()))
+        self.assertEqual((quote["state"], quote["fields"]["price"]["value"]), ("LIVE", 6012.25))
+        self.assertEqual(quote["fields"]["volume"]["value"], 4321)
+        # The reported source follows what the window actually got, so diagnostics light up with the quotes.
+        self.assertEqual((source_row()["state"], source_row()["reason"]), ("HEALTHY", None))
+
     def test_futures_market_state_fails_closed(self) -> None:
         self.assertEqual(_futures_session("FUTURE_OPEN"), "TRADING")
         self.assertEqual(_futures_session("FUTURE_REST"), "MAINTENANCE")

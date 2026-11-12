@@ -333,7 +333,24 @@ class MultiUniverseScreener:
         self._ordered: OrderedDict[tuple[Any, ...], list[dict[str, Any]]] = OrderedDict()
         self._snapshots = EtfSnapshotSource(transport_getter=transport_getter, clock=clock, wall=wall)
         self._quote_refusal: tuple[float, str] | None = None
+        #: Last futures window outcome (clock, refusal reason, any row priced), so the reported
+        #: quote source follows what the provider actually returned instead of a fixed claim.
+        self._futures_quote_health: tuple[float, str | None, bool] | None = None
         self._market_states: tuple[float, frozenset[str], dict[str, str]] | None = None
+
+    def _futures_quote_source(self) -> dict[str, Any]:
+        """What the last futures window actually returned; entitlement shows once it exists."""
+
+        with self._lock:
+            observed = self._futures_quote_health
+        if observed is None:
+            return {"state": "UNAVAILABLE", "reason": "NOT_ENTITLED_OR_UNVERIFIED"}
+        _at, reason, priced = observed
+        if priced:
+            return {"state": "HEALTHY", "reason": None}
+        if reason == "MOOMOO_QUOTE_NOT_ENTITLED":
+            return {"state": "UNAVAILABLE", "reason": "NOT_ENTITLED_OR_UNVERIFIED"}
+        return {"state": "UNAVAILABLE", "reason": reason or "NO_CURRENT_FEED"}
 
     def _reference(self) -> ClassificationReference:
         try:
@@ -348,6 +365,7 @@ class MultiUniverseScreener:
         with self._lock:
             self._catalogs.clear()
             self._quote_refusal = None
+            self._futures_quote_health = None
 
     def _catalog(self, universe: str, *, force: bool = False) -> tuple[list[dict[str, Any]], str | None, str | None]:
         rows, as_of, error, _token = self._catalog_state(universe, force=force)
@@ -468,6 +486,7 @@ class MultiUniverseScreener:
             reference_error = self._reference_errors.get(universe) if universe == US_ETFS else None
             admission = self._admissions.get(universe) if universe == US_ETFS else None
             catalog_detail = self._catalog_details.get(universe)
+            futures_quotes = self._futures_quote_source()
         # Provider catalog loaded, but no row can be proven an ETF: say so, never an empty "healthy" universe.
         empty_error = error or (CLASSIFICATION_UNAVAILABLE if reference_error else None)
         envelope = {"schema_version": SCHEMA_VERSION, "universe": universe, "generated_at": self._now(),
@@ -482,8 +501,8 @@ class MultiUniverseScreener:
                          "state": "DEGRADED" if error and rows else "UNAVAILABLE" if error else "HEALTHY",
                          "reason": error, "detail": catalog_detail},
                         {"provider": "MOOMOO_OPEND", "role": "QUOTE_SOURCE",
-                         "state": "UNAVAILABLE" if universe == FUTURES else "WINDOW_ONLY",
-                         "reason": "NOT_ENTITLED_OR_UNVERIFIED" if universe == FUTURES else None},
+                         "state": futures_quotes["state"] if universe == FUTURES else "WINDOW_ONLY",
+                         "reason": futures_quotes["reason"] if universe == FUTURES else None},
                         *([{"provider": REFERENCE_SOURCE, "role": "CLASSIFICATION_SOURCE",
                             "state": "UNAVAILABLE" if reference_error else "HEALTHY", "reason": reference_error}]
                           if universe == US_ETFS else []),
@@ -606,6 +625,11 @@ class MultiUniverseScreener:
                         {"state": "UNAVAILABLE", "reason": reason or error or "AWAITING_QUOTE", "fields": {}})
                   for key in symbols}
         self._fill_from_delayed_source(quotes, by_id)
+        priced = any(quote["state"] in {"LIVE", "DELAYED", "STALE"} and
+                     (quote.get("fields", {}).get("price") or {}).get("value") is not None
+                     for quote in quotes.values())
+        with self._lock:
+            self._futures_quote_health = (self._clock(), reason, priced)
         codes = frozenset(by_id[key]["provider_symbol"] for key in symbols)
         with self._lock:
             cached_states = self._market_states
