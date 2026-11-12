@@ -98,6 +98,87 @@ Getter = Callable[[str, float], tuple[int, bytes]]
 Poster = Callable[[str, bytes, float], tuple[int, bytes]]
 
 
+def process_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        try:
+            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(int(pid), 0)
+    except OSError:
+        return False
+    return True
+
+
+def runtime_pids(runtime_path: Path) -> list[int]:
+    """Processes whose executable is exactly ``runtime_path``. Unreadable processes are skipped, never guessed."""
+
+    target = os.path.normcase(os.path.realpath(runtime_path))
+    found = []
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        kernel32, psapi = ctypes.windll.kernel32, ctypes.windll.psapi
+        pids, needed = (wintypes.DWORD * 8192)(), wintypes.DWORD()
+        if not psapi.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(needed)):
+            return []
+        for pid in pids[:needed.value // ctypes.sizeof(wintypes.DWORD)]:
+            handle = kernel32.OpenProcess(0x1000, False, pid)
+            if not handle:
+                continue
+            try:
+                buffer, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+                if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)) and \
+                        os.path.normcase(os.path.realpath(buffer.value)) == target:
+                    found.append(int(pid))
+            finally:
+                kernel32.CloseHandle(handle)
+        return found
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            if os.path.normcase(os.path.realpath(entry / "exe")) == target:
+                found.append(int(entry.name))
+        except OSError:
+            continue
+    return found
+
+
+def terminate_pid(pid: int, timeout_s: float = 10.0) -> bool:
+    """Stop one process and wait for its exit. True only when it is confirmed gone."""
+
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x0001 | 0x00100000, False, int(pid))  # PROCESS_TERMINATE | SYNCHRONIZE
+        if not handle:
+            return not process_alive(pid)
+        try:
+            kernel32.TerminateProcess(handle, 1)
+            return kernel32.WaitForSingleObject(handle, int(timeout_s * 1000)) == 0
+        finally:
+            kernel32.CloseHandle(handle)
+    import signal
+    try:
+        os.kill(int(pid), signal.SIGTERM)
+    except OSError:
+        return not process_alive(pid)
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if not process_alive(pid):
+            return True
+        time.sleep(0.2)
+    return False
+
+
 def _http_get(url: str, timeout: float) -> tuple[int, bytes]:
     try:
         with urlopen(Request(url, method="GET"), timeout=timeout) as response:
@@ -179,6 +260,9 @@ class LocalLlamaServer:
         self.last_readiness = None
         self.should_stop = lambda: False
         self._runtime_lease = None
+        # Process probes for taking over a runtime whose owner died (injectable for tests).
+        self._process_alive, self._runtime_pids, self._terminate = process_alive, runtime_pids, terminate_pid
+        self.orphan_takeover: dict[str, Any] | None = None  # last takeover; receipts carry it
         self.gpu_fallback: dict[str, Any] | None = None  # last GPU start failure; receipts carry it
         self._preferred: tuple[LocalModelManifest, float] | None = None
 
@@ -247,6 +331,10 @@ class LocalLlamaServer:
         if missing:
             return missing
         owner = self._ours()
+        if owner is True and self.enforce_admission:
+            refusal = self._take_over_orphan_locked()
+            if refusal:return refusal
+            owner = self._ours()
         if owner is True:
             if self.enforce_admission:return 'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME'
             return None  # started by an earlier IMP process; reuse it
@@ -372,6 +460,42 @@ class LocalLlamaServer:
         except FileExistsError:
             return False
         return True
+
+    def _take_over_orphan_locked(self) -> str | None:
+        """Stop a pinned runtime whose lease owner died, so this process can start its own (2026-11-12).
+
+        A forced stop of the API leaves its ``llama-server`` answering on the port, and admission refuses a
+        runtime it did not start, so every later AI call failed. The orphan is stopped only when the lease names
+        an owner process that is gone and exactly one process runs the pinned runtime binary; a live owner, a
+        missing or unreadable lease, or an ambiguous process set keeps the refusal. The lease is then set aside
+        and the normal start takes a new one."""
+
+        lease = self.manifest.runtime_path.parent/'imp-local-runtime.lock'
+        try:
+            seen = lease.read_text(encoding='utf-8')
+            owner_pid = int(json.loads(seen)['owner_pid'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return 'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME'
+        if owner_pid == os.getpid() or self._process_alive(owner_pid):
+            return 'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME'
+        pids = self._runtime_pids(self.manifest.runtime_path)
+        if len(pids) != 1:
+            return 'LOCAL_RUNTIME_ORPHAN_NOT_IDENTIFIED'
+        if not self._terminate(pids[0]):
+            return 'LOCAL_RUNTIME_ORPHAN_STOP_FAILED'
+        for _ in range(20):  # the port closes with the process; never start over a server still answering
+            if self._ours() is None:
+                break
+            self._sleep(0.5)
+        else:
+            return 'LOCAL_RUNTIME_ORPHAN_STOP_FAILED'
+        try:
+            if lease.read_text(encoding='utf-8') == seen:
+                os.replace(lease, lease.with_name(f'{lease.name}.orphan-{time.time_ns()}'))
+        except FileNotFoundError:
+            pass
+        self.orphan_takeover = {'dead_owner_pid': owner_pid, 'stopped_pid': pids[0], 'at': datetime.now(UTC).isoformat()}
+        return None
 
     def _reclaim_stale_lease(self, lease: Path) -> bool:
         """Set aside a lease left by an owner that died (crash, reboot) without releasing it.

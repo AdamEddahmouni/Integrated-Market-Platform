@@ -625,6 +625,78 @@ class ControlledLifecycleTests(unittest.TestCase):
         self.assertEqual([path.read_text(encoding='utf-8') for path in aside],['{"owner_pid": 31944}'])
         self.assertFalse(lease.exists())  # released again when the failed start was stopped
 
+    def _orphaned(self, *, owner_alive=False, pids=(4242,), stops=True):
+        # 2026-11-12: a forced API stop left its llama-server answering; the next API refused it and evaluated nothing.
+        import json
+        from tests.intelligence.test_local_synthesis_provider import FakeProcess
+        from market_platform_foundation.intelligence.inference.local_provider import SERVER_ALIAS
+        up={'on':True};stopped=[];launches=[]
+        def getter(url,timeout):
+            if not up['on']:
+                raise OSError('refused')
+            return (200,json_bytes({'data':[{'id':SERVER_ALIAS}]})) if url.endswith('/v1/models') else (200,b'{}')
+        def spawn(command,**kw):
+            launches.append(command);up['on']=True
+            return FakeProcess()
+        def terminate(pid):
+            stopped.append(pid)
+            if stops:up['on']=False
+            return stops
+        server=self.harness.server(getter,spawn)
+        server.enforce_admission=True
+        server._process_alive=lambda pid:owner_alive
+        server._runtime_pids=lambda path:list(pids)
+        server._terminate=terminate
+        lease=self.harness.manifest.runtime_path.parent/'imp-local-runtime.lock'
+        lease.write_text(json.dumps({'owner_pid':20184,'token':'old'}),encoding='utf-8')
+        return server,lease,stopped,launches
+
+    def test_runtime_left_by_a_dead_owner_is_stopped_and_replaced(self):
+        server,lease,stopped,launches=self._orphaned()
+        with patch('market_platform_foundation.intelligence.inference.local_runtime.readiness',return_value={'rejection_reason':None}):
+            self.assertIsNone(server.ensure_running())
+        self.assertEqual(stopped,[4242])
+        self.assertEqual(len(launches),1)
+        self.assertEqual(server.orphan_takeover['dead_owner_pid'],20184)
+        self.assertNotIn('"old"',lease.read_text(encoding='utf-8'))  # the new owner holds the lease
+        self.assertEqual(len(list(lease.parent.glob('imp-local-runtime.lock.orphan-*'))),1)
+        server.stop()
+
+    def test_runtime_of_a_live_owner_is_never_stopped(self):
+        server,lease,stopped,launches=self._orphaned(owner_alive=True)
+        with patch('market_platform_foundation.intelligence.inference.local_runtime.readiness',return_value={'rejection_reason':None}):
+            self.assertEqual(server.ensure_running(),'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME')
+        self.assertEqual((stopped,launches),([],[]))
+        self.assertIn('"old"',lease.read_text(encoding='utf-8'))
+
+    def test_orphan_is_not_stopped_when_the_runtime_process_is_ambiguous(self):
+        for pids in ((),(1,2)):
+            server,lease,stopped,launches=self._orphaned(pids=pids)
+            with patch('market_platform_foundation.intelligence.inference.local_runtime.readiness',return_value={'rejection_reason':None}):
+                self.assertEqual(server.ensure_running(),'LOCAL_RUNTIME_ORPHAN_NOT_IDENTIFIED')
+            self.assertEqual((stopped,launches),([],[]))
+
+    def test_orphan_that_does_not_stop_is_not_started_over(self):
+        server,lease,stopped,launches=self._orphaned(stops=False)
+        with patch('market_platform_foundation.intelligence.inference.local_runtime.readiness',return_value={'rejection_reason':None}):
+            self.assertEqual(server.ensure_running(),'LOCAL_RUNTIME_ORPHAN_STOP_FAILED')
+        self.assertEqual(launches,[])
+        self.assertIn('"old"',lease.read_text(encoding='utf-8'))
+
+    def test_answering_runtime_without_a_lease_is_still_refused(self):
+        server,lease,stopped,launches=self._orphaned()
+        lease.unlink()
+        with patch('market_platform_foundation.intelligence.inference.local_runtime.readiness',return_value={'rejection_reason':None}):
+            self.assertEqual(server.ensure_running(),'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME')
+        self.assertEqual((stopped,launches),([],[]))
+
+    def test_runtime_pid_probe_finds_this_interpreter(self):
+        import os
+        import sys
+        from market_platform_foundation.intelligence.inference.local_provider import process_alive, runtime_pids
+        self.assertTrue(process_alive(os.getpid()))
+        self.assertIn(os.getpid(),runtime_pids(Path(sys.executable)))
+
     def test_stopping_owner_never_removes_a_lease_a_later_owner_took(self):
         import json
         from tests.intelligence.test_local_synthesis_provider import FakeProcess
