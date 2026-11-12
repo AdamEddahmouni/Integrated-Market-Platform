@@ -326,10 +326,22 @@ def _apply_portfolio_marks(store: ReplayStore, runtime: Any) -> None:
             # scale. This read creates no runtime, subscription or provider fetch.
             from .paper_market_evidence import PaperMarketEvidence
             instrument = ledger.instrument_for(instrument_id)
-            quote = PaperMarketEvidence().quote(instrument_id, universe="CRYPTO", instrument=instrument)
+            evidence = PaperMarketEvidence()
+            quote = evidence.quote(instrument_id, universe="CRYPTO", instrument=instrument)
             if quote.get("admissible"):
                 mark = dict(mark_minor=quote["last_price_minor"], mark_provider=quote["source"],
                     mark_as_of_ns=quote["as_of_time_ns"], mark_quality="PASS", freshness_ms=0)
+            else:
+                # The stream's book/trade evidence is what execution needs; a mark only needs
+                # the venue's current price. Without this the pair keeps a restored mark and
+                # degrades the whole account, which blocks entries in every universe, not just
+                # this one. ``mark_eligible`` is separate from ``admissible`` on purpose: this
+                # price can revalue the position but can never price an order.
+                ticker = evidence.ticker_mark(instrument_id, instrument=instrument)
+                if ticker.get("mark_eligible"):
+                    mark = dict(mark_minor=ticker["last_price_minor"], mark_provider=ticker["source"],
+                        mark_as_of_ns=ticker["as_of_time_ns"], mark_quality="PASS",
+                        freshness_ms=int(ticker["age_ns"] // 1_000_000))
         elif runtime is not None and store.data_mode == "LIVE_OBSERVATIONAL":
             # Hold our own reference on every pass, cached mark or not: a quote cached from
             # another consumer's released subscription would otherwise leave the position with

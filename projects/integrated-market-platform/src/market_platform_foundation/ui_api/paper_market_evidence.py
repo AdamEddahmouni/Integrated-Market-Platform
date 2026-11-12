@@ -186,6 +186,49 @@ class PaperMarketEvidence:
                                 trade_received_time_ns=clocks[0][1], book_received_time_ns=clocks[1][1],
                                 connection_time_ns=connected, checksum='VALID')
 
+    def ticker_mark(self, instrument_id, *, instrument=None):
+        """Valuation mark from the venue's own ticker, never execution evidence.
+
+        A held crypto pair whose book/trade subscription is unacknowledged cannot
+        be priced by ``quote``, so the position keeps a restored mark and the whole
+        portfolio valuation stays degraded -- blocking entries in *every* universe,
+        including US equities. Kraken still quotes that pair, so the mark path reads
+        its ticker: the result is ``mark_eligible`` and deliberately never
+        ``admissible``, which keeps an order from filling against a REST mark.
+        """
+        supplied = dict(instrument or {}) or None
+        try:
+            key, row = self._identity(instrument_id, 'CRYPTO', supplied)
+            scale = self._scale(row, 'CRYPTO')
+        except ValueError as exc:
+            if supplied is None:
+                return _unavailable(str(exc), source='KRAKEN')
+            # A stored intent can omit the price economics; the catalog row carries them.
+            try:
+                key, row = self._identity(instrument_id, 'CRYPTO', None)
+                scale = self._scale(row, 'CRYPTO')
+            except ValueError as catalog_error:
+                return _unavailable(str(catalog_error or exc), source='KRAKEN')
+        read = self._crypto_service().mark_quote(key)
+        if read.get('state') != 'LIVE':
+            return _unavailable(read.get('reason') or 'CRYPTO_MARK_UNAVAILABLE', source='KRAKEN')
+        age_ns = int(float(read.get('age_seconds') or 0.0) * NS)
+        if age_ns > self._max_age:
+            return _unavailable('CRYPTO_MARK_STALE', source='KRAKEN')
+        prices = [_decimal(read.get(field)) for field in ('price', 'bid', 'ask')]
+        if any(value is None for value in prices) or prices[1] >= prices[2]:
+            return _unavailable('QUOTE_PRICES_UNAVAILABLE_OR_CROSSED', source='KRAKEN')
+        try:
+            values = [_minor(value, scale) for value in prices]
+        except ValueError as exc:
+            return _unavailable(str(exc), source='KRAKEN')
+        as_of = _timestamp(read.get('as_of'))
+        return dict(state='TICKER', admissible=False, mark_eligible=True, reason=None, source='KRAKEN',
+                    provider='KRAKEN', last_price=str(prices[0]), bid=str(prices[1]), ask=str(prices[2]),
+                    last_price_minor=values[0], bid_price_minor=values[1], ask_price_minor=values[2],
+                    price_scale=scale, age_ns=age_ns, event_time_ns=None, as_of_time_ns=as_of,
+                    received_time_ns=as_of)
+
     @staticmethod
     def _future_blocker(row, now):
         expiry = row.get('expiry') or row.get('expiration')

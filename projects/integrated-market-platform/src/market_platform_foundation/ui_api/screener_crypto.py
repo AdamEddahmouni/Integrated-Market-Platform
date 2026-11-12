@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from ..features.auto_support_resistance import METHOD, MIN_STRENGTH, build_structure, classify
@@ -28,6 +29,9 @@ TICKER_FIELDS = ("price", "change_pct", "base_volume", "quote_volume", "bid", "a
                  "high_24h", "low_24h", "trade_count")
 CATALOG_TTL_S = 900
 SNAPSHOT_TTL_S = 20
+# A valuation mark reads one pair's ticker; it is reused for this long so a held
+# pair costs at most one public read per interval, whatever page reads it.
+MARK_TTL_S = 5
 FAILURE_TTL_S = 30
 RETAINED_RESULTS = 3
 _INTERVAL_SECONDS = {"1m": 60, "5m": 300, "15m": 900}
@@ -140,6 +144,16 @@ def project_catalog(payload: dict[str, Any], *, as_of: str) -> list[dict[str, An
     return rows
 
 
+def _ticker_text(raw: Any) -> str | None:
+    """Provider decimal string kept verbatim so a mark converts to minor units exactly."""
+    text = str(raw).strip() if raw is not None else ""
+    try:
+        value = Decimal(text)
+    except (InvalidOperation, ValueError):
+        return None
+    return text if value.is_finite() and value > 0 else None
+
+
 def project_ticker(payload: dict[str, Any]) -> dict[str, float | None]:
     price, open_utc = _at(payload.get("c"), 0), _number(payload.get("o"))
     bid, ask = _at(payload.get("b"), 0), _at(payload.get("a"), 0)
@@ -200,6 +214,7 @@ class CryptoScreener:
         self._lock = threading.RLock()
         self._catalog_cache: tuple[float, str, list[dict[str, Any]], str | None] | None = None
         self._snapshot_cache: tuple[float, str, dict[str, dict[str, float | None]], str | None] | None = None
+        self._mark_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._results: OrderedDict[str, tuple[str, list[dict[str, Any]], dict[str, Any]]] = OrderedDict()
         self._bars: OrderedDict[tuple[str, str], tuple[float, dict[str, Any]]] = OrderedDict()
         self._sequence = 0
@@ -317,6 +332,46 @@ class CryptoScreener:
             return None, error or "UNKNOWN_INSTRUMENT"
         cache = self._snapshot_cache
         return (self._decorate(row, cache[2].get(instrument_id, {}), cache[1]) if cache and not cache[3] else row), error
+
+    def mark_quote(self, instrument_id: str) -> dict[str, Any]:
+        """The venue's own last-trade quote for one pair, for valuation marks only.
+
+        A held pair can be quoted by Kraken while its book/trade subscription is
+        unacknowledged; the stream evidence path then refuses it and the position
+        keeps a restored mark, which degrades the whole portfolio. This read is
+        the venue's current price for that pair, with its exact decimal strings so
+        the caller's scale conversion has no float rounding. It is a mark, never
+        execution evidence: a failed read returns its reason, never a price.
+        """
+        now = self._clock()
+        with self._lock:
+            cached = self._mark_cache.get(instrument_id)
+            if cached and now - cached[0] < MARK_TTL_S:
+                return {**cached[1], "age_seconds": now - cached[0]}
+        rows, _as_of, error = self._catalog()
+        row = next((item for item in rows if item["instrument"]["instrument_id"] == instrument_id), None)
+        if row is None:
+            quote = dict(state="UNAVAILABLE", reason=error or "UNKNOWN_INSTRUMENT", price=None, bid=None,
+                         ask=None, as_of=None, source=SOURCE)
+        else:
+            try:
+                payload = self._client.ticker([row["provider_symbol"]])["result"][row["provider_symbol"]]
+                price, bid, ask = (_ticker_text((payload.get("c") or [None])[0]),
+                                   _ticker_text((payload.get("b") or [None])[0]),
+                                   _ticker_text((payload.get("a") or [None])[0]))
+                if price is None or bid is None or ask is None or Decimal(bid) >= Decimal(ask):
+                    raise ValueError("QUOTE_PRICES_UNAVAILABLE_OR_CROSSED")
+                quote = dict(state="LIVE", reason=None, price=price, bid=bid, ask=ask, as_of=self._now(),
+                             source=SOURCE)
+            except ValueError as exc:
+                quote = dict(state="UNAVAILABLE", reason=str(exc), price=None, bid=None, ask=None, as_of=None,
+                             source=SOURCE)
+            except Exception:  # noqa: BLE001 — provider timeout/connection failure
+                quote = dict(state="UNAVAILABLE", reason="MARKET_SNAPSHOT_UNAVAILABLE", price=None, bid=None,
+                             ask=None, as_of=None, source=SOURCE)
+        with self._lock:
+            self._mark_cache[instrument_id] = (now, quote)
+        return {**quote, "age_seconds": 0.0}
 
     def window(self, symbols: list[str]) -> dict[str, Any]:
         rows, _as_of, error = self._catalog()
