@@ -396,6 +396,8 @@ class ActionServiceTests(unittest.TestCase):
         self.assertEqual(result['model'].get('failure_category'), 'PROVIDER_FAILURE')
         self.assertNotIn('do-not-persist', json.dumps(result))
         self.assertEqual(result['execution_readiness'], 'BLOCKED')
+        self.assertEqual(result['reason_codes'][0], 'PROVIDER_UNAVAILABLE')
+        self.assertNotIn('BOUNDED_PROPOSAL_ACCEPTED', result['reason_codes'])
 
     def test_local_action_encoding_reconstructs_every_input_without_dropping_evidence(self):
         from market_platform_foundation.intelligence.inference.action_input import encode, reconstruct, VERSION
@@ -485,6 +487,9 @@ class ActionServiceTests(unittest.TestCase):
         expired=self.service.run(self.body)
         self.assertEqual(expired['action_state'],'REVALIDATION_REQUIRED')
         self.assertEqual(self.provider.infer.call_count,1)
+        # The decision names why no model was asked, not only that no proposal exists.
+        self.assertEqual(expired['reason_codes'][0],'CANDIDATE_EXPIRED')
+        self.assertEqual(expired['blocker_codes'][0],'CANDIDATE_EXPIRED')
 
     def test_authority_loss_and_changed_policy_fail_handoff(self):
         self.ledger.execution_authority='PAPER_ONLY'; self.ledger.execution_mode='INTERNAL_SIMULATION'

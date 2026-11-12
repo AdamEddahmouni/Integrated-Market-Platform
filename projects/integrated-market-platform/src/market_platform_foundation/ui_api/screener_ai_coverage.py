@@ -460,6 +460,9 @@ class ScreenerAiCoverage:
             final: dict[str, Any] | None = None
             answers: list[dict[str, Any]] = []
             admitted = False
+            # Why a group of this round produced no answer, so a round that compared nothing names the failure
+            # instead of reading as finalists without admissible evidence.
+            unanswered: list[str] = []
             index = 0
             sequence = 0  # every request of the round has its own call id, including the halves of a split
             round_requests = run.reduction_requests
@@ -509,6 +512,7 @@ class ScreenerAiCoverage:
                         for key in outcome["submitted"]:
                             run.classes[key] = (AI_REJECTED, ["COMPARISON:" + str(outcome["failure"])])
                         run.comparison_rejected += len(outcome["submitted"])
+                        unanswered.append(str(outcome["failure"]))
                         run.sliced = True  # not every eligible row was compared: never a global selection
                         index += 1
                         continue
@@ -530,6 +534,7 @@ class ScreenerAiCoverage:
                             # One finalist whose own packet does not fit even thinned: deferred to a later slice with
                             # its reason, never selected; the slice stays a selection among the rows it compared.
                             self._defer_finalists(run, {key: [UNPROCESSED, ["COMPARISON_CONTEXT_EXCEEDED"]] for key in sendable})
+                            unanswered.append(str(outcome["failure"]))
                             index += 1
                             continue
                     return self._terminal(run, PROVISIONAL_PARTIAL_COVERAGE, "GLOBAL_REDUCTION_INCOMPLETE:" + outcome["failure"])
@@ -588,6 +593,12 @@ class ScreenerAiCoverage:
                 return self._terminal(run, PROVISIONAL_PARTIAL_COVERAGE, "FINALISTS_EXCLUDED_AT_FINAL_CUTOFF")
             if not winners:
                 run.timings["global_reduction_ms"] = (time.perf_counter() - mark) * 1000
+                if not admitted and unanswered:
+                    # Finalists were sent but no comparison came back usable: every answer was rejected by the
+                    # validator, or no packet fit the window. That is a failed comparison, not finalists without
+                    # evidence; the most frequent failure is named (ties by code, so the reason is deterministic).
+                    failure = min(set(unanswered), key=lambda code: (-unanswered.count(code), code))
+                    return self._terminal(run, PROVISIONAL_PARTIAL_COVERAGE, "GLOBAL_REDUCTION_INCOMPLETE:" + failure)
                 if not admitted:
                     # No finalist had admissible evidence when the comparison was due: nothing was compared.
                     return self._terminal(run, PROVISIONAL_PARTIAL_COVERAGE, "NO_FINALIST_ADMISSIBLE_AT_FINAL_CUTOFF")

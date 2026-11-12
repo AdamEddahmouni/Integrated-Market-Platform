@@ -369,8 +369,11 @@ class ScreenerActionService:
                 error = 'ACTION_INPUT_CHANGED_DURING_INFERENCE'
             gated = gate_proposal(proposal,b['candidate'],b['context'],now=finished)
             if error:
+                # The error leads the reasons as well as the blockers: a stale quote or a model timeout is why there is no
+                # proposal, so it must not read as a bare MISSING_PROPOSAL, nor sit beside BOUNDED_PROPOSAL_ACCEPTED.
                 gated.update(action_state='REVALIDATION_REQUIRED',execution_readiness='BLOCKED',
-                             blocker_codes=list(dict.fromkeys([error,*gated['blocker_codes']])))
+                             blocker_codes=list(dict.fromkeys([error,*gated['blocker_codes']])),
+                             reason_codes=list(dict.fromkeys([error,*(c for c in gated['reason_codes'] if c!='BOUNDED_PROPOSAL_ACCEPTED')])))
             deadlines = [b['run']['valid_until'], *[e['valid_until'] for e in (*b['candidate']['current_market_evidence'],*b['candidate']['reference_evidence']) if e.get('valid_until')]]
             valid_until = min(deadlines,key=lambda t:timestamp(t))
             # Expired repeat evaluations are new safety records, never rewriting

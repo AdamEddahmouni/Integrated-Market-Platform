@@ -1440,6 +1440,35 @@ class ReductionSplitTests(unittest.TestCase):
                          ("PROVISIONAL_PARTIAL_COVERAGE", "GLOBAL_REDUCTION_INCOMPLETE:MALFORMED_JSON"))
         self.assertEqual(h.result["candidates"], [])
 
+    def test_in_a_slice_a_round_whose_every_answer_was_rejected_names_the_rejection(self):
+        # Live 2026-11-12: comparisons failed UNGROUNDED_NEWS_CLAIM and the slice reported
+        # NO_FINALIST_ADMISSIBLE_AT_FINAL_CUTOFF, as if the finalists had no evidence. They had; the answers did not.
+        class RejectsReduction(Ticking):
+            def __init__(self, clock):
+                super().__init__(clock, step=1.0)
+                self.sent: set[str] = set()
+
+            def on_call(self, call, packet):
+                ids = [c["instrument"]["instrument_id"] for c in packet.candidates]
+                comparison = all(key in self.sent for key in ids)  # intake sends each row once; a comparison re-sends
+                self.sent.update(ids)
+                if comparison:
+                    self.clock[0] += self.step
+                    from market_platform_foundation.intelligence.inference.provider import ProviderInferenceResponse
+                    return ProviderInferenceResponse("{not json", self.provider_id, self.model_id, tokens_input=1000,
+                                                     tokens_output=100, latency_ms=1, simulated=True)
+                return super().on_call(call, packet)
+
+        clock = [NOW]
+        h = Harness(universe(12, strong={index: 90.0 + index for index in range(12)}), RejectsReduction(clock),
+                    clock=lambda: clock[0])
+        h.run(slice_plan={"deadline_epoch": NOW + 1000, "epoch": 1, "last_evaluated": {}})
+        self.assertTrue([r for r in h.calls() if r["stage"] == "GLOBAL_REDUCTION"], "no comparison was attempted")
+        self.assertEqual((h.block["status"], h.block["reason"]),
+                         ("PROVISIONAL_PARTIAL_COVERAGE", "GLOBAL_REDUCTION_INCOMPLETE:MALFORMED_JSON"))
+        self.assertEqual(h.selected(), [])
+        self.assertGreater(h.block["slice"]["comparison_rejected"], 0)
+
     def test_in_a_slice_a_finalist_not_comparable_at_its_cutoff_is_deferred_not_excluded(self):
         from market_platform_foundation.ui_api.screener_ai_coverage import _Run
         run = _Run("r", "a")
