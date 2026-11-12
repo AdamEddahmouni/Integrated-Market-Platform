@@ -1077,8 +1077,8 @@ class PaperAutomationService:
                 and datetime.fromtimestamp(now, UTC).astimezone(ET).hour >= 16)
             if after_close:
                 self._detect_unplanned_carry(work, session['session_date'])
-            self._release_candidate_quotes(work.get('subscriptions') or [])
-            work['subscriptions'] = []
+            # Candidate quotes end with the session; the equity feed reference stays (see _candidate_quotes).
+            self._candidate_quotes(work, summary, out_of_session=True)
             # Nothing is evaluated outside the session, so no data, risk or budget blocker can change. The blockers
             # the last evaluating cycle observed are carried, with the cycle that observed them, so a closed session
             # never hides a spending, data or risk block that will still be there at the open. Nothing is invented:
@@ -1468,23 +1468,33 @@ class PaperAutomationService:
         return kraken_stream_runtime(_stream_pair)
 
     # --- server-owned candidate quotes ----------------------------------------------------------
-    def _candidate_quotes(self, work, summary):
-        """Selected candidates keep a quote without any browser window. Held instruments are already owned by the loop."""
+    def _candidate_quotes(self, work, summary, *, out_of_session=False):
+        """Selected candidates keep a quote without any browser window. Held instruments are already owned by the loop.
+
+        Outside the scope's session only the equity feed reference is kept; every candidate quote is released."""
         universe = (self.reevaluation.bound_scope or {}).get('universe')
-        if self.store.data_mode != 'LIVE_OBSERVATIONAL' or universe not in (None, 'US_EQUITIES', 'US_ETFS', 'CRYPTO'):
+        equity = universe in (None, 'US_EQUITIES', 'US_ETFS')
+        runtime = None
+        if self.store.data_mode == 'LIVE_OBSERVATIONAL' and equity:
+            from ..market_data.live_runtime import get_live_runtime
+            runtime = get_live_runtime(create=False)
+        if out_of_session and runtime is None:
+            self._release_candidate_quotes(work.get('subscriptions') or [])
+            work['subscriptions'] = []
+            return
+        if self.store.data_mode != 'LIVE_OBSERVATIONAL' or not (equity or universe == 'CRYPTO'):
             return
         if universe == 'CRYPTO':
             self._crypto_candidate_quotes(work, summary)
             return
-        from ..market_data.live_runtime import get_live_runtime
-        runtime = get_live_runtime(create=False)
         if runtime is None:
             return
         loop = self.reevaluation._loop() or {}
-        wanted = [*(loop.get('selected') or []), *((loop.get('pending_selection') or {}).get('chosen') or [])]
-        # The feed reference sits outside the candidate bound. After a restart with no stock held and nothing
-        # selected, nothing else subscribes, the restored session never sees a fresh event and Paper authority never
-        # releases (2026-11-12, 19:48-20:00Z). Owner decision 2026-11-12: hold SPY while the equity scope runs.
+        wanted = [] if out_of_session else [*(loop.get('selected') or []), *((loop.get('pending_selection') or {}).get('chosen') or [])]
+        # The feed reference sits outside the candidate bound and outside the session. After a restart with no stock
+        # held and nothing selected, nothing else subscribes, the restored session never sees a fresh event and Paper
+        # authority never releases, for the crypto scope too (2026-11-12, 19:48-20:00Z in session; 22:06Z after the
+        # close). Owner decision 2026-11-12: hold SPY while the equity scope runs.
         wanted = list(dict.fromkeys([FEED_REFERENCE_INSTRUMENT, *list(dict.fromkeys(wanted))[:10]]))
         summary['quote_refusals'] = []
         current = list(work.get('subscriptions') or [])

@@ -392,6 +392,30 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
                                  ('subscribe', 'HUBS', ('BASIC_QUOTE',), 'paper-automation-candidates'),
                                  ('unsubscribe', 'HUBS')])
 
+    def test_outside_the_session_only_the_feed_reference_stays(self):
+        # 2026-11-12 22:06Z: after an after-hours restart every equity quote had been released, nothing fed the
+        # vendor freshness gate and the crypto scope stayed PAPER_AUTHORITY_UNAVAILABLE.
+        from unittest.mock import patch
+        calls = []
+
+        class StubRuntime:
+            def subscribe(self, *, instrument_id, capabilities, consumer_id):
+                calls.append(('subscribe', instrument_id))
+                return [dict(accepted=True, reason=None)]
+
+            def unsubscribe(self, **kwargs):
+                calls.append(('unsubscribe', kwargs.get('instrument_id')))
+
+        _h, service = self.equity_service(['HUBS'])
+        work, summary = dict(subscriptions=['HUBS']), dict(actions=[], blockers=[])
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
+            service._candidate_quotes(work, summary, out_of_session=True)
+        self.assertEqual(work['subscriptions'], ['SPY'])
+        self.assertEqual(calls, [('unsubscribe', 'HUBS'), ('subscribe', 'SPY')])
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=None):
+            service._candidate_quotes(work, summary, out_of_session=True)
+        self.assertEqual(work['subscriptions'], [])  # no runtime: everything is released as before
+
     def test_status_projects_quotes_and_refusals_of_every_scope(self):
         from market_platform_foundation.ui_api.paper_automation import candidate_quote_projection
         controller = dict(subscriptions=None, universes=dict(
