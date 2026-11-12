@@ -108,12 +108,18 @@ class ScreenerAiService:
 
     def __init__(self, *, reader: Any | None = None, news: Any | None = None,
                  clock: Callable[[], float] = time.time, market_snapshots: Any | None = None) -> None:
-        # A dedicated bounded cache never replaces the Screener's universe-wide ordering snapshot.
+        # A dedicated bounded cache never replaces the Screener's universe-wide ordering snapshot. It is built
+        # whenever the caller does not supply one: gating a candidate needs its own vendor snapshot, and a
+        # reader alone does not provide it.
         self._market_snapshots = market_snapshots
-        if reader is None and market_snapshots is None:
-            from .screener_snapshot import EtfSnapshotSource
-            from .screener_projections import _quote_transport
-            self._market_snapshots = EtfSnapshotSource(transport_getter=_quote_transport, prefix='ai-intake', require_complete=False)
+        if market_snapshots is None:
+            from ..market_data.live_runtime import get_live_runtime
+            # Only a process that already holds a live runtime can take a vendor snapshot; without one the
+            # candidate is gated on the rows' own evidence exactly as before.
+            if get_live_runtime(create=False) is not None:
+                from .screener_snapshot import EtfSnapshotSource
+                from .screener_projections import _quote_transport
+                self._market_snapshots = EtfSnapshotSource(transport_getter=_quote_transport, prefix='ai-intake', require_complete=False)
         self._reader = reader or multi_screener_service()
         self._news = news
         self._clock = clock
