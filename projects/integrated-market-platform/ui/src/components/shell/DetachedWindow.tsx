@@ -29,6 +29,8 @@ import {
   notifyReattach,
   loadUiMode,
   subscribeInstrument,
+  subscribeUiMode,
+  type UiMode,
 } from "../../platform/windowBridge";
 import type { DetachedWindowSpec } from "../../platform/shellCapabilities";
 import { ResearchLabNav } from "./ResearchLabNav";
@@ -56,7 +58,7 @@ function workspacePath(spec: DetachedWindowSpec, instrument: string | null): str
  * can never read as current data when the backend is replaying a recording.
  */
 export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
-  const mode = useMemo(() => loadUiMode(), []);
+  const [mode, setMode] = useState<UiMode>(() => loadUiMode());
   const [instrument, setInstrument] = useState<string | null>(spec.instrument);
   const [closeBlocked, setCloseBlocked] = useState(false);
   const reattached = useRef(false);
@@ -82,6 +84,9 @@ export function DetachedWindow({ spec }: { spec: DetachedWindowSpec }) {
     if (!followsSelection) return;
     return subscribeInstrument((id) => setInstrument(id));
   }, [followsSelection]);
+
+  // The main window owns the mode; a detached panel follows it instead of keeping the mode it opened with.
+  useEffect(() => subscribeUiMode(setMode), []);
 
   const pathname = spec.kind === "workspace" ? workspacePath(spec, instrument) : spec.path;
   const location = useMemo(

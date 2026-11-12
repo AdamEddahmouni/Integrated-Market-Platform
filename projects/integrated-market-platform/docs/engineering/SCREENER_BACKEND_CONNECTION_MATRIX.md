@@ -633,7 +633,8 @@ unavailable, including `Futures Context`, so futures has no panel-level evidence
 5. The header mode chip kept a browser-local `Demo` selection while the backend reported `LIVE_OBSERVATIONAL`. Fixed:
    `ProductEntry` now adopts `modeForContext(as_of_context)` — `PAPER` under paper authority, `LIVE` for live/delayed
    data without execution, `DEMO` for replay/capture — and re-syncs whenever the session changes, so a reload can no
-   longer outlive the session it was saved against. A deliberate switch still holds until the session moves.
+   longer outlive the session it was saved against. A deliberate switch still holds until the session moves, and
+   detached windows subscribe to the same change instead of keeping the mode they opened with.
 
 ### Futures Context wired for the Futures universe (2026-11-12T01:52Z)
 

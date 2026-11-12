@@ -14,6 +14,7 @@ import {
   restoreDetachedWindows,
   saveUiMode,
   subscribeInstrument,
+  subscribeUiMode,
 } from "./windowBridge";
 import { loadDetachedWindows, saveDetachedWindows } from "./shellCapabilities";
 
@@ -147,6 +148,21 @@ describe("detached window bridge", () => {
     await new Promise((resolve) => setTimeout(resolve, 25));
     unsubscribe();
     expect(seen).toContain("NVDA");
+  });
+
+  it("delivers UI mode changes to other windows and stops after unsubscribe", async () => {
+    const seen: string[] = [];
+    const stop = subscribeUiMode((mode) => seen.push(mode));
+    saveUiMode("PAPER");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(seen).toContain("PAPER");
+    // The storage event is the fallback when BroadcastChannel is unavailable.
+    window.dispatchEvent(new StorageEvent("storage", { key: "imp.platform.ui.mode.v1", newValue: "LIVE" }));
+    expect(seen).toContain("LIVE");
+    stop();
+    window.dispatchEvent(new StorageEvent("storage", { key: "imp.platform.ui.mode.v1", newValue: "DEMO" }));
+    expect(seen).not.toContain("DEMO");
+    expect(loadUiMode()).toBe("PAPER");
   });
 
   it("persists only the UI mode and fails back to Demo", () => {

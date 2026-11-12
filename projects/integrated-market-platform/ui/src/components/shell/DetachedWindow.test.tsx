@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DetachedWindowSpec } from "../../platform/shellCapabilities";
@@ -19,6 +19,12 @@ vi.mock("../../platform/windowBridge", () => ({
   notifyReattach: vi.fn(),
   loadUiMode: () => uiMode.value,
   subscribeInstrument: () => () => undefined,
+  subscribeUiMode: (handler: (mode: "DEMO" | "PAPER" | "LIVE") => void) => {
+    uiMode.handlers.push(handler);
+    return () => {
+      uiMode.handlers = uiMode.handlers.filter((item) => item !== handler);
+    };
+  },
 }));
 vi.mock("../ModePortfolioRoute", () => ({
   ModePortfolioRoute: () => <div data-testid="portfolio-body">portfolio body</div>,
@@ -42,7 +48,10 @@ vi.mock("../institutional/ModeInstitutionalFlowWorkspaceRoute", () => ({
   ModeInstitutionalFlowWorkspaceRoute: () => null,
 }));
 
-const uiMode = vi.hoisted(() => ({ value: "DEMO" as "DEMO" | "PAPER" | "LIVE" }));
+const uiMode = vi.hoisted(() => ({
+  value: "DEMO" as "DEMO" | "PAPER" | "LIVE",
+  handlers: [] as Array<(mode: "DEMO" | "PAPER" | "LIVE") => void>,
+}));
 
 import { DetachedWindow } from "./DetachedWindow";
 
@@ -82,6 +91,7 @@ function renderWindow(windowSpec = spec()) {
 describe("DetachedWindow frame facts (QA-001)", () => {
   beforeEach(() => {
     uiMode.value = "DEMO";
+    uiMode.handlers = [];
     contextState.value = { data: replayContext, error: null, isLoading: false };
   });
 
@@ -94,6 +104,17 @@ describe("DetachedWindow frame facts (QA-001)", () => {
     expect(facts).toHaveTextContent("Historical replay · recorded data");
     expect(facts).not.toHaveTextContent(/just now|updated|healthy|current/i);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("follows a UI mode change made in the main window", () => {
+    renderWindow(spec({ kind: "live-canary", path: "/live-canary", label: "Live Canary" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(uiMode.handlers).toHaveLength(1);
+    act(() => {
+      uiMode.value = "LIVE";
+      for (const handler of uiMode.handlers) handler("LIVE");
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Selected LIVE; backend reports DATA FIXTURE_REPLAY");
   });
 
   it("shows the backend mismatch alert when the UI mode is Live over a replay backend", () => {

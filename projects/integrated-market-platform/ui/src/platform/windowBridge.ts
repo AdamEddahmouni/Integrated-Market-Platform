@@ -21,6 +21,7 @@ import {
 export const WINDOW_QUERY_KEY = "impWindow";
 export const WINDOW_ID_QUERY_KEY = "impWindowId";
 export const INSTRUMENT_CHANNEL = "imp.platform.instrument.v2";
+export const UI_MODE_CHANNEL = "imp.platform.ui-mode.v1";
 export const WINDOW_CHANNEL = "imp.platform.windows.v2";
 export const INSTRUMENT_STORAGE_KEY = "imp.platform.instrument.v2";
 export const SHELL_CLOSING_KEY = "imp.platform.shell.closing.v1";
@@ -360,7 +361,9 @@ export function subscribeInstrument(handler: (id: string | null) => void): () =>
   };
 }
 
-export function loadUiMode(): "DEMO" | "PAPER" | "LIVE" {
+export type UiMode = "DEMO" | "PAPER" | "LIVE";
+
+export function loadUiMode(): UiMode {
   try {
     const value = localStorage.getItem(SHELL_UI_MODE_KEY);
     return value === "PAPER" || value === "LIVE" ? value : "DEMO";
@@ -369,12 +372,44 @@ export function loadUiMode(): "DEMO" | "PAPER" | "LIVE" {
   }
 }
 
-export function saveUiMode(mode: "DEMO" | "PAPER" | "LIVE"): void {
+/** Persists the mode and tells every other open IMP window, so a detached panel follows the main window. */
+export function saveUiMode(mode: UiMode): void {
   try {
     localStorage.setItem(SHELL_UI_MODE_KEY, mode);
   } catch {
     // Presentation-only persistence.
   }
+  const chan = channel(UI_MODE_CHANNEL);
+  chan?.postMessage({ type: "ui-mode", mode });
+  chan?.close();
+}
+
+type UiModeMessage = { type: "ui-mode"; mode: unknown };
+
+function knownUiMode(value: unknown): UiMode | null {
+  return value === "PAPER" || value === "LIVE" || value === "DEMO" ? value : null;
+}
+
+/** Mode changes from any other IMP window: the broadcast channel, or the storage event as a fallback. */
+export function subscribeUiMode(handler: (mode: UiMode) => void): () => void {
+  const chan = channel(UI_MODE_CHANNEL);
+  const onMessage = (event: MessageEvent<UiModeMessage>) => {
+    if (event.data?.type !== "ui-mode") return;
+    const mode = knownUiMode(event.data.mode);
+    if (mode) handler(mode);
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== SHELL_UI_MODE_KEY) return;
+    const mode = knownUiMode(event.newValue);
+    if (mode) handler(mode);
+  };
+  chan?.addEventListener("message", onMessage as EventListener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    chan?.removeEventListener("message", onMessage as EventListener);
+    chan?.close();
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 /** Test seam: the tracked popup handles without relying on the real browser. */
