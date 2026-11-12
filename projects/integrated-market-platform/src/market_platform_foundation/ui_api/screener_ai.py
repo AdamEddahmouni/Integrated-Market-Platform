@@ -58,6 +58,34 @@ def engine_fit(engines: list[dict[str, Any]], *, input_tokens: int | None, outpu
             for engine in engines]
 
 
+def _page_quote(row: dict[str, Any], *, now: str) -> list[tuple[str, dict[str, Any], dict[str, Any], list[str]]] | None:
+    """The page's own price and technicals as fallback evidence, only when the live quote source returned nothing."""
+    fields = row.get('fields') or {}
+    price = fields.get('price') or {}
+    if price.get('source') != 'FINVIZ_ELITE' or not _finite(price.get('value')) or price['value'] <= 0:
+        return None
+    if not price.get('as_of'):
+        return None
+    from .screener_projections import QUOTE_EVENT_STALE_MS
+    from ..market_data.freshness_contract import evaluate
+    status = evaluate(capability='QUOTE', source='FINVIZ_ELITE', delivery_mode='SNAPSHOT', now=now,
+                      as_of=price['as_of'], stale_after_ms=QUOTE_EVENT_STALE_MS, policy='SNAPSHOT_REFRESH_V1',
+                      basis='SCREENER_PAGE_AS_OF', state='AVAILABLE')
+    status['fallback'] = 'FINVIZ_PAGE_QUOTE'
+    facts = {'price': float(price['value'])}
+    for name in ('bid', 'ask', 'spread_pct'):
+        value = (fields.get(name) or {}).get('value')
+        if _finite(value):
+            facts[name] = float(value)
+    observations = [('QUOTE', status, facts, [])]
+    technical = {name: float(fields[name]['value']) for name in ('change_pct', 'rsi_14', 'volume')
+                 if _finite((fields.get(name) or {}).get('value'))}
+    if technical:
+        # The same page supplies these, so they carry the same clock and make the row decidable together.
+        observations.append(('TECHNICALS', dict(status, capability='TECHNICALS'), technical, []))
+    return observations
+
+
 def observations_for_row(row: dict[str, Any], *, now: str) -> list[tuple[str, dict[str, Any], dict[str, Any], list[str]]]:
     """Project only bounded row facts; specialist payloads are never serialized wholesale."""
     observations = []
@@ -194,13 +222,14 @@ class ScreenerAiService:
         # Slow shared news must precede acquisition of short-lived market observations.
         report_stage("NEWS")
         news = self._news_for(query['universe'], raw_rows, refresh=refresh_news)
-        market, _ = self._market(query['universe'], raw_rows, acquire=refresh_news)
+        market, market_reason = self._market(query['universe'], raw_rows, acquire=refresh_news)
         # Stages are reported in the order the work really happens: news is read before the evidence
         # cutoff is taken, so the cutoff is never older than the news refresh that preceded it.
         report_stage("EVIDENCE")
         now = _iso(self._clock)
         scope = self._scope(query, page)
-        candidates, _ = self._candidates(query['universe'], page, raw_rows, market=market, now=now, include_flow=include_flow)
+        candidates, _ = self._candidates(query['universe'], page, raw_rows, market=market, now=now,
+                                         include_flow=include_flow, market_reason=market_reason)
         from .screener_news_evidence import attach_news, fit_news
 
         report_stage("PACKET", intake_count=len(candidates))
@@ -253,7 +282,8 @@ class ScreenerAiService:
         return (cached if cached is not None and cached.catalog_as_of == market_key else None), None
 
     def _candidates(self, universe: str, page: dict[str, Any], raw_rows: list[dict[str, Any]], *, market: Any | None,
-                    now: str, include_flow: bool) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+                    now: str, include_flow: bool, market_reason: str | None = None
+                    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Gate these rows' facts at ``now``. News is attached by the caller."""
         projected = project_screener_response("/screener", {**page, "rows": raw_rows}, now=now)
         rows = projected["rows"]
@@ -273,6 +303,18 @@ class ScreenerAiService:
                 if 'change_pct' in technical:
                     technical['change_basis'] = 'PREVIOUS_CLOSE'
                 observations.extend([('QUOTE', status, quote, []), ('TECHNICALS', status, technical, [])])
+            elif market_reason:
+                # The live quote source is unusable this cycle. The page the row was read from is then the only
+                # quote evidence there is: it is labelled as a page snapshot, bounded by the same freshness
+                # policy, and never presented as a live feed. A row that already carries its own quote is not
+                # touched — its own evidence decides.
+                fallback = _page_quote(row, now=now)
+                if fallback:
+                    # These are the same page measurements, now clocked by the page they came from: they replace
+                    # the timeless entries instead of sitting beside them as contradictory duplicates.
+                    observations = [item for item in observations
+                                    if not (item[0] in ('QUOTE', 'TECHNICALS') and item[1].get('source') == 'FINVIZ_ELITE')]
+                    observations.extend(fallback)
             if include_flow:
                 observations.extend(flow_observation(row, universe, now=now))
             candidate = build_candidate(row.get('instrument', {}), observations, now=now)

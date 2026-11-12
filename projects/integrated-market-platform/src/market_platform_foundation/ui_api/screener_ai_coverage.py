@@ -661,7 +661,8 @@ class ScreenerAiCoverage:
         now = _iso(service._clock())
         run.cutoffs["classification"] = now
         # Order flow is read here as it is for every request, so a row is classified on the evidence it would be sent with.
-        candidates, _ = service._candidates(run.universe, run.envelope, raw, market=market, now=now, include_flow=True)
+        candidates, _ = service._candidates(run.universe, run.envelope, raw, market=market, now=now, include_flow=True,
+                                            market_reason=market_reason)
         refused = market.refused if market is not None else frozenset()
         kept: dict[str, dict[str, Any]] = {}
         maybe: list[str] = []
@@ -1031,7 +1032,8 @@ class ScreenerAiCoverage:
         now = _iso(service._clock())
         run.cutoffs["first_batch"] = run.cutoffs["first_batch"] or now
         run.cutoffs["last_batch" if first_pass else "final"] = now
-        candidates, _ = service._candidates(run.universe, run.envelope, raw, market=market, now=now, include_flow=True)
+        candidates, _ = service._candidates(run.universe, run.envelope, raw, market=market, now=now, include_flow=True,
+                                            market_reason=market_reason)
         for key, candidate in zip(instrument_ids, candidates):
             if key in news:
                 attach_news(candidate, news[key], now=now)
