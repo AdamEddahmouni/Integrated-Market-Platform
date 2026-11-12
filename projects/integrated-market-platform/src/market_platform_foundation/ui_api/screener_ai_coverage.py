@@ -171,6 +171,7 @@ class _Run:
         # evidence plus one non-news reference item, never a truncated current quote. The full evidence
         # remains in the first-pass batch receipts.
         self.comparison_compacted = 0
+        self.rank_cuts = 0
         # Slices only: finalists that could not be compared (not admissible at the comparison cutoff, thinned below
         # sufficiency, or whose single-finalist comparison answer was rejected). They are deferred, never selected.
         self.deferred_finalists = 0
@@ -567,6 +568,19 @@ class ScreenerAiCoverage:
                     stalled += 1
                     pool = list(dict.fromkeys(winners))
                     continue
+                if len(set(winners)) > MAX_SELECTED:
+                    # Re-pairing changed nothing: the model kept every entrant every time. The only ranking it did
+                    # produce is its own order inside each comparison, so the top half of each advances on that
+                    # order rather than the pool being abandoned. Applied only when every comparison answered and
+                    # kept all of its own entrants, so no finalist leaves on evidence the model never saw.
+                    cut = self._rank_cut(answers, {key for group in groups for key in group})
+                    if cut and len(cut) < len(set(winners)):
+                        run.rank_cuts += 1
+                        round_receipt["rank_cut"] = cut
+                        self.ledger().append(run.run_id, "rank_cut", {"round": number, "kept": cut,
+                                                                     "entrants": len(set(winners))})
+                        pool = cut
+                        continue
                 return self._terminal(run, PROVISIONAL_PARTIAL_COVERAGE, "GLOBAL_COMPARISON_NO_PROGRESS")
             if run.excluded_finalists and admitted:
                 # Required finalists were not compared. Neither a winner nor an abstention
@@ -583,6 +597,29 @@ class ScreenerAiCoverage:
                 run.timings["global_reduction_ms"] = (time.perf_counter() - mark) * 1000
                 return self._final(run, final)
             pool = list(dict.fromkeys(winners))
+
+    @staticmethod
+    def _rank_cut(answers: list[dict[str, Any]], entrants: set[str]) -> list[str]:
+        """Half of each comparison, in the order its own answer gave, when it kept every entrant.
+
+        Nothing is re-scored: the ranks are the model's own, written into the answer that was validated against
+        the packet. A comparison that answered nothing, or that left an entrant out, vetoes the cut entirely, so a
+        finalist can never be advanced past evidence it was never compared on.
+        """
+        if not answers:
+            return []
+        covered: set[str] = set()
+        cut: list[str] = []
+        for answer in answers:
+            picks = list(answer.get("candidates") or [])
+            if not picks:
+                return []
+            covered.update(pick["instrument_id"] for pick in picks)
+            keep = max(1, math.ceil(len(picks) / 2))
+            cut.extend(pick["instrument_id"] for pick in sorted(picks, key=lambda pick: pick["rank"])[:keep])
+        if covered != entrants:
+            return []
+        return list(dict.fromkeys(cut))
 
     def _final(self, run: _Run, final: dict[str, Any] | None) -> dict[str, Any]:
         """The last comparison's answer becomes the result only while its own evidence is still current."""

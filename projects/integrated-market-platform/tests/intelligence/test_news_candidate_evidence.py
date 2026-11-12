@@ -275,6 +275,19 @@ class NewsCandidateEvidenceTests(unittest.TestCase):
         self.assertTrue(all(c['news']['story_count'] or c['news']['state']=='PACKET_LIMITED' for c in candidates))
         print('OCT1-05 MAXIMUM PACKET',estimate['packet_bytes'],'bytes;',estimate['input_tokens'],'estimated input tokens')
 
+    def test_a_row_with_no_news_evidence_carries_no_alignment_to_claim_it(self):
+        # 2026-11-12: a thinned packet kept an alignment whose every story had been removed, so the model wrote
+        # about news it could not cite and the packet validator rejected the answer as UNGROUNDED_NEWS_CLAIM.
+        rows=[{'instrument':{'instrument_id':'EQ:X00'},'symbol':'X00','company':'Example company'}]
+        values=project_news(service(finviz={**FINVIZ,'items':[]}),universe='US_EQUITIES',rows=rows,refresh=True)
+        status=evaluate(capability='quote',source='IMP_TEST',delivery_mode='REALTIME',now=NEWS_ISO,as_of=NEWS_ISO,
+            stale_after_ms=30000,policy='CONTROLLED',basis='EVENT_TIME')
+        c=build_candidate({'instrument_id':'EQ:X00','symbol':'X00'},[('QUOTE',status,{'price':123},[]),
+            ('TECHNICALS',status,{'change_pct':1.2},[])],now=NEWS_ISO)
+        attach_news(c,values['EQ:X00'],now=NEWS_ISO)
+        self.assertEqual(c['news']['story_count'],0)
+        self.assertEqual(c['alignments'],[])
+
     def _full_live_window(self, flow_bytes):
         """A bounded window with current evidence and no story to thin."""
         rows=[{'instrument':{'instrument_id':f'EQ:X{i:02d}'},'symbol':f'X{i:02d}','company':f'Example company {i}'} for i in range(MAX_INTAKE)]
@@ -292,7 +305,9 @@ class NewsCandidateEvidenceTests(unittest.TestCase):
         return candidates,values
 
     def test_full_live_window_with_no_story_left_thins_provider_status_instead_of_failing(self):
-        candidates,values=self._full_live_window(flow_bytes=1800)
+        # The window is filled by the flow facts alone: an alignment against no news is no longer emitted, so
+        # this fixture carries the bytes the packet needs to reach the cap by itself.
+        candidates,values=self._full_live_window(flow_bytes=2700)
         self.assertTrue(all(c['news']['story_count']==0 and c['news']['providers'] for c in candidates))
         evidence=copy.deepcopy([(c['current_market_evidence'],c['reference_evidence'],c['sufficient']) for c in candidates])
         fit_news({},candidates,values,now=NEWS_ISO)

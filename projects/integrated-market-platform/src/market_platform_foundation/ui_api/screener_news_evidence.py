@@ -215,10 +215,16 @@ def attach_news(candidate: dict, news: dict, *, now: str) -> None:
         value = comparator['facts'][field] if comparator else None
         direction = ('POSITIVE' if value > 0 else 'NEGATIVE' if value < 0 else 'NEUTRAL') if isinstance(value,(int,float)) and math.isfinite(value) else None
         tone = news['sentiment']['dominant'] if sentiment and not sentiment['weak_reasons'] else None
+        news_refs = [e['evidence_id'] for e in candidate['reference_evidence'] if e['capability']=='NEWS']
+        if sentiment is None and not news_refs:
+            # No news evidence survived the thinning this row went through. An alignment against none of it
+            # compares nothing and only invites a rationale about news that cannot be cited, which the packet
+            # validator then rejects as an ungrounded claim.
+            continue
         result = alignment(tone, direction)
         comparison = dict(kind='NEWS_SENTIMENT_VS_'+label, method=ALIGNMENT_METHOD, result=result,
             observed_direction=direction, sentiment_refs=[sentiment['evidence_id']] if sentiment else [],
-            news_refs=[e['evidence_id'] for e in candidate['reference_evidence'] if e['capability']=='NEWS'],
+            news_refs=news_refs,
             comparator_ref=comparator['evidence_id'] if comparator else None, cutoff=now,
             limitations=['LANGUAGE_NOT_FORECAST_OR_TRADE_CONFIRMATION', '4H_REFERENCE_VS_OBSERVATION_WINDOW'])
         comparison['alignment_id'] = 'AL:'+input_hash_from_dict({k:v for k,v in comparison.items() if k!='cutoff'})[:32]

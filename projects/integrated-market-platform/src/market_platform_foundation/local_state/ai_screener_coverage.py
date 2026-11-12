@@ -18,7 +18,7 @@ from typing import Any
 from .paths import persistence_enabled
 from .startup import open_local_state
 
-KINDS = ('run', 'rows', 'plan', 'manifest', 'batch_started', 'batch', 'round', 'terminal')
+KINDS = ('run', 'rows', 'plan', 'manifest', 'batch_started', 'batch', 'round', 'terminal', 'rank_cut')
 MAX_RECORD_BYTES = 512000
 # The coverage table was 1.61 GB of the 10 GB state store on 2026-10-27, mostly repeated JSON keys. Records are
 # stored with the payload codec once a kind has a dictionary; IMP_COVERAGE_PAYLOAD_CODEC=0 keeps them plain.

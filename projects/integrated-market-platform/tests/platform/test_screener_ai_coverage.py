@@ -1544,8 +1544,15 @@ class ReductionSplitTests(unittest.TestCase):
                     clock=lambda: clock[0])
         h.run()
         self.assertGreater(h.block["finalist_count"], 5)
-        self.assertEqual((h.block["status"], h.block["reason"]), ("PROVISIONAL_PARTIAL_COVERAGE", "GLOBAL_COMPARISON_NO_PROGRESS"))
-        self.assertEqual(h.block["reduction"]["rounds_completed"], 1 + NO_PROGRESS_ROUNDS)
+        # Re-pairing is still bounded. When it changes nothing, the pool is reduced by the model's own order inside
+        # each comparison it answered, so a slice selects the finalists it ranked first instead of selecting nobody.
+        self.assertEqual((h.block["status"], h.block["reason"]), ("GLOBAL_SELECTION_COMPLETE", None))
+        self.assertTrue(0 < len(h.result["candidates"]) <= MAX_SELECTED)
+        cuts = h.ledger.records(h.run_id, "rank_cut")
+        self.assertTrue(cuts)
+        self.assertTrue(all(len(cut["kept"]) < cut["entrants"] for cut in cuts))
+        # The first round, the bounded re-pairings, and the round that settles the reduced pool.
+        self.assertEqual(h.block["reduction"]["rounds_completed"], 1 + NO_PROGRESS_ROUNDS + 1)
         rounds = [record for record in h.calls() if record["stage"] == "GLOBAL_REDUCTION" and record.get("outcome") == "COMPLETED"]
         pairs = {(record["round"], frozenset(record["instrument_ids"])) for record in rounds if len(record["instrument_ids"]) == 2}
         self.assertGreater(len({pair for _, pair in pairs}), len([1 for number, _ in pairs if number == 1]),
