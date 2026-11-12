@@ -152,7 +152,7 @@ describe("Futures Context panel", () => {
     // The equity relationship map keeps its original two-argument call; the universe is only explicit for futures.
     expect(mocks.futures).toHaveBeenCalledWith("XA01:AAPL", expect.anything());
     expect(screen.getByText("0/1 priced")).toBeInTheDocument();
-    // The refusal reason renders in its own element, so match it directly rather than the sentence.
+    // The reason is appended inside the state span, so the match covers the whole sentence.
     expect(screen.getByText(/Price unavailable — No current provider feed/)).toBeInTheDocument();
     expect(screen.queryByText(/Verified contract specification/)).not.toBeInTheDocument();
   });
