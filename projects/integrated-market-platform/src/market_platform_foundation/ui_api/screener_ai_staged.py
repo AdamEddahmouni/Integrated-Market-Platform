@@ -126,9 +126,11 @@ class _PoolService:
             if key in news:attach_news(c,news[key],now=now)
             fit_news(self.scope,[c],news,now=now)
         return fresh
-    def _candidates(self,universe,envelope,rows,*,market,now,include_flow):
+    def _candidates(self,universe,envelope,rows,*,market,now,include_flow,market_reason=None):
         from .screener_news_evidence import attach_news, fit_news
-        candidates,projected=self.source._candidates(universe,envelope,rows,market=market,now=now,include_flow=include_flow)
+        # The coverage engine passes why there is no live quote (dc1f083f); the page fallback needs it here too.
+        candidates,projected=self.source._candidates(universe,envelope,rows,market=market,now=now,include_flow=include_flow,
+                                                     market_reason=market_reason)
         for c in candidates:
             key=c["instrument"]["instrument_id"]
             # Classification refreshes only one news row; fetch each actual request's members.
