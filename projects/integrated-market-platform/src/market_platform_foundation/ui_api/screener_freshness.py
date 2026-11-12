@@ -10,6 +10,9 @@ from typing import Any
 
 from ..market_data.freshness_contract import evaluate
 
+#: Fields that may only ever be current when a provider observed them: a page price is not a live quote.
+QUOTE_GRADE_FIELDS = frozenset({'price', 'bid', 'ask', 'spread_pct'})
+
 
 def _iso(ns: Any) -> str | None:
     if not isinstance(ns, (int, float)) or ns <= 0:
@@ -37,15 +40,22 @@ def project_screener_response(path: str, payload: dict, *, now: str) -> dict:
         inputs.append(status)
         return status
 
-    def field(name, value, *, publication=False):
+    def field(name, value, *, publication=False, covered=()):
         state = value.get('state') if value.get('value') is not None else 'UNAVAILABLE'
         mode = 'PUBLICATION_BASED' if publication else 'DELAYED' if state == 'DELAYED' else 'REALTIME' if state == 'LIVE' else 'SNAPSHOT'
         market = name in ('price', 'bid', 'ask', 'spread_pct', 'volume', 'change_pct', 'rel_volume', 'rsi_14')
-        # A Finviz export timestamp is retrieval, not provider observation proof.
         source = value.get('source')
         clock = value.get('provider_as_of') or _iso(value.get('event_time_ns')) or value.get('as_of')
+        basis = 'OBSERVATION_DATE' if publication else 'PROVIDER_AS_OF'
         if source == 'FINVIZ_ELITE' and not publication:
+            # A group carrying a price from the export has no observation clock: a page price is not a live quote.
             clock = value.get('provider_as_of')
+            if not (QUOTE_GRADE_FIELDS & set(covered or (name,))):
+                # The export states the page every other field was read from, and that page is the observation
+                # time of the values it serves. A page the snapshot policy already refuses for age stays refused:
+                # this supplies a clock, not a longer one.
+                clock = value.get('provider_as_of') or value.get('as_of')
+                basis = 'SCREENER_PAGE_AS_OF' if clock else basis
         from .screener_projections import QUOTE_EVENT_STALE_MS
         # A self-refreshing snapshot quote has the same staleness authority as an event clock: age
         # measured from the provider observation (``as_of``) against the platform decision threshold.
@@ -58,8 +68,7 @@ def project_screener_response(path: str, payload: dict, *, now: str) -> dict:
         else:
             ttl, policy = None, 'UNKNOWN_POLICY'
         return {**value, 'decision_evidence': add(name, source, mode, clock, state='SESSION_CLOSED' if session == 'CLOSED' and market else state,
-                ttl=ttl, policy=policy,
-                basis='OBSERVATION_DATE' if publication else 'PROVIDER_AS_OF', reference=publication or not market,
+                ttl=ttl, policy=policy, basis=basis, reference=publication or not market,
                 fetched_at=value.get('fetched_at') or (value.get('as_of') if source == 'FINVIZ_ELITE' else None),
                 received_at=value.get('received_at') or _iso(value.get('received_ns')))}
 
@@ -78,7 +87,8 @@ def project_screener_response(path: str, payload: dict, *, now: str) -> dict:
                 groups.setdefault(key, (name, value, []))[2].append(name)
             for key, (name, value, covered_fields) in groups.items():
                 family = key[0]
-                evidence = field(name, value, publication=session == 'PUBLICATION_BASED')['decision_evidence']
+                evidence = field(name, value, publication=session == 'PUBLICATION_BASED',
+                                 covered=covered_fields)['decision_evidence']
                 evidence['capability'] = family
                 evidence['covered_fields'] = covered_fields
             rows.append({**row, 'decision_inputs': inputs[start:]})
