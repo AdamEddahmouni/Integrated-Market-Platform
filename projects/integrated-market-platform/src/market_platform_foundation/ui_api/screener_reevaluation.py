@@ -53,6 +53,12 @@ def consumed_opportunities(ledger):
     return consumed
 
 
+def _has_current_quote(candidate: dict) -> bool:
+    """Whether this candidate carries a current quote it could be decided on right now."""
+    return any(item.get('capability') == 'QUOTE' and item.get('freshness_status') == 'CURRENT'
+               for item in candidate.get('current_market_evidence') or [])
+
+
 class ReevaluationService:
     def __init__(self, store, *, repository=None, actions=None, ai=None, clock=time.time, owner_id=None, scope=None,
                  lease_wait=None):
@@ -587,10 +593,13 @@ class ReevaluationService:
         external = loop.get('candidate_source') == 'FULL_UNIVERSE_SELECTION'
         pending_selection = loop.get('pending_selection') if external else None
         if external:
-            # A full-universe selection may sit outside the sorted intake head: each gets one targeted read.
+            # A full-universe selection may sit outside the sorted intake head, and one inside it can outlive the
+            # quote the head was read with: either way it gets its own read. Without it the decision is forced to
+            # QUOTE_STALE_OR_UNAVAILABLE every cycle and the adopted candidate never reaches risk again.
             wanted = dict(loop.get('symbols') or {}, **((pending_selection or {}).get('symbols') or {}))
             targets = [*loop['selected'], *((pending_selection or {}).get('chosen') or [])]
-            for iid in [i for i in dict.fromkeys(targets) if i not in by_id and wanted.get(i)][:10]:
+            for iid in [i for i in dict.fromkeys(targets)
+                        if wanted.get(i) and (i not in by_id or not _has_current_quote(by_id[i]))][:10]:
                 try:
                     _, extra, extra_now, _ = self.ai._packet(dict(scope, search=str(wanted[iid])[:120], filters=[], result_set=None), refresh_news=bool(self.external_driver), include_flow=True)
                 except Exception:
