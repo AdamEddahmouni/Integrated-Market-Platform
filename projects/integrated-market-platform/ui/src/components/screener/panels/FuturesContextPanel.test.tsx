@@ -167,6 +167,34 @@ describe("Futures Context panel", () => {
     expect(screen.queryByText(/Price unavailable/)).not.toBeInTheDocument();
   });
 
+  it("does not collide keys when several relationships share a type", async () => {
+    // Two sector relationships is the ordinary case for a broad index member; keying on the type alone crashed React.
+    const payload = equityPayload();
+    payload.futures.items.push({
+      root: "RTY",
+      name: "E-mini Russell 2000",
+      relationship_type: "SECTOR",
+      relationship_reason: "Small caps react to the same rate path as Technology.",
+      contract: { state: "CURRENT", reason: null, contract_id: "RTYZ26", last_trade_date: "2026-12-18" },
+      quote: null,
+      availability: "UNAVAILABLE",
+      unavailable_reason: "NO_CURRENT_FEED",
+    });
+    mocks.futures.mockResolvedValue(payload);
+    const errors: string[] = [];
+    const error = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    });
+    try {
+      renderPanel({ row: row("AAPL", "EQUITY"), universe: "US_EQUITIES" });
+      expect(await screen.findByText(/Small caps react to the same rate path/)).toBeInTheDocument();
+      expect(screen.getByText("0/2 priced")).toBeInTheDocument();
+      expect(errors.filter(message => /same key|unique "key"/i.test(message))).toEqual([]);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it("states a failed request and offers a retry", async () => {
     mocks.futures.mockRejectedValue(new Error("boom"));
     renderPanel({ row: row("ESZ26"), universe: "FUTURES" });
