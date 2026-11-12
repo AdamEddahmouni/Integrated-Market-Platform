@@ -105,6 +105,27 @@ def _iso(seconds):
     return datetime.fromtimestamp(seconds, UTC).isoformat().replace('+00:00', 'Z') if seconds is not None else None
 
 
+def capture_missing_day_anchor(day, *, equity_minor, quality, now_iso):
+    """The honest start of a session date whose rollover found no current equity.
+
+    A rollover that observed no current valuation -- the held position was still degraded at midnight -- leaves
+    ``start_equity_minor`` empty, and that empty anchor is itself what refuses every entry as
+    ``DAY_START_EQUITY_UNAVAILABLE``, so the day can never trade however healthy its data becomes. Nothing can have
+    traded under an empty anchor, so the first current valuation of that date cannot hide a session loss. A
+    degraded or missing valuation never becomes an anchor: the day stays blocked until a current one exists.
+    """
+    if not isinstance(day, dict) or day.get('start_equity_minor') is not None:
+        return None
+    if quality != 'CURRENT' or type(equity_minor) is not int or equity_minor <= 0:
+        return None
+    recovered = dict(day, start_equity_minor=equity_minor, captured_at=now_iso)
+    if day.get('basis') == 'PREVIOUS_SESSION_LAST_CURRENT':
+        # The previous session's last current equity was never observed; name what this anchor really is.
+        recovered['basis'] = 'SESSION_FIRST_VALUATION'
+    recovered['anchor_recovered_at'] = now_iso
+    return recovered
+
+
 def _universe_catalog_row(instrument_id, universe):
     """The Screener catalog row this scope admitted for the instrument, or None."""
     from .screener_multi import multi_screener_service
@@ -1073,8 +1094,13 @@ class PaperAutomationService:
                 self._block(summary, 'RISK', 'DAY_START_EQUITY_UNAVAILABLE')
             self._event('SESSION_ACTIVATED', session_date=session['session_date'], session=session['label'],
                         start_equity_minor=anchor, equity_basis=basis, valuation_quality=valuation['quality'])
-        elif work['day'].get('start_equity_minor') is None and valuation['equity_minor'] is not None and work['day'].get('basis') != 'PREVIOUS_SESSION_LAST_CURRENT':
-            work['day'].update(start_equity_minor=valuation['equity_minor'], captured_at=_iso(now))
+        elif work['day'].get('start_equity_minor') is None:
+            recovered = capture_missing_day_anchor(work['day'], equity_minor=valuation.get('equity_minor'),
+                                                   quality=valuation.get('quality'), now_iso=_iso(now))
+            if recovered is not None:
+                work['day'] = recovered
+                self._event('SESSION_ANCHOR_RECOVERED', session_date=recovered['session_date'],
+                            start_equity_minor=recovered['start_equity_minor'], basis=recovered['basis'])
         if valuation.get('quality') == 'CURRENT' and valuation.get('equity_minor') is not None:
             work['day']['last_equity_minor'] = valuation['equity_minor']
         self._close_carry_at_open(work, policy, summary, session, now)
