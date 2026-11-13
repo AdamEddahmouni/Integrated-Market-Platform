@@ -25,7 +25,6 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from supervision_processes import (  # noqa: E402
-    cli_startup_seconds,
     join,
     remove_tree,
     wait_for_file,
@@ -851,13 +850,13 @@ class ObservationOutageAndShutdownTests(unittest.TestCase):
         self.assertTrue(wait_for_file(marker, alive=lambda: idle.poll() is None), "poller did not start")
         started = time.perf_counter()
         shutdown = _run_supervisor("shutdown", "--state-dir", str(self.state_dir))
+        persisted = time.perf_counter()
         self.assertEqual(shutdown.returncode, 0, msg=shutdown.stdout + shutdown.stderr)
         idle.wait(timeout=5)
-        idle_latency = time.perf_counter() - started
-        # The command runs in a fresh interpreter; subtract that start-up so the bound describes the wake.
-        startup = cli_startup_seconds(SUPERVISOR, ROOT)
-        self.assertLess(idle_latency - startup, 3.0,
-                        msg=f"idle shutdown took {idle_latency:.3f}s (interpreter start {startup:.3f}s)")
+        idle_latency = time.perf_counter() - persisted
+        # Timed from the persisted request: see supervision_processes.py for why the command itself is excluded.
+        self.assertLess(idle_latency, 3.0,
+                        msg=f"idle shutdown took {idle_latency:.3f}s (shutdown command {persisted - started:.3f}s)")
         idle_out = (idle.stdout.read() if idle.stdout else "") + (idle.stderr.read() if idle.stderr else "")
         if idle.stdout is not None:
             idle.stdout.close()
@@ -917,16 +916,16 @@ class ObservationOutageAndShutdownTests(unittest.TestCase):
         self.assertTrue(registered, "blocking poller did not register")
         started = time.perf_counter()
         stop = _run_supervisor("shutdown", "--state-dir", str(blocked_dir), "--rth-close")
+        persisted = time.perf_counter()
         self.assertEqual(stop.returncode, 0, msg=stop.stdout + stop.stderr)
         blocked.wait(timeout=5)
+        block_latency = time.perf_counter() - persisted
         if blocked.stdout is not None:
             blocked.stdout.close()
         if blocked.stderr is not None:
             blocked.stderr.close()
-        block_latency = time.perf_counter() - started
-        startup = cli_startup_seconds(SUPERVISOR, ROOT)
-        self.assertLess(block_latency - startup, 3.0,
-                        msg=f"in-flight shutdown took {block_latency:.3f}s (interpreter start {startup:.3f}s)")
+        self.assertLess(block_latency, 3.0,
+                        msg=f"in-flight shutdown took {block_latency:.3f}s (shutdown command {persisted - started:.3f}s)")
         attempts = (blocked_dir / "campaign-supervision" / "poll-attempts.jsonl").read_text(encoding="utf-8")
         self.assertIn("SHUTDOWN_INTERRUPTED", attempts)
         self.assertIn("INTERRUPTED_BEFORE_RECEIPT", attempts)
@@ -976,11 +975,12 @@ class ObservationOutageAndShutdownTests(unittest.TestCase):
         time.sleep(0.4)
         started = time.perf_counter()
         shutdown = _run_supervisor("shutdown", "--state-dir", str(self.state_dir), "--rth-close")
+        persisted = time.perf_counter()
         self.assertEqual(shutdown.returncode, 0, msg=shutdown.stdout + shutdown.stderr)
         poller.wait(timeout=5)
-        observed = time.perf_counter() - started
-        startup = cli_startup_seconds(SUPERVISOR, ROOT)
-        self.assertLess(observed - startup, 3.0)
+        observed = time.perf_counter() - persisted
+        self.assertLess(observed, 3.0,
+                        msg=f"RTH-close exit {observed:.3f}s (shutdown command {persisted - started:.3f}s)")
         attempts = self.state_dir / "campaign-supervision" / "poll-attempts.jsonl"
         self.assertFalse(attempts.exists())
         output = (poller.stdout.read() if poller.stdout else "")

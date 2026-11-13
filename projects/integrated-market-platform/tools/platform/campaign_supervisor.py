@@ -77,6 +77,7 @@ read_ownership = _cs.read_ownership
 safe_command_fingerprint = _cs.safe_command_fingerprint
 write_heartbeat = _cs.write_heartbeat
 write_ownership = _cs.write_ownership
+update_ownership = _cs.update_ownership
 from tools.platform.detached_process import mechanism_description, spawn_detached  # noqa: E402
 from tools.platform.service_health import process_alive as platform_process_alive  # noqa: E402
 
@@ -334,25 +335,29 @@ def cmd_register_child(args: argparse.Namespace) -> int:
                 )
             )
             return 0
-    children = list(ownership.child_processes)
-    children = [c for c in children if c.role != role]
-    children.append(
-        ProcessIdentity(
-            role=role,
-            pid=pid,
-            create_time_utc=_utc_now(),
-            parent_pid=os.getpid(),
-            command_fingerprint=safe_command_fingerprint(list(args.identity_tokens or [args.role])),
-            identity_tokens=list(args.identity_tokens or [args.role]),
-        )
+    identity = ProcessIdentity(
+        role=role,
+        pid=pid,
+        create_time_utc=_utc_now(),
+        parent_pid=os.getpid(),
+        command_fingerprint=safe_command_fingerprint(list(args.identity_tokens or [args.role])),
+        identity_tokens=list(args.identity_tokens or [args.role]),
     )
-    ownership.child_processes = children
-    # Do NOT clobber ownership.supervisor_pid with the registering shell/CLI PID.
-    # That was the Sep 23 defect: register-child from a transient parent made the
-    # durable supervisor appear PROCESS_DEAD after the parent exited.
-    if role == "supervisor" and bool(getattr(args, "adopt_as_supervisor", False)):
-        ownership.supervisor_pid = pid
-    write_ownership(ownership)
+
+    def _register(current: CampaignOwnership) -> None:
+        current.child_processes = [c for c in current.child_processes if c.role != role] + [identity]
+        # Do NOT clobber supervisor_pid with the registering shell/CLI PID.
+        # That was the Sep 23 defect: register-child from a transient parent made the
+        # durable supervisor appear PROCESS_DEAD after the parent exited.
+        if role == "supervisor" and bool(getattr(args, "adopt_as_supervisor", False)):
+            current.supervisor_pid = pid
+
+    # Re-read under the lock: a poller registering itself meanwhile must not be dropped.
+    updated = update_ownership(state_dir, _register)
+    if updated is None:
+        print(json.dumps({"status": "ERROR", "detail": "NO_OWNERSHIP"}))
+        return 1
+    ownership = updated
     print(
         json.dumps(
             {
@@ -402,7 +407,7 @@ def cmd_heartbeat(args: argparse.Namespace) -> int:
             datetime.fromtimestamp(now_epoch + poll_cadence, tz=timezone.utc).isoformat().replace("+00:00", "Z")
         )
         ownership.expected_next_cycle_utc = expected_next_poll
-        write_ownership(ownership)
+        update_ownership(state_dir, lambda current: setattr(current, "expected_next_cycle_utc", expected_next_poll))
     heartbeat = {
         "campaign_id": ownership.campaign_id,
         "runtime_sha": ownership.runtime_sha,
@@ -612,7 +617,8 @@ def cmd_shutdown(args: argparse.Namespace) -> int:
         )
         return 2
     ownership.arm_status = reason
-    write_ownership(ownership)
+    # Under the update lock, so a supervisor or poller rewrite in flight cannot restore ARMED_RUNNING over it.
+    update_ownership(state_dir, lambda current: setattr(current, "arm_status", reason))
     prior = read_heartbeat(state_dir) or {}
     prior.update(
         {
@@ -873,8 +879,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if ownership is None:
         print(json.dumps({"status": "ERROR", "detail": "ARM_REQUIRED"}))
         return 1
-    ownership.supervisor_pid = os.getpid()
-    write_ownership(ownership)
+    update_ownership(state_dir, lambda current: setattr(current, "supervisor_pid", os.getpid()))
     cadence = float(args.heartbeat_cadence_seconds or DEFAULT_HEARTBEAT_CADENCE_SECONDS)
     stale_after = float(args.stale_after_seconds or DEFAULT_STALE_AFTER_SECONDS)
     iterations = int(args.iterations)
@@ -892,7 +897,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         # atomic-replace races with poll-loop / register-child.
         if int(ownership.supervisor_pid) != os.getpid():
             ownership.supervisor_pid = os.getpid()
-            write_ownership(ownership)
+            update_ownership(state_dir, lambda current: setattr(current, "supervisor_pid", os.getpid()))
         if _shutdown_requested(state_dir) is not None:
             print(json.dumps({"status": _shutdown_requested(state_dir), "stopped": True, "phase": "TERMINAL"}))
             return 0
@@ -926,8 +931,9 @@ def cmd_run(args: argparse.Namespace) -> int:
                 .replace("+00:00", "Z")
             )
             if ownership.expected_next_cycle_utc != heartbeat["expected_next_poll_utc"]:
-                ownership.expected_next_cycle_utc = heartbeat["expected_next_poll_utc"]
-                write_ownership(ownership)
+                next_cycle = heartbeat["expected_next_poll_utc"]
+                ownership.expected_next_cycle_utc = next_cycle
+                update_ownership(state_dir, lambda current: setattr(current, "expected_next_cycle_utc", next_cycle))
         if _shutdown_requested(state_dir) is not None:
             print(json.dumps({"status": ownership.arm_status, "stopped": True, "phase": "TERMINAL", "heartbeat_advanced": False}))
             return 0
@@ -1175,21 +1181,26 @@ def cmd_poll_loop(args: argparse.Namespace) -> int:
     if ownership is None:
         print(json.dumps({"status": "ERROR", "detail": "ARM_REQUIRED"}))
         return 1
-    children = [c for c in ownership.child_processes if c.role != "poller"]
-    children.append(
-        ProcessIdentity(
-            role="poller",
-            pid=os.getpid(),
-            create_time_utc=_utc_now(),
-            parent_pid=os.getppid() if hasattr(os, "getppid") else None,
-            command_fingerprint=safe_command_fingerprint(
-                ["python", "tools/platform/campaign_supervisor.py", "poll-loop"]
-            ),
-            identity_tokens=["poller", "poll-loop"],
-        )
+    identity = ProcessIdentity(
+        role="poller",
+        pid=os.getpid(),
+        create_time_utc=_utc_now(),
+        parent_pid=os.getppid() if hasattr(os, "getppid") else None,
+        command_fingerprint=safe_command_fingerprint(
+            ["python", "tools/platform/campaign_supervisor.py", "poll-loop"]
+        ),
+        identity_tokens=["poller", "poll-loop"],
     )
-    ownership.child_processes = children
-    write_ownership(ownership)
+
+    def _register(current: CampaignOwnership) -> None:
+        current.child_processes = [c for c in current.child_processes if c.role != "poller"] + [identity]
+
+    # Re-read under the lock: a concurrent register-child must not drop this registration (or vice versa).
+    updated = update_ownership(state_dir, _register)
+    if updated is None:
+        print(json.dumps({"status": "ERROR", "detail": "ARM_REQUIRED"}))
+        return 1
+    ownership = updated
     cadence = float(args.poll_cadence_seconds or ownership.expected_poll_cadence_seconds)
     hb_cadence = float(args.heartbeat_cadence_seconds or DEFAULT_HEARTBEAT_CADENCE_SECONDS)
     stale_after = float(args.stale_after_seconds or DEFAULT_STALE_AFTER_SECONDS)

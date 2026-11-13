@@ -10,13 +10,19 @@ the machine, not of the behaviour under test, made the same runs intermittent:
 
 The waits below are bounded, and the removal retries only a sharing violation, for a directory whose holders are
 processes the caller already killed and reaped.
+
+Shutdown latency bounds are timed from the moment the `shutdown` command returns, not from when it was launched. The
+command is a fresh interpreter that makes several fsync'd writes (outage ledger, ownership, heartbeat), and one such
+write on this hard disk measured 1.2 s under the live collector's load, so a FULL run saw a 3.9 s total for a poller
+that woke in under 0.1 s. Ownership flips inside that command and a running poller re-reads it every 0.2 s, so the
+behaviour under test (no sleeping out the 30 s cadence or the in-flight poll) starts once the request is persisted.
+The bounds themselves are unchanged, and the command's own duration is reported in each failure message.
 """
 
 from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 from typing import Callable
@@ -36,24 +42,6 @@ def wait_for_file(path: Path, *, timeout: float = MARKER_TIMEOUT_SECONDS,
             return path.is_file()
         time.sleep(0.05)
     return path.is_file()
-
-
-def cli_startup_seconds(supervisor: Path, root: Path, attempts: int = 2) -> float:
-    """Cost of the supervisor CLI reaching its own logic, so a latency bound describes the wake, not the spawn.
-
-    The shutdown and in-flight checks time a command that runs in a fresh process and imports the application. On a
-    loaded disk that import alone can exceed the two-second bound the test asserts, which says nothing about how
-    fast a running poller notices the request. Subtracting the measured command start keeps the same behavioural
-    bound.
-    """
-    best: float | None = None
-    for _ in range(attempts):
-        started = time.perf_counter()
-        subprocess.run([sys.executable, str(supervisor), "--help"], cwd=str(root),
-                       check=False, capture_output=True)
-        elapsed = time.perf_counter() - started
-        best = elapsed if best is None else min(best, elapsed)
-    return best or 0.0
 
 
 def join(process: subprocess.Popen, timeout: float = 10.0) -> None:

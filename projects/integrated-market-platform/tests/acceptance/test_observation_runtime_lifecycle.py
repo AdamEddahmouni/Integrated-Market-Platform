@@ -22,7 +22,6 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from supervision_processes import (  # noqa: E402
-    cli_startup_seconds,
     join,
     remove_tree,
     wait_for_file,
@@ -247,15 +246,15 @@ class ObservationRuntimeLifecycleTests(unittest.TestCase):
         self.assertTrue(wait_for_file(marker, alive=lambda: proc.poll() is None))
         issued = time.perf_counter()
         shutdown = _run("shutdown", "--state-dir", str(self.state))
+        persisted = time.perf_counter()
         self.assertEqual(shutdown.returncode, 0, msg=shutdown.stdout + shutdown.stderr)
         proc.wait(timeout=5)
+        elapsed = time.perf_counter() - persisted
         if proc.stdout is not None:
             proc.stdout.close()
-        elapsed = time.perf_counter() - issued
-        # The command runs in a fresh interpreter; subtract that start-up so the bound describes the wake.
-        startup = cli_startup_seconds(SUPERVISOR, ROOT)
-        self.assertLess(elapsed - startup, 2.0,
-                        msg=f"shutdown latency {elapsed}s (interpreter start {startup:.3f}s)")
+        # Timed from the persisted request: see supervision_processes.py for why the command itself is excluded.
+        self.assertLess(elapsed, 2.0,
+                        msg=f"shutdown latency {elapsed:.3f}s (shutdown command {persisted - issued:.3f}s)")
         self.assertEqual(proc.returncode, 0)
         attempts = self.state / "campaign-supervision" / "poll-attempts.jsonl"
         count = 0
@@ -293,13 +292,13 @@ class ObservationRuntimeLifecycleTests(unittest.TestCase):
         time.sleep(0.4)
         issued = time.perf_counter()
         _run("shutdown", "--state-dir", str(self.state), "--rth-close")
+        persisted = time.perf_counter()
         proc.wait(timeout=5)
+        elapsed = time.perf_counter() - persisted
         if proc.stdout is not None:
             proc.stdout.close()
-        elapsed = time.perf_counter() - issued
-        startup = cli_startup_seconds(SUPERVISOR, ROOT)
-        self.assertLess(elapsed - startup, 2.0,
-                        msg=f"in-flight latency {elapsed}s (interpreter start {startup:.3f}s)")
+        self.assertLess(elapsed, 2.0,
+                        msg=f"in-flight latency {elapsed:.3f}s (shutdown command {persisted - issued:.3f}s)")
         text = (self.state / "campaign-supervision" / "poll-attempts.jsonl").read_text(encoding="utf-8")
         self.assertIn("SHUTDOWN_INTERRUPTED", text)
         self.assertIn("INTERRUPTED_BEFORE_RECEIPT", text)
