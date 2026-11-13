@@ -91,7 +91,24 @@ class CampaignSupervisionAcceptanceTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmpdir = tempfile.TemporaryDirectory(prefix="imp-campaign-supervision-")
         self.state_dir = Path(self._tmpdir.name)
-        self.addCleanup(self._tmpdir.cleanup)
+        self.addCleanup(self._remove_state_directory)
+
+    def _remove_state_directory(self) -> None:
+        """Remove the scratch state directory once the killed supervisor has released it.
+
+        On Windows a terminated process releases its file handles a moment after its process object signals, so an
+        immediate rmtree can fail with WinError 32 on a half-written `.campaign-supervision.<rand>.tmp`. Every holder
+        is a process this test already killed and joined; only a sharing violation from that window is retried.
+        """
+        deadline = time.time() + 5
+        while True:
+            try:
+                self._tmpdir.cleanup()
+                return
+            except PermissionError:
+                if time.time() >= deadline:
+                    raise
+                time.sleep(0.05)
 
     def test_01_normal_supervisor_launch(self) -> None:
         ownership = _ownership(self.state_dir)
@@ -563,11 +580,26 @@ raise SystemExit(0)
                 capture_output=True,
                 text=True,
             )
+            # taskkill returns before the image's handles are gone, and this cleanup runs ahead of the temporary
+            # state directory's removal: an exiting supervisor mid-write is what leaves a held
+            # `.campaign-supervision.*.tmp` behind (WinError 32 on rmtree). Wait for the process itself.
+            deadline = time.time() + 10
+            while time.time() < deadline and process_alive(pid):
+                time.sleep(0.05)
         else:
             try:
                 os.kill(pid, 15)
             except OSError:
                 pass
+            deadline = time.time() + 10
+            while time.time() < deadline:
+                try:
+                    reaped, _ = os.waitpid(pid, os.WNOHANG)
+                except ChildProcessError:
+                    break
+                if reaped == pid or not process_alive(pid):
+                    break
+                time.sleep(0.05)
 
     def test_start_process_hidden_not_labeled_durable_without_proof(self) -> None:
         mech = mechanism_description()
