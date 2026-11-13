@@ -22,6 +22,14 @@ from threading import Thread
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from supervision_processes import (  # noqa: E402
+    cli_startup_seconds,
+    join,
+    remove_tree,
+    wait_for_file,
+)
 
 from market_platform_foundation.platform.operator_diagnostics.campaign_observation_readiness import (  # noqa: E402
     build_campaign_observation_readiness,
@@ -85,9 +93,10 @@ class _TinyApiHandler(BaseHTTPRequestHandler):
 
 class RuntimeObservationDurabilityAcceptanceTests(unittest.TestCase):
     def setUp(self) -> None:
-        self._tmpdir = tempfile.TemporaryDirectory(prefix="imp-runtime-durability-")
+        self._tmpdir = tempfile.TemporaryDirectory(prefix="imp-runtime-durability-", ignore_cleanup_errors=True)
         self.state_dir = Path(self._tmpdir.name)
         self.addCleanup(self._tmpdir.cleanup)
+        self.addCleanup(remove_tree, self.state_dir)
         self._child_pids: list[int] = []
         self.addCleanup(self._cleanup_children)
 
@@ -662,9 +671,10 @@ class ObservationOutageAndShutdownTests(unittest.TestCase):
     """SOFTWARE_CONTROLLED evidence. Not an RTH observation."""
 
     def setUp(self) -> None:
-        self._tmpdir = tempfile.TemporaryDirectory(prefix="imp-outage-lifecycle-")
+        self._tmpdir = tempfile.TemporaryDirectory(prefix="imp-outage-lifecycle-", ignore_cleanup_errors=True)
         self.state_dir = Path(self._tmpdir.name)
         self.addCleanup(self._tmpdir.cleanup)
+        self.addCleanup(remove_tree, self.state_dir)
         self._child_pids: list[int] = []
         self.addCleanup(self._stop_children)
 
@@ -838,16 +848,16 @@ class ObservationOutageAndShutdownTests(unittest.TestCase):
         )
         self._child_pids.append(idle.pid)
         marker = self.state_dir / "campaign-supervision" / "poller.alive"
-        deadline = time.time() + 8
-        while time.time() < deadline and not marker.is_file():
-            time.sleep(0.05)
-        self.assertTrue(marker.is_file(), "poller did not start")
+        self.assertTrue(wait_for_file(marker, alive=lambda: idle.poll() is None), "poller did not start")
         started = time.perf_counter()
         shutdown = _run_supervisor("shutdown", "--state-dir", str(self.state_dir))
         self.assertEqual(shutdown.returncode, 0, msg=shutdown.stdout + shutdown.stderr)
         idle.wait(timeout=5)
         idle_latency = time.perf_counter() - started
-        self.assertLess(idle_latency, 3.0, msg=f"idle shutdown took {idle_latency:.3f}s")
+        # The command runs in a fresh interpreter; subtract that start-up so the bound describes the wake.
+        startup = cli_startup_seconds(SUPERVISOR, ROOT)
+        self.assertLess(idle_latency - startup, 3.0,
+                        msg=f"idle shutdown took {idle_latency:.3f}s (interpreter start {startup:.3f}s)")
         idle_out = (idle.stdout.read() if idle.stdout else "") + (idle.stderr.read() if idle.stderr else "")
         if idle.stdout is not None:
             idle.stdout.close()
@@ -914,7 +924,9 @@ class ObservationOutageAndShutdownTests(unittest.TestCase):
         if blocked.stderr is not None:
             blocked.stderr.close()
         block_latency = time.perf_counter() - started
-        self.assertLess(block_latency, 3.0, msg=f"in-flight shutdown took {block_latency:.3f}s")
+        startup = cli_startup_seconds(SUPERVISOR, ROOT)
+        self.assertLess(block_latency - startup, 3.0,
+                        msg=f"in-flight shutdown took {block_latency:.3f}s (interpreter start {startup:.3f}s)")
         attempts = (blocked_dir / "campaign-supervision" / "poll-attempts.jsonl").read_text(encoding="utf-8")
         self.assertIn("SHUTDOWN_INTERRUPTED", attempts)
         self.assertIn("INTERRUPTED_BEFORE_RECEIPT", attempts)
@@ -966,7 +978,9 @@ class ObservationOutageAndShutdownTests(unittest.TestCase):
         shutdown = _run_supervisor("shutdown", "--state-dir", str(self.state_dir), "--rth-close")
         self.assertEqual(shutdown.returncode, 0, msg=shutdown.stdout + shutdown.stderr)
         poller.wait(timeout=5)
-        self.assertLess(time.perf_counter() - started, 3.0)
+        observed = time.perf_counter() - started
+        startup = cli_startup_seconds(SUPERVISOR, ROOT)
+        self.assertLess(observed - startup, 3.0)
         attempts = self.state_dir / "campaign-supervision" / "poll-attempts.jsonl"
         self.assertFalse(attempts.exists())
         output = (poller.stdout.read() if poller.stdout else "")
