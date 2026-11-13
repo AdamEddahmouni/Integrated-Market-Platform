@@ -258,7 +258,12 @@ def fit_news(scope: dict, candidates: list[dict], projections: dict, *, now: str
 
     thin_empty_coverage()
     while over():
-        target = max((c for c in candidates if projections.get(c['instrument']['instrument_id'],{}).get('stories')), key=lambda c: (len(projections[c['instrument']['instrument_id']]['stories']), c['instrument']['instrument_id']), default=None)
+        # Reaggregation can erase a conflict even when the removed story was not cited directly.
+        target = max((c for c in candidates
+                      if projections.get(c['instrument']['instrument_id'], {}).get('stories')
+                      and not any(a.get('result') == 'CONFLICTING' for a in c.get('alignments', []))),
+                     key=lambda c: (len(projections[c['instrument']['instrument_id']]['stories']),
+                                    c['instrument']['instrument_id']), default=None)
         if target is None:
             break
         news = projections[target['instrument']['instrument_id']]

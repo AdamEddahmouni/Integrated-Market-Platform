@@ -99,7 +99,7 @@ def _coverage(result: dict[str, Any]) -> dict[str, Any] | None:
             "ai_coverage_pct", "batches_planned", "batches_completed", "model_calls", "finalist_count", "selected_count",
             "coverage_complete", "selection_complete", "reconciled", "counts", "budget", "reduction", "efficiency",
             "slice_complete", "slice", "ai_rejected_count")
-    return {key: block.get(key) for key in keys}
+    return {key: block.get(key) for key in keys} | ({"stock_liquidity": block["stock_liquidity"]} if "stock_liquidity" in block else {})
 
 
 def run_summary(result: dict[str, Any]) -> dict[str, Any]:

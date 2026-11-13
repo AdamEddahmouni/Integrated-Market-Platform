@@ -1,10 +1,11 @@
-import { useContextQuery, useProviderHealthQuery, useReplaySessionQuery } from "../../api/hooks";
+import { useContextQuery, usePaperAutomationStatusQuery, useProviderHealthQuery, useReplaySessionQuery } from "../../api/hooks";
 import { formatEt } from "../../lib/formatEt";
 import { isRecordedDataMode, resolveSemanticState } from "../../state/semanticState";
 import { FactRows } from "../imp-ui/FactRows";
 import { ErrorState } from "../imp-ui/FeedbackStates";
 import { JsonDetailPanel } from "../shared/JsonDetailPanel";
 import { LoadingState } from "../shared/LoadingState";
+import { PaperQuoteSubscriptions } from "../screener/panels/PaperQuoteSubscriptions";
 
 function channelState(entitled: boolean, verified: boolean): string {
   if (!entitled) return "UNAVAILABLE";
@@ -17,6 +18,8 @@ export function ProviderHealthPanel({ embedded = false }: { embedded?: boolean }
   const session = contextQuery.isError ? undefined : contextQuery.data?.as_of_context;
   const replay = isRecordedDataMode(session?.data_mode ?? healthQuery.data?.data_mode);
   const replayQuery = useReplaySessionQuery(replay);
+  const paperEligible = session?.execution_authority === "PAPER_ONLY" && session.execution_mode === "INTERNAL_SIMULATION";
+  const paper = usePaperAutomationStatusQuery(paperEligible);
   const health = healthQuery.data;
   if (healthQuery.isLoading) {
     return <LoadingState label="Loading provider diagnostics…" />;
@@ -165,6 +168,12 @@ export function ProviderHealthPanel({ embedded = false }: { embedded?: boolean }
           </li>
         ))}
       </ul>
+      {paperEligible ? <section aria-labelledby="paper-quote-diagnostics-heading">
+        <h3 id="paper-quote-diagnostics-heading">Paper automation quote subscriptions</h3>
+        {paper.isPending ? <LoadingState label="Loading Paper quote status…" />
+          : paper.isError ? <ErrorState title="Paper quote status could not be loaded." onRetry={() => void paper.refetch()} />
+          : <PaperQuoteSubscriptions quotes={paper.data?.candidate_quotes} />}
+      </section> : null}
       {health.execution_gate ? (
         <JsonDetailPanel title="Internal simulation gate" value={health.execution_gate} />
       ) : null}

@@ -102,18 +102,13 @@ def process_alive(pid: int) -> bool:
     if pid <= 0:
         return False
     if os.name == "nt":
-        import ctypes
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not handle:
-            return False
-        code = ctypes.c_ulong()
-        try:
-            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
-        finally:
-            kernel32.CloseHandle(handle)
+        from tools.platform.local_runtime_process import process_alive as windows_process_alive
+
+        return windows_process_alive(pid)
     try:
         os.kill(int(pid), 0)
+    except PermissionError:
+        return True  # A process we cannot inspect may still hold the lease.
     except OSError:
         return False
     return True
@@ -125,24 +120,9 @@ def runtime_pids(runtime_path: Path) -> list[int]:
     target = os.path.normcase(os.path.realpath(runtime_path))
     found = []
     if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-        kernel32, psapi = ctypes.windll.kernel32, ctypes.windll.psapi
-        pids, needed = (wintypes.DWORD * 8192)(), wintypes.DWORD()
-        if not psapi.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(needed)):
-            return []
-        for pid in pids[:needed.value // ctypes.sizeof(wintypes.DWORD)]:
-            handle = kernel32.OpenProcess(0x1000, False, pid)
-            if not handle:
-                continue
-            try:
-                buffer, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
-                if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)) and \
-                        os.path.normcase(os.path.realpath(buffer.value)) == target:
-                    found.append(int(pid))
-            finally:
-                kernel32.CloseHandle(handle)
-        return found
+        from tools.platform.local_runtime_process import runtime_pids as windows_runtime_pids
+
+        return windows_runtime_pids(runtime_path)
     for entry in Path("/proc").glob("[0-9]*"):
         try:
             if os.path.normcase(os.path.realpath(entry / "exe")) == target:
@@ -152,21 +132,17 @@ def runtime_pids(runtime_path: Path) -> list[int]:
     return found
 
 
-def terminate_pid(pid: int, timeout_s: float = 10.0) -> bool:
-    """Stop one process and wait for its exit. True only when it is confirmed gone."""
+def terminate_pid(pid: int, timeout_s: float = 10.0, *, expected_executable: Path) -> bool:
+    """Stop a matching executable and confirm its exit."""
 
     if os.name == "nt":
-        import ctypes
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x0001 | 0x00100000, False, int(pid))  # PROCESS_TERMINATE | SYNCHRONIZE
-        if not handle:
-            return not process_alive(pid)
-        try:
-            kernel32.TerminateProcess(handle, 1)
-            return kernel32.WaitForSingleObject(handle, int(timeout_s * 1000)) == 0
-        finally:
-            kernel32.CloseHandle(handle)
+        from tools.platform.local_runtime_process import terminate_pid as windows_terminate_pid
+
+        return windows_terminate_pid(pid, timeout_s, expected_executable=expected_executable)
     import signal
+
+    if os.path.realpath(Path('/proc') / str(pid) / 'exe') != os.path.realpath(expected_executable):
+        return False
     try:
         os.kill(int(pid), signal.SIGTERM)
     except OSError:
@@ -476,12 +452,18 @@ class LocalLlamaServer:
             owner_pid = int(json.loads(seen)['owner_pid'])
         except (OSError, ValueError, KeyError, TypeError):
             return 'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME'
-        if owner_pid == os.getpid() or self._process_alive(owner_pid):
+        if owner_pid <= 0 or owner_pid == os.getpid() or self._process_alive(owner_pid):
             return 'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME'
         pids = self._runtime_pids(self.manifest.runtime_path)
         if len(pids) != 1:
             return 'LOCAL_RUNTIME_ORPHAN_NOT_IDENTIFIED'
-        if not self._terminate(pids[0]):
+        try:
+            unchanged = lease.read_text(encoding='utf-8') == seen
+        except OSError:
+            unchanged = False
+        if not unchanged:
+            return 'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME'
+        if not self._terminate(pids[0], expected_executable=self.manifest.runtime_path):
             return 'LOCAL_RUNTIME_ORPHAN_STOP_FAILED'
         for _ in range(20):  # the port closes with the process; never start over a server still answering
             if self._ours() is None:
@@ -500,9 +482,8 @@ class LocalLlamaServer:
     def _reclaim_stale_lease(self, lease: Path) -> bool:
         """Set aside a lease left by an owner that died (crash, reboot) without releasing it.
 
-        Only reached when nothing answers on the model port. A live owner holds a silent port only
-        while its server starts, so a lease older than the startup window has no live server behind it.
-        The lease is renamed, not deleted, and a lease that changed under the rename is put back."""
+        Only reached when nothing answers on the model port. The startup window must have elapsed
+        and the recorded owner must be gone. The lease is retained as evidence after reclaim."""
 
         try:
             seen=lease.read_text(encoding='utf-8')
@@ -510,6 +491,12 @@ class LocalLlamaServer:
         except FileNotFoundError:
             return True
         if age<=self._startup_timeout_s+60:
+            return False
+        try:
+            owner_pid = int(json.loads(seen)['owner_pid'])
+        except (ValueError, TypeError, KeyError):
+            return False
+        if owner_pid <= 0 or self._process_alive(owner_pid):
             return False
         aside=lease.with_name(f'{lease.name}.stale-{time.time_ns()}')
         try:
@@ -707,7 +694,7 @@ class LocalChatInferenceProvider:
                 # and the request is refused intact when that is under the measured floor. A reply that reaches
                 # the allowance is refused as LOCAL_OUTPUT_LIMIT_REACHED, never parsed or truncated into acceptance.
                 floor=output_floor(packet,config)
-                allowance=min(int(config.max_tokens),window-len(tokens))
+                allowance=max(0, min(int(config.max_tokens), window-len(tokens)))
                 self.last_context_sample={"input_tokens":len(tokens),"output_allowance":allowance,"output_floor":floor,
                                           "configured_max_tokens":int(config.max_tokens),"context_window":window}
                 diagnostics['context']=dict(self.last_context_sample)

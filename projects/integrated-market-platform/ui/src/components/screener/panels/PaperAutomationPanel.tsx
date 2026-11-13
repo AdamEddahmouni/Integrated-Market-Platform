@@ -1,4 +1,5 @@
 import { msIso, stampText } from "../screenerText";
+import { PaperQuoteSubscriptions } from "./PaperQuoteSubscriptions";
 import { useEffect, useRef, useState } from "react";
 import type { AiScreenerScope } from "../../../api/screenerAi";
 import { armPaperAutomation, configurePaperAutomation, disarmPaperAutomation, emergencyStopPaperAutomation, paperAutomationHistory,
@@ -249,7 +250,8 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
           {universe?.active_run_id ? <p>Full-universe AI run {universe.active_run_id} in progress.</p>
             : universe?.last_result ? <p>Last full-universe run {universe.last_result.run_id}: <strong>{words(universe.last_result.status)}</strong>{universe.last_result.reason ? ` (${universe.last_result.reason})` : ""} · AI evaluated {text(universe.last_result.ai_evaluated_count)} of {text(universe.last_result.universe_count)} ({text(universe.last_result.ai_coverage_pct)}%) · {universe.last_result.adopted ? `selection adopted: ${(universe.last_result.selected ?? []).join(", ") || "no candidates"}` : "not adopted — coverage incomplete; no candidates were taken from it"}</p>
             : <p>No full-universe AI run has finished{universe?.withheld ? ` — withheld: ${universe.withheld.reason}` : ""}.</p>}
-          <p>Candidates quoted by the server: {(status.candidate_quotes ?? []).join(", ") || "none"}</p>
+          <h4>Quote subscriptions</h4>
+          <PaperQuoteSubscriptions quotes={status.candidate_quotes} />
 
           <h4>Latest cycle</h4>
           {cycle ? <>

@@ -138,10 +138,10 @@ class CollectionSupervisor:
 
     def _save(self, *, reacquire: bool = False) -> None:
         if not self._storage_ok(): raise OSError('SUPERVISOR_STORAGE_UNAVAILABLE')
-        now=self.clock()
         with self.connection.transaction():
             row=self.connection.execute('SELECT lease_owner,lease_until FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,)).fetchone()
             if row is None or row['lease_owner']!=self.owner: raise ValueError('OWNERSHIP_LOST')
+            now=self.clock()  # the lease may have expired while BEGIN IMMEDIATE waited for the writer
             # A lapsed lease that nobody else claimed may only be renewed after the child is stopped.
             if row['lease_until']<now and not reacquire: raise ValueError('LEASE_LAPSED')
             self.connection.execute('UPDATE news_collection_jobs SET payload_json=?,lease_until=? WHERE job_id=? AND lease_owner=?',

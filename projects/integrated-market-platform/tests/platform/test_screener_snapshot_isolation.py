@@ -7,17 +7,20 @@ own row: the batch is retried once, then narrowed, and the rest of the snapshot 
 """
 
 import unittest
-from datetime import UTC, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from market_platform_foundation.ui_api.screener_snapshot import EtfSnapshotSource
+from market_platform_foundation.ui_api.screener_snapshot import (
+    QUOTE_REFUSAL_TTL_SECONDS, SNAPSHOT_MIN_REFRESH_SECONDS, EtfSnapshotSource,
+)
 
 CODES = ["US.AAA", "US.BBB", "US.CCC"]
 
 
 def vendor_row(code):
-    now = datetime.now(UTC)
+    now = datetime.now(ZoneInfo("America/New_York"))
     return {"code": code, "last_price": 10.5, "prev_close_price": 10.0, "volume": 1_000,
-            "bid_price": 10.49, "ask_price": 10.51, "update_time": now.strftime("%Y-%m-%d %H:%M:%S")}
+            "turnover": 10_450, "bid_price": 10.49, "ask_price": 10.51, "update_time": now.strftime("%Y-%m-%d %H:%M:%S")}
 
 
 class Transport:
@@ -67,11 +70,27 @@ class SnapshotIsolationTests(unittest.TestCase):
         self.assertEqual(snapshot.priced, 3)
         self.assertEqual(transport.calls, 2)
 
-    def test_a_named_refusal_is_recorded_and_never_retried_forever(self):
+    def test_a_named_refusal_is_recorded_then_rechecked_after_the_refusal_window(self):
         transport = Transport(named={"US.CCC"})
-        snapshot, _ = build(transport)
+        tick = [0]
+        source = EtfSnapshotSource(transport_getter=lambda: transport, clock=lambda: tick[0], require_complete=False)
+        snapshot, _ = source.current(rows(), catalog_as_of="test", force=True)
         self.assertEqual(snapshot.refused, frozenset({"CCC"}))
         self.assertEqual(set(snapshot.values), {"AAA", "BBB"})
+        self.assertEqual(snapshot.values["AAA"]["turnover"], 10_450)
+        transport.named.clear()
+        tick[0] = QUOTE_REFUSAL_TTL_SECONDS - 1
+        snapshot, _ = source.current(rows(), catalog_as_of="test", force=True)
+        self.assertEqual(snapshot.refused, frozenset({"CCC"}))
+        tick[0] = QUOTE_REFUSAL_TTL_SECONDS + SNAPSHOT_MIN_REFRESH_SECONDS
+        snapshot, _ = source.current(rows(), catalog_as_of="test", force=True)
+        self.assertEqual(snapshot.refused, frozenset())
+        self.assertEqual(set(snapshot.values), {"AAA", "BBB", "CCC"})
+
+    def test_every_named_refusal_remains_attributable_to_the_instrument(self):
+        snapshot, reason = build(Transport(named=set(CODES)))
+        self.assertIsNone(reason)
+        self.assertEqual(snapshot.refused, frozenset({"AAA", "BBB", "CCC"}))
 
     def test_a_complete_snapshot_is_still_all_or_nothing(self):
         # The ETF contract is unchanged: a refused batch yields no snapshot at all, never a partial one.

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./endpoints";
+import { paperAutomationStatus } from "./paperAutomation";
 import { fetchLiveCanaryReconciliation, fetchLiveCanarySnapshot } from "./liveCanary";
 import type { PaperOrderRequest } from "./schemas";
 import type { Mode } from "../components/mode-session/types";
@@ -36,6 +37,7 @@ export const queryKeys = {
   assistantConversations: ["assistant", "conversations"] as const,
   assistantMessages: (conversationId: string) => ["assistant", conversationId, "messages"] as const,
   paperPortfolio: ["paper", "portfolio"] as const,
+  paperAutomationStatus: ["paper", "automation", "status"] as const,
   paperExperimentCurrent: ["paper", "experiment", "current"] as const,
   paperTrades: (experimentId?: string) => ["paper", "experiment", "trades", experimentId ?? "none"] as const,
   paperEquityHistory: (experimentId?: string) =>
@@ -69,6 +71,10 @@ export const queryKeys = {
   instrumentCapabilities: (instrumentId: string) => ["instruments", instrumentId, "capabilities"] as const,
   marketState: (instrumentId: string) => ["market-state", instrumentId] as const,
 };
+
+export function usePaperAutomationStatusQuery(enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.paperAutomationStatus, queryFn: ({ signal }) => paperAutomationStatus(signal), enabled });
+}
 
 export function useContextQuery(options: { refetchInterval?: number } = {}) {
   return useQuery({

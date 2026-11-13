@@ -36,8 +36,8 @@ class PreflightTests(unittest.TestCase):
                        'IMP_MARKET_SUPPLY_TARGETS': 'moomoo:AAPL@US_EQUITY_L1,kraken:XA01:0123456789ABCDEF@CRYPTO_TRADES',
                        'IMP_LIVE_OBSERVATIONAL': '1', 'IMP_MOOMOO_LIVE': '1', 'IMP_CRYPTO_LIVE': '1'}
 
-    def states(self, env=None):
-        report = preflight(self.env if env is None else env)
+    def states(self, env=None, **kwargs):
+        report = preflight(self.env if env is None else env, **kwargs)
         return report, {check['check']: (check['state'], check['reason']) for check in report['checks']}
 
     def test_news_only_configuration_is_ready_except_what_was_not_inspected(self):
@@ -139,6 +139,45 @@ class PreflightTests(unittest.TestCase):
             db.execute('UPDATE market_stream_runs SET closed_ns=?', (now_ns,))
         _, states = self.states()
         self.assertEqual((states['supervisor_owner'][0], states['market_writer_owner'][0]), ('READY', 'READY'))
+
+    def test_persistent_failure_preflight_allows_restart_only_at_expiry(self):
+        latched_at = 10_000
+        evidence = dict(state='BLOCKED', reason='PERSISTENT_CHILD_FAILURE', latched='PERSISTENT_CHILD_FAILURE',
+                        latched_at=latched_at, crashes=48)
+        with LocalStateConnection(self.path, require_existing=True) as db:
+            db.execute('INSERT INTO news_collection_jobs VALUES (?,?,?,?,?)',
+                       ('__pf01_supervision__', json.dumps(evidence), 0, None, 0))
+            _, states = self.states(clock=lambda: 17_199.9)
+            self.assertEqual(states['supervisor_owner'], ('BLOCKED', 'SUPERVISION_LATCHED_RESET_REQUIRED'))
+            _, states = self.states(clock=lambda: 17_200)
+            self.assertEqual(states['supervisor_owner'], ('READY', None))
+            self.assertEqual(json.loads(db.fetchone('SELECT payload_json FROM news_collection_jobs')[0]), evidence)
+
+            class Child:
+                def poll(self): return None
+                def stop(self): pass
+
+            owner = CollectionSupervisor(db, spawn=Child, env=self.env, clock=lambda: 17_200)
+            try:
+                owner.tick()
+                status = owner.status()
+                self.assertEqual((status['state'], status['latched'], status['crashes']), ('RUNNING', None, 48))
+                self.assertIn('RESTART_LATCH_EXPIRED', [event['reason'] for event in status['events']])
+            finally:
+                owner.stop()
+
+    def test_manual_latch_still_blocks_and_legacy_persistent_latch_can_start_its_timer(self):
+        with LocalStateConnection(self.path, require_existing=True) as db:
+            for latch, latched_at, expected in (
+                ('CHILD_CONFIGURATION_REJECTED', 100, ('BLOCKED', 'SUPERVISION_LATCHED_RESET_REQUIRED')),
+                ('PERSISTENT_CHILD_FAILURE', None, ('READY', None)),
+            ):
+                with self.subTest(latch=latch):
+                    evidence = dict(state='BLOCKED', reason=latch, latched=latch, latched_at=latched_at)
+                    db.execute('INSERT OR REPLACE INTO news_collection_jobs VALUES (?,?,?,?,?)',
+                               ('__pf01_supervision__', json.dumps(evidence), 0, None, 0))
+                    _, states = self.states(clock=lambda: 20_000)
+                    self.assertEqual(states['supervisor_owner'], expected)
 
     def test_capacity_stop_blocks_and_warning_is_not_ready(self):
         for used, expected in ((511 * 1024**2, ('BLOCKED', 'CAPACITY_STOP_REQUIRED')),

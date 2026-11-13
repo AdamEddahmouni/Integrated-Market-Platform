@@ -27,8 +27,8 @@ from market_platform_foundation.market_data.persistence import configured_select
 from market_platform_foundation.market_data.stream_store import footprint_bytes, stream_data_path
 from market_platform_foundation.news.collection import configured_jobs
 from market_platform_foundation.news.supervision import (
-    AI_CREDENTIAL_PREFIXES, EXECUTION_GATES, LEASE_SECONDS, child_stop_bound_seconds, collection_only_reason, require_current_schema,
-    supervision_status,
+    AI_CREDENTIAL_PREFIXES, EXECUTION_GATES, EXPIRING_LATCHES, LATCH_EXPIRY_SECONDS, LEASE_SECONDS,
+    child_stop_bound_seconds, collection_only_reason, require_current_schema, supervision_status,
 )
 
 READY, BLOCKED, UNKNOWN, NOT_VERIFIED = 'READY', 'BLOCKED', 'UNKNOWN', 'NOT VERIFIED'
@@ -109,11 +109,15 @@ def _capacity(path: Path, env: Mapping[str, str]) -> dict[str, Any]:
 
 def _owners(path: Path, env: Mapping[str, str], now: float) -> list[dict[str, Any]]:
     status = supervision_status(env, clock=lambda: now)
+    latch, latched_at = status.get('latched'), status.get('latched_at')
+    # The supervisor clears an expired latch, or starts the expiry clock for a legacy latch on its first run.
+    can_restart = isinstance(latch, str) and latch in EXPIRING_LATCHES and (
+        latched_at is None or isinstance(latched_at, (int, float)) and now >= latched_at + LATCH_EXPIRY_SECONDS)
     if status.get('state') == 'UNKNOWN':
         supervisor = _check('supervisor_owner', UNKNOWN, status.get('reason'))
     elif status.get('enabled') and status.get('lease_until', 0) > now:
         supervisor = _check('supervisor_owner', BLOCKED, 'SUPERVISOR_OWNER_ACTIVE')
-    elif status.get('latched'):
+    elif latch and not can_restart:
         supervisor = _check('supervisor_owner', BLOCKED, 'SUPERVISION_LATCHED_RESET_REQUIRED', recorded_reason=status.get('reason'))
     else:
         supervisor = _check('supervisor_owner', READY)

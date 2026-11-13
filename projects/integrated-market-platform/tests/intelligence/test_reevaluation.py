@@ -186,6 +186,153 @@ def only(receipt, classification):
     return [t for t in receipt['transitions'] if t['classification'] == classification]
 
 
+CRYPTO_SCOPE = dict(SCOPE, universe='CRYPTO')
+CRYPTO_HELD = 'CRYPTO:SOL'
+CRYPTO_FLAT = 'CRYPTO:ETH'
+
+
+class CryptoFixtureAi(FixtureAi):
+    def __init__(self, clock, provider):
+        super().__init__(clock, provider)
+        self.rows = {CRYPTO_HELD: dict(price=100.0, change=2.0), CRYPTO_FLAT: dict(price=100.0, change=-1.0)}
+        self.selected = []
+
+    @staticmethod
+    def _query(body):
+        return dict(CRYPTO_SCOPE, **body)
+
+    def candidate(self, iid, now):
+        candidate = super().candidate(iid, now)
+        candidate['instrument']['universe'] = 'CRYPTO'
+        return candidate
+
+
+class HeldCryptoCadenceTests(unittest.TestCase):
+    def harness(self, *, connection=None, clock=None, ledger=None, owner=None):
+        clock = clock or Clock()
+        provider = FixtureProvider()
+        ai = CryptoFixtureAi(clock, provider)
+        return Harness(clock=clock, connection=connection, provider=provider, ai=ai, ledger=ledger, owner=owner)
+
+    def attach(self, h, **policy):
+        h.service.configure(dict(scope=CRYPTO_SCOPE, requested_cadence_seconds=60, policy=policy))
+        h.service.attach_driver('PAPER_AUTOMATION', scope=CRYPTO_SCOPE, requested_cadence_seconds=60)
+
+    def tick(self, h, seconds=60, **kwargs):
+        h.clock.value += seconds
+        return h.service.driven_cycle('SCHEDULED_CADENCE', h.clock(), **kwargs)
+
+    def transition(self, receipt, code, iid=CRYPTO_HELD):
+        return next((t for t in receipt['transitions'] if t['instrument_id'] == iid and code in t['reason_codes']), None)
+
+    def select(self, h, *iids):
+        h.service.adopt_selection(dict(run_id='coverage-fixture', state='CURRENT', candidates=[
+            dict(instrument_id=iid, rank=index) for index, iid in enumerate(iids, 1)],
+            evidence=[h.ai.candidate(iid, h.clock()) for iid in iids], universe_coverage=dict(
+                selection_complete=True, coverage_complete=True, status='GLOBAL_SELECTION_COMPLETE')))
+
+    def test_stable_holding_ignores_reference_id_churn_and_still_gets_periodic_review(self):
+        h = self.harness()
+        h.hold(iid=CRYPTO_HELD)
+        self.attach(h)
+        held_calls, stable_skips = 0, 0
+        for step in range(40):
+            # Same independently identified story, with receipt IDs that rotate on ingestion/clock changes.
+            h.ai.reference = [dict(capability='NEWS', evidence_id=f'NEWS-{step}', role='REFERENCE_CONTEXT',
+                as_of=iso(h.clock()), valid_until=iso(h.clock() + 600), decision_admissibility='ADMISSIBLE',
+                weak_reasons=[], source='FIXTURE', delivery_mode='PUBLICATION_BASED', freshness_status='CURRENT',
+                facts=dict(story_id='story:retained', headline='Existing story'))]
+            receipt = self.tick(h)
+            held_calls += receipt.get('held_crypto_model_call_count', 0)
+            stable_skips += self.transition(receipt, 'HELD_CRYPTO_STABLE') is not None
+        self.assertEqual((h.provider.calls, held_calls, stable_skips), (3, 3, 37))
+        self.assertEqual(h.service._loop()['policy']['policy_id'], build_policy()['policy_id'])
+        self.assertEqual(h.history(CRYPTO_HELD)[0]['model']['model_id'], h.provider.model_id)
+
+    def test_price_and_repeated_event_storm_respect_dwell(self):
+        h = self.harness()
+        h.hold(iid=CRYPTO_HELD)
+        self.attach(h)
+        self.tick(h)
+        h.ai.rows[CRYPTO_HELD]['price'] = 101.0
+        for _ in range(4):
+            h.service.request_redecision(CRYPTO_HELD, 'EXIT_ORDER_ENDED_UNFILLED')
+            receipt = self.tick(h)
+            deferred = self.transition(receipt, 'HELD_CRYPTO_EVENT_DWELL')
+            self.assertIsNotNone(deferred)
+            self.assertIn('PRICE_MOVED', deferred['reason_codes'])
+            self.assertIn('EXIT_ORDER_ENDED_UNFILLED', deferred['reason_codes'])
+            self.assertEqual(receipt['model_call_count'], 0)
+        due = self.tick(h)
+        self.assertTrue(self.transition(due, 'PRICE_MOVED')['model_call'])
+        self.assertEqual(h.provider.calls, 2)
+
+    def test_round_trip_during_dwell_schedules_review_on_observed_volatility(self):
+        h = self.harness()
+        h.hold(iid=CRYPTO_HELD)
+        self.attach(h)
+        self.tick(h)
+        h.ai.rows[CRYPTO_HELD]['price'] = 101.0
+        self.assertEqual(self.tick(h)['model_call_count'], 0)
+        h.ai.rows[CRYPTO_HELD]['price'] = 100.0
+        due = self.tick(h, 240)
+        transition = self.transition(due, 'HELD_CRYPTO_VOLATILITY_CHANGED')
+        self.assertTrue(transition['model_call'])
+        self.assertNotIn('PRICE_MOVED', transition['reason_codes'])
+        self.assertEqual(self.tick(h)['model_call_count'], 0)
+
+    def test_lifecycle_quote_loss_and_recovery_preserve_stop_checks(self):
+        h = self.harness()
+        self.attach(h)
+        h.hold(iid=CRYPTO_HELD)
+        with patch.object(h.service.stops, 'evaluate', wraps=h.service.stops.evaluate) as monitor:
+            self.assertEqual(self.tick(h)['model_call_count'], 1)
+            self.assertIsNotNone(self.transition(self.tick(h), 'HELD_CRYPTO_STABLE'))
+            h.ai.no_quote.add(CRYPTO_HELD)
+            self.assertIsNotNone(self.transition(self.tick(h), 'QUOTE_STALE_OR_UNAVAILABLE'))
+            h.ai.no_quote.clear()
+            self.assertIsNotNone(self.transition(self.tick(h), 'QUOTE_RESTORED'))
+            self.assertEqual(monitor.call_count, 4)
+        h.hold(20, iid=CRYPTO_HELD)
+        self.assertTrue(self.transition(self.tick(h), 'POSITION_CHANGED')['model_call'])
+        h.hold(0, iid=CRYPTO_HELD)
+        self.assertIsNotNone(self.transition(self.tick(h), 'HELD_CRYPTO_POSITION_CLOSED'))
+        h.hold(20, iid=CRYPTO_HELD)
+        self.assertEqual(self.tick(h)['model_call_count'], 1)
+
+    def test_fresh_candidate_uses_capacity_reserved_from_held_storm(self):
+        h = self.harness()
+        h.hold(iid=CRYPTO_HELD)
+        self.attach(h, max_model_calls_per_hour=2, max_model_calls_per_day=4)
+        self.tick(h)
+        h.ai.rows[CRYPTO_HELD]['price'] = 101.0
+        self.select(h, CRYPTO_FLAT)
+        receipt = self.tick(h, 300)
+        self.assertTrue(self.transition(receipt, 'FIRST_EVALUATION', CRYPTO_FLAT)['model_call'])
+        self.assertIsNotNone(self.transition(receipt, 'HELD_CRYPTO_CALL_CAP_REACHED'))
+        self.assertEqual(receipt['budget_state']['calls_last_hour'], 2)
+        self.assertIsNotNone(self.transition(self.tick(h), 'MODEL_CALL_CAP_REACHED'))
+        self.assertEqual(h.provider.calls, 2)
+
+    def test_restart_restores_dwell_and_observed_range(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            connection = LocalStateConnection(Path(tmp) / 'state.sqlite')
+            first = self.harness(connection=connection, owner='first')
+            first.hold(iid=CRYPTO_HELD)
+            self.attach(first)
+            self.tick(first)
+            first.ai.rows[CRYPTO_HELD]['price'] = 101.0
+            self.assertEqual(self.tick(first)['model_call_count'], 0)
+            first.service.detach_driver()
+            restarted = self.harness(connection=connection, clock=first.clock, ledger=first.ledger, owner='restarted')
+            restarted.service.attach_driver('PAPER_AUTOMATION', scope=CRYPTO_SCOPE, requested_cadence_seconds=60)
+            self.assertIsNotNone(self.transition(self.tick(restarted), 'HELD_CRYPTO_EVENT_DWELL'))
+            due = self.tick(restarted, 180)
+            self.assertTrue(self.transition(due, 'HELD_CRYPTO_VOLATILITY_CHANGED')['model_call'])
+            self.assertEqual(restarted.provider.calls, 1)
+            connection.close()
+
+
 class PolicyTests(unittest.TestCase):
     def test_slots_stay_on_the_anchor_grid(self):
         self.assertEqual(slot_at_or_after(100, 60, 100), 100)

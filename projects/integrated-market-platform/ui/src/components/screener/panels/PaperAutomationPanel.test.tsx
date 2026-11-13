@@ -81,6 +81,27 @@ const fill = (label: RegExp, value: string) => fireEvent.change(screen.getByLabe
 afterEach(() => vi.resetAllMocks());
 
 describe("Paper automation controls", () => {
+  it("accepts fractional Paper quantities and shows quote roles and refusals by universe", async () => {
+    const payload = {
+      ...running,
+      candidate_quotes: [
+        { universe: "US_EQUITIES", instrument_id: "SPY", state: "SUBSCRIBED", role: "FEED_REFERENCE" },
+        { universe: "CRYPTO", instrument_id: "XA01:SOL", state: "SUBSCRIBED", role: "SELECTION_OR_HOLDING" },
+        { universe: "US_EQUITIES", instrument_id: "WRLD", state: "REFUSED", reason: "SUBSCRIPTION_LIMIT" },
+      ],
+      positions: [{ instrument_id: "XA01:SOL", quantity: "-0.05314347", side: "SHORT" }],
+    };
+    const parsed = PaperAutomationStatusSchema.parse(payload);
+    api.status.mockResolvedValue(parsed);
+    api.history.mockResolvedValue({ events: [] });
+    api.report.mockResolvedValue(report);
+    render(<PaperAutomationPanel scope={scope} />);
+    open();
+    expect(await screen.findByText("US Equities · SPY · Feed reference · Subscribed")).toBeInTheDocument();
+    expect(screen.getByText("Crypto · XA01:SOL · Selection or holding · Subscribed")).toBeInTheDocument();
+    expect(screen.getByText("US Equities · WRLD · Refused · SUBSCRIPTION_LIMIT")).toBeInTheDocument();
+  });
+
   it("accepts the payloads the tests render (the fixtures match the server schema)", () => {
     for (const payload of [bare, disarmed, stopped, running, waitingWithBlocker, adaptiveRunning]) expect(PaperAutomationStatusSchema.safeParse(payload).success).toBe(true);
     expect(PaperAutomationStatusSchema.safeParse({ ...running, status: "TRADING" }).success).toBe(false);

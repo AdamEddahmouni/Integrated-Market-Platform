@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
 import sys
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -452,9 +454,11 @@ def collect_only(stop: threading.Event) -> None:
         while not stop.wait(1):
             owner = os.environ.get('IMP_PF01_SUPERVISOR_OWNER')
             if owner:
-                connection = collector.connection if collector is not None else writer.connection
                 try:
-                    row = connection.fetchone('SELECT lease_owner,lease_until FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,))
+                    # The parent lease lives in the state store, even when the market writer uses a split store.
+                    with closing(sqlite3.connect(storage.resolve().as_uri() + '?mode=ro', uri=True, timeout=.1)) as db:
+                        row = db.execute('SELECT lease_owner,lease_until FROM news_collection_jobs WHERE job_id=?',
+                                         (SUPERVISION_JOB,)).fetchone()
                 except Exception as exc:
                     # Brief contention is not lost ownership; a quarter of the parent lease is.
                     unreadable += 1
@@ -462,7 +466,7 @@ def collect_only(stop: threading.Event) -> None:
                         raise ValueError('SUPERVISOR_LEASE_UNREADABLE') from None
                 else:
                     unreadable = 0
-                    if row is None or row['lease_owner'] != owner or row['lease_until'] < time.time():
+                    if row is None or row[0] != owner or row[1] < time.time():
                         raise ValueError('SUPERVISOR_OWNERSHIP_LOST')
             for worker in (collector, writer):
                 if worker is not None:

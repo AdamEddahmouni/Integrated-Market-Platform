@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 
 NS = 1_000_000_000
+PAPER_QUOTE_MAX_AGE_SECONDS = 15
 _EQUITY = ('US_EQUITIES', 'US_ETFS')
 _INTERVALS = {'1m': 60, '5m': 300, '15m': 900}
 
@@ -64,7 +65,7 @@ class PaperMarketEvidence:
 
     def __init__(self, *, crypto=None, kraken_runtime=None, multi=None,
                  equity_quote=None, equity_bars=None, clock=time.time,
-                 quote_max_age_seconds=15):
+                 quote_max_age_seconds=PAPER_QUOTE_MAX_AGE_SECONDS):
         if not 0 < quote_max_age_seconds <= 60:
             raise ValueError('INVALID_QUOTE_MAX_AGE')
         self._crypto, self._runtime, self._multi = crypto, kraken_runtime, multi

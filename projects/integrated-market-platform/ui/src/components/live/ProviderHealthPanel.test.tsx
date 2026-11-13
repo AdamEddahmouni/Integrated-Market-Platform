@@ -10,10 +10,13 @@ const healthMock = vi.hoisted(() => ({
   data: undefined as Record<string, unknown> | undefined,
   refetch: vi.fn(),
 }));
+const contextMock = vi.hoisted(() => ({ data: undefined as Record<string, unknown> | undefined, isError: false }));
+const paperMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../../api/hooks", () => ({
   useProviderHealthQuery: () => healthMock,
-  useContextQuery: () => ({ data: undefined, isError: false }),
+  useContextQuery: () => contextMock,
+  usePaperAutomationStatusQuery: paperMock,
   useReplaySessionQuery: (enabled: boolean) => ({
     data: enabled ? { instrument_id: "BIYA", cursor_index: 2, event_count: 5 } : undefined,
     isError: false,
@@ -59,6 +62,9 @@ describe("ProviderHealthPanel", () => {
     healthMock.isError = false;
     healthMock.data = connectedHealth;
     healthMock.refetch.mockReset();
+    contextMock.data = undefined;
+    paperMock.mockReset();
+    paperMock.mockReturnValue({ isPending: false, isError: false });
   });
 
   it("shows live provider diagnostics", () => {
@@ -66,6 +72,19 @@ describe("ProviderHealthPanel", () => {
     expect(screen.getByText(/MOOMOO · CONNECTED/)).toBeInTheDocument();
     expect(screen.getByText(/DISPLAY_ONLY/)).toBeInTheDocument();
     expect(screen.getByText(/Generation/)).toBeInTheDocument();
+    expect(paperMock).toHaveBeenCalledWith(false);
+  });
+
+  it("shows the controller's quote subscriptions and refusals in Paper Diagnostics", () => {
+    contextMock.data = { as_of_context: { execution_authority: "PAPER_ONLY", execution_mode: "INTERNAL_SIMULATION" } };
+    paperMock.mockReturnValue({ isPending: false, isError: false, data: { candidate_quotes: [
+      { universe: "US_EQUITIES", instrument_id: "SPY", state: "SUBSCRIBED", role: "FEED_REFERENCE" },
+      { universe: "CRYPTO", state: "REFUSED", reason: "CRYPTO_RUNTIME_UNAVAILABLE" },
+    ] } });
+    renderPanel();
+    expect(paperMock).toHaveBeenCalledWith(true);
+    expect(screen.getByText("US Equities · SPY · Feed reference · Subscribed")).toBeInTheDocument();
+    expect(screen.getByText("Crypto · Refused · CRYPTO_RUNTIME_UNAVAILABLE")).toBeInTheDocument();
   });
 
   it("shows a loading status instead of treating an in-flight request as Live disabled", () => {
