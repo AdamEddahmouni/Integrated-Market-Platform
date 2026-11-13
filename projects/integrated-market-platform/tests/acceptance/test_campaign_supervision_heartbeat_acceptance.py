@@ -543,8 +543,14 @@ raise SystemExit(0)
                     f"mechanism={mechanism_description(allow_breakaway=False)} flags={flags}"
                 ),
             )
-            alive_deadline = time.time() + 10
+            # The supervisor is a fresh interpreter importing off the same busy disk as the validation run, so a
+            # fixed 10 s window measured start-up latency instead of the behaviour under test. The assertion is
+            # unchanged (the marker must appear); the bound tolerates a loaded machine and ends early if the
+            # supervisor itself exits.
+            alive_deadline = time.time() + 60
             while time.time() < alive_deadline and not marker.is_file():
+                if not process_alive(spawned_pid):
+                    break
                 time.sleep(0.1)
             log_tail = ""
             if supervisor_log.is_file():
