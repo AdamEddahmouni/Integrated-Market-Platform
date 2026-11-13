@@ -76,9 +76,21 @@ class ScenarioCase(unittest.TestCase):
 
     @staticmethod
     def reap(process):
-        if process.poll() is None:
-            process.kill()
-        process.wait(timeout=30)
+        # Ask the child to stop before killing it. A hard kill returns as soon as the process object is signalled,
+        # while its WAL/SHM mappings can outlive it for a moment; Windows then refuses to delete the store in
+        # TemporaryDirectory cleanup (WinError 32/5). The child's own stop path closes the store first.
+        if process.poll() is None and process.stdin is not None and not process.stdin.closed:
+            try:
+                process.stdin.write('stop\n')
+                process.stdin.flush()
+            except (OSError, ValueError):
+                pass  # the child already closed its pipe; the kill below still applies
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=30)
         if process.stdin is not None and not process.stdin.closed:
             process.stdin.close()
 

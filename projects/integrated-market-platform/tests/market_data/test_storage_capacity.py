@@ -123,7 +123,13 @@ class StorageCapacityTests(unittest.TestCase):
             self.assertEqual(groups['NEWS']['payload_bytes'], len(payload.encode('utf-8')))
             self.assertEqual(groups['CRYPTO_TRADES']['records'], 1)
             self.assertEqual(report['capacity']['max_database_bytes'], 512 * 1024**2)
-            self.assertGreater(report['table_storage_bytes']['market_stream_records'], 0)
+            # Per-table bytes need SQLite's dbstat vtab, which is a build option: state which contract applies
+            # rather than assuming it exists, and never invent page accounting when it does not.
+            self.assertIn(report['page_accounting'], {'AVAILABLE', 'UNAVAILABLE_DBSTAT'})
+            if report['page_accounting'] == 'AVAILABLE':
+                self.assertGreater(report['table_storage_bytes']['market_stream_records'], 0)
+            else:
+                self.assertEqual(report['table_storage_bytes'], {})
             with closing(sqlite3.connect(path)) as conn:
                 self.assertEqual(conn.execute('SELECT payload_json FROM news_collection_records').fetchone()[0], payload)
 
