@@ -35,6 +35,11 @@ CONTROL_URL = f"http://{CONTROL_HOST}:{CONTROL_PORT}/control/status"
 OPERATOR_URL = UI_URL
 STATE_RELATIVE_PATH = Path(".local/platform-launcher.json")
 BACKEND_RUNTIME_IMPORT = "import sklearn"
+# A cold import of sklearn took 28.1 s on this runtime over the portable drive (measured 2026-11-16); the former 20 s
+# bound reported that as missing packages and failed every keeper restart while the file cache was cold. The bound
+# only has to catch a wedged interpreter, so it must clear a cold import with room to spare -- the launcher's own
+# readiness budget (600 polls) and the keeper's 300 s start wait are far larger.
+BACKEND_RUNTIME_PROBE_TIMEOUT_SECONDS = 90
 PLATFORM_PORTS = ((API_HOST, API_PORT), (UI_HOST, UI_PORT), (CONTROL_HOST, CONTROL_PORT))
 PORT_RELEASE_ATTEMPTS = 40
 PORT_RELEASE_INTERVAL_SECONDS = 0.25
@@ -276,7 +281,7 @@ def backend_python_has_runtime(python: Path) -> bool:
             check=False,
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=BACKEND_RUNTIME_PROBE_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
