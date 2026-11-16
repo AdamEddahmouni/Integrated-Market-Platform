@@ -1,0 +1,258 @@
+{
+  "browser": "Edg/157.0.4341.42",
+  "375 layout": {
+    "passed": true,
+    "detail": {
+      "cssWidth": 375,
+      "cssHeight": 812,
+      "horizontalScroll": false,
+      "scrollWidth": 375,
+      "coarse": true,
+      "touchPoints": 5,
+      "toolbarHeight": 207,
+      "toolbarOffsetHeight": 207,
+      "controlsOutside": 0,
+      "smallControls": [],
+      "controlHeights": [
+        44
+      ],
+      "gridScrollsInternally": true,
+      "gridWidth": 361,
+      "rowHeight": 44,
+      "railPresent": false,
+      "railOverlay": null,
+      "railPosition": null,
+      "railRect": null,
+      "railAtViewportBottom": null,
+      "backdrop": false,
+      "aiStripVisible": true,
+      "aiStripText": "AIRunning · starting · claude-sonnet · 2 of 5 batches doneBudget 4k / 200k tokens · 48 of 50 requests left · this run holds 4kStop runOpen",
+      "railTab": null,
+      "storedRailTab": null
+    }
+  },
+  "375 coarse pointer": {
+    "passed": true,
+    "detail": {
+      "coarse": true,
+      "touchPoints": 5,
+      "rowHeight": 44,
+      "smallControls": []
+    }
+  },
+  "375 AI progress visible": {
+    "passed": true,
+    "detail": "AIRunning · starting · claude-sonnet · 2 of 5 batches doneBudget 4k / 200k tokens · 48 of 50 requests left · this run holds 4kStop runOpen"
+  },
+  "375 sheet": {
+    "passed": true,
+    "detail": {
+      "cssWidth": 375,
+      "cssHeight": 812,
+      "horizontalScroll": false,
+      "scrollWidth": 375,
+      "coarse": true,
+      "touchPoints": 5,
+      "toolbarHeight": 207,
+      "toolbarOffsetHeight": 207,
+      "controlsOutside": 0,
+      "smallControls": [],
+      "controlHeights": [
+        44
+      ],
+      "gridScrollsInternally": true,
+      "gridWidth": 361,
+      "rowHeight": 44,
+      "railPresent": true,
+      "railOverlay": true,
+      "railPosition": "fixed",
+      "railRect": {
+        "top": 252,
+        "bottom": 812,
+        "width": 375
+      },
+      "railAtViewportBottom": true,
+      "backdrop": true,
+      "aiStripVisible": true,
+      "aiStripText": "AIRunning · starting · claude-sonnet · 2 of 5 batches doneBudget 4k / 200k tokens · 48 of 50 requests left · this run holds 4kStop runOpen",
+      "railTab": "Preview",
+      "storedRailTab": null
+    }
+  },
+  "375 Escape closes sheet and refocuses grid": {
+    "passed": true,
+    "detail": {
+      "focus": "screener-grid",
+      "railPresent": false
+    }
+  },
+  "375 presentation persists across reload": {
+    "passed": true,
+    "detail": {
+      "chosen": "AI",
+      "restored": "AI",
+      "stored": "ai",
+      "railAfterReload": true
+    }
+  },
+  "720 layout": {
+    "passed": true,
+    "detail": {
+      "cssWidth": 720,
+      "cssHeight": 900,
+      "horizontalScroll": false,
+      "scrollWidth": 720,
+      "coarse": false,
+      "touchPoints": 10,
+      "toolbarHeight": 76,
+      "toolbarOffsetHeight": 76,
+      "controlsOutside": 0,
+      "smallControls": [
+        {
+          "tag": "SELECT",
+          "label": "US Equities",
+          "height": 28
+        },
+        {
+          "tag": "SELECT",
+          "label": "CompactComfortable",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Unsaved Screen ▾",
+          "height": 29
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Save",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Columns",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Row detail",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Export",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Preview",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Shortcuts",
+          "height": 28
+        }
+      ],
+      "controlHeights": [
+        28,
+        29
+      ],
+      "gridScrollsInternally": true,
+      "gridWidth": 706,
+      "rowHeight": 34,
+      "railPresent": false,
+      "railOverlay": null,
+      "railPosition": null,
+      "railRect": null,
+      "railAtViewportBottom": null,
+      "backdrop": false,
+      "aiStripVisible": true,
+      "aiStripText": "AIRunning · starting · claude-sonnet · 2 of 5 batches doneBudget 4k / 200k tokens · 48 of 50 requests left · this run holds 4kStop runOpen",
+      "railTab": null,
+      "storedRailTab": "ai"
+    }
+  },
+  "1280 desktop unchanged": {
+    "passed": true,
+    "detail": {
+      "cssWidth": 1280,
+      "cssHeight": 900,
+      "horizontalScroll": false,
+      "scrollWidth": 1280,
+      "coarse": false,
+      "touchPoints": 10,
+      "toolbarHeight": 38,
+      "toolbarOffsetHeight": 38,
+      "controlsOutside": 0,
+      "smallControls": [
+        {
+          "tag": "SELECT",
+          "label": "US Equities",
+          "height": 28
+        },
+        {
+          "tag": "SELECT",
+          "label": "CompactComfortable",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Unsaved Screen ▾",
+          "height": 29
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Save",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Columns",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Row detail",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Export",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Preview",
+          "height": 28
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Shortcuts",
+          "height": 28
+        }
+      ],
+      "controlHeights": [
+        28,
+        29
+      ],
+      "gridScrollsInternally": true,
+      "gridWidth": 853,
+      "rowHeight": 34,
+      "railPresent": true,
+      "railOverlay": false,
+      "railPosition": "relative",
+      "railRect": {
+        "top": 377,
+        "bottom": 786,
+        "width": 400
+      },
+      "railAtViewportBottom": false,
+      "backdrop": false,
+      "aiStripVisible": true,
+      "aiStripText": "AIRunning · starting · claude-sonnet · 2 of 5 batches doneBudget 4k / 200k tokens · 48 of 50 requests left · this run holds 4kStop runOpen",
+      "railTab": "AI",
+      "storedRailTab": "ai"
+    }
+  }
+}
