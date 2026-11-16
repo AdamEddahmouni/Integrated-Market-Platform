@@ -25,8 +25,7 @@ import {
  * Research Evidence — the findings layer. Each analytics panel is presented
  * as a first-class research finding: the claim in words first, then state,
  * then the distribution with a mandatory tabular summary, then provenance.
- * `?panel=<key>` deep-links (e.g. from Radar research screens) scroll to and
- * highlight the finding.
+ * `?panel=<key>` deep-links scroll to and highlight the finding.
  */
 type AvailabilityFilter = "all" | "available" | "empty" | "unavailable";
 

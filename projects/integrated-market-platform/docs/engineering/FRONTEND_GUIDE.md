@@ -227,8 +227,8 @@ eight-node thread to one analytics finding (source/evidence deep-link to that
 panel; off-path nodes stay visible and unlabeled as action). The only conflict
 signal is `ABSTAIN_CONFLICTING_EVIDENCE` on walk-forward interpretations
 (`?conflict=1`). Paper forward tests stay on Workspace; Research does not fetch
-them. Radar Screeners deep-link to `/research/evidence?panel=squeeze_outcomes`;
-Opportunity L3 links to `/research/evidence` without fabricating per-opportunity
+them. Research Evidence deep-links to `/research/evidence?panel=squeeze_outcomes`;
+Radar no longer hosts a Screeners tab or that deep link. Opportunity L3 links to `/research/evidence` without fabricating per-opportunity
 relations. Presentation: `researchPresentation.ts` + `research` domain in
 `semanticState.ts`.
 

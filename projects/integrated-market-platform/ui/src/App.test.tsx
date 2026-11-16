@@ -881,6 +881,46 @@ describe("App mode launcher integration", () => {
     expect(window.location.search).toBe("?q=GME");
   });
 
+  it("redirects an empty /explore query to Main Screener without a search string", async () => {
+    render(<App />);
+    await enterMode("Demo");
+    window.history.pushState({}, "", "/explore?q=");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("");
+  });
+
+  it("preserves an encoded /explore query on Main Screener", async () => {
+    render(<App />);
+    await enterMode("Demo");
+    window.history.pushState({}, "", "/explore?q=NVDA%20INC");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("?q=NVDA%20INC");
+  });
+
+  it("redirects bare /radar/screeners to Radar opportunities", async () => {
+    render(<App />);
+    await enterMode("Demo");
+    window.history.pushState({}, "", "/radar/screeners");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Radar" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/radar");
+    expect(screen.queryByRole("link", { name: "Screeners" })).not.toBeInTheDocument();
+  });
+
+  it("redirects /radar/screeners?q= to Main Screener with the query", async () => {
+    render(<App />);
+    await enterMode("Paper");
+    window.history.pushState({}, "", "/radar/screeners?q=NVDA");
+    fireEvent.popState(window);
+    expect(await screen.findByRole("heading", { name: "Main Screener" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/screener");
+    expect(window.location.search).toBe("?q=NVDA");
+  });
+
   it("opens Demo Research from /research", async () => {
     render(<App />);
     await enterMode("Demo");
