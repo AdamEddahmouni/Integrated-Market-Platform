@@ -184,7 +184,10 @@ class KeeperPaths:
         return candidate if candidate.is_file() else Path(sys.executable)
 
     def site_packages(self) -> Path | None:
-        """The backup's packages (moomoo SDK and friends), as RUN_IMP.py and the old watchdog find them."""
+        """The install's own packages (moomoo SDK and friends); the migration backup is only a fallback."""
+        local = self.portable / "projects" / "integrated-market-platform" / ".venv" / "Lib" / "site-packages"
+        if local.is_dir():
+            return local
         try:
             config = json.loads((self.portable / "PORTABLE-CONFIG.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
