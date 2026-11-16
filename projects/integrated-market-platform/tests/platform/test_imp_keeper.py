@@ -40,6 +40,19 @@ class FakeProcess:
         self.ops.calls.append(('store_verify_kill', self.ops.clock.value))
 
 
+class FakeBackupProcess:
+    pid = 5151
+
+    def __init__(self, ops):
+        self.ops = ops
+
+    def poll(self):
+        return self.ops.backup_code
+
+    def kill(self):
+        self.ops.calls.append(('stream_backup_kill', self.ops.clock.value))
+
+
 class FakeOps:
     """The machine as the keeper sees it. Every action is recorded in ``calls``."""
 
@@ -51,6 +64,7 @@ class FakeOps:
         self.answering, self.health, self.start_code, self.paper = True, {'data_flow': {'state': 'WATCHING'}}, 0, None
         # The store: no check running, a receipt one minute old, and a nightly check that finishes with ``verify_code``.
         self.verifying, self.receipt_age, self.verify_code, self.verify_process = False, 60.0, None, None
+        self.backup_code = None  # the nightly stream backup, while it runs
 
     def store_verifying(self):
         return self.verifying
@@ -62,6 +76,10 @@ class FakeOps:
         self.calls.append(('store_verify_spawn', self.clock.value))
         self.verify_process = FakeProcess(self)
         return self.verify_process
+
+    def stream_backup_spawn(self, dest):
+        self.calls.append(('stream_backup_spawn', dest, self.clock.value))
+        return FakeBackupProcess(self)
 
     def boot_epoch(self):
         return self.boot
@@ -801,6 +819,74 @@ class StoreVerifyTests(KeeperCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(keeper.tick()['store_verify'], 'DRY_RUN_NOT_STARTED')
         self.assertEqual(self.ops.actions('store_verify_spawn'), [])
+
+    def enable_backup(self, body='{"dest": "C:\\\\IMP-stream-backups"}'):
+        self.paths.state_dir.mkdir(parents=True, exist_ok=True)
+        (self.paths.state_dir / imp_keeper.STREAM_BACKUP_FILE).write_text(body, encoding='utf-8')
+
+    def test_the_stream_backup_is_off_unless_the_owner_enables_it(self):
+        keeper = self.keeper()
+        self.at(22, 0)
+        self.run_ticks(keeper, 5)
+        self.assertEqual(self.ops.actions('stream_backup_spawn'), [])
+        self.assertEqual(keeper.tick()['stream_backup'], 'DISABLED')
+
+    def test_the_stream_backup_starts_after_the_nightly_check_once_per_night(self):
+        """Founder Decision 04-A: never beside the whole-store check, at most one try per night, outcome logged."""
+        keeper = self.keeper()
+        self.enable_backup()
+        self.ops.receipt_age = None
+        self.at(19, 0)
+        self.run_ticks(keeper, 5)
+        self.assertEqual(self.ops.actions('stream_backup_spawn'), [])  # outside the window
+        self.at(20, 20)
+        self.run_ticks(keeper, 5)
+        self.assertEqual(len(self.ops.actions('store_verify_spawn')), 1)
+        self.assertEqual(self.ops.actions('stream_backup_spawn'), [])  # waits for the check
+        self.ops.verify_code = 0
+        self.run_ticks(keeper, 2)
+        [spawn] = self.ops.actions('stream_backup_spawn')
+        self.assertEqual(spawn[1], 'C:\\IMP-stream-backups')
+        self.assertEqual(self.log('STORE', 'BACKUP_STARTED')[0]['detail']['pid'], 5151)
+        self.run_ticks(keeper, 3)
+        self.assertEqual(self.log('STORE', 'BACKUP'), [])  # still running
+        self.ops.backup_code = 0
+        self.run_ticks(keeper, 2)
+        self.assertEqual(self.log('STORE', 'BACKUP')[0]['outcome'], 'ACCEPTED')
+        self.run_ticks(keeper, 50)
+        self.assertEqual(len(self.ops.actions('stream_backup_spawn')), 1)
+        self.ops.receipt_age, self.ops.backup_code = 3600.0, 3
+        self.at(21, 0, day=28)  # a fresh receipt: no check tonight, so the backup goes straight ahead
+        self.run_ticks(keeper, 3)
+        self.assertEqual(len(self.ops.actions('stream_backup_spawn')), 2)
+        self.assertEqual(self.log('STORE', 'BACKUP')[-1]['outcome'], 'NOT_TAKEN')
+
+    def test_a_visible_check_or_a_bad_config_starts_no_backup(self):
+        keeper = self.keeper()
+        self.enable_backup()
+        self.at(22, 0)
+        self.ops.verifying = True  # an opener's inline check
+        self.run_ticks(keeper, 3)
+        self.assertEqual(self.ops.actions('stream_backup_spawn'), [])
+        self.ops.verifying = False
+        self.enable_backup('{"dest": ""}')
+        self.run_ticks(keeper, 3)
+        self.assertEqual(self.ops.actions('stream_backup_spawn'), [])
+        self.assertEqual([e['outcome'] for e in self.log('STORE', 'BACKUP')], ['CONFIG_INVALID'])
+
+    def test_a_backup_that_outlives_its_bound_is_stopped_and_a_dry_run_starts_none(self):
+        dry = self.keeper(dry_run=True)
+        self.enable_backup()
+        self.at(22, 0)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(dry.tick()['stream_backup'], 'DRY_RUN_NOT_STARTED')
+        self.assertEqual(self.ops.actions('stream_backup_spawn'), [])
+        keeper = self.keeper()
+        keeper.tick()
+        self.clock.value += imp_keeper.STREAM_BACKUP_TIMEOUT_SECONDS + 1
+        keeper.tick()
+        self.assertEqual(len(self.ops.actions('stream_backup_kill')), 1)
+        self.assertEqual(self.log('STORE', 'BACKUP')[0]['outcome'], 'TIMED_OUT')
 
     def test_a_platform_reading_the_whole_store_is_waited_for_not_restarted(self):
         keeper = self.keeper()

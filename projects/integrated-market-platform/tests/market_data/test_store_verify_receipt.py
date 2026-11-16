@@ -398,20 +398,60 @@ class NightlyCheckCacheAndPrewarmTests(ReceiptCase):
 
 class StartupReportTests(unittest.TestCase):
     def test_the_startup_report_says_how_the_store_was_verified_and_passes_the_leak_audit(self):
+        import contextlib
+
         from market_platform_foundation.local_state import startup
+        from market_platform_foundation.local_state.opend import reset_opend_diagnosis_cache
         from market_platform_foundation.platform.security.leak_audit import assert_no_secrets_in_payload
+        from tests.support.hermetic_environment import (
+            UNREACHABLE_LOOPBACK_PORT,
+            refuse_production_opend,
+            unreachable_opend_env,
+        )
+
+        # startup_report() probes OpenD by default. A closed loopback port keeps the
+        # diagnosis off the live gateway, and the guards fail the test before any
+        # socket to 127.0.0.1:11111 or a real OpenQuoteContext can be opened.
+        opened_quote_contexts = []
+
+        def refuse_quote_context(*args, **kwargs):
+            host = kwargs.get('host', args[0] if args else None)
+            port = kwargs.get('port', args[1] if len(args) > 1 else None)
+            opened_quote_contexts.append((host, port))
+            raise AssertionError(
+                'startup report test constructed OpenQuoteContext for %s:%s' % (host, port)
+            )
 
         with tempfile.TemporaryDirectory() as directory, \
-                patch.dict('os.environ', dict(UNSUPERVISED, IMP_STATE_DIR=directory), clear=True):
-            startup.reset_local_state_for_tests()
+                patch.dict('os.environ', dict(UNSUPERVISED, IMP_STATE_DIR=directory), clear=True), \
+                unreachable_opend_env(), \
+                refuse_production_opend() as refused:
             try:
-                first = startup.startup_report()
-                startup.reset_local_state_for_tests()
-                second = startup.startup_report()
+                import moomoo as vendor_sdk
+            except ImportError:
+                vendor_sdk = None
+            quote_guard = contextlib.nullcontext()
+            if vendor_sdk is not None and hasattr(vendor_sdk, 'OpenQuoteContext'):
+                quote_guard = patch.object(vendor_sdk, 'OpenQuoteContext', refuse_quote_context)
+            startup.reset_local_state_for_tests()
+            reset_opend_diagnosis_cache()
+            try:
+                with quote_guard:
+                    first = startup.startup_report()
+                    startup.reset_local_state_for_tests()
+                    second = startup.startup_report()
             finally:
                 startup.reset_local_state_for_tests()
+                reset_opend_diagnosis_cache()
+        self.assertEqual(refused, [])
+        self.assertEqual(opened_quote_contexts, [])
         self.assertEqual(first['state_verification']['mode'], 'FULL')
         self.assertEqual(second['state_verification']['mode'], 'RECEIPT')
+        self.assertEqual(first['opend']['opend']['port'], int(UNREACHABLE_LOOPBACK_PORT))
+        self.assertFalse(first['opend']['opend']['reachable'])
+        self.assertEqual(first['opend']['quote_context'], {'ok': False})
+        self.assertEqual(second['opend']['opend']['port'], int(UNREACHABLE_LOOPBACK_PORT))
+        self.assertFalse(second['opend']['opend']['reachable'])
         assert_no_secrets_in_payload(second)
 
 
