@@ -1,0 +1,90 @@
+{
+  "artifact_kind": "historical_development_dataset_manifest_v1",
+  "bar_resolution": "1_MINUTE",
+  "code_sha": "f4ec0bb4aee872de721551fbb34891de8ab580c5",
+  "corpus_evidence_authority": "HISTORICAL_DEVELOPMENT",
+  "created_at_ns": 1790891217443892600,
+  "dataset_fingerprint": "6A5ADC243117BD365287EC278A9F7D83D67EF3F31A3305BCE5A9EAD202FED812",
+  "dataset_id": "HIST-DEV-AAPL",
+  "dataset_version": "0.1.0",
+  "duplicate_row_count": 1,
+  "excluded_row_count": 2,
+  "interval": {
+    "end_date": "2026-09-15",
+    "session_dates": [
+      "2026-09-15"
+    ],
+    "start_date": "2026-09-15"
+  },
+  "lineage": {
+    "historical_provenance": {
+      "artifact_kind": "historical_development_provenance_v1",
+      "availability_semantics": "bar_end_available",
+      "bar_resolution": "1_MINUTE",
+      "capability_id": "BAR_OHLCV_1M",
+      "code_sha": "f4ec0bb4aee872de721551fbb34891de8ab580c5",
+      "corpus_evidence_authority": "HISTORICAL_DEVELOPMENT",
+      "dataset_id": "HIST-DEV-AAPL",
+      "dataset_version": "0.1.0",
+      "exclusion_reason": null,
+      "inclusion_reason": "historical_development_rth_build",
+      "instrument_id": "canonical:EQUITY:XNAS:AAPL",
+      "provider_id": "fixture.historical",
+      "provider_response_identity": "fixture:canonical:EQUITY:XNAS:AAPL:2026-09-15",
+      "raw_payload_ref": "artifacts\\historical-rth-development\\runs\\hist-rth-AAPL-24006c676f\\raw",
+      "raw_payload_sha256": "F84F73C9B874D7622E5CC915263CD766A813D459B595E0B433A1B374DD6B136B",
+      "raw_timestamp_semantics": "bar_start_local",
+      "request_params": {
+        "bar_resolution": "1_MINUTE",
+        "end_date": "2026-09-15",
+        "session_policy": "US_EQUITY_RTH",
+        "start_date": "2026-09-15",
+        "ticker": "AAPL"
+      },
+      "requested_interval_end_ns": 1789531199000000000,
+      "requested_interval_start_ns": 1789444800000000000,
+      "retrieval_timestamp_ns": 1790891217443892600,
+      "returned_interval_end_ns": 1789531199000000000,
+      "returned_interval_start_ns": 1789444800000000000,
+      "schema_version": "dual_corpus.historical-provenance/1.0.0",
+      "session_policy": "US_EQUITY_RTH",
+      "timezone_policy": "America/New_York",
+      "transformation_lineage": [
+        "provider_fetch",
+        "rth_filter",
+        "dedupe",
+        "normalize_moomoo_kline_row"
+      ]
+    }
+  },
+  "missing_intervals": [
+    {
+      "missing_minute_count": 388,
+      "sample": [
+        "2026-09-15 09:32:00",
+        "2026-09-15 09:33:00",
+        "2026-09-15 09:34:00"
+      ],
+      "session_date": "2026-09-15",
+      "session_kind": "REGULAR"
+    }
+  ],
+  "normalized_artifact_ref": "artifacts\\historical-rth-development\\runs\\hist-rth-AAPL-24006c676f\\normalized\\AAPL_normalized.json",
+  "providers": [
+    "fixture.historical"
+  ],
+  "row_count": 2,
+  "schema_version": "dual_corpus.historical-dataset-manifest/1.0.0",
+  "session_policy": "US_EQUITY_RTH",
+  "source_artifacts": [
+    {
+      "path": "artifacts\\historical-rth-development\\runs\\hist-rth-AAPL-24006c676f\\raw\\AAPL_2026-09-15.json",
+      "provider_response_identity": "fixture:canonical:EQUITY:XNAS:AAPL:2026-09-15",
+      "session_date": "2026-09-15",
+      "sha256": "E177B85A0D9659DE76A52B53E6DE01D69B193A9C526FA25A7DEB2B7B4D51D248"
+    }
+  ],
+  "universe": [
+    "canonical:EQUITY:XNAS:AAPL"
+  ]
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "available_time": 1789479060000000000,
+    "bar_payload": {
+      "close": "230.2",
+      "high": "230.5",
+      "low": "229.8",
+      "open": "230.0",
+      "timeframe": "1_MINUTE",
+      "volume": 1200
+    },
+    "channel_id": "canonical:EQUITY:XNAS:AAPL",
+    "event_time": 1789479000000000000,
+    "event_type": "BAR_OHLCV_1M",
+    "historical_provenance_ref": {
+      "code_sha": "f4ec0bb4aee872de721551fbb34891de8ab580c5",
+      "corpus_evidence_authority": "HISTORICAL_DEVELOPMENT",
+      "dataset_id": "HIST-DEV-AAPL",
+      "dataset_version": "0.1.0",
+      "raw_payload_sha256": "F84F73C9B874D7622E5CC915263CD766A813D459B595E0B433A1B374DD6B136B"
+    },
+    "instrument_id": "canonical:EQUITY:XNAS:AAPL",
+    "normalized_event_id": "a269a9a1-8b26-5796-9741-5ea1a138a09b",
+    "publisher_id": "moomoo.opend",
+    "source_instance_id": "MOOMOO_OPEND_HISTORY_KLINE_1M",
+    "source_record_id": "canonical:EQUITY:XNAS:AAPL-1_MINUTE-1789479000"
+  },
+  {
+    "available_time": 1789479120000000000,
+    "bar_payload": {
+      "close": "230.4",
+      "high": "230.6",
+      "low": "230.0",
+      "open": "230.2",
+      "timeframe": "1_MINUTE",
+      "volume": 980
+    },
+    "channel_id": "canonical:EQUITY:XNAS:AAPL",
+    "event_time": 1789479060000000000,
+    "event_type": "BAR_OHLCV_1M",
+    "historical_provenance_ref": {
+      "code_sha": "f4ec0bb4aee872de721551fbb34891de8ab580c5",
+      "corpus_evidence_authority": "HISTORICAL_DEVELOPMENT",
+      "dataset_id": "HIST-DEV-AAPL",
+      "dataset_version": "0.1.0",
+      "raw_payload_sha256": "F84F73C9B874D7622E5CC915263CD766A813D459B595E0B433A1B374DD6B136B"
+    },
+    "instrument_id": "canonical:EQUITY:XNAS:AAPL",
+    "normalized_event_id": "2039f98c-8bf2-5c3f-b701-8a0d9728d1c4",
+    "publisher_id": "moomoo.opend",
+    "source_instance_id": "MOOMOO_OPEND_HISTORY_KLINE_1M",
+    "source_record_id": "canonical:EQUITY:XNAS:AAPL-1_MINUTE-1789479060"
+  }
+]
