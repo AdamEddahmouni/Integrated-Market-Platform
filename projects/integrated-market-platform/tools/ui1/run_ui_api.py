@@ -418,6 +418,48 @@ def _collect_phase(phase: str) -> None:
     print(json.dumps({"event": "pf01.collect_phase", "phase": phase}), file=sys.stderr, flush=True)
 
 
+def _start_startup_guard(stop: threading.Event, finished: threading.Event) -> None:
+    """Guarantee that a stop or dead supervisor ends a child stuck before its loop.
+
+    The normal loop checks the parent and reads ``stop`` once per second, but a child
+    blocked in startup (storage, provider handshake, schema check) never reaches it.
+    The old supervisor then dropped its handle and restarted, leaving an orphan that
+    could keep the writer lease. This daemon is independent of the startup call: it
+    records the phase/stack and hard-exits after a bounded grace.
+    """
+    import faulthandler
+    from market_platform_foundation.news.supervision import child_exit_code, pid_alive
+
+    parent_pid = os.getppid()
+    try:
+        grace = max(1.0, float(os.environ.get('IMP_PF01_STOP_GRACE_SECONDS', '90')))
+    except ValueError:
+        grace = 90.0
+
+    def guard() -> None:
+        reason = None
+        while not stop.wait(1.0):
+            # Windows keeps the creation parent pid after it exits; pid_alive is the
+            # OpenProcess probe, not os.kill(pid, 0).
+            if parent_pid > 0 and not pid_alive(parent_pid):
+                reason = 'SUPERVISOR_OWNERSHIP_LOST'
+                break
+        if reason is None:
+            reason = 'COLLECTION_STARTUP_STOPPED'
+        deadline = time.monotonic() + grace
+        while time.monotonic() < deadline:
+            if finished.wait(0.1):
+                return
+        if finished.is_set():
+            return
+        print(json.dumps({'event': 'pf01.startup_watchdog', 'reason': reason, 'grace_seconds': grace}),
+              file=sys.stderr, flush=True)
+        faulthandler.dump_traceback(file=sys.stderr)
+        os._exit(child_exit_code(reason) if reason == 'SUPERVISOR_OWNERSHIP_LOST' else 1)
+
+    threading.Thread(target=guard, name='pf01-startup-guard', daemon=True).start()
+
+
 def collect_only(stop: threading.Event) -> None:
     """Headless raw workers; no store, frontend, Paper recovery or AI warmup.
 
@@ -437,7 +479,13 @@ def collect_only(stop: threading.Event) -> None:
     dump_seconds = os.environ.get('IMP_PF01_STACK_DUMP_SECONDS')
     if dump_seconds and dump_seconds.isdigit() and int(dump_seconds) > 0:
         faulthandler.dump_traceback_later(int(dump_seconds), repeat=True)
+    finished = threading.Event()
+    _start_startup_guard(stop, finished)
     _collect_phase('validate')
+    # Deterministic startup stall for the orphan regression only; never set in production.
+    block_seconds = os.environ.get('IMP_PF01_TEST_STARTUP_BLOCK_SECONDS')
+    if block_seconds and block_seconds.isdigit() and int(block_seconds) > 0:
+        time.sleep(int(block_seconds))
     reason = collection_only_reason(os.environ)
     if reason:
         raise ValueError(reason)
@@ -511,6 +559,7 @@ def collect_only(stop: threading.Event) -> None:
         if news_stopped is False and sys.exc_info()[0] in (None, KeyboardInterrupt):
             # A news worker that outlived its join may hold an uncommitted batch: not a verified drain.
             raise ValueError('COLLECTION_SHUTDOWN_INCOMPLETE')
+        finished.set()
 
 
 def recover_interrupted_runs() -> dict[str, Any]:

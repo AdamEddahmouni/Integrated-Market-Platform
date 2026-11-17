@@ -106,7 +106,7 @@ def _defaults(evidence: dict[str,Any]) -> dict[str,Any]:
         evidence.setdefault(key,value)
     return evidence
 
-def pid_alive(pid: int) -> bool:
+def pid_alive(pid: int, started: int | None = None) -> bool:
     """Whether the OS still runs this pid. Used only to reclaim a lease, never to fence a live owner.
 
     On Windows ``os.kill(pid, 0)`` would terminate the process, so the query goes through
@@ -114,6 +114,9 @@ def pid_alive(pid: int) -> bool:
     parent reports its exit code, not STILL_ACTIVE.
     """
     if not isinstance(pid,int) or pid<=0: return False
+    if started is not None:
+        current=process_started_at(pid)
+        if current is not None and current!=started: return False
     if os.name=='nt':
         import ctypes
         from ctypes import wintypes
@@ -131,6 +134,27 @@ def pid_alive(pid: int) -> bool:
     except PermissionError: return True
     return True
 
+def process_started_at(pid: int) -> int | None:
+    """The OS process creation token, so a reused pid is not mistaken for the old owner."""
+    if not isinstance(pid,int) or pid<=0: return None
+    if os.name=='nt':
+        import ctypes
+        from ctypes import wintypes
+        PROCESS_QUERY_LIMITED_INFORMATION=0x1000
+        kernel32=ctypes.WinDLL('kernel32',use_last_error=True)
+        handle=kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,False,pid)
+        if not handle: return None
+        try:
+            creation,exit_code,kernel,user=wintypes.FILETIME(),wintypes.FILETIME(),wintypes.FILETIME(),wintypes.FILETIME()
+            if not kernel32.GetProcessTimes(handle,ctypes.byref(creation),ctypes.byref(exit_code),ctypes.byref(kernel),ctypes.byref(user)):
+                return None
+            return (creation.dwHighDateTime<<32)|creation.dwLowDateTime
+        finally: kernel32.CloseHandle(handle)
+    try:
+        fields=Path(f'/proc/{pid}/stat').read_text().split()
+        return int(fields[21])
+    except (OSError,ValueError,IndexError): return None
+
 def supervision_owner_problem(lease_owner: str | None, lease_until: float, payload_json: str, owner: str | None,
                               *, now: float | None = None, alive: Callable[[int], bool] | None = None) -> str | None:
     """Why the child may no longer run under this owner, or None when the lease is still good.
@@ -142,10 +166,16 @@ def supervision_owner_problem(lease_owner: str | None, lease_until: float, paylo
     now=time.time() if now is None else now
     alive=pid_alive if alive is None else alive
     if not lease_owner or lease_owner!=owner or lease_until<now: return 'SUPERVISOR_OWNERSHIP_LOST'
-    try: parent_pid=json.loads(payload_json).get('owner_pid')
-    except (TypeError,ValueError): parent_pid=None
-    if isinstance(parent_pid,int) and parent_pid>0 and not alive(parent_pid):
-        return 'SUPERVISOR_OWNERSHIP_LOST'
+    try: payload=json.loads(payload_json)
+    except (TypeError,ValueError): payload={}
+    parent_pid=payload.get('owner_pid')
+    if isinstance(parent_pid,int) and parent_pid>0:
+        if not alive(parent_pid): return 'SUPERVISOR_OWNERSHIP_LOST'
+        recorded_start=payload.get('owner_started')
+        if isinstance(recorded_start,int) and recorded_start>0:
+            current_start=process_started_at(parent_pid)
+            if current_start is not None and current_start!=recorded_start:
+                return 'SUPERVISOR_OWNERSHIP_LOST'
     return None
 
 def require_live_owner(lease_owner: str | None, lease_until: float, payload_json: str, owner: str | None,
@@ -183,6 +213,7 @@ class CollectionSupervisor:
                     self._evidence['next_start']=max(self._evidence['next_start'],now+LEASE_SECONDS)
             self._evidence.update(state='WAITING',reason=None,running_since=None)
             self._evidence['owner_pid']=os.getpid()  # evidence for reclaiming a dead owner's lease
+            self._evidence['owner_started']=process_started_at(os.getpid())
             connection.execute('INSERT OR REPLACE INTO news_collection_jobs VALUES (?,?,?,?,?)',
                 (SUPERVISION_JOB,json.dumps(self._evidence),0,self.owner,now+OWNERSHIP_LEASE_SECONDS))
 
@@ -213,6 +244,7 @@ class CollectionSupervisor:
         else: failed=False
         self.child=None
         self._evidence['child_pid']=None
+        self._evidence['child_started']=None
         # Exit 0 is the child's only confirmation that producers drained and the final commit landed.
         if failed or exit_code!=0:
             self._event('CHILD_STOP_EXIT_GAP_UNVERIFIED',**({'exit_code':exit_code} if isinstance(exit_code,int) else {}))
@@ -330,6 +362,7 @@ class CollectionSupervisor:
                     return
                 self.child=None
                 self._evidence['child_pid']=None
+                self._evidence['child_started']=None
                 # Child output is discarded; its exit code is the only durable cause evidence.
                 detail={'exit_code':exit_code} if isinstance(exit_code,int) else {}
                 if exit_code==CHILD_EXIT_PERMANENT:
@@ -348,8 +381,9 @@ class CollectionSupervisor:
             except Exception:
                 self._failure('CHILD_START_FAILED','CHILD_START_FAILED')
             else:
+                child_pid=getattr(self.child,'pid',None)
                 self._evidence.update(state='RUNNING',reason=None,running_since=self.clock(),
-                                      child_pid=getattr(self.child,'pid',None))
+                                      child_pid=child_pid,child_started=process_started_at(child_pid))
             self._save()
         except Exception as exc:
             if isinstance(exc,ValueError) and str(exc)=='OWNERSHIP_LOST': self._halt('OWNERSHIP_LOST')
@@ -386,7 +420,8 @@ class CollectionSupervisor:
 
 
 def reclaim_dead_owner_lease(connection: LocalStateConnection, *, alive: Callable[[int],bool] | None = None,
-                            clock: Callable[[],float] = time.time) -> dict[str,Any]:
+                            clock: Callable[[],float] = time.time,
+                            started_at: Callable[[int],int|None] = process_started_at) -> dict[str,Any]:
     """Clear an active lease only when its recorded supervisor *and* its child are provably gone.
 
     A long ownership lease tolerates storage stalls; it must not delay takeover from a dead
@@ -403,10 +438,16 @@ def reclaim_dead_owner_lease(connection: LocalStateConnection, *, alive: Callabl
         owner_pid=evidence.get('owner_pid')
         if not isinstance(owner_pid,int) or owner_pid<=0:
             return {'reclaimed': False, 'reason': 'OWNER_PID_UNKNOWN'}
-        if alive(owner_pid):
+        def same_process(pid: int, recorded_start: Any) -> bool:
+            if not alive(pid): return False
+            if isinstance(recorded_start,int) and recorded_start>0:
+                current=started_at(pid)
+                if current is not None and current!=recorded_start: return False
+            return True
+        if same_process(owner_pid, evidence.get('owner_started')):
             return {'reclaimed': False, 'reason': 'OWNER_ALIVE', 'owner_pid': owner_pid}
         child_pid=evidence.get('child_pid')
-        if isinstance(child_pid,int) and child_pid>0 and alive(child_pid):
+        if isinstance(child_pid,int) and child_pid>0 and same_process(child_pid, evidence.get('child_started')):
             return {'reclaimed': False, 'reason': 'CHILD_ALIVE', 'child_pid': child_pid}
         evidence['events']=(evidence['events']+[{'at':now,'reason':'DEAD_OWNER_LEASE_RECLAIMED',
             'owner_pid':owner_pid,'child_pid':child_pid}])[-32:]
@@ -448,9 +489,9 @@ def supervision_status(env: Mapping[str,str] | None = None, *, clock: Callable[[
         if row is None: return {'enabled':False,'state':'DISABLED'}
         evidence=json.loads(row[0])
         owner_pid=evidence.get('owner_pid')
-        owner_alive=pid_alive(owner_pid) if isinstance(owner_pid,int) and owner_pid>0 else None
+        owner_alive=pid_alive(owner_pid, evidence.get('owner_started')) if isinstance(owner_pid,int) and owner_pid>0 else None
         child_pid=evidence.get('child_pid')
-        child_alive=pid_alive(child_pid) if isinstance(child_pid,int) and child_pid>0 else None
+        child_alive=pid_alive(child_pid, evidence.get('child_started')) if isinstance(child_pid,int) and child_pid>0 else None
         if row[1] and row[2]<clock(): evidence.update(state='STALE',reason='SUPERVISOR_LEASE_EXPIRED')
         return {**evidence,'enabled':bool(row[1]),'lease_until':row[2],'lease_owner':row[1],
                 'owner_alive':owner_alive,'child_alive':child_alive,

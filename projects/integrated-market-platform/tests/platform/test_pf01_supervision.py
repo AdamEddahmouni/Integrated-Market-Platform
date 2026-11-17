@@ -6,9 +6,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from market_platform_foundation.local_state.connection import LocalStateConnection
+from market_platform_foundation.news.supervision import OWNERSHIP_LEASE_SECONDS
 
 class Process:
-    def __init__(self): self.exit = None; self.stopped = False
+    _next = 4000
+    def __init__(self):
+        self.exit = None; self.stopped = False
+        self.pid = Process._next; Process._next += 1
     def poll(self): return self.exit
     def stop(self): self.stopped = True; self.exit = 0
 
@@ -101,7 +105,7 @@ class SupervisionTests(unittest.TestCase):
         owner=self.supervisor(); owner.tick()
         self.assertEqual(self.children,[]); self.assertEqual(owner.status()['reason'],'EXECUTION_GATE_ENABLED')
     def test_lapsed_unclaimed_lease_stops_child_then_reowns_and_restarts(self):
-        owner=self.supervisor(); owner.tick(); self.now+=300; owner.tick()
+        owner=self.supervisor(); owner.tick(); self.now+=OWNERSHIP_LEASE_SECONDS+180; owner.tick()
         self.assertTrue(self.children[-1].stopped)
         # Unclaimed by anyone else: re-owned through the fenced write, and only a new child may run.
         self.assertEqual(owner.status()['state'],'BACKOFF')
@@ -109,15 +113,96 @@ class SupervisionTests(unittest.TestCase):
         self.assertIn('SUPERVISION_OUTAGE_GAP_UNVERIFIED',[e['reason'] for e in owner.status()['events']])
         self.run_for(owner,90); self.assertEqual(len(self.children),1)
         self.run_for(owner,30); self.assertEqual(len(self.children),2)
+    def test_child_exits_when_its_recorded_parent_pid_is_gone(self):
+        from market_platform_foundation.news.supervision import require_live_owner
+        payload = json.dumps({'owner_pid': 4242})
+        # Still supervised: no exception.
+        require_live_owner('owner-1', self.now + 600, payload, 'owner-1', now=self.now, alive=lambda pid: True)
+        # The recorded supervisor pid is gone: the child must end with the ownership reason.
+        with self.assertRaisesRegex(ValueError, 'SUPERVISOR_OWNERSHIP_LOST'):
+            require_live_owner('owner-1', self.now + 600, payload, 'owner-1', now=self.now, alive=lambda pid: False)
+        # Foreign owner and expired lease keep the original behaviour.
+        with self.assertRaisesRegex(ValueError, 'SUPERVISOR_OWNERSHIP_LOST'):
+            require_live_owner('owner-2', self.now + 600, payload, 'owner-1', now=self.now, alive=lambda pid: True)
+        with self.assertRaisesRegex(ValueError, 'SUPERVISOR_OWNERSHIP_LOST'):
+            require_live_owner('owner-1', self.now - 1, payload, 'owner-1', now=self.now, alive=lambda pid: True)
+
+    def test_pid_alive_reports_the_current_process_and_rejects_a_missing_pid(self):
+        import os
+        from market_platform_foundation.news.supervision import pid_alive
+        self.assertTrue(pid_alive(os.getpid()))
+        self.assertFalse(pid_alive(0))
+
+    def test_pid_alive_rejects_a_reused_pid_start_token(self):
+        import os
+        from market_platform_foundation.news.supervision import pid_alive, process_started_at
+        started = process_started_at(os.getpid())
+        self.assertIsInstance(started, int)
+        self.assertTrue(pid_alive(os.getpid(), started))
+        self.assertFalse(pid_alive(os.getpid(), started + 1))
+
+    def test_dead_owner_reclaim_rejects_a_mismatched_start_token(self):
+        from market_platform_foundation.news.supervision import SUPERVISION_JOB, reclaim_dead_owner_lease
+        owner = self.supervisor(); owner.tick()
+        payload = self.saved()
+        payload['owner_started'] = 1
+        payload['child_started'] = 2
+        self.db.execute('UPDATE news_collection_jobs SET payload_json=? WHERE job_id=?',
+                        (json.dumps(payload), SUPERVISION_JOB))
+        result = reclaim_dead_owner_lease(
+            self.db, alive=lambda pid: True, started_at=lambda pid: 3, clock=lambda: self.now)
+        self.assertTrue(result['reclaimed'], result)
+
+    def test_dead_owner_lease_is_reclaimed_only_when_supervisor_and_child_are_gone(self):
+        from market_platform_foundation.news.supervision import SUPERVISION_JOB, reclaim_dead_owner_lease
+        owner = self.supervisor(); owner.tick()
+        child = self.children[-1]
+        lease = lambda: self.db.execute('SELECT lease_owner,lease_until FROM news_collection_jobs WHERE job_id=?',
+                                        (SUPERVISION_JOB,)).fetchone()
+        self.assertIsNotNone(lease()[0])
+        # A live owner is never fenced, whatever its child is doing.
+        result = reclaim_dead_owner_lease(self.db, alive=lambda pid: True, clock=lambda: self.now)
+        self.assertEqual((result['reclaimed'], result['reason']), (False, 'OWNER_ALIVE'))
+        self.assertIsNotNone(lease()[0])
+        # A dead supervisor whose child is still alive may still be holding the market stream.
+        result = reclaim_dead_owner_lease(self.db, alive=lambda pid: pid == child.pid, clock=lambda: self.now)
+        self.assertEqual((result['reclaimed'], result['reason']), (False, 'CHILD_ALIVE'))
+        self.assertIsNotNone(lease()[0])
+        # Both gone: the lease is cleared, fenced by the observed owner, and recorded.
+        result = reclaim_dead_owner_lease(self.db, alive=lambda pid: False, clock=lambda: self.now)
+        self.assertTrue(result['reclaimed'])
+        self.assertIsNone(lease()[0])
+        saved = self.saved()
+        self.assertEqual(saved['state'], 'STOPPED')
+        self.assertEqual(saved['reason'], 'DEAD_OWNER_LEASE_RECLAIMED')
+        self.assertEqual(saved['events'][-1]['reason'], 'DEAD_OWNER_LEASE_RECLAIMED')
+        # A takeover now succeeds at once instead of waiting for the 600 s lease.
+        self.supervisor()
+
+    def test_own_retries_immediately_after_a_dead_owner_lease_is_reclaimed(self):
+        import tools.platform.pf01_supervisor as sup
+        attempts = []
+        def fake_supervisor(connection, **kwargs):
+            attempts.append(1)
+            if len(attempts) < 2: raise ValueError('SUPERVISOR_OWNER_ACTIVE')
+            return 'taken'
+        with patch.dict('os.environ', {'IMP_PF01_SUPERVISION_ENABLED': '1'}, clear=False), \
+             patch.object(sup, 'CollectionSupervisor', fake_supervisor), \
+             patch.object(sup, 'reclaim_dead_owner_lease', lambda connection: {'reclaimed': True, 'owner_pid': 1}), \
+             patch.object(sup.time, 'sleep', lambda seconds: None):
+            self.assertEqual(sup.own(self.db, spawn=lambda: None, clock=lambda: 0), 'taken')
+        self.assertEqual(len(attempts), 2)
+        self.assertLess(sup.OWNER_WAIT_SECONDS, sup.OWNERSHIP_LEASE_SECONDS)
+
     def test_lease_claimed_by_another_supervisor_is_never_reacquired(self):
-        owner=self.supervisor(); owner.tick(); self.now+=300
+        owner=self.supervisor(); owner.tick(); self.now+=OWNERSHIP_LEASE_SECONDS+180
         replacement=self.supervisor(); owner.tick()
         self.assertTrue(self.children[0].stopped)
         self.assertEqual(owner.status()['state'],'BLOCKED')
         self.assertEqual(owner.status()['reason'],'OWNERSHIP_LOST')
         self.assertEqual(replacement.status()['state'],'WAITING')
     def test_abrupt_parent_restart_records_gap_and_waits_for_child_lease(self):
-        owner=self.supervisor(); owner.tick(); self.now+=121
+        owner=self.supervisor(); owner.tick(); self.now+=OWNERSHIP_LEASE_SECONDS+1
         replacement=self.supervisor(); replacement.tick()
         self.assertEqual(len(self.children),1)
         self.now+=60; replacement.tick(); self.now+=61; replacement.tick()
@@ -135,7 +220,7 @@ class SupervisionTests(unittest.TestCase):
         owner=self.supervisor(); owner.tick()
         status=supervision_status(self.env,clock=lambda:self.now)
         self.assertEqual(status['state'],'RUNNING')
-        self.now+=121
+        self.now+=OWNERSHIP_LEASE_SECONDS+1
         self.assertEqual(supervision_status(self.env,clock=lambda:self.now)['state'],'STALE')
 
     def test_supervisor_storage_guard_stops_child(self):

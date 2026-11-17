@@ -80,6 +80,38 @@ class CollectionChildProcessTests(unittest.TestCase):
         self.assertIn('SUPERVISOR_OWNERSHIP_LOST', stderr)
 
     @unittest.skipUnless(PROCESS_TESTS, 'process-level; set IMP_PROCESS_TESTS=1')
+    def test_stalled_startup_exits_when_stop_is_requested(self):
+        """A child stalled before its loop must not survive a supervisor stop/restart.
+
+        This is the session-end wedge: the old child is blocked in startup, so it
+        cannot read stdin or reach the owner check; the supervisor stops waiting
+        and restarts, leaving it alive. The startup guard must dump the stack and
+        exit within the stop grace.
+        """
+        env = self._child_env()
+        env.update(IMP_PF01_TEST_STARTUP_BLOCK_SECONDS='120', IMP_PF01_STOP_GRACE_SECONDS='2')
+        child = subprocess.Popen(
+            [sys.executable, '-B', str(APP / 'tools/ui1/run_ui_api.py'), '--collect-only'],
+            cwd=str(APP), env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE, text=True)
+        try:
+            time.sleep(3)  # the phase event precedes the deterministic stall
+            self.assertIsNone(child.poll(), 'child did not reach the startup stall')
+            child.stdin.close()
+            code = child.wait(timeout=15)
+            stderr = child.stderr.read()
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=30)
+            if child.stdin is not None and not child.stdin.closed:
+                child.stdin.close()
+        self.assertNotEqual(code, 0)
+        self.assertIn('pf01.startup_watchdog', stderr)
+        self.assertIn('pf01.collect_phase', stderr)
+        self.assertIn('Thread', stderr)  # faulthandler captured the blocked startup stack
+
+    @unittest.skipUnless(PROCESS_TESTS, 'process-level; set IMP_PROCESS_TESTS=1')
     def test_real_child_keeps_running_while_its_recorded_parent_is_alive(self):
         self._write_lease(os.getpid())
         child = subprocess.Popen(
