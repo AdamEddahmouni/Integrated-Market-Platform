@@ -212,7 +212,11 @@ def configure_registry(registry: AdmissionRegistry) -> None:
 
 
 def reset_registry_for_tests() -> None:
-    _DEFAULT_REGISTRY.clear()
+    global _DEFAULT_REGISTRY
+    # Rebind to the current XA-01 registry: another test may have replaced the
+    # global, and a stale reference makes catalog bootstrap admit into a registry
+    # nobody reads. Rebuilding also clears this registry's own state.
+    _DEFAULT_REGISTRY = AdmissionRegistry(xa_registry=get_xa01_registry())
 
 
 def admit_macro_observations(observations: list) -> tuple[str, ...]:

@@ -380,7 +380,10 @@ def _start_collection(data_mode: str, *, env: Mapping[str, str] | None = None) -
     if values.get('IMP_NEWS_COLLECTION_ENABLED') != '1':
         return None
     if data_mode not in {'LIVE_OBSERVATIONAL', 'BROKER_DELAYED'} or values.get('IMP_CONTROLLED_REPLAY', '').lower() in {'1', 'true', 'yes'}:
-        _STARTUP_STATUS = {'enabled': True, 'state': 'BLOCKED', 'reason': 'COLLECTION_LIVE_DATA_MODE_REQUIRED'}
+        # An explicit env is a caller/test probe, not this process's startup: it must not
+        # leave a later collection_status() reporting a startup it never attempted.
+        if env is None:
+            _STARTUP_STATUS = {'enabled': True, 'state': 'BLOCKED', 'reason': 'COLLECTION_LIVE_DATA_MODE_REQUIRED'}
         return None
     if _COLLECTOR is not None:
         return _COLLECTOR
@@ -409,6 +412,9 @@ def _start_collection(data_mode: str, *, env: Mapping[str, str] | None = None) -
                 _COLLECTOR = collector
         elif 'connection' in locals():
             connection.close()
+        # A storage/configuration failure is this process's real startup evidence,
+        # even when the caller supplied the env explicitly; only the early
+        # mode probe above is side-effect free.
         _STARTUP_STATUS = {'enabled': True, 'state': 'BLOCKED', 'reason': 'COLLECTION_CONFIGURATION_OR_STORAGE_INVALID'}
         return None
 

@@ -18,11 +18,13 @@ class MultiAssetUiTests(unittest.TestCase):
 
     def test_parser_preserves_fractional_text_and_rejects_binary_float(self):
         store = self.store()
-        value = projections._parse_order_body(dict(quantity='0.12500', side='BUY', client_order_id='test'), store)
+        instrument = crypto('canonical-crypto')
+        value = projections._parse_order_body(dict(quantity='0.12500', side='BUY', client_order_id='test'), store,
+                                             instrument=instrument)
         self.assertEqual(value['quantity'], '0.125')
         for bad in (0.125, True, 'NaN', 'Infinity', '-1', '1e-1000'):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'ORDER_QUANTITY_INVALID'):
-                projections._parse_order_body(dict(quantity=bad, side='BUY'), store)
+                projections._parse_order_body(dict(quantity=bad, side='BUY'), store, instrument=instrument)
 
     def catalog(self):
         ref = crypto('canonical-crypto')

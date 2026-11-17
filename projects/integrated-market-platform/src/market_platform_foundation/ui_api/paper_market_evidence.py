@@ -189,7 +189,13 @@ class PaperMarketEvidence:
             return dict(result, observation_basis='COMMITTED_COLLECTOR_OBSERVATION',
                         persisted_time_ns=max(persisted, trade['persisted_ns']),
                         collector_run_id=lease['run_id'], book_record_id=books[-1]['record_id'], trade_record_id=trade['record_id'])
-        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, InvalidOperation):
+        except ValueError as exc:
+            # The lease verdict is already exact and actionable; do not relabel
+            # a missing/expired collector lease as unreadable evidence.
+            reason = str(exc)
+            return _unavailable(reason if reason == 'CRYPTO_COLLECTOR_NOT_ACTIVE'
+                                else 'CRYPTO_COLLECTOR_EVIDENCE_UNAVAILABLE', source='KRAKEN')
+        except (OSError, sqlite3.Error, KeyError, TypeError, InvalidOperation):
             return _unavailable('CRYPTO_COLLECTOR_EVIDENCE_UNAVAILABLE', source='KRAKEN')
 
     def _crypto_service(self):

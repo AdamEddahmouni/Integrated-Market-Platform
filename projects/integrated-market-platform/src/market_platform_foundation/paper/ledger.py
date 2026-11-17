@@ -135,7 +135,10 @@ class PaperExecutionLedger:
         execution_provider: str = "INTERNAL",
         experiment_id: str | None = None,
     ) -> PaperExecutionLedger:
-        active_policy = policy or DEFAULT_RISK_POLICY
+        # Always copy: callers (and tests) may mutate a ledger's policy in
+        # place, and sharing the module-level default would leak that mutation
+        # into every later session in the process.
+        active_policy = dict(policy or DEFAULT_RISK_POLICY)
         if experiment_id:
             # Portfolio-scoped identity (v2): one account per experiment,
             # shared by every instrument it trades. The seed instrument is
@@ -1881,6 +1884,7 @@ class PaperExecutionLedger:
                     "fill_id": fill.get("fill_id"),
                     "position_cost_basis_minor": position_basis,
                     "position_shares": position_quantity,
+                    "position_quantity": position_quantity,
                     "realized_pnl_minor": int(projection["realized_pnl_minor"]),
                 },
             )

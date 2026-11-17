@@ -122,7 +122,11 @@ def _enforce_pretrade_admission(
         if not bars:
             raise ValueError("REQUIRED_PRICE_MISSING")
         eligible_bar = next((bar for bar in bars if int(bar["available_time"]) > int(intent["created_time"])), None)
-        payload = (eligible_bar or {}).get("bar_payload") or {}
+        # A print before the intent is not eligible to fill against, but it is still
+        # the latest known venue price for the cash/minimum-notional admission
+        # check. The simulator records SIM_NO_POST_SIGNAL_BAR instead of filling.
+        admission_bar = eligible_bar or bars[-1]
+        payload = admission_bar.get("bar_payload") or {}
         raw = payload.get("high") or payload.get("close")
         if raw is None:
             raise ValueError("REQUIRED_PRICE_MISSING")

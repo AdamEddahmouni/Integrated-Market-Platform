@@ -58,7 +58,9 @@ def quote_from_candidate(candidate, now, scale=100):
 
 def held_instrument(ledger, instrument_id, position=None):
     """Retain held identity/economics; never infer asset kind from a symbol."""
-    ref = dict((position or {}).get('instrument') or ledger.instrument_for(instrument_id) or {})
+    resolver = getattr(ledger, 'instrument_for', None)
+    resolved = resolver(instrument_id) if callable(resolver) else None
+    ref = dict((position or {}).get('instrument') or resolved or {})
     kind = ref.get('instrument_kind') or (position or {}).get('instrument_kind') or 'TRADABLE_SECURITY'
     universe = {'TRADABLE_SECURITY': 'US_EQUITIES', 'ETF_FUND': 'US_ETFS',
                 'CRYPTO_PAIR': 'CRYPTO', 'FUTURE_CONTRACT': 'FUTURES',

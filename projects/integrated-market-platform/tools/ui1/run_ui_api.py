@@ -511,6 +511,7 @@ def collect_only(stop: threading.Event) -> None:
     # without the supervisor, so it refuses a store that is not already current.
     require_current_schema(storage)
     writer = collector = supply = None
+    lease_connection = None
     try:
         _collect_phase('persistence')
         writer = start_persistence('LIVE_OBSERVATIONAL')
@@ -526,7 +527,16 @@ def collect_only(stop: threading.Event) -> None:
         while not stop.wait(1):
             owner = os.environ.get('IMP_PF01_SUPERVISOR_OWNER')
             if owner:
-                connection = collector.connection if collector is not None else writer.connection
+                # A market-only child may write to a split stream store; the
+                # supervisor lease always lives in the main local-state DB.
+                connection = collector.connection if collector is not None else None
+                if connection is None:
+                    if lease_connection is None:
+                        from market_platform_foundation.local_state.connection import LocalStateConnection
+                        state_path = (writer.state_path if writer is not None
+                                      else Path(os.environ.get('IMP_STATE_DIR', '')) / 'imp-state.sqlite3')
+                        lease_connection = LocalStateConnection(state_path, require_existing=True)
+                    connection = lease_connection
                 try:
                     row = connection.fetchone('SELECT lease_owner,lease_until,payload_json FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,))
                 except Exception as exc:
@@ -568,6 +578,8 @@ def collect_only(stop: threading.Event) -> None:
         if news_stopped is False and sys.exc_info()[0] in (None, KeyboardInterrupt):
             # A news worker that outlived its join may hold an uncommitted batch: not a verified drain.
             raise ValueError('COLLECTION_SHUTDOWN_INCOMPLETE')
+        if lease_connection is not None:
+            lease_connection.close()
         finished.set()
 
 

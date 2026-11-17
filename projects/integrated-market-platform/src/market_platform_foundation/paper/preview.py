@@ -161,6 +161,8 @@ class PreviewStore:
         now = now_ns if now_ns is not None else time.time_ns()
         if ttl_seconds <= 0:
             raise ValueError("PREVIEW_TTL_INVALID")
+        if quantity_number(quantity) <= 0:
+            raise ValueError("PREVIEW_QUANTITY_INVALID")
         body = {
             "account_id": account_id.upper(),
             "instrument_id": instrument_id.upper(),

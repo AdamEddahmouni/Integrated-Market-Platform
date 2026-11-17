@@ -185,7 +185,8 @@
         "src/market_platform_foundation/strategy",
         "tools/ai_screener_full_universe_acceptance.py",
         "tools/ai_screener_provider_contract.py",
-        "tools/intelligence_enrichment_worker.py"
+        "tools/intelligence_enrichment_worker.py",
+        "tools/sizing_research"
       ],
       "responsibility": "Research orchestration, training, validation, prediction/evaluation, promotion, adaptation, shadow qualification, and preregistered strategy interpretation.",
       "evidence": [

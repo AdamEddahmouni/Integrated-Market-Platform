@@ -22,6 +22,10 @@ def _kernel():
     kernel.OpenProcess.restype = wintypes.HANDLE
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
     kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    kernel.GetProcessTimes.argtypes = (
+        wintypes.HANDLE, ctypes.POINTER(wintypes.FILETIME), ctypes.POINTER(wintypes.FILETIME),
+        ctypes.POINTER(wintypes.FILETIME), ctypes.POINTER(wintypes.FILETIME),
+    )
     kernel.QueryFullProcessImageNameW.argtypes = (
         wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD),
     )
@@ -40,6 +44,26 @@ def process_alive(pid: int) -> bool:
     try:
         code = wintypes.DWORD()
         return not kernel.GetExitCodeProcess(handle, ctypes.byref(code)) or code.value == _STILL_ACTIVE
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def process_started_at(pid: int) -> int | None:
+    """Windows process creation token (FILETIME ticks), or None when unreadable."""
+    if pid <= 0:
+        return None
+    kernel = _kernel()
+    handle = kernel.OpenProcess(_QUERY, False, int(pid))
+    if not handle:
+        return None
+    try:
+        creation, exit_code, kernel_time, user_time = (wintypes.FILETIME() for _ in range(4))
+        if not kernel.GetProcessTimes(
+            handle, ctypes.byref(creation), ctypes.byref(exit_code),
+            ctypes.byref(kernel_time), ctypes.byref(user_time),
+        ):
+            return None
+        return (creation.dwHighDateTime << 32) | creation.dwLowDateTime
     finally:
         kernel.CloseHandle(handle)
 

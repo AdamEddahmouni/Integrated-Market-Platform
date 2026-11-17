@@ -466,14 +466,26 @@ class PaperAutomationService:
             # The controller's usable crypto supply is the owner-authorized Kraken Spot source (IMP_CRYPTO_LIVE);
             # a verdict without it would strand the scope: candidate demand creation itself needs an admitted run.
             # The observed in-process stream runtime carries execution-grade forward detail (never a verdict).
+            from contextlib import nullcontext
             from ..crypto_market import kraken_stream
             runtime = kraken_stream._RUNTIME  # observe only; demand creation belongs to the candidate feed
             stream = dict(connection_state=None, last_received_ns=None, instruments={})
             if runtime is not None:
-                with runtime._lock:
-                    stream = dict(connection_state=str(runtime.lifecycle.connection_state),
-                                  last_received_ns=runtime.lifecycle.last_received_ns,
-                                  instruments={iid: len(runtime.state.trades_for(iid)) for iid, _cap in set(runtime._consumers)})
+                lock = getattr(runtime, "_lock", None)
+                with (lock if lock is not None else nullcontext()):
+                    lifecycle = getattr(runtime, "lifecycle", None)
+                    consumers = getattr(runtime, "_consumers", ())
+                    state_obj = getattr(runtime, "state", None)
+                    stream = dict(connection_state=str(getattr(lifecycle, "connection_state", None)),
+                                  last_received_ns=getattr(lifecycle, "last_received_ns", None),
+                                  instruments={iid: len(state_obj.trades_for(iid)) for iid, _cap in set(consumers)
+                                               if state_obj is not None})
+            import os
+            if runtime is not None and os.environ.get("IMP_CRYPTO_LIVE") != "1":
+                connected = stream.get("connection_state") == "CONNECTED"
+                return dict(state="CONNECTED" if connected else "UNAVAILABLE",
+                            reasons=[] if connected else ["CRYPTO_RUNTIME_UNHEALTHY"],
+                            provider="KRAKEN", detail={"stream": stream})
             from .screener_crypto import crypto_supply_health
             state, reasons, detail = crypto_supply_health()
             return dict(state=state, reasons=list(reasons), provider='KRAKEN', detail=dict(detail, stream=stream))

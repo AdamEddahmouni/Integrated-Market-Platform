@@ -19,7 +19,10 @@ def submit(ledger, key="s03-intent", volume=1000):
 
 
 def restore(ledger, protection=None, events=None):
-    with patch("market_platform_foundation.local_state.startup.open_local_state", return_value=None):
+    # Restoring an INTERNAL_SIMULATION ledger re-derives authority from the
+    # paper gate; this in-memory fixture must opt in explicitly.
+    with patch.dict("os.environ", {"IMP_PAPER_EXECUTION": "1"}), \
+            patch("market_platform_foundation.local_state.startup.open_local_state", return_value=None):
         recovered = ledger_from_session(session_record_from_ledger(ledger),
                                         copy.deepcopy(ledger.events if events is None else events),
                                         {} if protection is None else protection)

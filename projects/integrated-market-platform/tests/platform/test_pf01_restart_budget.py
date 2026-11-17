@@ -9,7 +9,7 @@ from unittest.mock import patch
 from market_platform_foundation.local_state.connection import LocalStateConnection
 from market_platform_foundation.news import supervision
 from market_platform_foundation.news.supervision import (CHILD_EXIT_PERMANENT, COOLDOWN_LIMIT, HEALTHY_RESET_SECONDS,
-    LATCH_EXPIRY_SECONDS, RESTART_LIMIT, RESTART_WINDOW_SECONDS, STORAGE_GRACE_SECONDS, SUPERVISION_JOB,
+    LATCH_EXPIRY_SECONDS, OWNERSHIP_LEASE_SECONDS, RESTART_LIMIT, RESTART_WINDOW_SECONDS, STORAGE_GRACE_SECONDS, SUPERVISION_JOB,
     UNHEALTHY_FAILURE_LIMIT, CollectionSupervisor, reset_restart_budget, supervision_status)
 from market_platform_foundation.local_state.integrity_receipt import SIDECAR_SUFFIXES
 
@@ -213,12 +213,16 @@ class RestartBudgetTests(SupervisorCase):
         self.crash(owner); self.run_for(owner, 240); self.crash(owner)
         due = owner.status()['next_start']; self.assertEqual(due-self.now, 480)
         owner._stopped = True  # abrupt death: no release, the lease simply stops being renewed
-        self.now += 60
+        self.now += OWNERSHIP_LEASE_SECONDS-60
         with self.assertRaisesRegex(ValueError, 'SUPERVISOR_OWNER_ACTIVE'): self.supervisor()
         self.now += 60
         replacement = self.supervisor()
-        self.assertEqual(replacement.status()['next_start'], due)
-        self.run_for(replacement, due-self.now-30); self.assertEqual(len(self.children), 3)
+        next_start = replacement.status()['next_start']
+        # The lease outlives this 480 s backoff, so takeover waits for the
+        # orphaned child's own lease and never starts before the recorded due.
+        self.assertGreaterEqual(next_start, due)
+        self.run_for(replacement, next_start-self.now)
+        self.assertEqual(len(self.children), 4)
         self.run_for(replacement, 30); self.assertEqual(len(self.children), 4)
 
     def test_child_start_failure_is_charged_to_the_same_budget(self):
@@ -290,7 +294,7 @@ class SupervisorStorageOutageTests(SupervisorCase):
     def test_outage_claimed_by_another_supervisor_is_not_recovered(self):
         owner = self.supervisor(); owner.tick()
         with patch.object(Path, 'stat', side_effect=FileNotFoundError): owner.tick()
-        self.now += 200
+        self.now += OWNERSHIP_LEASE_SECONDS + 1
         replacement = self.supervisor()
         owner.tick()
         self.assertEqual((owner.status()['state'], owner.status()['reason']), ('BLOCKED', 'OWNERSHIP_LOST'))
@@ -317,7 +321,7 @@ class SupervisorStorageOutageTests(SupervisorCase):
         self.db.execute('PRAGMA busy_timeout=50')
         try:
             blocker.execute('BEGIN IMMEDIATE')
-            self.run_for(owner, 70, step=10)
+            self.run_for(owner, OWNERSHIP_LEASE_SECONDS / 2 + 10, step=10)
             self.assertTrue(self.children[0].stopped)
             self.assertEqual((owner.status()['state'], owner.status()['reason']),
                              ('STORAGE_WAIT', 'SUPERVISION_EVIDENCE_UNAVAILABLE'))
@@ -330,7 +334,7 @@ class SupervisorStorageOutageTests(SupervisorCase):
     def test_heartbeat_waiting_for_a_write_lock_cannot_renew_a_lapsed_lease(self):
         owner = self.supervisor()
         owner.tick()
-        self.now += 119
+        self.now += OWNERSHIP_LEASE_SECONDS - 1
         blocker = sqlite3.connect(self.path, isolation_level=None)
         self.addCleanup(blocker.close)
         blocker.execute('BEGIN IMMEDIATE')

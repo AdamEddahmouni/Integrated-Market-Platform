@@ -70,10 +70,11 @@ class PackageTests(unittest.TestCase):
             prefixes = ('tools', 'market_platform_foundation')
             aliases = ('release_journal', 'write_build_identity')
             cached = {k: v for k, v in sys.modules.items() if k in aliases or any(k == p or k.startswith(p + '.') for p in prefixes)}
-            paths = [p for p in sys.path if not Path(p or '.').resolve().is_relative_to(PROJECT)]
+            paths = [p for p in sys.path if p and not Path(p).resolve().is_relative_to(PROJECT)]
             try:
                 for key in cached:
                     del sys.modules[key]
+                importlib.invalidate_caches()
                 with mock.patch.object(sys, 'path', [str(bundle), *paths]), mock.patch.object(
                         fixtures, 'SCRIPTS', bundle / 'tools/release_candidate/sprint04_v1'):
                     code, result = f.command()
@@ -97,13 +98,16 @@ class PackageTests(unittest.TestCase):
             self.assertTrue((out / 'tools/release_candidate/release_journal.py').is_file())
             self.assertTrue((out / 'tools/platform/imp_keeper.py').is_file())
             self.assertTrue((out / 'tools/platform/local_launcher.py').is_file())
+            self.assertTrue((out / 'tools/release_candidate/sprint04_v1/binding.py').is_file())
             # Remove all cached source-package modules and source sys.path entries. Only the bundle may resolve imports.
+            # Resolve path entries so relative entries ('.', 'src') cannot smuggle the source tree back in.
             original = dict(sys.modules)
             try:
                 for key in list(sys.modules):
                     if key == 'tools' or key.startswith('tools.'):
                         del sys.modules[key]
-                paths = [p for p in sys.path if not str(p).startswith(str(PROJECT))]
+                importlib.invalidate_caches()
+                paths = [p for p in sys.path if p and not Path(p).resolve().is_relative_to(PROJECT)]
                 with mock.patch.object(sys, 'path', [str(out), *paths]):
                     imported = importlib.import_module('tools.release_candidate.sprint04_v1.binding')
                     self.assertTrue(Path(imported.__file__).is_relative_to(out))

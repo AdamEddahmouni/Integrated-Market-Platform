@@ -64,6 +64,7 @@ class WriterFencingTests(unittest.TestCase):
             if value is not True:
                 argv.append(str(value))
         env = {k: v for k, v in os.environ.items() if not k.startswith("IMP_")}
+        env["PYTHONPATH"] = str(ROOT) + os.pathsep + str(ROOT / "src")
         proc = subprocess.Popen(argv, cwd=str(self.folder), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         store = Path(options.get("store", self.path))
         self.child_records.append((proc, output, argv, store))

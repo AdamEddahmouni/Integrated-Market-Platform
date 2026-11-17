@@ -26,8 +26,10 @@ from market_platform_foundation.intelligence.inference.spending_authorization im
 from market_platform_foundation.ui_api.screener_ai import ScreenerAiService  # noqa: E402
 from market_platform_foundation.ui_api.screener_ai_runs import AiScreenerRuns  # noqa: E402
 from tests.support.coverage_universe import (  # noqa: E402
-    NOW, SCOPE, News, PagingReader, RankingProvider, universe,
+    NOW, SCOPE, News, PagingReader, RankingProvider, full_tournament, universe,
 )
+
+setUpModule, tearDownModule = full_tournament()
 
 LEDGER_NAME = "ai_spend_authorization.json"
 

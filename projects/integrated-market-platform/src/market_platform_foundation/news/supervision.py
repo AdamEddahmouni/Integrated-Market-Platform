@@ -118,17 +118,10 @@ def pid_alive(pid: int, started: int | None = None) -> bool:
         current=process_started_at(pid)
         if current is not None and current!=started: return False
     if os.name=='nt':
-        import ctypes
-        from ctypes import wintypes
-        PROCESS_QUERY_LIMITED_INFORMATION=0x1000
-        STILL_ACTIVE=259
-        kernel32=ctypes.WinDLL('kernel32',use_last_error=True)
-        handle=kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,False,pid)
-        if not handle: return ctypes.get_last_error()!=87  # ERROR_INVALID_PARAMETER: no such process
-        try:
-            code=wintypes.DWORD()
-            return bool(kernel32.GetExitCodeProcess(handle,ctypes.byref(code))) and code.value==STILL_ACTIVE
-        finally: kernel32.CloseHandle(handle)
+        # The launcher's audited process bridge owns the Windows handle work;
+        # the governed foundation must not grow another ctypes process route.
+        from tools.platform.local_runtime_process import process_alive as platform_process_alive
+        return bool(platform_process_alive(pid))
     try: os.kill(pid,0)
     except ProcessLookupError: return False
     except PermissionError: return True
@@ -138,18 +131,8 @@ def process_started_at(pid: int) -> int | None:
     """The OS process creation token, so a reused pid is not mistaken for the old owner."""
     if not isinstance(pid,int) or pid<=0: return None
     if os.name=='nt':
-        import ctypes
-        from ctypes import wintypes
-        PROCESS_QUERY_LIMITED_INFORMATION=0x1000
-        kernel32=ctypes.WinDLL('kernel32',use_last_error=True)
-        handle=kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,False,pid)
-        if not handle: return None
-        try:
-            creation,exit_code,kernel,user=wintypes.FILETIME(),wintypes.FILETIME(),wintypes.FILETIME(),wintypes.FILETIME()
-            if not kernel32.GetProcessTimes(handle,ctypes.byref(creation),ctypes.byref(exit_code),ctypes.byref(kernel),ctypes.byref(user)):
-                return None
-            return (creation.dwHighDateTime<<32)|creation.dwLowDateTime
-        finally: kernel32.CloseHandle(handle)
+        from tools.platform.local_runtime_process import process_started_at as platform_process_started_at
+        return platform_process_started_at(pid)
     try:
         fields=Path(f'/proc/{pid}/stat').read_text().split()
         return int(fields[21])
@@ -488,11 +471,22 @@ def supervision_status(env: Mapping[str,str] | None = None, *, clock: Callable[[
             row=db.execute('SELECT payload_json,lease_owner,lease_until FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,)).fetchone()
         if row is None: return {'enabled':False,'state':'DISABLED'}
         evidence=json.loads(row[0])
+        now=clock()
+        # An expiring latch clears on its own schedule even while no supervisor
+        # is running; preflight must not report a stale reset requirement.
+        if evidence.get('latched') in EXPIRING_LATCHES:
+            latched_at=evidence.get('latched_at')
+            if not isinstance(latched_at,(int,float)):
+                evidence.update(latched=None,latched_at=None,reason=None)
+                if evidence.get('state')=='BLOCKED': evidence['state']='WAITING'
+            elif now-latched_at>=LATCH_EXPIRY_SECONDS:
+                evidence.update(latched=None,latched_at=None,reason=None)
+                if evidence.get('state')=='BLOCKED': evidence['state']='WAITING'
         owner_pid=evidence.get('owner_pid')
         owner_alive=pid_alive(owner_pid, evidence.get('owner_started')) if isinstance(owner_pid,int) and owner_pid>0 else None
         child_pid=evidence.get('child_pid')
         child_alive=pid_alive(child_pid, evidence.get('child_started')) if isinstance(child_pid,int) and child_pid>0 else None
-        if row[1] and row[2]<clock(): evidence.update(state='STALE',reason='SUPERVISOR_LEASE_EXPIRED')
+        if row[1] and row[2]<now: evidence.update(state='STALE',reason='SUPERVISOR_LEASE_EXPIRED')
         return {**evidence,'enabled':bool(row[1]),'lease_until':row[2],'lease_owner':row[1],
                 'owner_alive':owner_alive,'child_alive':child_alive,
                 'latch_expiry_seconds':LATCH_EXPIRY_SECONDS,

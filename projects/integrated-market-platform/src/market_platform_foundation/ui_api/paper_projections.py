@@ -310,9 +310,13 @@ def _parse_order_body(body: dict[str, Any], store: ReplayStore, *, instrument: d
         # Body checks that precede instrument resolution; quantity needs the admitted instrument.
         quantity = None
     elif instrument and instrument.get("instrument_kind") == "CRYPTO_PAIR":
-        from ..paper.contracts import order_quantity, serialized_quantity
-        quantity = serialized_quantity(order_quantity(body.get("quantity", 0), instrument), instrument)
+        from ..paper.contracts import exact_quantity, order_quantity, serialized_quantity
+        requested = exact_quantity(body.get("quantity", 0))
+        if requested <= 0:
+            raise ValueError("ORDER_QUANTITY_INVALID")
+        quantity = serialized_quantity(order_quantity(requested, instrument), instrument)
     else:
+        # Whole-share instruments never silently truncate a fractional request.
         raw_quantity = body.get("quantity", 0)
         if isinstance(raw_quantity, bool) or (isinstance(raw_quantity, float) and not raw_quantity.is_integer()):
             raise ValueError("ORDER_QUANTITY_INVALID")
@@ -525,6 +529,7 @@ def _preview_binding_context(
     the two always agree on what is bound.
     """
     ledger = store.paper_ledger
+    instrument = parsed.get("instrument") or parsed.get("_instrument") or {}
     action_refs = [r for r in (parsed.get("decision_source_snapshot") or {}).get("reasons", [])
                    if r["code"] in ("ACTION_DECISION", "ACTION_SNAPSHOT")]
     policy_revision = str(ledger.policy.get("risk_policy_identity_hash", ""))
@@ -532,6 +537,10 @@ def _preview_binding_context(
         import hashlib
         import json
         policy_revision += ":action:" + hashlib.sha256(json.dumps(action_refs, sort_keys=True).encode()).hexdigest()
+    if instrument.get("instrument_kind") == "CRYPTO_PAIR" or instrument.get("economics_revision"):
+        import hashlib
+        import json
+        policy_revision += ":economics:" + hashlib.sha256(json.dumps(instrument, sort_keys=True, default=str).encode()).hexdigest()
     intent_digest = build_semantic_intent_digest(
         {
             "action": "OPEN",
@@ -540,9 +549,9 @@ def _preview_binding_context(
             "desired_quantity": parsed["quantity"],
             "order_type": parsed["order_type"],
             "limit_price_minor": parsed["limit_price_minor"],
-            "currency": ledger.policy.get("currency", "USD"),
-            "quantity_unit": "SHARES",
-            **({"instrument": parsed["_instrument"]} if (parsed.get("_instrument") or {}).get("instrument_kind") == "CRYPTO_PAIR" else {}),
+            "currency": instrument.get("currency", ledger.policy.get("currency", "USD")),
+            "quantity_unit": "BASE_UNITS" if instrument.get("instrument_kind") == "CRYPTO_PAIR" else "CONTRACTS" if instrument.get("instrument_kind") in ("FUTURE_CONTRACT", "OPTION_CONTRACT") else "SHARES",
+            **({"instrument": instrument} if instrument else {}),
         }
     )
     return {
@@ -663,22 +672,64 @@ def _admit_focus_instrument(store: ReplayStore, focus: str) -> dict[str, Any]:
         admitted = admit_order_instrument(focus)
     except InstrumentAdmissionError as exc:
         raise ValueError(str(exc)) from exc
-    ref = build_instrument_ref(
-        instrument_id=focus,
-        symbol=focus,
-    )
     if admitted.get("instrument_kind") == "CRYPTO_PAIR":
-        from .screener_crypto import cached_execution_economics
-        ref.update(admitted)
-        ref.update(cached_execution_economics(str(admitted["instrument_id"]), venue=str(admitted["venue"])))
-        if str(ref.get("currency", "")).upper() != "USD" or str(store.paper_ledger.policy.get("currency", "USD")).upper() != "USD":
+        from .screener_crypto import cached_execution_economics, crypto_screener_service
+        from ..intelligence.inference.hashing import input_hash_from_dict
+        from ..paper.contracts import exact_quantity
+
+        ref = dict(admitted, instrument_id=focus)
+        canonical = admitted["instrument_id"]
+        service = crypto_screener_service()
+        if hasattr(service, "_catalog_cache"):
+            # The real service owns the verified cache: stale, malformed or
+            # non-executable product rules must fail before any provider read.
+            economics = cached_execution_economics(canonical, venue=str(admitted.get("venue") or "KRAKEN"))
+            ref.update(economics)
+            if str(economics.get("currency", "")).upper() != "USD" or str(admitted.get("currency", "USD")).upper() != "USD":
+                raise ValueError("INSUFFICIENT_SETTLEMENT_CURRENCY")
+            if str(store.paper_ledger.policy.get("currency", "USD")).upper() != "USD":
+                raise ValueError("INSUFFICIENT_SETTLEMENT_CURRENCY")
+            ref.update(canonical_id=canonical, venue="KRAKEN", status="ONLINE", product_type="SPOT", universe="CRYPTO")
+            ref["economics_revision"] = input_hash_from_dict(ref)
+            ref.update(instrument_id=focus, symbol=focus)
+            return ref
+        # A controlled service (tests or an alternate catalog) has no cache
+        # object; validate the same product rules directly from its row.
+        row, error = service.row_for(canonical)
+        if error or row is None or (row.get("instrument") or {}).get("instrument_id") != canonical:
+            raise ValueError(error or "CRYPTO_CATALOG_IDENTITY_UNVERIFIED")
+        if row.get("status") != "ONLINE" or row.get("product_type") != "SPOT" or row.get("venue") != "KRAKEN":
+            raise ValueError("CRYPTO_PRODUCT_NOT_EXECUTABLE")
+        if row.get("quote_asset") != "USD" or admitted.get("currency") != "USD":
             raise ValueError("INSUFFICIENT_SETTLEMENT_CURRENCY")
-        # The ledger's exact target identity remains the server-resolved focus.
+        if str(store.paper_ledger.policy.get("currency", "USD")).upper() != "USD":
+            raise ValueError("INSUFFICIENT_SETTLEMENT_CURRENCY")
+        try:
+            tick, step, minimum = (exact_quantity(row[key]) for key in ("price_increment", "base_increment", "min_order_size"))
+            if min(tick, step, minimum) <= 0:
+                raise ValueError("nonpositive product rule")
+            decimals = row.get("price_decimals")
+            if type(decimals) is not int or not 0 <= decimals <= 12:
+                raise ValueError("unverified precision")
+            scale = 10 ** decimals
+            if tick * scale != (tick * scale).to_integral_value():
+                raise ValueError("unverified tick precision")
+            cost_minimum = exact_quantity(row["min_order_notional"])
+            if cost_minimum <= 0:
+                raise ValueError("unverified notional minimum")
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("CRYPTO_PRODUCT_RULES_UNVERIFIED") from None
+        ref.update(canonical_id=canonical, symbol=row["symbol"], provider_symbol=row["provider_symbol"],
+                   provider_wsname=row.get("provider_wsname"), venue="KRAKEN", status="ONLINE", product_type="SPOT",
+                   tick_size=str(tick), quantity_step=str(step), minimum_quantity=str(minimum),
+                   minimum_notional=str(cost_minimum), price_scale=scale, universe="CRYPTO")
+        ref["economics_revision"] = input_hash_from_dict(ref)
         ref.update(instrument_id=focus, symbol=focus)
-    else:
-        for key in ("instrument_kind", "tradability", "contract_multiplier", "currency"):
-            if admitted.get(key) is not None:
-                ref[key] = admitted[key]
+        return ref
+    ref = build_instrument_ref(instrument_id=focus, symbol=focus)
+    for key in ("instrument_kind", "tradability", "contract_multiplier", "currency"):
+        if admitted.get(key) is not None:
+            ref[key] = admitted[key]
     return ref
 
 
@@ -1463,7 +1514,10 @@ def _paper_observation_time(store: ReplayStore, *, instrument_id: str | None = N
     from ..market_data.live_runtime import get_live_runtime
     from ..clock import monotonic_wall_ns
 
-    del instrument_id
+    if store.data_mode == "LIVE_OBSERVATIONAL" and instrument_id:
+        instrument = _admit_focus_instrument(store, instrument_id)
+        if _is_crypto_pair(instrument):
+            return monotonic_wall_ns()
     if live_observational_enabled() and moomoo_live_enabled() and get_live_runtime(create=False) is not None:
         return monotonic_wall_ns()
     return store.prediction_cutoff()

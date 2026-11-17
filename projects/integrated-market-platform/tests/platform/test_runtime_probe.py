@@ -47,6 +47,15 @@ class ProbeSubprocessTests(unittest.TestCase):
                 package = site / "sklearn"
                 package.mkdir()
                 (package / "__init__.py").write_text(source, encoding="utf-8")
+            else:
+                # Simulate an interpreter without the package even when the
+                # developer venv used to run this test has sklearn installed.
+                (site / "sitecustomize.py").write_text(
+                    "import sys\n"
+                    "sys.path[:] = [p for p in sys.path if 'site-packages' not in p "
+                    "and 'dist-packages' not in p]\n",
+                    encoding="utf-8",
+                )
             with mock.patch.dict(os.environ, {"PYTHONPATH": str(site), "PYTHONNOUSERSITE": "1"}, clear=False):
                 return backend_python_runtime_issue(Path(sys.executable), timeout=timeout)
 

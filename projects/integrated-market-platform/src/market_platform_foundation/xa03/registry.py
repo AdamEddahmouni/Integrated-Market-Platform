@@ -171,7 +171,11 @@ def configure_registry(registry: PositioningAdmissionRegistry) -> None:
 
 
 def reset_registry_for_tests() -> None:
-    _DEFAULT_REGISTRY.clear()
+    global _DEFAULT_REGISTRY
+    # Rebind to the current XA-01 registry, for the same reason as XA-02: a
+    # registry captured before another test replaced XA-01 would admit against
+    # a catalog that get_xa01_registry() no longer exposes.
+    _DEFAULT_REGISTRY = PositioningAdmissionRegistry(xa_registry=get_xa01_registry())
 
 
 def unified_admission_status() -> dict[str, object]:
