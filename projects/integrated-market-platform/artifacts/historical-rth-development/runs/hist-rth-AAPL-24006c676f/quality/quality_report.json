@@ -1,0 +1,75 @@
+{
+  "actual_sessions": 1,
+  "artifact_kind": "historical_development_quality_report_v1",
+  "bars_outside_session_count": 2,
+  "corporate_action_status": "PROVIDER_QFQ_NOT_RECONCILED",
+  "duplicate_row_count": 1,
+  "duplicate_rows": 1,
+  "early_close_dates_declared": [],
+  "excluded_row_count": 2,
+  "exclusions": {
+    "invalid_ohlc_rows": 0,
+    "malformed_timestamp_rows": 0,
+    "outside_session_rows": 2
+  },
+  "expected_rows": 390,
+  "expected_rth_minutes_per_full_session": 390,
+  "forward_fill_applied": false,
+  "holiday_count": 0,
+  "holiday_dates_declared": [],
+  "incomplete_final_bar_count": 1,
+  "incomplete_rows": 1,
+  "invalid_ohlc_rows": 0,
+  "malformed_rows": 0,
+  "malformed_timestamp_count": 0,
+  "missing_intervals": [
+    {
+      "expected_minute_count": 390,
+      "missing_minute_count": 388,
+      "sample_missing_time_keys": [
+        "2026-09-15 09:32:00",
+        "2026-09-15 09:33:00",
+        "2026-09-15 09:34:00",
+        "2026-09-15 09:35:00",
+        "2026-09-15 09:36:00"
+      ],
+      "session_date": "2026-09-15",
+      "session_kind": "REGULAR"
+    }
+  ],
+  "missing_rows": 388,
+  "observed_rows": 2,
+  "ohlc_validity_violation_count": 0,
+  "ordering_violation_count": 0,
+  "out_of_order_rows": 0,
+  "outside_session_rows": 2,
+  "provider_gap_intervals": 0,
+  "provider_gap_pages": 0,
+  "quality_fingerprint": "E7B0F3CB6F4A6603448AA110A88ED146F85CCF7EA03B444C46160F5E54FE40F3",
+  "quality_status": "WARN",
+  "raw_row_count": 2,
+  "raw_time_key_ordering_violations": 0,
+  "requested_sessions": 1,
+  "row_count": 2,
+  "session_date_count": 1,
+  "session_dates": [
+    "2026-09-15"
+  ],
+  "session_summaries": [
+    {
+      "expected_minute_count": 390,
+      "observed_minute_count": 2,
+      "session_date": "2026-09-15",
+      "session_kind": "REGULAR"
+    }
+  ],
+  "short_session_count": 0,
+  "transformations": [
+    "provider_fetch",
+    "rth_filter",
+    "dedupe",
+    "normalize_moomoo_kline_row"
+  ],
+  "volume_anomalies": 0,
+  "volume_anomaly_count": 0
+}

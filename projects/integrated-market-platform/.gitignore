@@ -43,3 +43,11 @@ artifacts/ftep-v1-002/governed-session-release-evidence.jsonl
 artifacts/ftep-v1-001/governed-session-start-evidence.jsonl
 artifacts/ftep-v1-001/governed-session-release-evidence.jsonl
 research/matlab/environment/toolbox_manifest.json
+
+# Historical RTH development runs: many iterations shared one byte-identical raw payload, so only a
+# representative run is kept as evidence and further runs stay local.
+artifacts/historical-rth-development/runs/*
+!artifacts/historical-rth-development/runs/hist-rth-AAPL-24006c676f/
+# SQLite WAL/SHM sidecars are runtime state, never evidence (the stores themselves are tracked).
+artifacts/**/*.sqlite3-wal
+artifacts/**/*.sqlite3-shm
