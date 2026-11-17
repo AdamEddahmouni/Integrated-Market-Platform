@@ -15,7 +15,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path, PurePath
 from typing import Callable, Mapping, Protocol, Sequence
 
@@ -112,6 +112,11 @@ class ServiceRecord:
     identity: list[str]
     log_path: str
     creation_time: str | None = None
+    # The process that actually owns the listening socket. It differs from ``pid``
+    # for the UI, where npm is the wrapper and node/vite is the listener.
+    listener_pid: int | None = None
+    listener_command: str | None = None
+    listener_creation_time: str | None = None
 
     @classmethod
     def from_dict(cls, value: object) -> "ServiceRecord | None":
@@ -134,7 +139,22 @@ class ServiceRecord:
         birth = value.get("creation_time")
         if not isinstance(birth, str) or not birth.isdigit():
             birth = None
-        return cls(name=name, pid=pid, identity=identity, log_path=log_path, creation_time=birth)
+        raw_listener = value.get("listener_pid")
+        try:
+            listener_pid = int(raw_listener) if raw_listener is not None else None
+        except (TypeError, ValueError):
+            listener_pid = None
+        if listener_pid is not None and listener_pid <= 0:
+            listener_pid = None
+        listener_command = value.get("listener_command")
+        if not isinstance(listener_command, str) or not listener_command.strip():
+            listener_command = None
+        listener_birth = value.get("listener_creation_time")
+        if not isinstance(listener_birth, str) or not listener_birth.isdigit():
+            listener_birth = None
+        return cls(name=name, pid=pid, identity=identity, log_path=log_path, creation_time=birth,
+                   listener_pid=listener_pid, listener_command=listener_command,
+                   listener_creation_time=listener_birth)
 
 
 class WindowsSystem:
@@ -553,6 +573,53 @@ class PlatformController:
             and command_identity_matches(self.system.command_line(service.pid), service.identity)
         )
 
+    def _listener_owned(self, service: ServiceRecord) -> bool:
+        """The socket owner is alive, still the same command, and has the recorded birth."""
+        if not service.listener_pid or not service.listener_command or not service.listener_creation_time:
+            return False
+        if not self._process_alive(service.listener_pid):
+            return False
+        return (
+            self.system.creation_time(service.listener_pid) == service.listener_creation_time
+            and self.system.command_line(service.listener_pid) == service.listener_command
+        )
+
+    def _is_ready_owned(self, service: ServiceRecord) -> bool:
+        """Wrapper ownership for stopping; listener ownership for the readiness decision."""
+        if not self._is_owned(service):
+            return False
+        if service.listener_pid and service.listener_pid != service.pid:
+            return self._listener_owned(service)
+        return True
+
+    def _with_listener(self, service: ServiceRecord) -> ServiceRecord:
+        """Discover the real socket owner for a legacy state row or a just-started wrapper."""
+        if service.listener_pid is not None:
+            return service
+        # Only attribute a socket to a service whose wrapper still matches this checkout.
+        # Without this guard a fixture root could claim the live platform's listener.
+        if not self._is_owned(service):
+            return service
+        port = {"api": API_PORT, "ui": UI_PORT, "control": CONTROL_PORT}.get(service.name)
+        if port is None:
+            return service
+        listener_pid = self._listener_pid(port)
+        if listener_pid is None:
+            return service
+        command = self.system.command_line(listener_pid)
+        birth = self.system.creation_time(listener_pid)
+        if not command or not birth:
+            return service
+        return replace(service, listener_pid=listener_pid, listener_command=command,
+                       listener_creation_time=birth)
+
+    def _record_listeners(self, services: Sequence[ServiceRecord]) -> list[ServiceRecord]:
+        """Persist the actual listener identity after readiness, while the wrapper pid is retained for stop."""
+        updated = [self._with_listener(service) for service in services]
+        if updated != list(services):
+            self._write_state(updated)
+        return updated
+
     def _both_ready(self) -> bool:
         return self.system.url_ready(API_URL) and self.system.url_ready(UI_URL)
 
@@ -633,7 +700,7 @@ class PlatformController:
         if (
             existing
             and {"api", "ui"}.issubset(required_services)
-            and all(self._is_owned(service) for service in existing)
+            and all(self._is_ready_owned(service) for service in existing)
             and "control" in required_services
             and self._both_ready()
         ):
@@ -692,6 +759,7 @@ class PlatformController:
             print(f"UI log:      {ui_log}")
             return 1
 
+        services = self._record_listeners(services)
         print(f"Platform ready: {OPERATOR_URL}")
         print(f"Backend log: {backend_log}")
         print(f"UI log:      {ui_log}")
@@ -744,6 +812,7 @@ class PlatformController:
         services = self._read_state()
         health_by_name = {}
         print("LOCAL PLATFORM STATUS")
+        refreshed: list[ServiceRecord] = []
         for service in services:
             host, port = {
                 "api": (API_HOST, API_PORT),
@@ -755,28 +824,34 @@ class PlatformController:
                 "ui": UI_URL,
                 "control": None,
             }.get(service.name)
+            service = self._with_listener(service)
+            refreshed.append(service)
+            listener_pid = service.listener_pid if service.listener_pid is not None else service.pid
+            listener_owned = self._listener_owned(service) if listener_pid != service.pid else self._is_owned(service)
             health = evaluate_service_health(
-                pid=service.pid,
+                pid=listener_pid,
                 host=host,
                 port=port,
                 http_url=http_url,
                 identity=service.identity,
                 command_line=self.system.command_line,
-                identity_matches=lambda command, identity: self._is_owned(service),
+                identity_matches=lambda command, identity: listener_owned,
                 port_is_open=self.system.port_is_open,
                 process_alive_fn=self._process_alive,
                 http_probe=self.system.url_ready,
             )
             health_by_name[service.name] = health
             print(f"{service.name.upper()} pid               {service.pid}")
-            listener_pid = self._listener_pid(port)
-            if listener_pid is not None and listener_pid != service.pid:
+            if listener_pid != service.pid:
                 print(f"{service.name.upper()} listener pid      {listener_pid}")
+                print(f"{service.name.upper()} listener owned  {'YES' if listener_owned else 'NO'}")
             print(f"{service.name.upper()} process alive   {'YES' if health.process_alive else 'NO'}")
             print(f"{service.name.upper()} identity owned  {'YES' if health.identity_owned else 'NO'}")
             print(f"{service.name.upper()} port bound        {'YES' if health.port_bound else 'NO'}")
             if health.http_alive is not None:
                 print(f"{service.name.upper()} HTTP alive        {'YES' if health.http_alive else 'NO'}")
+        if refreshed != services:
+            self._write_state(refreshed)
         aggregate = aggregate_platform_health(health_by_name) if services else "STOPPED"
         if aggregate == "READY":
             print(f"READY                  {OPERATOR_URL}")

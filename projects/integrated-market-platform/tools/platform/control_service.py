@@ -139,15 +139,20 @@ def build_control_status(root: Path | None = None) -> dict[str, Any]:
     health_by_name: dict[str, Any] = {}
     services: list[dict[str, Any]] = []
     for record in records:
+        record = controller._with_listener(record)
         host, port = _SERVICE_PORTS.get(record.name, (API_HOST, API_PORT))
+        listener_pid = record.listener_pid if record.listener_pid is not None else record.pid
+        listener_owned = (
+            controller._listener_owned(record) if listener_pid != record.pid else controller._is_owned(record)
+        )
         health = evaluate_service_health(
-            pid=record.pid,
+            pid=listener_pid,
             host=host,
             port=port,
             http_url=_SERVICE_HTTP_URLS.get(record.name),
             identity=record.identity,
             command_line=controller.system.command_line,
-            identity_matches=lambda command, identity: controller._is_owned(record),
+            identity_matches=lambda command, identity: listener_owned,
             port_is_open=controller.system.port_is_open,
             http_timeout_seconds=0.75,
             process_alive_fn=controller._process_alive,
@@ -158,6 +163,7 @@ def build_control_status(root: Path | None = None) -> dict[str, Any]:
             {
                 "name": record.name,
                 "pid": record.pid,
+                "listener_pid": record.listener_pid,
                 "owned": health.identity_owned,
                 "log_path": record.log_path,
                 "health": health.as_dict(),

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 from tools.platform.local_launcher import (
     LauncherError,
     PlatformController,
+    ServiceRecord,
     build_backend_environment,
     select_backend_python,
     WindowsSystem,
@@ -108,6 +109,49 @@ def make_root(base: Path) -> Path:
 
 
 class LocalLauncherTests(unittest.TestCase):
+    def test_listener_identity_owns_readiness_when_wrapper_is_not_the_socket_owner(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(Path(tmp))
+            fake = FakeSystem()
+            wrapper, listener = 2000, 2001
+            fake.creation_times[wrapper] = "wrapper-birth"
+            fake.creation_times[listener] = "listener-birth"
+            fake.command_lines[wrapper] = subprocess.list2cmdline(
+                ["npm.cmd", "--prefix", str(root / "ui"), "run", "dev"]
+            )
+            fake.command_lines[listener] = subprocess.list2cmdline(
+                ["node.exe", str(root / "ui/node_modules/vite/bin/vite.js"), "--port", "5173"]
+            )
+            controller = PlatformController(root=root, system=fake, environ={})
+            record = ServiceRecord(
+                name="ui", pid=wrapper, identity=[str(root / "ui"), "--prefix"], log_path="ui.log",
+                creation_time="wrapper-birth", listener_pid=listener,
+                listener_command=fake.command_lines[listener], listener_creation_time="listener-birth",
+            )
+
+            self.assertTrue(controller._is_owned(record))
+            self.assertTrue(controller._listener_owned(record))
+            self.assertTrue(controller._is_ready_owned(record))
+
+            fake.command_lines[listener] = "node.exe unrelated.js"
+            self.assertTrue(controller._is_owned(record))       # stop may still terminate the verified wrapper tree
+            self.assertFalse(controller._listener_owned(record))  # readiness must use the real listener
+            self.assertFalse(controller._is_ready_owned(record))
+
+    def test_listener_identity_rejects_reused_listener_pid_birth(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(Path(tmp))
+            fake = FakeSystem()
+            fake.creation_times[3001] = "replacement-birth"
+            fake.command_lines[3001] = "node.exe vite.js --port 5173"
+            controller = PlatformController(root=root, system=fake, environ={})
+            record = ServiceRecord(
+                name="ui", pid=3000, identity=[str(root / "ui"), "--prefix"], log_path="ui.log",
+                creation_time="wrapper-birth", listener_pid=3001,
+                listener_command="node.exe vite.js --port 5173", listener_creation_time="original-birth",
+            )
+            self.assertFalse(controller._listener_owned(record))
+
     def test_backend_python_precedence_is_override_then_repo_not_moomoo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
