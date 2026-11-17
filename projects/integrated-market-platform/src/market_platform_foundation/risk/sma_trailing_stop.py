@@ -45,7 +45,7 @@ def build_policy(*, sma_window_bars, bar_interval='1m', tick_minor=1, session_sc
         raise ValueError('INVALID_SMA_WINDOW')
     if bar_interval not in INTERVAL_SECONDS:
         raise ValueError('UNSUPPORTED_BAR_INTERVAL')
-    if type(tick_minor) is not int or tick_minor < 1 or session_scope not in ('RTH', 'EXTENDED'):
+    if type(tick_minor) is not int or tick_minor < 1 or session_scope not in ('RTH', 'EXTENDED', 'CONTINUOUS'):
         raise ValueError('INVALID_STOP_POLICY')
     body = dict(
         schema_version=POLICY_SCHEMA, method=METHOD, sma_window_bars=sma_window_bars, bar_interval=bar_interval,
@@ -98,8 +98,10 @@ def normalize_bars(bars, *, cutoff_ns, interval):
             excluded['invalid'] += 1
             continue
         prices = [facts[k] for k in ('open', 'high', 'low', 'close')]
+        end_time = bar.get('end_time', facts['available_time'])
         if any(type(p) is not int or p <= 0 for p in prices) or facts['low'] > min(facts['open'], facts['close']) \
-                or facts['high'] < max(facts['open'], facts['close']) or facts['available_time'] - facts['event_time'] != step:
+                or facts['high'] < max(facts['open'], facts['close']) or type(end_time) is not int \
+                or end_time - facts['event_time'] != step or facts['available_time'] < end_time:
             excluded['invalid'] += 1
             continue
         if bar.get('complete') is False:
@@ -108,6 +110,8 @@ def normalize_bars(bars, *, cutoff_ns, interval):
         if facts['available_time'] > cutoff_ns:
             excluded['future'] += 1
             continue
+        if 'end_time' in bar:
+            facts['end_time'] = end_time
         seen = by_id.get(facts['bar_id']) or by_slot.get(facts['event_time'])
         if seen is not None:
             if seen != facts:
@@ -127,7 +131,7 @@ def window_at(bars, index, policy):
     step = INTERVAL_SECONDS[policy['bar_interval']] * 1_000_000_000
     for earlier, later in zip(chosen, chosen[1:]):
         gap = later['event_time'] - earlier['event_time']
-        if gap != step and gap < SESSION_BREAK_NS:
+        if gap != step and (policy['session_scope'] == 'CONTINUOUS' or gap < SESSION_BREAK_NS):
             return None, 'BAR_GAP_IN_WINDOW'  # a missing bar is never replaced by an invented close
     return chosen, None
 
@@ -329,7 +333,7 @@ def _event(state, kind, at_ns, **extra):
                 experiment_id=state.get('experiment_id'), episode_id=state.get('episode_id'),
                 sma_value=state['sma_value'], candidate_stop=state['candidate_stop'], active_stop=state['active_stop'],
                 previous_stop=state['previous_stop'], bar_id=state['bar_id'], reason_codes=list(state['reason_codes']),
-                trigger_price=state.get('trigger_price'), **extra)
+                trigger_price=state.get('trigger_price'), price_scale=state.get('price_scale', 100), **extra)
 
 
 event = _event
@@ -350,7 +354,15 @@ def position_epoch(events, *, account_id, session_id, instrument_id, side, exper
     Ledger sequence, rather than event time or input order, orders transitions.
     """
     from ..intelligence.inference.trade_lifecycle import episode_identity
-    fills = {}
+    fills, fill_rows, intents, orders = {}, {}, {}, {}
+    for item in events:
+        payload = item.get('payload') or {}
+        if item.get('event_type') == 'OrderIntentCreated':
+            intent = payload.get('intent') or {}
+            intents[intent.get('intent_id')] = intent
+        elif item.get('event_type') == 'OrderSubmitted':
+            order = payload.get('order') or {}
+            orders[order.get('order_id')] = payload.get('intent_id') or order.get('intent_id')
     for item in events:
         if item.get('event_type') == 'FillRecorded':
             fill = (item.get('payload') or {}).get('fill') or {}
@@ -358,6 +370,8 @@ def position_epoch(events, *, account_id, session_id, instrument_id, side, exper
             if key in fills and fills[key] != fill.get('instrument_id'):
                 raise ValueError('POSITION_FILL_LINEAGE_AMBIGUOUS')
             fills[key] = fill.get('instrument_id')
+            ref = (intents.get(orders.get(fill.get('order_id'))) or {}).get('instrument')
+            fill_rows[key] = dict(fill, instrument=fill.get('instrument') or ref or {})
     opening, previous = None, 0
     for item in sorted(events, key=lambda row: row.get('sequence', -1)):
         if item.get('event_type') != 'PositionChanged':
@@ -370,7 +384,23 @@ def position_epoch(events, *, account_id, session_id, instrument_id, side, exper
             continue
         if payload.get('fill_id') in fills and fills[payload['fill_id']] != instrument:
             raise ValueError('POSITION_FILL_LINEAGE_AMBIGUOUS')
-        shares = quantity_number(payload.get('position_shares', 0))
+        fill = fill_rows.get(payload.get('fill_id')) or {}
+        kind = (fill.get('instrument') or {}).get('instrument_kind')
+        if 'position_quantity' in payload or kind == 'CRYPTO_PAIR':
+            from ..paper.contracts import exact_quantity
+            if 'position_quantity' in payload:
+                shares = exact_quantity(payload['position_quantity'])
+            else:
+                # Early fractional ledgers retained only the legacy integer
+                # PositionChanged scalar. Their immutable fill is exact.
+                quantity = exact_quantity(fill['fill_quantity'])
+                direction = fill.get('direction', 'long')
+                if quantity <= 0 or direction not in ('long', 'short'):
+                    raise ValueError('POSITION_FILL_LINEAGE_AMBIGUOUS')
+                shares = previous + (quantity if direction == 'long' else -quantity)
+        else:
+            shares = int(payload.get('position_shares', 0))
+
         if shares == 0:
             opening = None
         elif previous == 0 or (previous > 0) != (shares > 0):

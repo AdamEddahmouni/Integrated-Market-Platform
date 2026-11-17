@@ -308,7 +308,7 @@ def resolve_live_operating_modes(store: ReplayStore) -> tuple[str, str, str, str
 PORTFOLIO_MARK_CONSUMER = "paper-portfolio-marks"
 
 
-def _apply_portfolio_marks(store: ReplayStore, runtime: Any) -> None:
+def _apply_portfolio_marks(store: ReplayStore, runtime: Any, *, market=None, clock=time.time) -> None:
     """Mark each held instrument from its own live quote.
 
     An instrument whose quote cannot be read keeps its last price but is
@@ -318,8 +318,11 @@ def _apply_portfolio_marks(store: ReplayStore, runtime: Any) -> None:
     if ledger.data_mode != "LIVE_OBSERVATIONAL":
         return
     changed = False
+    from .paper_risk_control import held_instrument, held_quote, read_held_market
+
     for position in ledger.project_positions():
         instrument_id = str(position["instrument_id"])
+        universe, instrument = held_instrument(ledger, instrument_id, position)
         mark = None
         if position.get("instrument_kind") == "CRYPTO_PAIR":
             # Observe the already-owned crypto stream at the instrument's native
@@ -342,6 +345,30 @@ def _apply_portfolio_marks(store: ReplayStore, runtime: Any) -> None:
                     mark = dict(mark_minor=ticker["last_price_minor"], mark_provider=ticker["source"],
                         mark_as_of_ns=ticker["as_of_time_ns"], mark_quality="PASS",
                         freshness_ms=int(ticker["age_ns"] // 1_000_000))
+            if mark is None and market is not None:
+                # A replay/test market can supply the checked held quote even when the
+                # live stream has no current book. This only marks; it never prices an order.
+                try:
+                    observation = read_held_market(ledger, instrument_id, market=market, clock=clock)
+                    scale = int(instrument.get('price_scale', ledger.policy.get('price_scale', 100)))
+                    quote = held_quote(observation, price_scale=scale, cutoff_ns=int(clock() * 1e9))
+                    if quote['admissible']:
+                        mark = dict(mark_minor=quote['price_minor'], mark_provider=quote['source'],
+                                    mark_as_of_ns=quote['as_of_ns'], mark_quality='PASS',
+                                    freshness_ms=(int(clock() * 1e9) - quote['as_of_ns']) // 1_000_000)
+                except Exception:  # noqa: BLE001 - failed evidence cannot mark a held asset current
+                    pass
+        elif universe not in ('US_EQUITIES', 'US_ETFS') and store.data_mode == 'LIVE_OBSERVATIONAL':
+            try:
+                observation = read_held_market(ledger, instrument_id, market=market, clock=clock)
+                scale = int(instrument.get('price_scale', ledger.policy.get('price_scale', 100)))
+                quote = held_quote(observation, price_scale=scale, cutoff_ns=int(clock() * 1e9))
+                if quote['admissible']:
+                    mark = dict(mark_minor=quote['price_minor'], mark_provider=quote['source'],
+                                mark_as_of_ns=quote['as_of_ns'], mark_quality='PASS',
+                                freshness_ms=(int(clock() * 1e9) - quote['as_of_ns']) // 1_000_000)
+            except Exception:  # noqa: BLE001 - failed provider evidence cannot mark a held asset current.
+                pass
         elif runtime is not None and store.data_mode == "LIVE_OBSERVATIONAL":
             # Hold our own reference on every pass, cached mark or not: a quote cached from
             # another consumer's released subscription would otherwise leave the position with
