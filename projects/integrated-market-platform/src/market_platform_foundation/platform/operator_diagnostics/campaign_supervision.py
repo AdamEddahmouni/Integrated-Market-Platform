@@ -605,6 +605,20 @@ def process_alive(pid: int) -> bool:
 
     if pid <= 0:
         return False
+    if os.name == 'nt':
+        # os.kill(pid, 0) raises WinError 87 or reports a reused pid. Use the same
+        # OpenProcess/GetExitCodeProcess probe as the platform launcher.
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5  # access denied means it exists
+        try:
+            code = ctypes.c_ulong()
+            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(int(pid), 0)
     except OSError:

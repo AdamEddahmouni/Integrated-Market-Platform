@@ -23,13 +23,16 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT)); sys.path.insert(0,str(ROOT/'src'))
 from market_platform_foundation.news.supervision import (CollectionSupervisor, collection_only_reason,
-    require_current_schema, reset_restart_budget, supervision_status, child_stop_bound_seconds, LEASE_SECONDS, RESTART_LIMIT,
+    require_current_schema, reset_restart_budget, supervision_status, child_stop_bound_seconds, LEASE_SECONDS,
+    OWNERSHIP_LEASE_SECONDS, reclaim_dead_owner_lease, RESTART_LIMIT,
     RESTART_WINDOW_SECONDS, HEALTHY_RESET_SECONDS, COOLDOWN_LIMIT, AI_CREDENTIAL_PREFIXES)
 from market_platform_foundation.local_state.connection import LocalStateConnection
 from market_platform_foundation.market_data.headless_supply import supply_status, validate_supply
 from tools.platform.pf01_preflight import EXIT_CODES as PREFLIGHT_EXIT_CODES, preflight
 
-OWNER_WAIT_SECONDS=LEASE_SECONDS+30  # one full lease interval of a dead owner, plus margin
+# Waiting is only for a genuinely live owner. A dead owner's lease is reclaimed immediately by pid, so
+# this bound no longer has to cover the 600 s ownership lease (a lapsed lease is still handled by the tick).
+OWNER_WAIT_SECONDS=LEASE_SECONDS+30
 TERMINATE_WAIT_SECONDS=5
 
 def storage_path(env) -> Path:
@@ -44,6 +47,7 @@ class OwnedProcess:
     """The child is given its own full stop bound before it is terminated; the wait stays finite."""
     def __init__(self, process, *, stop_seconds=None):
         self.process=process
+        self.pid=getattr(process,'pid',None)
         self.stop_seconds=child_stop_bound_seconds() if stop_seconds is None else stop_seconds
     def poll(self): return self.process.poll()
     def stop(self):
@@ -87,12 +91,17 @@ def plan(env) -> dict:
             'default_action':'READ_ONLY_PLAN','execution_authority':'NONE','ai_required':False}
 
 def own(connection, spawn, *, wait=OWNER_WAIT_SECONDS, sleep=time.sleep, clock=time.monotonic) -> CollectionSupervisor:
-    """A previous supervisor that died keeps its lease for at most one interval; wait that long, no longer."""
+    """Take over at once from a dead owner; wait (bounded) only for one that is still alive."""
     deadline=clock()+wait; announced=False
     while True:
         try: return CollectionSupervisor(connection,spawn=spawn,env=os.environ)
         except ValueError as exc:
             if str(exc)!='SUPERVISOR_OWNER_ACTIVE' or clock()>=deadline: raise
+            try: reclaimed=reclaim_dead_owner_lease(connection)
+            except Exception: reclaimed={'reclaimed':False}
+            if reclaimed.get('reclaimed'):
+                print(json.dumps({'state':'WAITING','reason':'DEAD_OWNER_LEASE_RECLAIMED',**reclaimed}),flush=True)
+                continue
             if not announced:
                 print(json.dumps({'state':'WAITING','reason':'SUPERVISOR_OWNER_ACTIVE','wait_seconds':wait}),flush=True)
                 announced=True

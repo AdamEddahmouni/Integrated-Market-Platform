@@ -15,6 +15,7 @@ whole-store integrity scan read them too, and the store grew 2.2 GB a trading da
 """
 from __future__ import annotations
 
+import os
 import sqlite3
 import threading
 import time
@@ -129,8 +130,15 @@ class StreamCheckpointWorker:
 
 
 def stream_store_path(state_path: Path) -> Path:
-    """Where the stream store of this state store lives (it may not exist yet)."""
-    return Path(state_path).parent / STREAM_STORE_NAME
+    """Where the stream store of this state store lives (it may not exist yet).
+
+    ``IMP_MARKET_STREAM_DIR`` lets a writer keep its own state store while still writing the
+    market stream beside the canonical one (2026-11-16: the collector writes its news ledger to
+    ``state-collector`` but the platform must keep reading the same market stream).
+    """
+    override = os.environ.get('IMP_MARKET_STREAM_DIR')
+    base = Path(override) if override else Path(state_path).parent
+    return base / STREAM_STORE_NAME
 
 
 def stream_data_path(state_path: Path) -> Path:

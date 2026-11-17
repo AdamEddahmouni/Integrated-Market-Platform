@@ -45,6 +45,33 @@ def _check(name: str, state: str, reason: str | None = None, **detail: Any) -> d
     return {'check': name, 'state': state, 'reason': reason, **detail}
 
 
+def _identity_exceptions(env: Mapping[str, str], manifest_sha256: str) -> dict[str, str]:
+    """Operator-recorded deviations from the release manifest, pinned to this manifest and these bytes.
+
+    The manifest stays the release artifact. A file that differs is accepted only when the
+    exception file records the *same* observed hash, was written against the same manifest, and
+    says why. Any edit after the exception was recorded fails the check again.
+    """
+    path = env.get('IMP_PF01_IDENTITY_EXCEPTIONS', '')
+    if not path:
+        return {}
+    with open(path, 'rb') as handle:
+        encoded = handle.read(MANIFEST_MAX_BYTES + 1)
+    if len(encoded) > MANIFEST_MAX_BYTES:
+        raise ValueError
+    data = json.loads(encoded)
+    recorded = (data.get('base_manifest') or {}).get('sha256')
+    if recorded != manifest_sha256:
+        raise ValueError('IDENTITY_EXCEPTIONS_BASE_MISMATCH')
+    out: dict[str, str] = {}
+    for entry in data.get('exceptions') or []:
+        name, observed = entry.get('path'), entry.get('observed_sha256')
+        if not isinstance(name, str) or not isinstance(observed, str) or not SHA256.fullmatch(observed):
+            raise ValueError
+        out[name] = observed
+    return out
+
+
 def _build_identity(env: Mapping[str, str]) -> dict[str, Any]:
     """Compare this source tree with the approved release's own file hashes, when the operator supplies them."""
     manifest = env.get('IMP_PF01_RELEASE_MANIFEST', '')
@@ -56,19 +83,27 @@ def _build_identity(env: Mapping[str, str]) -> dict[str, Any]:
         files = json.loads(encoded)['files'] if len(encoded) <= MANIFEST_MAX_BYTES else None
         if not isinstance(files, dict) or not files:
             raise ValueError
-        different = []
+        try:
+            exceptions = _identity_exceptions(env, hashlib.sha256(encoded).hexdigest())
+        except (OSError, ValueError, KeyError, TypeError):
+            return _check('build_identity', UNKNOWN, 'IDENTITY_EXCEPTIONS_UNREADABLE')
+        different, excepted = [], []
         for name, expected in files.items():
             if not isinstance(expected, str) or not SHA256.fullmatch(expected):
                 raise ValueError  # a manifest that does not state a hash cannot confirm a file
             path = (ROOT / name).resolve()
             current = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_relative_to(ROOT) and path.is_file() else None
-            if current != expected:
-                different.append(name)
+            if current == expected:
+                continue
+            if current is not None and exceptions.get(name) == current:
+                excepted.append(name)
+                continue
+            different.append(name)
     except (OSError, ValueError, KeyError, TypeError):
         return _check('build_identity', UNKNOWN, 'RELEASE_MANIFEST_UNREADABLE')
     if different:
         return _check('build_identity', BLOCKED, 'RELEASE_MANIFEST_MISMATCH', files_different=len(different), first=sorted(different)[:5])
-    return _check('build_identity', READY, files=len(files))
+    return _check('build_identity', READY, files=len(files), exceptions=len(excepted))
 
 
 def _storage(env: Mapping[str, str]) -> tuple[Path | None, dict[str, Any]]:
@@ -112,7 +147,17 @@ def _owners(path: Path, env: Mapping[str, str], now: float) -> list[dict[str, An
     if status.get('state') == 'UNKNOWN':
         supervisor = _check('supervisor_owner', UNKNOWN, status.get('reason'))
     elif status.get('enabled') and status.get('lease_until', 0) > now:
-        supervisor = _check('supervisor_owner', BLOCKED, 'SUPERVISOR_OWNER_ACTIVE')
+        # A lease this supervisor already owns is not a blocker for its own preflight.
+        own = env.get('IMP_PF01_SUPERVISOR_OWNER')
+        # A lease whose supervisor and child are both gone is reclaimable by this run; blocking here
+        # would keep the collector down for the rest of the 600 s lease after a crash.
+        if own and own == status.get('lease_owner'):
+            supervisor = _check('supervisor_owner', READY, 'OWN_LEASE_HELD')
+        elif status.get('owner_alive') is False and status.get('child_alive') is not True:
+            supervisor = _check('supervisor_owner', READY, 'DEAD_OWNER_LEASE_RECLAIMABLE',
+                                owner_pid=status.get('owner_pid'), child_pid=status.get('child_pid'))
+        else:
+            supervisor = _check('supervisor_owner', BLOCKED, 'SUPERVISOR_OWNER_ACTIVE')
     elif status.get('latched'):
         supervisor = _check('supervisor_owner', BLOCKED, 'SUPERVISION_LATCHED_RESET_REQUIRED', recorded_reason=status.get('reason'))
     else:

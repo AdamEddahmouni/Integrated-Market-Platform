@@ -29,6 +29,10 @@ from ..market_data.stream_store import footprint_bytes
 
 SUPERVISION_JOB = '__pf01_supervision__'
 LEASE_SECONDS = 120
+# The supervisor's own evidence lease. Measured 2026-11-16: a storage stall of ~8 minutes (archive copy
+# saturating the HDD) expired a 120 s lease, stopped the child mid-capture and burned restarts. 600 s keeps
+# a slow disk from being mistaken for a dead supervisor without changing the restart-backoff cadence.
+OWNERSHIP_LEASE_SECONDS = 600
 RESTART_LIMIT = 3
 RESTART_WINDOW_SECONDS = 3600
 BACKOFF_CAP_SECONDS = 900
@@ -102,6 +106,54 @@ def _defaults(evidence: dict[str,Any]) -> dict[str,Any]:
         evidence.setdefault(key,value)
     return evidence
 
+def pid_alive(pid: int) -> bool:
+    """Whether the OS still runs this pid. Used only to reclaim a lease, never to fence a live owner.
+
+    On Windows ``os.kill(pid, 0)`` would terminate the process, so the query goes through
+    OpenProcess/GetExitCodeProcess; a terminated process whose object is still held open by a
+    parent reports its exit code, not STILL_ACTIVE.
+    """
+    if not isinstance(pid,int) or pid<=0: return False
+    if os.name=='nt':
+        import ctypes
+        from ctypes import wintypes
+        PROCESS_QUERY_LIMITED_INFORMATION=0x1000
+        STILL_ACTIVE=259
+        kernel32=ctypes.WinDLL('kernel32',use_last_error=True)
+        handle=kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,False,pid)
+        if not handle: return ctypes.get_last_error()!=87  # ERROR_INVALID_PARAMETER: no such process
+        try:
+            code=wintypes.DWORD()
+            return bool(kernel32.GetExitCodeProcess(handle,ctypes.byref(code))) and code.value==STILL_ACTIVE
+        finally: kernel32.CloseHandle(handle)
+    try: os.kill(pid,0)
+    except ProcessLookupError: return False
+    except PermissionError: return True
+    return True
+
+def supervision_owner_problem(lease_owner: str | None, lease_until: float, payload_json: str, owner: str | None,
+                              *, now: float | None = None, alive: Callable[[int], bool] | None = None) -> str | None:
+    """Why the child may no longer run under this owner, or None when the lease is still good.
+
+    The child's own exit trigger. Besides the lease itself it checks the supervisor pid recorded in
+    the evidence, so a dead parent does not leave an orphan (and the market writer) alive for the
+    full lease interval.
+    """
+    now=time.time() if now is None else now
+    alive=pid_alive if alive is None else alive
+    if not lease_owner or lease_owner!=owner or lease_until<now: return 'SUPERVISOR_OWNERSHIP_LOST'
+    try: parent_pid=json.loads(payload_json).get('owner_pid')
+    except (TypeError,ValueError): parent_pid=None
+    if isinstance(parent_pid,int) and parent_pid>0 and not alive(parent_pid):
+        return 'SUPERVISOR_OWNERSHIP_LOST'
+    return None
+
+def require_live_owner(lease_owner: str | None, lease_until: float, payload_json: str, owner: str | None,
+                       *, now: float | None = None, alive: Callable[[int], bool] | None = None) -> None:
+    """The collection child's per-second check: raise the reason that ends the process."""
+    problem=supervision_owner_problem(lease_owner,lease_until,payload_json,owner,now=now,alive=alive)
+    if problem: raise ValueError(problem)
+
 class CollectionSupervisor:
     def __init__(self, connection: LocalStateConnection, *, spawn: Callable[[], Any],
                  env: Mapping[str,str], clock: Callable[[],float] = time.time) -> None:
@@ -130,8 +182,9 @@ class CollectionSupervisor:
                     # The orphaned child may hold its own leases for one more interval.
                     self._evidence['next_start']=max(self._evidence['next_start'],now+LEASE_SECONDS)
             self._evidence.update(state='WAITING',reason=None,running_since=None)
+            self._evidence['owner_pid']=os.getpid()  # evidence for reclaiming a dead owner's lease
             connection.execute('INSERT OR REPLACE INTO news_collection_jobs VALUES (?,?,?,?,?)',
-                (SUPERVISION_JOB,json.dumps(self._evidence),0,self.owner,now+LEASE_SECONDS))
+                (SUPERVISION_JOB,json.dumps(self._evidence),0,self.owner,now+OWNERSHIP_LEASE_SECONDS))
 
     def _event(self, reason: str, **detail: Any) -> None:
         self._evidence['events']=(self._evidence.get('events',[])+[{'at':self.clock(),'reason':reason,**detail}])[-32:]
@@ -145,7 +198,7 @@ class CollectionSupervisor:
             # A lapsed lease that nobody else claimed may only be renewed after the child is stopped.
             if row['lease_until']<now and not reacquire: raise ValueError('LEASE_LAPSED')
             self.connection.execute('UPDATE news_collection_jobs SET payload_json=?,lease_until=? WHERE job_id=? AND lease_owner=?',
-                (json.dumps(self._evidence),now+LEASE_SECONDS,SUPERVISION_JOB,self.owner))
+                (json.dumps(self._evidence),now+OWNERSHIP_LEASE_SECONDS,SUPERVISION_JOB,self.owner))
         self._saved_at=now
 
     def _stop_child(self) -> bool:
@@ -159,6 +212,7 @@ class CollectionSupervisor:
             raise
         else: failed=False
         self.child=None
+        self._evidence['child_pid']=None
         # Exit 0 is the child's only confirmation that producers drained and the final commit landed.
         if failed or exit_code!=0:
             self._event('CHILD_STOP_EXIT_GAP_UNVERIFIED',**({'exit_code':exit_code} if isinstance(exit_code,int) else {}))
@@ -275,6 +329,7 @@ class CollectionSupervisor:
                         self._event('RESTART_BUDGET_RESET_AFTER_HEALTHY_PERIOD'); self._save()
                     return
                 self.child=None
+                self._evidence['child_pid']=None
                 # Child output is discarded; its exit code is the only durable cause evidence.
                 detail={'exit_code':exit_code} if isinstance(exit_code,int) else {}
                 if exit_code==CHILD_EXIT_PERMANENT:
@@ -292,18 +347,21 @@ class CollectionSupervisor:
                 self.child=self.spawn()
             except Exception:
                 self._failure('CHILD_START_FAILED','CHILD_START_FAILED')
-            else: self._evidence.update(state='RUNNING',reason=None,running_since=self.clock())
+            else:
+                self._evidence.update(state='RUNNING',reason=None,running_since=self.clock(),
+                                      child_pid=getattr(self.child,'pid',None))
             self._save()
         except Exception as exc:
             if isinstance(exc,ValueError) and str(exc)=='OWNERSHIP_LOST': self._halt('OWNERSHIP_LOST')
             # Brief contention: the lease is still valid and the child keeps its own checks.
             elif self.child is not None and transient_storage_error(exc) and isinstance(exc,sqlite3.Error) \
-                    and now-self._saved_at<LEASE_SECONDS/2: pass
+                    and now-self._saved_at<OWNERSHIP_LEASE_SECONDS/2: pass
             else: self._outage('SUPERVISION_EVIDENCE_UNAVAILABLE')
 
     def status(self) -> dict[str,Any]:
         now=self.clock()
-        return json.loads(json.dumps({**self._evidence,'restart_limit':RESTART_LIMIT,'lease_seconds':LEASE_SECONDS,
+        return json.loads(json.dumps({**self._evidence,'restart_limit':RESTART_LIMIT,'lease_seconds':OWNERSHIP_LEASE_SECONDS,
+            'backoff_base_seconds':LEASE_SECONDS,
             'restart_window_seconds':RESTART_WINDOW_SECONDS,'healthy_reset_seconds':HEALTHY_RESET_SECONDS,
             'cooldown_limit':COOLDOWN_LIMIT,'unhealthy_failure_limit':UNHEALTHY_FAILURE_LIMIT,
             'latch_expiry_seconds':LATCH_EXPIRY_SECONDS,
@@ -325,6 +383,40 @@ class CollectionSupervisor:
             self.connection.execute('UPDATE news_collection_jobs SET payload_json=?,lease_owner=NULL,lease_until=0 WHERE job_id=? AND lease_owner=?',
                 (json.dumps(self._evidence),SUPERVISION_JOB,self.owner))
         except Exception: pass  # An expired unclosed lease remains crash evidence.
+
+
+def reclaim_dead_owner_lease(connection: LocalStateConnection, *, alive: Callable[[int],bool] | None = None,
+                            clock: Callable[[],float] = time.time) -> dict[str,Any]:
+    """Clear an active lease only when its recorded supervisor *and* its child are provably gone.
+
+    A long ownership lease tolerates storage stalls; it must not delay takeover from a dead
+    supervisor. The fenced UPDATE names the observed owner, so a live owner that renewed in the
+    meantime wins. A live child keeps the lease: an orphan may still hold the market stream.
+    """
+    alive = pid_alive if alive is None else alive
+    now = clock()
+    with connection.transaction():
+        row=connection.execute('SELECT * FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,)).fetchone()
+        if row is None or not row['lease_owner'] or row['lease_until']<=now:
+            return {'reclaimed': False, 'reason': 'NO_ACTIVE_LEASE'}
+        evidence=_defaults(json.loads(row['payload_json']))
+        owner_pid=evidence.get('owner_pid')
+        if not isinstance(owner_pid,int) or owner_pid<=0:
+            return {'reclaimed': False, 'reason': 'OWNER_PID_UNKNOWN'}
+        if alive(owner_pid):
+            return {'reclaimed': False, 'reason': 'OWNER_ALIVE', 'owner_pid': owner_pid}
+        child_pid=evidence.get('child_pid')
+        if isinstance(child_pid,int) and child_pid>0 and alive(child_pid):
+            return {'reclaimed': False, 'reason': 'CHILD_ALIVE', 'child_pid': child_pid}
+        evidence['events']=(evidence['events']+[{'at':now,'reason':'DEAD_OWNER_LEASE_RECLAIMED',
+            'owner_pid':owner_pid,'child_pid':child_pid}])[-32:]
+        evidence.update(state='STOPPED',reason='DEAD_OWNER_LEASE_RECLAIMED',running_since=None,
+                        next_start=0,child_pid=None)
+        connection.execute('UPDATE news_collection_jobs SET payload_json=?,lease_owner=NULL,lease_until=0 '
+                           'WHERE job_id=? AND lease_owner=?',(json.dumps(evidence),SUPERVISION_JOB,row['lease_owner']))
+        cleared=connection.execute('SELECT lease_owner FROM news_collection_jobs WHERE job_id=?',
+                                   (SUPERVISION_JOB,)).fetchone()[0] is None
+        return {'reclaimed': cleared, 'owner_pid': owner_pid, 'child_pid': child_pid}
 
 
 def reset_restart_budget(connection: LocalStateConnection, *, clock: Callable[[],float] = time.time) -> dict[str,Any]:
@@ -355,8 +447,14 @@ def supervision_status(env: Mapping[str,str] | None = None, *, clock: Callable[[
             row=db.execute('SELECT payload_json,lease_owner,lease_until FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,)).fetchone()
         if row is None: return {'enabled':False,'state':'DISABLED'}
         evidence=json.loads(row[0])
+        owner_pid=evidence.get('owner_pid')
+        owner_alive=pid_alive(owner_pid) if isinstance(owner_pid,int) and owner_pid>0 else None
+        child_pid=evidence.get('child_pid')
+        child_alive=pid_alive(child_pid) if isinstance(child_pid,int) and child_pid>0 else None
         if row[1] and row[2]<clock(): evidence.update(state='STALE',reason='SUPERVISOR_LEASE_EXPIRED')
-        return {**evidence,'enabled':bool(row[1]),'lease_until':row[2],'latch_expiry_seconds':LATCH_EXPIRY_SECONDS,
+        return {**evidence,'enabled':bool(row[1]),'lease_until':row[2],'lease_owner':row[1],
+                'owner_alive':owner_alive,'child_alive':child_alive,
+                'latch_expiry_seconds':LATCH_EXPIRY_SECONDS,
                 'health_basis':'PERSISTED_PARENT_LEASE_NOT_SOURCE_COVERAGE','execution_authority':'NONE','ai_required':False}
     except Exception:
         return {'enabled':False,'state':'UNKNOWN','reason':'SUPERVISION_STATUS_UNAVAILABLE'}

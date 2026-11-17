@@ -184,7 +184,10 @@ class KeeperPaths:
         return candidate if candidate.is_file() else Path(sys.executable)
 
     def site_packages(self) -> Path | None:
-        """The backup's packages (moomoo SDK and friends), as RUN_IMP.py and the old watchdog find them."""
+        """The install's own packages (moomoo SDK and friends); the migration backup is only a fallback."""
+        local = self.portable / "projects" / "integrated-market-platform" / ".venv" / "Lib" / "site-packages"
+        if local.is_dir():
+            return local
         try:
             config = json.loads((self.portable / "PORTABLE-CONFIG.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -472,6 +475,16 @@ class Keeper:
                                     manual_reset_needed=expires is None)
                     s["waiting_for"] = latched
                 return "LATCHED"
+        # A manual or concurrent start can win the pid scan above; an active lease with a live owner is
+        # authoritative, and spawning a second supervisor would only make it wait and exit.
+        if supervision.get("state") == "RUNNING" and supervision.get("owner_alive"):
+            if s.get("waiting_for") != "SUPERVISOR_OWNER_ACTIVE":
+                self.log.record("COLLECTOR", "WAITING", cause="SUPERVISOR_OWNER_ACTIVE", outcome="LEASE_OWNED")
+                s["waiting_for"] = "SUPERVISOR_OWNER_ACTIVE"
+            return "SUPERVISOR_OWNER_ACTIVE"
+        if self.ops.collector_pids():  # re-check immediately before spending an allowance
+            s.update(down_since=None, waiting_for=None)
+            return "RUNNING"
         cause = self._cause(now, "PROCESS_GONE")
         attempt = self._may_restart("COLLECTOR", now, cause)
         if attempt is None:

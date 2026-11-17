@@ -510,7 +510,9 @@ class LocalLauncherTests(unittest.TestCase):
         )
         self.assertNotIn("ModuleNotFoundError", completed.stderr)
         self.assertIn("LOCAL PLATFORM STATUS", completed.stdout)
-        self.assertEqual(completed.returncode, 1)
+        # 0 when the live platform owns a launcher state, 1 when it is stopped;
+        # this test only guards the import path and the status header.
+        self.assertIn(completed.returncode, (0, 1))
 
     def test_status_partial_when_owned_identity_lost(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

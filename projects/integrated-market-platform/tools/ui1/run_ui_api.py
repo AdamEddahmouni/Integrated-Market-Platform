@@ -413,6 +413,11 @@ def serve(*, host: str, port: int) -> None:
         server.server_close()
 
 
+def _collect_phase(phase: str) -> None:
+    """Bounded startup evidence: the supervisor log shows where a wedged child stopped."""
+    print(json.dumps({"event": "pf01.collect_phase", "phase": phase}), file=sys.stderr, flush=True)
+
+
 def collect_only(stop: threading.Event) -> None:
     """Headless raw workers; no store, frontend, Paper recovery or AI warmup.
 
@@ -420,11 +425,19 @@ def collect_only(stop: threading.Event) -> None:
     when IMP_MARKET_SUPPLY_ENABLED=1 names explicit targets and every provider and
     entitlement gate in market_data.headless_supply is open; otherwise none is.
     """
-    from market_platform_foundation.news.supervision import collection_only_reason, require_current_schema, SUPERVISION_JOB
+    from market_platform_foundation.news.supervision import (collection_only_reason, require_current_schema, SUPERVISION_JOB,
+                                                             require_live_owner)
     from market_platform_foundation.local_state.connection import transient_storage_error
     from market_platform_foundation.news.collection import configured_jobs, start_collection, validate_collection_storage, stop_collection
     from market_platform_foundation.market_data.persistence import start_persistence, stop_persistence, validate_persistence_storage
     from market_platform_foundation.market_data.headless_supply import start_supply, stop_supply, validate_supply
+    import faulthandler
+
+    faulthandler.enable()
+    dump_seconds = os.environ.get('IMP_PF01_STACK_DUMP_SECONDS')
+    if dump_seconds and dump_seconds.isdigit() and int(dump_seconds) > 0:
+        faulthandler.dump_traceback_later(int(dump_seconds), repeat=True)
+    _collect_phase('validate')
     reason = collection_only_reason(os.environ)
     if reason:
         raise ValueError(reason)
@@ -442,19 +455,23 @@ def collect_only(stop: threading.Event) -> None:
     require_current_schema(storage)
     writer = collector = supply = None
     try:
+        _collect_phase('persistence')
         writer = start_persistence('LIVE_OBSERVATIONAL')
+        _collect_phase('collection')
         collector = start_collection('LIVE_OBSERVATIONAL')
+        _collect_phase('supply')
         supply = start_supply(writer)
         if ((os.environ.get('IMP_MARKET_PERSISTENCE_ENABLED') == '1' and writer is None) or
                 (os.environ.get('IMP_NEWS_COLLECTION_ENABLED') == '1' and collector is None)):
             raise ValueError('COLLECTION_WORKERS_BLOCKED')
+        _collect_phase('loop')
         unreadable = 0
         while not stop.wait(1):
             owner = os.environ.get('IMP_PF01_SUPERVISOR_OWNER')
             if owner:
                 connection = collector.connection if collector is not None else writer.connection
                 try:
-                    row = connection.fetchone('SELECT lease_owner,lease_until FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,))
+                    row = connection.fetchone('SELECT lease_owner,lease_until,payload_json FROM news_collection_jobs WHERE job_id=?',(SUPERVISION_JOB,))
                 except Exception as exc:
                     # Brief contention is not lost ownership; a quarter of the parent lease is.
                     unreadable += 1
@@ -462,8 +479,9 @@ def collect_only(stop: threading.Event) -> None:
                         raise ValueError('SUPERVISOR_LEASE_UNREADABLE') from None
                 else:
                     unreadable = 0
-                    if row is None or row['lease_owner'] != owner or row['lease_until'] < time.time():
-                        raise ValueError('SUPERVISOR_OWNERSHIP_LOST')
+                    if row is None: raise ValueError('SUPERVISOR_OWNERSHIP_LOST')
+                    # A dead parent must not leave an orphan holding the market writer for the full lease.
+                    require_live_owner(row['lease_owner'], row['lease_until'], row['payload_json'], owner)
             for worker in (collector, writer):
                 if worker is not None:
                     status = worker.status()

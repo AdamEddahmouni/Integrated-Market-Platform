@@ -35,6 +35,11 @@ CONTROL_URL = f"http://{CONTROL_HOST}:{CONTROL_PORT}/control/status"
 OPERATOR_URL = UI_URL
 STATE_RELATIVE_PATH = Path(".local/platform-launcher.json")
 BACKEND_RUNTIME_IMPORT = "import sklearn"
+# A cold import of sklearn took 28.1 s on this runtime over the portable drive (measured 2026-11-16); the former 20 s
+# bound reported that as missing packages and failed every keeper restart while the file cache was cold. The bound
+# only has to catch a wedged interpreter, so it must clear a cold import with room to spare -- the launcher's own
+# readiness budget (600 polls) and the keeper's 300 s start wait are far larger.
+BACKEND_RUNTIME_PROBE_TIMEOUT_SECONDS = 90
 PLATFORM_PORTS = ((API_HOST, API_PORT), (UI_HOST, UI_PORT), (CONTROL_HOST, CONTROL_PORT))
 PORT_RELEASE_ATTEMPTS = 40
 PORT_RELEASE_INTERVAL_SECONDS = 0.25
@@ -276,7 +281,7 @@ def backend_python_has_runtime(python: Path) -> bool:
             check=False,
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=BACKEND_RUNTIME_PROBE_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -652,6 +657,22 @@ class PlatformController:
             return 0
         return self._stop_services(services)
 
+    def _listener_pid(self, port: int) -> int | None:
+        """The process that owns the listening socket (the launcher state can hold a wrapper pid)."""
+        import re
+        import subprocess
+
+        try:
+            output = subprocess.run(['netstat', '-ano', '-p', 'tcp'], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+        for line in output.splitlines():
+            fields = line.split()
+            if len(fields) >= 5 and fields[0] == 'TCP' and fields[1].endswith(f':{port}') and fields[3] == 'LISTENING':
+                if fields[4].isdigit():
+                    return int(fields[4])
+        return None
+
     def status(self) -> int:
         from tools.platform.service_health import aggregate_platform_health, evaluate_service_health
 
@@ -683,6 +704,9 @@ class PlatformController:
             )
             health_by_name[service.name] = health
             print(f"{service.name.upper()} pid               {service.pid}")
+            listener_pid = self._listener_pid(port)
+            if listener_pid is not None and listener_pid != service.pid:
+                print(f"{service.name.upper()} listener pid      {listener_pid}")
             print(f"{service.name.upper()} process alive   {'YES' if health.process_alive else 'NO'}")
             print(f"{service.name.upper()} identity owned  {'YES' if health.identity_owned else 'NO'}")
             print(f"{service.name.upper()} port bound        {'YES' if health.port_bound else 'NO'}")
