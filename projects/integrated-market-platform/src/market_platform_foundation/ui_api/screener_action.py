@@ -300,6 +300,7 @@ class ScreenerActionService:
                        forecast_admission=forecast_admission,
                        authority=authority, allow_short=ledger.allows_short(),
                        ai_direct=ai_direct_enabled(ledger),
+
                        portfolio_revision=portfolio_state_revision(ledger), risk_policy=copy.deepcopy(ledger.policy))
         review = getattr(self, 'overnight_review', lambda iid: None)(body['instrument_id'])
         if review:
