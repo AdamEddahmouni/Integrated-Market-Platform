@@ -3,14 +3,14 @@
   "disclaimer": "development-machine observational measurement only; not provider-network throughput; not production SLA.",
   "iterations": 5000,
   "measurements": {
-    "callback_bridge_events_per_sec": 6991.536325862436,
-    "callback_bridge_seconds": 0.715150399992126,
-    "capture_replay_events_per_sec": 10753.629403872572,
-    "capture_replay_seconds": 0.4649592999921879,
+    "callback_bridge_events_per_sec": 9380.641283585717,
+    "callback_bridge_seconds": 0.5330125999753363,
+    "capture_replay_events_per_sec": 11992.328747090953,
+    "capture_replay_seconds": 0.41693320000194944,
     "startup_composition_repeats": 200.0,
-    "startup_composition_seconds_each": 4.5343500023591335e-05,
-    "startup_composition_seconds_total": 0.009068700004718266,
-    "subscribe_cancel_cycles_per_sec": 50284.155759046545,
-    "subscribe_cancel_seconds": 0.09943490001023747
+    "startup_composition_seconds_each": 5.6150500022340566e-05,
+    "startup_composition_seconds_total": 0.011230100004468113,
+    "subscribe_cancel_cycles_per_sec": 45489.075802376836,
+    "subscribe_cancel_seconds": 0.10991649999050424
   }
 }
