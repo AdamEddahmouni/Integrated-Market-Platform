@@ -187,6 +187,17 @@ class BarConservativeSimulator:
         prior = self._bar_allocations.get(allocation_key, 0)
         remaining = max(eligible - prior, 0)
         fill_qty = min(approved_qty, remaining)
+        # The liquidity this bar offered, kept on the order (also when nothing fills) and on its fill, so a fill can be
+        # explained and a different order size evaluated later without the in-memory bar. Never part of an identity.
+        order["participation_evidence"] = {
+            "bar_available_time": fill_time,
+            "bar_volume": serialized_quantity(bar_volume, instrument),
+            "eligible_quantity": serialized_quantity(eligible, instrument),
+            "participation_cap": f"{cap_num}/{cap_den}",
+            "previously_allocated": serialized_quantity(prior, instrument),
+            "volume_basis": payload.get("volume_basis"),
+            "volume_window_ns": payload.get("volume_window_ns"),
+        }
         if fractional and fill_qty < approved_qty:
             # A crypto partial fill never leaves a fill or an unfilled remainder below the venue minimum: no valid
             # order at that venue could close such a position, so the fill is reduced or not made at all.
@@ -257,6 +268,7 @@ class BarConservativeSimulator:
         fill = {
             **fill_body,
             "fill_id": sha256_bytes(canonical_bytes(fill_body)),
+            "participation_evidence": dict(order["participation_evidence"]),
         }
         order["state"] = "FILLED" if fill_qty == approved_qty else "PARTIALLY_FILLED"
         order["filled_quantity"] = serialized_quantity(fill_qty, instrument)

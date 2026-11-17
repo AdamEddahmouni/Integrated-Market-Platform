@@ -1718,6 +1718,12 @@ class PaperAutomationService:
                 quantity = quantity_number(carried)
             if entry_below_minimum(quantity, instrument):
                 return finish(IntentState.BLOCKED, ['SIZING_BELOW_MINIMUM', sizing['binding']], sizing=sizing)
+            # Founder decision 4 (2026-11-03): an entry whose minimum lot exceeds the pre-trade engine's allocation is
+            # refused here, with its threshold, instead of being previewed only to be refused. Recomputed every attempt.
+            lot = self.actions.entry_lot_refusal(decision, instrument, draft['side'])
+            if lot:
+                return finish(IntentState.BLOCKED, lot['codes'], quantity=quantity, side=draft['side'],
+                              sizing=dict(sizing, eligibility=lot['evidence']))
             if instrument.get('instrument_kind') == 'CRYPTO_PAIR':
                 self._await_entry_print(intent, str(draft['instrumentId']), instrument)
         correlation = str(draft['sourceAttentionId'])

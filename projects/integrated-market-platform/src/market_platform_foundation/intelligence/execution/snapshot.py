@@ -155,4 +155,43 @@ def snapshot_from_paper_ledger(
     )
 
 
-__all__ = ["build_portfolio_snapshot", "snapshot_from_paper_ledger"]
+def rescale_portfolio_snapshot(snapshot: PaperPortfolioSnapshotV1, factor: int) -> PaperPortfolioSnapshotV1:
+    """The same portfolio with every minor-unit amount multiplied by a whole ``factor`` (exact, no rounding).
+
+    Used to size a sub-cent instrument in a finer integer frame (risk/policy.py CRYPTO_SIZING_PRICE_VERSION): the
+    frame's ``price_scale`` is the ledger's times ``factor``, so a frame amount divided by ``factor`` is ledger minor.
+    """
+    if type(factor) is not int or factor < 1:
+        raise ValueError("PORTFOLIO_RESCALE_FACTOR_INVALID")
+
+    def times(value: int | None) -> int | None:
+        return None if value is None else value * factor
+
+    return build_portfolio_snapshot(
+        captured_at_ns=snapshot.captured_at_ns,
+        cash_minor=snapshot.cash_minor * factor,
+        equity_minor=snapshot.equity_minor * factor,
+        currency=snapshot.currency,
+        price_scale=snapshot.price_scale * factor,
+        positions=tuple(
+            PaperPositionSnapshot(
+                instrument_id=position.instrument_id,
+                symbol=position.symbol,
+                quantity=position.quantity,
+                market_value_minor=position.market_value_minor * factor,
+            )
+            for position in snapshot.positions
+        ),
+        open_orders=snapshot.open_orders,
+        reserved_cash_minor=snapshot.reserved_cash_minor * factor,
+        realized_pnl_minor=snapshot.realized_pnl_minor * factor,
+        unrealized_pnl_minor=snapshot.unrealized_pnl_minor * factor,
+        start_of_day_equity_minor=times(snapshot.start_of_day_equity_minor),
+        peak_equity_minor=times(snapshot.peak_equity_minor),
+        scenario_id=snapshot.scenario_id,
+        mode=snapshot.mode,
+        metadata={**snapshot.metadata, "rescaled_from_snapshot_id": snapshot.snapshot_id, "rescale_factor": factor},
+    )
+
+
+__all__ = ["build_portfolio_snapshot", "rescale_portfolio_snapshot", "snapshot_from_paper_ledger"]

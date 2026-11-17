@@ -166,6 +166,10 @@ class ExecutionPolicyV1:
     currency: str = "USD"
     implementation_version: str = EXECUTION_IMPLEMENTATION_VERSION
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Explicit entry target in whole basis points of equity (risk/policy.py ENTRY_SIZING_VERSION). None is the legacy
+    # float ``trade_fraction_nav`` contract, kept byte-identical in identity and serialization; when set, sizing uses
+    # exact integer arithmetic and ``trade_fraction_nav`` must equal it.
+    trade_fraction_nav_bps: int | None = None
 
     def __post_init__(self) -> None:
         validate_id(self.execution_policy_id, field_name="execution_policy_id")
@@ -174,6 +178,12 @@ class ExecutionPolicyV1:
             raise ValueError("EXECUTION_POLICY_MODE_INVALID")
         if not 0.0 < self.trade_fraction_nav <= 1.0:
             raise ValueError("TRADE_FRACTION_NAV_INVALID")
+        if self.trade_fraction_nav_bps is not None and (
+            type(self.trade_fraction_nav_bps) is not int
+            or not 1 <= self.trade_fraction_nav_bps <= 10000
+            or self.trade_fraction_nav != self.trade_fraction_nav_bps / 10000
+        ):
+            raise ValueError("TRADE_FRACTION_NAV_BPS_INVALID")
         if not 0.0 < self.max_symbol_concentration_fraction <= 1.0:
             raise ValueError("MAX_SYMBOL_CONCENTRATION_INVALID")
         if not 0.0 < self.max_gross_exposure_fraction:

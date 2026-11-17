@@ -197,6 +197,9 @@ class LiveExecutionEventBuffer:
             history = counts[row.instrument_id]
             cumulative = _cumulative_volume(payload)
             volume = 0
+            # The span the volume actually covers: from the earliest buffered count inside the window to this event.
+            # A short buffer (a fresh subscription or a reconnect) covers less than the full window; recorded, not padded.
+            window_ns = None
             if cumulative is not None:
                 first = window_start[row.instrument_id]
                 while first < len(history) and history[first][0] < row.available_time_ns - TRADED_VOLUME_WINDOW_NS:
@@ -204,6 +207,7 @@ class LiveExecutionEventBuffer:
                 window_start[row.instrument_id] = first
                 if first < len(history) and cumulative >= history[first][1]:
                     volume = cumulative - history[first][1]
+                    window_ns = row.available_time_ns - history[first][0]
                 history.append((row.available_time_ns, cumulative))
             own_touch = _touch(payload)
             if own_touch is not None:
@@ -234,6 +238,7 @@ class LiveExecutionEventBuffer:
                         "timeframe": LIVE_L1_TIMEFRAME,
                         "volume": volume,
                         "volume_basis": TRADED_VOLUME_BASIS,
+                        "volume_window_ns": window_ns,
                     },
                     "bar_construction": LIVE_L1_BAR_CONSTRUCTION,
                     "close_minor": minor["open"],
@@ -249,6 +254,7 @@ class LiveExecutionEventBuffer:
                     "source": "LIVE_L1_SNAPSHOT",
                     "volume": volume,
                     "volume_basis": TRADED_VOLUME_BASIS,
+                    "volume_window_ns": window_ns,
                 }
             )
         return bars

@@ -563,38 +563,15 @@ class ScreenerActionService:
         """
         if not record or record['action_state']!='ENTER': return None
         from ..intelligence.execution.engine import PreTradeRiskEngine
-        from ..intelligence.execution.policy import build_execution_policy
-        from ..intelligence.execution.snapshot import snapshot_from_paper_ledger
         from ..intelligence.execution.types import MarketQuoteV1
         from ..intelligence.execution.serialization import risk_decision_v1_to_dict
-        from ..numeric import decimal_to_minor_units
         ledger=self.store.paper_ledger
         now=int(timestamp(_iso(self.clock())).timestamp()*1e9)
-        scale=int(ledger.policy.get('price_scale',100))
         from .paper_projections import _admit_focus_instrument
         instrument = parsed.get('_instrument') or (_admit_focus_instrument(self.store, record['instrument_id']) if record['instrument'].get('universe') == 'CRYPTO' else {})
         fractional = instrument.get('instrument_kind') == 'CRYPTO_PAIR'
-        if fractional:
-            native_scale = int(instrument['price_scale'])
-            native_price = int((Decimal(str(record['reference_quote']['source_value'])) * native_scale).to_integral_value(rounding=ROUND_CEILING))
-            price = int((Decimal(native_price) * scale / native_scale).to_integral_value(rounding=ROUND_CEILING))
-        else:
-            price = decimal_to_minor_units(str(record['reference_quote']['source_value']),scale=scale)
-        # Existing BUILD 22 defaults govern NAV/exposure; ledger hard caps remain
-        # an additional independent authority in the interactive preview below.
-        max_trade=int(ledger.policy['max_order_shares'])*price
-        max_position=int(ledger.policy['max_position_shares'])*price
-        if fractional and ledger.policy.get('crypto_caps_version'):
-            # The account's frozen crypto terms are dollar caps (owner decision 5 (b)), not units times price.
-            max_trade=int(ledger.policy['crypto_max_order_notional_minor'])
-            max_position=int(ledger.policy['crypto_max_position_notional_minor'])
-        policy=build_execution_policy(allow_short=ledger.allows_short(),
-            max_total_open_orders=int(ledger.policy['max_open_orders']),
-            max_open_orders_per_symbol=int(ledger.policy['max_open_orders']),
-            max_trade_notional_minor=max_trade,
-            max_position_notional_minor=max_position,
-            price_scale=scale,currency=ledger.policy.get('currency','USD'),max_portfolio_snapshot_age_ns=30_000_000_000)
-        portfolio=snapshot_from_paper_ledger(ledger,captured_at_ns=now)
+        frame = self._build22_inputs(record, instrument, now=now)
+        policy, portfolio, price = frame['policy'], frame['portfolio'], frame['price']
         if record['opportunity_id']:
             opportunity=self.store.strategy_repository.get_opportunity(record['opportunity_id'])
         elif (record.get('evidence_snapshot') or {}).get('context',{}).get('ai_direct') and ai_direct_enabled(ledger):
@@ -621,7 +598,120 @@ class ScreenerActionService:
         repo=self.store.strategy_repository
         for method,value in (('put_execution_policy',policy),('put_paper_portfolio_snapshot',portfolio),('put_trade_proposal',proposal),('put_risk_decision',risk)):
             getattr(repo,method)(value)
-        return dict(risk_decision_v1_to_dict(risk),operator_quantity=parsed['quantity'])
+        return dict(risk_decision_v1_to_dict(risk),operator_quantity=parsed['quantity'],
+                    entry_sizing=self._sizing_evidence(frame, risk.approved_notional_minor))
+
+    def _build22_inputs(self, record, instrument, *, now):
+        """The exact BUILD 22 policy, portfolio and reference price one governed entry is sized with.
+
+        Legacy accounts get the same arguments as before, so the same execution-policy and snapshot identities. An
+        account with explicit entry-sizing terms passes its whole-bps target. An account with native crypto sizing
+        prices a pair in an exact integer frame at the pair's own scale: every ledger-minor amount (equity, cash,
+        positions, caps, minimum notional) is multiplied by the same whole factor, so nothing is rounded except the
+        quote to its own tick, and the result is converted back to ledger minor units only for evidence.
+        """
+        import math
+        from ..intelligence.execution.policy import build_execution_policy
+        from ..intelligence.execution.snapshot import rescale_portfolio_snapshot, snapshot_from_paper_ledger
+        from ..numeric import decimal_to_minor_units
+        from ..risk.policy import entry_sizing_terms
+        ledger=self.store.paper_ledger
+        terms=entry_sizing_terms(ledger.policy)
+        scale=int(ledger.policy.get('price_scale',100))
+        fractional = instrument.get('instrument_kind') == 'CRYPTO_PAIR'
+        factor = 1
+        if fractional:
+            native_scale = int(instrument['price_scale'])
+            native_price = int((Decimal(str(record['reference_quote']['source_value'])) * native_scale).to_integral_value(rounding=ROUND_CEILING))
+            if terms['crypto_sizing_price_version']:
+                frame_scale = math.lcm(scale, native_scale)
+                factor = frame_scale // scale
+                price = native_price * (frame_scale // native_scale)
+            else:
+                # Legacy (SZ-1): the pair is sized at its quote rounded UP to a whole ledger cent.
+                price = int((Decimal(native_price) * scale / native_scale).to_integral_value(rounding=ROUND_CEILING))
+        else:
+            price = decimal_to_minor_units(str(record['reference_quote']['source_value']),scale=scale)
+        # Existing BUILD 22 defaults govern NAV/exposure; ledger hard caps remain
+        # an additional independent authority in the interactive preview below.
+        max_trade=int(ledger.policy['max_order_shares'])*price
+        max_position=int(ledger.policy['max_position_shares'])*price
+        if fractional and ledger.policy.get('crypto_caps_version'):
+            # The account's frozen crypto terms are dollar caps (owner decision 5 (b)), not units times price.
+            max_trade=int(ledger.policy['crypto_max_order_notional_minor'])*factor
+            max_position=int(ledger.policy['crypto_max_position_notional_minor'])*factor
+        versioned={}
+        if terms['explicit'] or factor != 1:
+            versioned['trade_fraction_nav_bps']=terms['entry_target_nav_bps']
+        if factor != 1:
+            versioned['minimum_trade_notional_minor']=100*factor  # the engine's $1.00 floor, in the frame's units
+        policy=build_execution_policy(allow_short=ledger.allows_short(),
+            max_total_open_orders=int(ledger.policy['max_open_orders']),
+            max_open_orders_per_symbol=int(ledger.policy['max_open_orders']),
+            max_trade_notional_minor=max_trade,
+            max_position_notional_minor=max_position,
+            price_scale=scale*factor,currency=ledger.policy.get('currency','USD'),max_portfolio_snapshot_age_ns=30_000_000_000,
+            **versioned)
+        portfolio=snapshot_from_paper_ledger(ledger,captured_at_ns=now)
+        if factor != 1:
+            portfolio=rescale_portfolio_snapshot(portfolio, factor)
+        return dict(policy=policy, portfolio=portfolio, price=price, factor=factor, ledger_scale=scale, terms=terms)
+
+    @staticmethod
+    def _sizing_evidence(frame, notional_minor):
+        """Which entry-sizing terms and price frame sized this entry; additive evidence, never an identity input."""
+        factor = frame['factor']
+        return dict(frame['terms'], execution_policy_id=frame['policy'].execution_policy_id,
+                    sizing_price_scale=frame['ledger_scale']*factor, ledger_price_scale=frame['ledger_scale'],
+                    sizing_reference_price_minor=frame['price'], sizing_equity_minor=frame['portfolio'].equity_minor,
+                    notional_ledger_minor=-(-int(notional_minor) // factor))
+
+    def entry_lot_refusal(self, record, instrument, side):
+        """Whether BUILD 22 can size even one minimum lot of this entry now; the refusal, or None.
+
+        Runs the pre-trade engine's own sizing step on the inputs ``assess_entry_risk`` would use at this instant,
+        before any preview: an entry whose minimum executable lot exceeds the risk-approved allocation is refused here
+        with the binding threshold instead of being previewed only to be refused. It is a pure function of current
+        inputs, recomputed every attempt, so a later price, equity, instrument or policy change is never pre-judged.
+        Anything it cannot evaluate (no price, an open position in the instrument, unreadable state) returns None and
+        the canonical preview decides, as before.
+        """
+        from ..intelligence.execution.sizing import size_fixed_fraction_nav_with_caps
+        from ..intelligence.inference.paper_automation import minimum_entry_quantity
+        from ..paper.contracts import exact_quantity
+        if not record or record.get('action_state') != 'ENTER' or side not in ('BUY', 'SELL'):
+            return None
+        fractional = instrument.get('instrument_kind') == 'CRYPTO_PAIR'
+        try:
+            if quantity_number(self.store.paper_ledger.position_shares_for(record['instrument_id']) or 0):
+                return None  # a held position can change the engine's floor (closing headroom); not pre-judged
+            now = int(timestamp(_iso(self.clock())).timestamp()*1e9)
+            frame = self._build22_inputs(record, instrument, now=now)
+            minimum = minimum_entry_quantity(instrument)
+            if minimum is None or frame['price'] <= 0:
+                return None
+            symbol = (record.get('instrument') or {}).get('symbol') or record['instrument_id']
+            sizing = size_fixed_fraction_nav_with_caps(policy=frame['policy'], portfolio=frame['portfolio'],
+                instrument_id=record['instrument_id'], symbol=symbol, side=side, reference_price_minor=frame['price'],
+                quantity_step=exact_quantity(instrument['quantity_step']) if fractional else None)
+        except (ArithmeticError, KeyError, TypeError, ValueError):
+            return None
+        if Decimal(str(sizing.quantity)) >= minimum:
+            return None
+        factor = frame['factor']
+        lot_notional = int((minimum * frame['price']).to_integral_value(rounding=ROUND_CEILING))
+        policy = frame['policy']
+        equity = frame['portfolio'].equity_minor
+        target = equity * policy.trade_fraction_nav_bps // 10000 if policy.trade_fraction_nav_bps is not None else int(equity * policy.trade_fraction_nav)
+        binding = list(sizing.capped_by) or ['TRADE_FRACTION_NAV']
+        evidence = dict(self._sizing_evidence(frame, lot_notional), minimum_lot=format(minimum, 'f'),
+                        minimum_lot_notional_ledger_minor=-(-lot_notional // factor),
+                        target_notional_ledger_minor=target // factor,
+                        sized_notional_ledger_minor=-(-sizing.notional_minor // factor),
+                        sized_quantity=quantity_wire(sizing.quantity), binding=binding, side=side,
+                        evaluated_at_ns=now)
+        evidence.pop('notional_ledger_minor')
+        return dict(codes=['ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION', *binding], evidence=evidence)
 
 
 def action_service(store):
