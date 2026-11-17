@@ -16,8 +16,10 @@ preserve provider/source and publication/retrieval/ingestion times, plus durable
 jobs. Paper, research references and operator state share the database and budget.
 Payload bytes alone therefore underestimate required storage.
 
-`LocalStateConnection` uses WAL with NORMAL synchronization; the market writer
-uses FULL on its own connection. SQLite's normal automatic checkpoint behavior
+`LocalStateConnection` and the market writer use WAL with NORMAL synchronization.
+The writer retains that connection setting. Recent commits can be lost on power
+failure; an unclean-restart gap is uncertainty evidence, not an exact loss count.
+SQLite's normal automatic checkpoint behavior
 remains in force. WAL allocation can persist after a checkpoint; long readers can
 pin growth. Capacity counts the physical WAL even when some pages duplicate the
 database. No forced checkpoint or vacuum is introduced by the capacity tool.
@@ -178,3 +180,14 @@ chosen and verified separately before they become operating policy.
 
 See [PF-01 collection supervision](PF01_COLLECTION_SUPERVISION.md) for the
 default-off activation and shutdown boundaries.
+
+
+## November 3 bounded continuation
+
+At 2026-11-03T16:13:13.715235Z, C: free 2,187,968,512 bytes and D: free
+140,369,879,040 bytes. No retention/storage ceiling,
+pagefile or protected-data policy changed; no large database/model/backup copy.
+The stream checkpoint attempt threshold near 64 MiB is not a hard WAL limit;
+whole-store footprint admission remains the safeguard. Capture remains OPEN;
+validated batch follow-up is staged behind active-position maintenance safety.
+See [November 3 report](MARKET_DAY_20261103.md).
