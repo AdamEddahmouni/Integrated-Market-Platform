@@ -224,6 +224,7 @@ def available_memory_bytes() -> int | None:
             from ..intelligence.inference.local_resources import memory_sample
 
             return memory_sample()["available_bytes"]
+
         return int(os.sysconf("SC_AVPHYS_PAGES")) * int(os.sysconf("SC_PAGE_SIZE"))
     except (AttributeError, OSError, ValueError):
         return None
