@@ -375,6 +375,20 @@ class ServiceTests(unittest.TestCase):
                          ('ACTIVE', 'TRIGGER_UNAVAILABLE', 'REVALIDATION_REQUIRED'))
         self.assertIsNone(status['stop']['distance_to_stop'])
 
+    def test_closed_market_session_cannot_authorise_a_stop_trigger(self):
+        self.configure()
+        self.f.step(10000); self.f.step(10000)
+        at = int(self.f.clock() * 1e9)
+        closed = dict(admissible=False, price_minor=9000, as_of_ns=at, source='CONTROLLED_FIXTURE',
+                      reason='MARKET_SESSION_CLOSED')
+        status = self.f.service.evaluate(IID, quote=closed)
+        self.assertEqual((status['status'], status['stop']['trigger_state']), ('ACTIVE', 'TRIGGER_UNAVAILABLE'))
+        self.assertIn('MARKET_SESSION_CLOSED', status['stop']['trigger_reason_codes'])
+        self.assertIsNone(status['stop']['trigger_price'])
+        self.assertIsNone(status['stop']['distance_to_stop'])  # a closed-session price is no reference either
+        breached = self.f.service.evaluate(IID, quote=quote(9995, at + 1))
+        self.assertEqual(breached['status'], 'BREACHED')  # the next admissible print still triggers
+
     def test_stale_bars_keep_the_stop_and_say_stale(self):
         self.configure()
         self.f.step(10000); self.f.step(10000); self.f.step(10400)

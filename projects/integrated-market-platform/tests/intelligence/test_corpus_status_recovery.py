@@ -45,6 +45,9 @@ class CorpusStatusRecoveryTests(unittest.TestCase):
             clock=lambda: clock["now"],
         )
         service.recorder.session_open = lambda _at: True
+        # The harness compresses 30 s grid points into logical time; the duty-cycle cap must
+        # observe that same clock instead of real monotonic time (see test_corpus_cpu_share).
+        service.recorder.busy_clock = lambda: clock["now"]
         return service, clock
 
     @unittest.skipUnless(os.name == "nt", "Windows reader sharing regression")
