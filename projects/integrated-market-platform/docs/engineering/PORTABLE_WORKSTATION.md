@@ -116,6 +116,44 @@ See [PF-01 collection supervision](../operations/PF01_COLLECTION_SUPERVISION.md#
 - Moving the store to the E: SSD would shorten the post-reboot scan. That is an
   owner decision and has not been made.
 
+### Market stream backups (Founder Decision 04-A)
+
+`tools/platform/backup_stream_store.py` makes verified copies of
+`imp-market-stream.sqlite3`. A copy counts as a recovery point only once it is
+listed in `<dest>\STREAM-BACKUP-INDEX.json`. It gets there only after it has
+matched its snapshot and passed an isolated restore drill: the integrity check
+plus a read through the stream store's own reader.
+
+- `preflight --source <stream store> --dest <folder>` reads and reports only.
+  `run` records every attempt, taken or not, in `<dest>\attempts\`.
+- **Refusals (DEFERRED):**
+  - Monday–Friday 04:00–20:00 ET, or too little time left before then;
+  - a running or waiting verify, FULL, benchmark or store-maintenance process;
+  - market ingress pending above 1,000;
+  - the destination on the store's volume, unless `--allow-same-volume`;
+  - the destination keeping less than `--min-free-gib` (15) after both the
+    copy and the drill, which need twice the store's size;
+  - the store's volume keeping less than 5 GiB.
+- **The copy** is one read-only snapshot, paced to 16 MiB/s. It stops
+  (ABORTED) at the deadline, on `<dest>\STOP`, or when the store's WAL has
+  grown 256 MiB behind the held snapshot.
+- **Never touched:** the live store, its receipt, the collector, the state
+  store and the Paper ledger. A check of the copy does not renew the live
+  store's receipt.
+- **Nothing is ever rotated or deleted**, apart from the tool's own unaccepted
+  work folders. When the destination has no room for another point, the run
+  is DEFERRED until the owner decides on retention.
+- **Nightly scheduling** is in the keeper and is off by default. To turn it
+  on, write `.local\keeper\stream-backup.enabled` containing
+  `{"dest": "<folder>"}`. The keeper then starts one attempt per night, in its
+  20:15–03:45 ET window, after that night's integrity check has ended.
+- **`recover --dest <folder>`** settles attempts whose process died. `list`
+  and `verify --point <id>` inspect the points.
+- **Restoring** is the owner's decision. Stop IMP through the keeper, keep the
+  damaged file aside with its -wal and -shm, then copy
+  `points\<id>\imp-market-stream.sqlite3` into the state directory and start
+  IMP through the keeper. The first open runs a full check.
+
 ## Which tree is which
 
 | Tree | Path under the portable root | Git | Purpose | May agents edit it? |

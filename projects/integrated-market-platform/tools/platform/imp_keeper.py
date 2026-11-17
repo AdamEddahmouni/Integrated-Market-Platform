@@ -32,6 +32,11 @@ Every ``TICK_SECONDS`` it looks at the three in dependency order and brings back
    (``RELEASE WITHHELD``); OpenD, the nightly store check and the read-only Paper outcome continue. With no release
    pending nothing changes, so unattended emergency recovery stays exactly as it was. The keeper never repairs a
    release: recovery is the owner's (controlled_release.recover).
+6. The stream backup (Founder Decision 04-A): off unless the owner writes ``.local/keeper/stream-backup.enabled``
+   (JSON ``{"dest": "<folder>"}``). Then, once per night in the same window and only after that night's check has
+   ended (or was not needed), tools/platform/backup_stream_store.py copies the market stream store to that folder and
+   verifies the copy. The tool decides whether it may start (protected hours, space, other heavy jobs) and records
+   every attempt in the destination; the keeper only starts it, bounds it and logs the outcome.
 
 Every restart is bounded: a backoff between tries, a few tries per window, then a cool-off and a fresh
 allowance. Nothing loops tightly and nothing gives up for good. Every action and its outcome goes to the
@@ -132,6 +137,11 @@ STORE_VERIFY_WINDOW = ((20, 15), (3, 45))
 STORE_VERIFY_FRESH_SECONDS = 20 * 3600
 STORE_VERIFY_TIMEOUT_SECONDS = 3 * 3600
 STORE_VERIFY_OUTCOMES = {0: "OK", 2: "INVALIDATED", 3: "BUSY", 4: "STORE_MISSING"}
+# The nightly stream backup (Founder Decision 04-A): off unless this file names a destination. The tool's own deadline
+# ends it before the protected hours; this bound only stops a process that outlives it.
+STREAM_BACKUP_FILE = "stream-backup.enabled"
+STREAM_BACKUP_TIMEOUT_SECONDS = 6 * 3600
+STREAM_BACKUP_OUTCOMES = {0: "ACCEPTED", 2: "FAILED", 3: "NOT_TAKEN", 4: "STORE_MISSING"}
 NO_WINDOW = int(getattr(subprocess, "CREATE_NO_WINDOW", 0) or 0)
 _COLLECTOR_COMMAND = re.compile(r"RUN_COLLECTOR\.py\"?\s+run\b", re.IGNORECASE)
 
@@ -249,6 +259,7 @@ class Operations(Protocol):
     def store_verifying(self) -> bool: ...
     def store_receipt_age(self) -> float | None: ...
     def store_verify_spawn(self) -> Any: ...
+    def stream_backup_spawn(self, dest: str) -> Any: ...
     def sleep(self, seconds: float) -> None: ...
 
 
@@ -304,6 +315,7 @@ def _fresh_state() -> dict[str, Any]:
                          "session_close_epoch": None, "session_date": None, "carry_pending": False,
                          "reserve_window": None},
             "store_verify": {"window": None, "started_at": None, "pid": None},
+            "stream_backup": {"window": None, "started_at": None, "pid": None},
             "paper_watch": None, "release": {"withheld": None}}
 
 
@@ -316,6 +328,7 @@ class Keeper:
         self.started = False
         self.reboot_at: float | None = None
         self._verify_process: Any = None
+        self._backup_process: Any = None
         self._platform_process: Any = None
         self.last_seen: float | None = None
         # A dry run reports what one failed observation would lead to; the real loop waits for the full count.
@@ -389,6 +402,7 @@ class Keeper:
                 summary["collector"] = summary["platform"] = "WITHHELD_RELEASE_" + str(withheld.get("status"))
             self._paper(self.clock())
             summary["store_verify"] = self._store_verify(self.clock())
+            summary["stream_backup"] = self._stream_backup(self.clock())
             self.last_seen = None  # only the first pass inherits the time the keeper was away
         self.state["heartbeat_epoch"] = self.clock()
         self._save()
@@ -800,6 +814,63 @@ class Keeper:
                         outcome="RUNNING", pid=s["pid"], receipt_age_seconds=None if age is None else round(age, 1))
         return "STARTED"
 
+    # ------------------------------------------------------------------ stream backup (nightly, opt-in)
+    def _stream_backup(self, now: float) -> str:
+        s = self.state.setdefault("stream_backup", {"window": None, "started_at": None, "pid": None})
+        if self._backup_process is not None:
+            code = self._backup_process.poll()
+            elapsed = now - float(s.get("started_at") or now)
+            if code is None:
+                if elapsed < STREAM_BACKUP_TIMEOUT_SECONDS:
+                    return "RUNNING"
+                try:
+                    self._backup_process.kill()  # its next run marks the attempt INTERRUPTED and frees its space
+                except OSError:
+                    pass
+                outcome = "TIMED_OUT"
+            else:
+                outcome = STREAM_BACKUP_OUTCOMES.get(int(code), "FAILED")
+            self.log.record("STORE", "BACKUP", cause="NIGHTLY", outcome=outcome, exit_code=code,
+                            elapsed_seconds=round(elapsed, 1), pid=s.get("pid"))
+            self._backup_process = None
+            s.update(started_at=None, pid=None)
+            return outcome
+        config = self.paths.state_dir / STREAM_BACKUP_FILE
+        if not config.exists():
+            return "DISABLED"
+        window = store_verify_window(now)
+        if window is None:
+            return "OUTSIDE_WINDOW"
+        if s.get("window") == window:
+            return "DONE_THIS_WINDOW"
+        # After tonight's whole-store check, never beside it: both read the store's drive end to end.
+        if self._verify_process is not None or self.ops.store_verifying():
+            return "WAITING_FOR_STORE_VERIFY"
+        if self.state["store_verify"].get("window") != window:
+            age = self.ops.store_receipt_age()
+            if age is None or age >= STORE_VERIFY_FRESH_SECONDS:
+                return "WAITING_FOR_STORE_VERIFY"
+        if self.dry_run:
+            return "DRY_RUN_NOT_STARTED"
+        s["window"] = window  # at most one try per night, whatever its outcome
+        try:
+            dest = json.loads(config.read_text(encoding="utf-8"))["dest"]
+            if not isinstance(dest, str) or not dest.strip():
+                raise ValueError("dest must name a folder")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            self.log.record("STORE", "BACKUP", cause="NIGHTLY", outcome="CONFIG_INVALID", error=type(exc).__name__,
+                            message=str(exc))
+            return "CONFIG_INVALID"
+        try:
+            self._backup_process = self.ops.stream_backup_spawn(dest)
+        except OSError as exc:
+            self.log.record("STORE", "BACKUP", cause="NIGHTLY", outcome="SPAWN_FAILED", error=type(exc).__name__,
+                            message=str(exc))
+            return "SPAWN_FAILED"
+        s.update(started_at=now, pid=getattr(self._backup_process, "pid", None))
+        self.log.record("STORE", "BACKUP_STARTED", cause="NIGHTLY", outcome="RUNNING", pid=s["pid"], dest=dest)
+        return "STARTED"
+
     # ------------------------------------------------------------------ loop
     def run(self, stop: threading.Event | None = None) -> int:
         stop = stop or threading.Event()
@@ -1137,6 +1208,16 @@ class WindowsOperations:
                                  "--label", "imp-keeper-nightly"], cwd=str(self.paths.app), env=self._child_env(),
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 creationflags=NO_WINDOW)
+
+    def stream_backup_spawn(self, dest: str) -> Any:
+        stream = next((store for store in self._stores() if store.name == "imp-market-stream.sqlite3"), None)
+        if stream is None:
+            raise FileNotFoundError("STREAM_STORE_UNKNOWN")
+        script = self.paths.app / "tools" / "platform" / "backup_stream_store.py"
+        return subprocess.Popen([str(self.paths.python(windowless=True)), "-B", str(script), "run", "--source",
+                                 str(stream), "--dest", dest, "--scheduled-by", "imp-keeper-nightly"],
+                                cwd=str(self.paths.app), env=self._child_env(), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
 
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)
