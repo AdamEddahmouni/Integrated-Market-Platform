@@ -355,11 +355,21 @@ class OutageShutdownContractTests(unittest.TestCase):
             text=True,
         )
         self.addCleanup(proc.kill)
-        time.sleep(0.5)
-        heartbeat = json.loads(
-            (self.state / "campaign-supervision" / "heartbeat.json").read_text(encoding="utf-8")
-        )
-        self.assertEqual(heartbeat["phase"], "SESSION_BOUNDARY_HOLD")
+        # The poll loop writes its first heartbeat after process startup. A fixed
+        # sleep races a loaded machine and observed ARMED here; wait for the
+        # phase the contract is about instead.
+        heartbeat_path = self.state / "campaign-supervision" / "heartbeat.json"
+        deadline = time.monotonic() + 10
+        heartbeat: dict = {}
+        while time.monotonic() < deadline:
+            try:
+                heartbeat = json.loads(heartbeat_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                heartbeat = {}
+            if heartbeat.get("phase") == "SESSION_BOUNDARY_HOLD":
+                break
+            time.sleep(0.05)
+        self.assertEqual(heartbeat.get("phase"), "SESSION_BOUNDARY_HOLD")
         attempts = self.state / "campaign-supervision" / "poll-attempts.jsonl"
         self.assertFalse(attempts.is_file())
         _run("shutdown", "--state-dir", str(self.state), "--rth-close")
