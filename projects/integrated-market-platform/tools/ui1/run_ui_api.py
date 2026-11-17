@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # kept for callers that inspect it.
 _RUNNING_UNDER_TEST_RUNNER = (
     "pytest" in sys.modules
-    or "PYTEST_CURRENT_TEST" in os.environ
     or getattr(sys, "_imp_validation_worker", False)
 )
 _RUNNING_UNDER_PYTEST = _RUNNING_UNDER_TEST_RUNNER
