@@ -7,6 +7,7 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -75,6 +76,9 @@ class PackageTests(unittest.TestCase):
                 for key in cached:
                     del sys.modules[key]
                 importlib.invalidate_caches()
+                bundle_tools = types.ModuleType('tools')
+                bundle_tools.__path__ = [str(bundle / 'tools')]
+                sys.modules['tools'] = bundle_tools
                 with mock.patch.object(sys, 'path', [str(bundle), *paths]), mock.patch.object(
                         fixtures, 'SCRIPTS', bundle / 'tools/release_candidate/sprint04_v1'):
                     code, result = f.command()
@@ -107,6 +111,9 @@ class PackageTests(unittest.TestCase):
                     if key == 'tools' or key.startswith('tools.'):
                         del sys.modules[key]
                 importlib.invalidate_caches()
+                tools_namespace = types.ModuleType('tools')
+                tools_namespace.__path__ = [str(out / 'tools')]
+                sys.modules['tools'] = tools_namespace
                 paths = [p for p in sys.path if p and not Path(p).resolve().is_relative_to(PROJECT)]
                 with mock.patch.object(sys, 'path', [str(out), *paths]):
                     imported = importlib.import_module('tools.release_candidate.sprint04_v1.binding')

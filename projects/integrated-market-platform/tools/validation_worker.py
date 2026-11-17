@@ -61,6 +61,17 @@ def _selector_for_test(test: unittest.TestCase, repository_root: Path) -> str:
     return f"{relative}::{test.__class__.__name__}::{method}"
 
 
+class _CapturedStream(io.StringIO):
+    """StringIO that keeps the real stream's descriptor for faulthandler."""
+
+    def __init__(self, stream: Any) -> None:
+        super().__init__()
+        self._stream = stream
+
+    def fileno(self) -> int:
+        return self._stream.fileno()
+
+
 class StructuredTestResult(unittest.TestResult):
     """TestResult with exact counts and per-test durations."""
 
@@ -296,7 +307,9 @@ def run_worker(
             raise ValueError("worker selection contains zero tests")
         structured = StructuredTestResult(root)
         captured_stdout = io.StringIO()
-        captured_stderr = io.StringIO()
+        # faulthandler writes to a descriptor; a plain StringIO makes enable() and
+        # dump_traceback_later() fail under the structured runner.
+        captured_stderr = _CapturedStream(sys.stderr)
         started = time.perf_counter()
         with contextlib.redirect_stdout(captured_stdout), contextlib.redirect_stderr(captured_stderr):
             suite.run(structured)
