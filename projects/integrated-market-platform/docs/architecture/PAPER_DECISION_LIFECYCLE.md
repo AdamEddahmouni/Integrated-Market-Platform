@@ -5,6 +5,9 @@
 
 > Current architecture: this document. Historical delivery detail: completion records linked below.
 
+The local Sprint 03 candidate adds [durable recovery and writer ownership](PAPER_RECOVERY_AND_WRITER_OWNERSHIP.md).
+Its FULL acceptance and deployment remain outstanding; the older serving runtime is unchanged.
+
 ## Flow
 
 OCT1-06 adds explicit Screener ActionDecision assessment before a draft. ENTER

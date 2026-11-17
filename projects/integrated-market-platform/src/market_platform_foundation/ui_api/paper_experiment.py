@@ -59,6 +59,7 @@ def restore_active_experiment_ledger() -> tuple[PaperExecutionLedger | None, dic
         session = local.load_session(str(record["paper_session_id"]))
         if session is None:
             continue
+        local.connection.claim_paper_writer(str(session["paper_account_id"]))
         ledger = ledger_from_session(
             session,
             local.load_events(str(session["session_id"])),
