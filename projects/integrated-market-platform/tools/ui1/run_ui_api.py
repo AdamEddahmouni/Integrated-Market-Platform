@@ -14,7 +14,17 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 # Captured before a test can clear the environment with patch.dict(clear=True).
 # pytest is imported before collection; PYTEST_CURRENT_TEST is only present later.
-_RUNNING_UNDER_PYTEST = "pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ
+# The startup guard hard-exits the process, so it belongs only to the supervised
+# child entrypoint. A test runner (pytest or the structured unittest worker) imports
+# this module and calls collect_only in-process; installing the guard there lets a
+# later test's guard hard-exit the runner without a JSON result. The legacy name is
+# kept for callers that inspect it.
+_RUNNING_UNDER_TEST_RUNNER = (
+    "pytest" in sys.modules
+    or "PYTEST_CURRENT_TEST" in os.environ
+    or getattr(sys, "_imp_validation_worker", False)
+)
+_RUNNING_UNDER_PYTEST = _RUNNING_UNDER_TEST_RUNNER
 COLLECTION_ROOT = ROOT.parent
 REGISTRY_PATH = ROOT / "manifests/ui1/assertion-predicates.json"
 EVALUATED_AT = "2026-08-18T01:00:00.000000000Z"
@@ -433,7 +443,7 @@ def _start_startup_guard(stop: threading.Event, finished: threading.Event) -> No
     # The guard exists for a supervised collector child, not for an in-process test:
     # pytest's parent shell can outlive or disappear independently of the test session.
     # Installing it in pytest previously let a detached test process die at 46%.
-    if _RUNNING_UNDER_PYTEST:
+    if __name__ != "__main__" or _RUNNING_UNDER_TEST_RUNNER:
         return
 
     import faulthandler

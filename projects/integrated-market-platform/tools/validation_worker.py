@@ -61,6 +61,11 @@ def _selector_for_test(test: unittest.TestCase, repository_root: Path) -> str:
     return f"{relative}::{test.__class__.__name__}::{method}"
 
 
+# Mark this interpreter as a test runner. run_ui_api must not install its
+# process-exiting startup guard when a test calls collect_only in-process.
+sys._imp_validation_worker = True
+
+
 class _CapturedStream(io.StringIO):
     """StringIO that keeps the real stream's descriptor for faulthandler."""
 
