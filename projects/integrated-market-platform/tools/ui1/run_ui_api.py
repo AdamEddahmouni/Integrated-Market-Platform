@@ -12,6 +12,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+# Captured before a test can clear the environment with patch.dict(clear=True).
+# pytest is imported before collection; PYTEST_CURRENT_TEST is only present later.
+_RUNNING_UNDER_PYTEST = "pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ
 COLLECTION_ROOT = ROOT.parent
 REGISTRY_PATH = ROOT / "manifests/ui1/assertion-predicates.json"
 EVALUATED_AT = "2026-08-18T01:00:00.000000000Z"
@@ -427,6 +430,12 @@ def _start_startup_guard(stop: threading.Event, finished: threading.Event) -> No
     could keep the writer lease. This daemon is independent of the startup call: it
     records the phase/stack and hard-exits after a bounded grace.
     """
+    # The guard exists for a supervised collector child, not for an in-process test:
+    # pytest's parent shell can outlive or disappear independently of the test session.
+    # Installing it in pytest previously let a detached test process die at 46%.
+    if _RUNNING_UNDER_PYTEST:
+        return
+
     import faulthandler
     from market_platform_foundation.news.supervision import child_exit_code, pid_alive
 

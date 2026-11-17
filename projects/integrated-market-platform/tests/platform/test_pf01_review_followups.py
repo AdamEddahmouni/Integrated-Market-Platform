@@ -287,5 +287,17 @@ class CollectorBlockTests(ReviewCase):
         self.assertEqual(collector.status()['coverage'], 'COMPLETE')
 
 
+class StartupGuardScopeTests(ReviewCase):
+    def test_startup_guard_is_not_installed_inside_a_pytest_process(self):
+        # A guard in the test process watches pytest's parent shell; when that shell
+        # disappears the watchdog hard-exits pytest mid-suite instead of the child.
+        self.assertTrue(run_ui_api._RUNNING_UNDER_PYTEST)
+        before = {thread.name for thread in threading.enumerate()}
+        with patch.dict(os.environ, {}, clear=True):
+            run_ui_api._start_startup_guard(threading.Event(), threading.Event())
+        after = {thread.name for thread in threading.enumerate()}
+        self.assertNotIn('pf01-startup-guard', after - before)
+
+
 if __name__ == '__main__':
     unittest.main()
