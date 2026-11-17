@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 SQUEEZE_CORE = ROOT.parent / "short-squeeze-project" / "short-squeeze-core"
 sys.path.insert(0, str(SQUEEZE_CORE))
 
-from apps.research_screener.methodologies.adam_v1 import IGNITION, PRESSURE  # noqa: E402
+from tests.formulas.adam_pins import IGNITION, PRESSURE  # noqa: E402
 from market_platform_foundation.cross_lane import fusion as fusion_mod  # noqa: E402
 from market_platform_foundation.research.distribution import garch as garch_mod  # noqa: E402
 from market_platform_foundation.research.distribution import har_rv as har_mod  # noqa: E402
