@@ -25,6 +25,13 @@ Every ``TICK_SECONDS`` it looks at the three in dependency order and brings back
    missing, invalid or older than ``STORE_VERIFY_FRESH_SECONDS``, tools/platform/verify_state_store.py checks the
    whole store read-only and renews the receipt, so a daytime restart only checks the critical tables. Once the
    market stream has its own file (imp-market-stream.sqlite3), both files are checked and the oldest receipt counts.
+5. A planned release (Sprint 04, REL-14): before it starts or restarts the collector or the platform, the keeper reads
+   the release journal (tools/release_candidate/release_journal.py ``inspect``: two small files, no tree hashing).
+   While a release is unfinished -- killed mid-install, an apply still in progress, a rollback not done, or a tree
+   whose BUILD-IDENTITY.json is not the revision the journal names -- those starts are withheld and recorded once
+   (``RELEASE WITHHELD``); OpenD, the nightly store check and the read-only Paper outcome continue. With no release
+   pending nothing changes, so unattended emergency recovery stays exactly as it was. The keeper never repairs a
+   release: recovery is the owner's (controlled_release.recover).
 
 Every restart is bounded: a backoff between tries, a few tries per window, then a cool-off and a fresh
 allowance. Nothing loops tightly and nothing gives up for good. Every action and its outcome goes to the
@@ -65,6 +72,14 @@ if str(ROOT) not in sys.path:
 
 from tools.platform.local_launcher import VERIFY_WAIT_CAP_SECONDS  # noqa: E402
 from tools.platform.restart_log import RestartLog, report  # noqa: E402
+
+try:  # stdlib only; a tree without it predates release journals and has none to honour
+    from tools.release_candidate import release_journal  # noqa: E402
+except Exception:  # noqa: BLE001 - missing, half-copied or broken: the release gate decides from the files alone
+    release_journal = None
+# Where release_journal keeps its state, for a keeper that cannot import it (see _release_withheld).
+RELEASE_STATE_FILES = tuple(Path('.local') / 'release' / name for name in
+                            ('JOURNAL.json', 'APPLY-IN-PROGRESS.json', 'journal-history.jsonl', 'OPERATIONAL.json'))
 
 STATE_SCHEMA = "imp-keeper-state/1.0.0"
 TICK_SECONDS = 30
@@ -289,7 +304,7 @@ def _fresh_state() -> dict[str, Any]:
                          "session_close_epoch": None, "session_date": None, "carry_pending": False,
                          "reserve_window": None},
             "store_verify": {"window": None, "started_at": None, "pid": None},
-            "paper_watch": None}
+            "paper_watch": None, "release": {"withheld": None}}
 
 
 class Keeper:
@@ -366,8 +381,12 @@ class Keeper:
         summary: dict[str, Any] = {"paused": paused}
         if not paused:
             summary["opend_healthy"] = self._opend(now)
-            summary["collector"] = self._collector(self.clock())
-            summary["platform"] = self._platform(self.clock(), summary["opend_healthy"])
+            withheld = self._release_withheld()
+            if withheld is None:
+                summary["collector"] = self._collector(self.clock())
+                summary["platform"] = self._platform(self.clock(), summary["opend_healthy"])
+            else:
+                summary["collector"] = summary["platform"] = "WITHHELD_RELEASE_" + str(withheld.get("status"))
             self._paper(self.clock())
             summary["store_verify"] = self._store_verify(self.clock())
             self.last_seen = None  # only the first pass inherits the time the keeper was away
@@ -388,6 +407,31 @@ class Keeper:
         self.log.record("KEEPER", "STARTED", outcome="RUNNING" if not self.dry_run else "DRY_RUN", pid=os.getpid(),
                         last_seen_seconds_ago=None if previous_beat is None else round(now - float(previous_beat), 1))
         self.state["boot_epoch"] = boot
+
+    # ------------------------------------------------------------------ planned release
+    def _release_withheld(self) -> dict[str, Any] | None:
+        """None when the collector and platform may be started; otherwise the journal's verdict. A change of verdict
+        is recorded once, so a withheld start is never silent and a long hold does not flood the log."""
+        if release_journal is None:
+            # A tree from before release journals has no release state to honour. Release state that cannot be
+            # read (the module is missing or broken, e.g. half-copied by the release that introduces it) withholds.
+            present = [str(p) for p in RELEASE_STATE_FILES if (self.paths.app / p).exists()]
+            verdict: dict[str, Any] = ({"status": "JOURNAL_SUPPORT_UNAVAILABLE", "reason": ",".join(present),
+                                        "may_start_services": False} if present
+                                       else {"status": "NO_JOURNAL_SUPPORT", "may_start_services": True})
+        else:
+            try:
+                verdict = release_journal.inspect(self.paths.app)
+            except Exception as exc:  # noqa: BLE001 - an unreadable release state is not a reason to guess
+                verdict = {"status": "UNREADABLE", "reason": type(exc).__name__, "may_start_services": False}
+        s = self.state.setdefault("release", {"withheld": None})
+        key = None if verdict.get("may_start_services") else f"{verdict.get('status')}:{verdict.get('reason')}"
+        if key != s.get("withheld"):
+            self.log.record("RELEASE", "WITHHELD" if key else "CLEARED", cause=key or s.get("withheld"),
+                            outcome="COLLECTOR_AND_PLATFORM_NOT_STARTED" if key else "STARTS_ALLOWED",
+                            phase=verdict.get("phase"), release_id=verdict.get("release_id"))
+            s["withheld"] = key
+        return None if key is None else verdict
 
     # ------------------------------------------------------------------ OpenD
     def _opend(self, now: float) -> bool | None:

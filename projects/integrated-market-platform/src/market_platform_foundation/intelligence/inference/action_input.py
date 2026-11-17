@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import re
 from .evidence_compaction import compact, reconstruct as unpack, verify
 from ...canonical import _pairs_no_duplicates
@@ -143,3 +144,59 @@ def provider_diagnostics(response):
             failure_stage='CONTEXT_PREFLIGHT' if reason in ('LOCAL_CONTEXT_EXCEEDED','LOCAL_CONTEXT_PREFLIGHT_FAILED')
                 else 'GENERATION' if result['inference_dispatched'] else 'PROVIDER_ADMISSION')
     return result
+
+
+# Sprint 02 (DUR-2): the generation settings a decision was produced under, from what the provider reports it sent
+# (``diagnostics['request_settings']``). Every parameter carries exactly one status:
+#   SENT                      the request carried this value and the provider answered it
+#   ATTEMPTED                 the request carried this value but failed (unreachable, refused, timed out); it may
+#                             never have reached the model. ``outcome`` names the error.
+#   PROVIDER_DEFAULT_UNKNOWN  supported, not sent: the provider's own default applied and the application cannot see it
+#   UNSUPPORTED               the provider or model does not take this parameter
+#   UNAVAILABLE               the provider reported nothing about it
+# No provider today reports the values it applied, so ``provider_applied`` is NOT_REPORTED. Nothing here is a prompt,
+# a credential or a path.
+INFERENCE_CONFIG_SCHEMA='imp.inference-config/1'
+SAMPLING_PARAMETERS=('temperature','top_p','top_k','min_p','seed','max_tokens')
+_CONTROLS=('structured_output','tool_choice','reasoning','enable_thinking')
+_RUNTIME=('model_revision','runtime_version','context_window','execution_profile','server','server_flags')
+
+
+def _setting(value):
+    if value is None or type(value) in (bool,int) and -(10**9)<=value<=10**9: return True
+    if type(value) is float: return math.isfinite(value)
+    if type(value) is str:  # identifiers such as 'cpu-8192/1' or 'b11269'; never a path or free text
+        return (len(value)<=96 and re.fullmatch(r'[A-Za-z0-9_.:+=/\-]*',value) is not None
+                and not value.startswith('/') and re.match(r'[A-Za-z]:',value) is None)
+    return type(value) is list and len(value)<=8 and all(type(v) is str and _setting(v) for v in value)
+
+
+def inference_configuration(response,*,configured_max_tokens=None):
+    raw=response.diagnostics if isinstance(response.diagnostics,dict) else {}
+    settings=raw.get('request_settings') if isinstance(raw.get('request_settings'),dict) else None
+    if settings is None:
+        source='NOT_DISPATCHED' if response.inference_dispatched is False else 'NOT_REPORTED_BY_PROVIDER'
+        parameters={name:dict(status='UNAVAILABLE') for name in SAMPLING_PARAMETERS}
+        controls,runtime={},None
+    else:
+        source='PROVIDER_REQUEST'
+        sent=settings.get('sent') if isinstance(settings.get('sent'),dict) else {}
+        listed=lambda key:{v for v in settings.get(key) or () if type(v) is str}
+        supported,unsupported=listed('supported'),listed('unsupported')
+        parameters={}
+        carried='ATTEMPTED' if response.error_code else 'SENT'
+        for name in SAMPLING_PARAMETERS:
+            if name in sent and sent[name] is not None and _setting(sent[name]): parameters[name]=dict(status=carried,value=sent[name])
+            elif name in unsupported: parameters[name]=dict(status='UNSUPPORTED')
+            elif name in supported: parameters[name]=dict(status='PROVIDER_DEFAULT_UNKNOWN')
+            else: parameters[name]=dict(status='UNAVAILABLE')
+        pick=lambda value,keys:{k:value[k] for k in keys if k in value and _setting(value[k])} if isinstance(value,dict) else None
+        controls=pick(settings.get('controls'),_CONTROLS) or {}
+        runtime=pick(settings.get('runtime'),_RUNTIME)
+    if type(configured_max_tokens) is int:
+        # The task's configured ceiling. The value sent may be smaller (the local context allowance) or larger (a
+        # paid model's added thinking headroom).
+        parameters['max_tokens']=dict(parameters['max_tokens'],configured=configured_max_tokens)
+    outcome=getattr(response.error_code,'value',None) or 'COMPLETED'
+    return dict(schema=INFERENCE_CONFIG_SCHEMA,source=source,outcome=outcome,provider_applied='NOT_REPORTED',
+                parameters=parameters,controls=controls,runtime=runtime)

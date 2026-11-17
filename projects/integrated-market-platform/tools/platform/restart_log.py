@@ -19,7 +19,8 @@ SCHEMA = "imp-restart-log/1.0.0"
 MAX_BYTES = 5 * 1024 * 1024
 KEEP = 4
 # STORE: the keeper's nightly whole-store integrity check (tools/platform/verify_state_store.py).
-COMPONENTS = ("PC", "KEEPER", "OPEND", "COLLECTOR", "PLATFORM", "PAPER_CONTROLLER", "STORE")
+# RELEASE: starts withheld or allowed again by an unfinished release (tools/release_candidate/release_journal.py).
+COMPONENTS = ("PC", "KEEPER", "OPEND", "COLLECTOR", "PLATFORM", "PAPER_CONTROLLER", "STORE", "RELEASE")
 _DETAIL_CHARS = 300
 
 

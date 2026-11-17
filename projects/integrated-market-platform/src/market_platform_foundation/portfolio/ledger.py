@@ -189,6 +189,57 @@ def position_effect(*, position_before: int, position_after: int) -> str:
     return "ADD" if abs(position_after) > abs(position_before) else "REDUCE"
 
 
+# Option A Sprint 02 (P8): execution side and position effect are separate facts. A fill's ``direction`` is its
+# signed execution side ("long" = BUY, "short" = SELL) and the accounting depends on it; it never says whether the
+# account is short. The effect comes from the replayed position before and after the fill, the ledger's own
+# accounting, so a SELL that closes a long reads SELL_TO_CLOSE_LONG and a covering BUY reads BUY_TO_CLOSE_SHORT.
+POSITION_LIFECYCLE_SCHEMA = "paper-position-lifecycle/1"
+EXECUTION_SIDE_BY_DIRECTION = {"long": "BUY", "short": "SELL"}
+
+
+def _exposure(quantity: Any) -> str:
+    return "LONG" if quantity > 0 else "SHORT" if quantity < 0 else "FLAT"
+
+
+def fill_lifecycle(*, direction: Any, position_before: Any, position_after: Any) -> dict[str, Any]:
+    """Classify one replayed fill. Quantities stay in the caller's type (int shares or Decimal units).
+
+    A fill whose recorded side is missing, or disagrees with the position change, is UNRESOLVED with its reason:
+    the facts are kept and nothing is guessed."""
+
+    side = EXECUTION_SIDE_BY_DIRECTION.get(str(direction or "").lower())
+    effect = position_effect(position_before=position_before, position_after=position_after)
+    before, after = _exposure(position_before), _exposure(position_after)
+    change = position_after - position_before
+    if effect == "REVERSE":
+        closed, opened = abs(position_before), abs(position_after)
+    elif effect in ("REDUCE", "CLOSE"):
+        closed, opened = abs(position_before) - abs(position_after), change * 0
+    else:
+        closed, opened = change * 0, abs(position_after) - abs(position_before)
+    implied = "BUY" if change > 0 else "SELL" if change < 0 else None
+    ambiguity = ("EXECUTION_SIDE_NOT_RECORDED" if side is None else "NO_POSITION_CHANGE" if implied is None
+                 else "SIDE_DISAGREES_WITH_POSITION_CHANGE" if side != implied else None)
+    if ambiguity:
+        lifecycle = "UNRESOLVED"
+    elif effect == "REVERSE":
+        lifecycle = f"{side}_TO_CLOSE_{before}_AND_OPEN_{after}"
+    else:
+        lifecycle = f"{side}_TO_{effect}_{after if effect in ('OPEN', 'ADD') else before}"
+    return {
+        "schema": POSITION_LIFECYCLE_SCHEMA,
+        "basis": "LEDGER_REPLAY",
+        "execution_side": side or "UNKNOWN",
+        "position_effect": effect,
+        "exposure_before": before,
+        "exposure_after": after,
+        "lifecycle": lifecycle,
+        "closed_quantity": closed,
+        "opened_quantity": opened,
+        "ambiguity": ambiguity,
+    }
+
+
 def apply_portfolio_fill(
     state: dict[str, Any],
     *,

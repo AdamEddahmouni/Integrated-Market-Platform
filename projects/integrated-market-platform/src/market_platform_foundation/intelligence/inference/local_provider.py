@@ -541,6 +541,26 @@ class LocalChatInferenceProvider:
         self._request_model = request_model or model_id
         self._post = poster
 
+    def request_settings(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The generation settings of the body about to be sent, for the decision record (Sprint 02, DUR-2).
+
+        Only what this request carries is SENT. llama-server samples with its own defaults for top_p, top_k, min_p
+        and seed, which this application neither sets nor reads back (at temperature 0 it decodes greedily)."""
+        manifest = getattr(self._server, 'manifest', None)
+        runtime = None
+        if isinstance(manifest, LocalModelManifest):
+            # The launch flags are known only for a server this process started; an adopted one may differ.
+            owned = isinstance(self._server, LocalLlamaServer) and self._server.running()
+            runtime = {'model_revision': manifest.revision or None, 'runtime_version': manifest.runtime_version or None,
+                       'context_window': manifest.context, 'execution_profile': manifest.execution_profile,
+                       'server': 'STARTED_BY_THIS_PROCESS' if owned else 'ADOPTED_OR_EXTERNAL',
+                       'server_flags': ['--jinja', '--reasoning', 'off', '-np', '1'] if owned else None}
+        return {'sent': {'temperature': body.get('temperature'), 'max_tokens': body.get('max_tokens')},
+                'supported': ['top_p', 'top_k', 'min_p', 'seed'], 'unsupported': [],
+                'controls': {'structured_output': (body.get('response_format') or {}).get('type'),
+                             'enable_thinking': (body.get('chat_template_kwargs') or {}).get('enable_thinking')},
+                'runtime': runtime}
+
     def _error(self, code: InferenceErrorCode, message: str, status: ParsingStatus, started: float, *, dispatched: bool = False) -> ProviderInferenceResponse:
         return ProviderInferenceResponse(raw_text="", provider_id=self.provider_id, model_id=self.model_id, error_code=code,
                                          error_message=message, parsing_status=status, inference_dispatched=dispatched,
@@ -723,6 +743,7 @@ class LocalChatInferenceProvider:
         if preflight_only:
             return ProviderInferenceResponse(raw_text='', provider_id=self.provider_id, model_id=self.model_id,
                                              tokens_input=len(tokens), inference_dispatched=False)
+        diagnostics['request_settings'] = self.request_settings(body)
         try:
             status, raw = post('GENERATION', f"{self.base_url}/v1/chat/completions", json.dumps(body).encode("utf-8"))
         except TimeoutError:
