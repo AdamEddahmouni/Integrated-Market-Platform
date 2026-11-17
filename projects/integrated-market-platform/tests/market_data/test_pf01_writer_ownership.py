@@ -467,7 +467,9 @@ class IdleOwnershipTests(WriterCase):
     def test_two_lazy_writers_cannot_both_become_active(self):
         first, second = self.writer(acquire=False), self.writer(acquire=False)
         first.submit(record(1)); second.submit(record(2))
-        # The fenced owner drains every producer's durable receipts from the shared ingress journal.
+        # A producer's receipt is staged in memory and group-committed by its own journal thread; make it durable
+        # now rather than racing that thread. The fenced owner then drains every producer's durable receipts.
+        second._journal.sync()
         self.assertEqual(first.flush(), 2)
         second.submit(record(3))
         self.assertEqual(second.flush(), 0)

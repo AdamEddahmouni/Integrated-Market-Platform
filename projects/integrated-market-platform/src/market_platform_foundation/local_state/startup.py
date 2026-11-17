@@ -196,6 +196,7 @@ def ledger_from_session(row: dict[str, Any], events: list[dict[str, Any]], idemp
 
     ledger.open_order_count = sum(order.get("state") in OPEN_ORDER_STATES for order in ledger.project_orders())
 
+
     ledger.persist_sink = persist_ledger_batch
     repo = open_local_state()
     snapshot = repo.load_snapshot(str(row["session_id"])) if repo is not None else None
