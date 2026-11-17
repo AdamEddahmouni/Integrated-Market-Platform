@@ -5,6 +5,11 @@ import type { AiScreenerScope } from "./screenerAi";
 /** AUTO-01: owner policy, arming and controls for unattended internal Paper simulation. The server decides everything shown here. */
 const Blocker = z.object({ category: z.string(), code: z.string() });
 const Session = z.object({ label: z.string(), trading_day: z.boolean(), session_date: z.string(), minutes_to_close: z.number().nullable() }).passthrough();
+const Quantity = z.union([z.number(), z.string().regex(/^-?\d+(?:\.\d+)?$/)]);
+const CandidateQuote = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("SUBSCRIBED"), universe: z.string().nullable(), instrument_id: z.string(), role: z.string() }),
+  z.object({ state: z.literal("REFUSED"), universe: z.string().nullable(), instrument_id: z.string().optional(), reason: z.string() }),
+]);
 /** Adaptive full-universe scheduling is optional: an absent field means the owner did not enable it. */
 const Scheduling = z.object({
   policy: z.object({ min_separation_seconds: z.number(), max_age_seconds: z.number().nullable().optional(),
@@ -33,7 +38,7 @@ const Policy = z.object({ policy_id: z.string(), account_id: z.string(), experim
   ai: z.object({ allow_local_inference: z.boolean(), allow_paid_inference: z.boolean(), max_paid_requests_per_day: z.number(), max_paid_tokens_per_day: z.number() }),
   emergency_stop: z.object({ max_consecutive_failures: z.number() }) }).passthrough();
 const Action = z.object({ decision_id: z.string().nullish(), instrument_id: z.string(), action: z.string(), outcome: z.string(), reason_codes: z.array(z.string()),
-  quantity: z.union([z.number(), z.string()]).optional(), side: z.string().optional(), order_state: z.string().nullable().optional(), filled_quantity: z.number().optional(),
+  quantity: Quantity.optional(), side: z.string().optional(), order_state: z.string().nullable().optional(), filled_quantity: Quantity.optional(),
   fill_price_minor: z.number().nullable().optional() }).passthrough();
 const UniverseResult = z.object({ run_id: z.string(), status: z.string(), reason: z.string().nullable(),
   // An interrupted run can omit these. Null and absence both mean the count was not recorded.
@@ -47,9 +52,9 @@ const Risk = z.object({ open_positions: z.number(), max_open_positions: z.number
   day_pnl_minor: z.number().nullable(), max_daily_loss_minor: z.number(), valuation_quality: z.string().nullable().optional(), equity_minor: z.number().nullable().optional(),
   realized_pnl_minor: z.number().nullable().optional(), unrealized_pnl_minor: z.number().nullable().optional(), total_pnl_minor: z.number().nullable().optional() }).passthrough();
 const Intent = z.object({ intent_id: z.string(), decision_id: z.string(), instrument_id: z.string(), action: z.string(), state: z.string(), reason_codes: z.array(z.string()),
-  decision_origin: z.string().optional(), quantity: z.number().optional(), side: z.string().optional(), order_state: z.string().nullable().optional(),
+  decision_origin: z.string().optional(), quantity: Quantity.optional(), side: z.string().optional(), order_state: z.string().nullable().optional(),
   latest_order_state: z.string().nullable().optional(),
-  filled_quantity: z.number().optional(), fill_price_minor: z.number().nullable().optional(), updated_at: z.string() }).passthrough();
+  filled_quantity: Quantity.optional(), fill_price_minor: z.number().nullable().optional(), updated_at: z.string() }).passthrough();
 export const AUTOMATION_STATES = ["NOT_CONFIGURED", "DISARMED", "STOPPED", "PAUSED", "EMERGENCY_STOPPED", "WAITING_FOR_MARKET", "BLOCKED_BY_AUTHORITY",
   "BLOCKED_BY_DATA", "BLOCKED_BY_RISK", "BLOCKED_BY_BUDGET", "RUNNING", "ERROR"] as const;
 export const PaperAutomationStatusSchema = z.object({ schema_version: z.literal("paper-automation-status/1.0.0"), status: z.enum(AUTOMATION_STATES), status_label: z.string(),
@@ -69,8 +74,8 @@ export const PaperAutomationStatusSchema = z.object({ schema_version: z.literal(
   universe: z.object({ active_run_id: z.string().nullable(), last_result: UniverseResult.nullable(), adopted_run_id: z.string().nullable().optional(),
     withheld: z.object({ at: z.string(), reason: z.string() }).nullable().optional() }).passthrough().nullable().optional(),
   scheduling: Scheduling.optional(),
-  candidate_quotes: z.array(z.string()).optional(), risk: Risk.optional(),
-  positions: z.array(z.object({ instrument_id: z.string(), quantity: z.number(), side: z.string().nullable().optional(), average_fill_minor: z.number().nullable().optional(),
+  candidate_quotes: z.array(z.union([CandidateQuote, z.string()])).optional(), risk: Risk.optional(),
+  positions: z.array(z.object({ instrument_id: z.string(), quantity: Quantity, side: z.string().nullable().optional(), average_fill_minor: z.number().nullable().optional(),
     mark_minor: z.number().nullable().optional(), unrealized_pnl_minor: z.number().nullable().optional() }).passthrough()).optional(),
   working_orders: z.array(z.object({ order_id: z.string(), instrument_id: z.string(), side: z.string(), state: z.string() }).passthrough()).optional(),
   recent_intents: z.array(Intent).optional(),

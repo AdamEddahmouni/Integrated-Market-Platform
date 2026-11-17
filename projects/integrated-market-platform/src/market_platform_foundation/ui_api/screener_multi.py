@@ -31,7 +31,7 @@ from .screener_futures_context import resolve_contract
 from .screener_projections import MAX_WINDOW, RESULT_CACHE_ENTRIES, SCHEMA_VERSION, screener_service, with_current_quote
 from .screener_query import DEFAULT_PAGE_LIMIT, ScreenerQuery, exact_matches_first, order_rows, page_payload, parse_query, snapshot_fields
 from .screener_snapshot import SOURCE as SNAPSHOT_SOURCE
-from .screener_snapshot import EtfSnapshotSource, MarketSnapshot
+from .screener_snapshot import QUOTE_REFUSAL_TTL_SECONDS, EtfSnapshotSource, MarketSnapshot
 from .screener_bonds import bond_screener_service
 from .screener_crypto import crypto_screener_service
 from .screener_universes import BONDS, CRYPTO, FUTURES, US_EQUITIES, US_ETFS, universe_spec
@@ -71,7 +71,6 @@ def _provider_detail(value: Any) -> str | None:
     if len(text) > DIAGNOSTIC_DETAIL_LIMIT:
         text = text[: DIAGNOSTIC_DETAIL_LIMIT - 3].rstrip() + "..."
     return text or None
-QUOTE_REFUSAL_TTL_SECONDS = 300
 MARKET_STATE_TTL_SECONDS = 30
 _MAIN_CODE = re.compile(r"^US\.([A-Za-z0-9]+)main$", re.IGNORECASE)
 _DATED_CODE = re.compile(r"^US\.([A-Za-z0-9]+)(\d{2})(0[1-9]|1[0-2])$")

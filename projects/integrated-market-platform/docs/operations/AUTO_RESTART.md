@@ -106,9 +106,10 @@ python tools/platform/imp_keeper.py report --days 7   # the last week
    `LOCAL_RUNTIME_ORPHAN_STOP_FAILED`.
 3. `imp_keeper.py resume`. The keeper starts the API (about 20 s); the controller resumes under the new process
    once the old lease runs out (about 3 min, `RUNNING_ELSEWHERE` until then).
-4. Check `GET /paper/automation/status`: `RUNNING`, owner `THIS_PROCESS`, and in a session the equity scope's
-   `candidate_quotes` holds `SPY` as `FEED_REFERENCE` (it proves the feed so a restored session's Paper authority
-   releases; owner decision 2026-11-12). Check that the next AI batch completes.
+4. Check `GET /paper/automation/status`: `RUNNING`, owner `THIS_PROCESS`, and the equity scope's
+   `candidate_quotes` holds `SPY` as `FEED_REFERENCE`, in and outside its session (it proves the feed so a restored
+   session's Paper authority releases, for crypto too; owner decision 2026-11-12). The first cycle may still show
+   `PAPER_AUTHORITY_UNAVAILABLE`; the next one should not. Check that the next AI batch completes.
 5. Re-pin `collector/RELEASE_MANIFEST.json` to the installed files and re-stamp `BUILD-IDENTITY.json`
    (`tools/release/write_build_identity.py write --replace`); the collector's preflight hashes the tree at every
    start and refuses `RELEASE_MANIFEST_MISMATCH` otherwise.

@@ -13,9 +13,11 @@ import json
 import os
 import re
 import tempfile
+import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 # Campaign-supervision progress tokens. Complementary to loopback service
 # liveness (HEALTHY/UNREADY/UNAVAILABLE/NOT_APPLICABLE) and FTEP
@@ -229,6 +231,66 @@ def write_ownership(ownership: CampaignOwnership) -> Path:
     path = ownership_path(ownership.state_directory)
     _atomic_write_json(path, ownership.to_dict())
     return path
+
+
+OWNERSHIP_LOCK_STALE_SECONDS = 15.0
+OWNERSHIP_LOCK_WAIT_SECONDS = 20.0
+
+
+@contextmanager
+def ownership_update_lock(state_directory: str | Path) -> Iterator[None]:
+    """Serialize read-modify-write of ownership.json across the supervisor, poller and CLI processes.
+
+    Every writer reads the whole record, changes one field and replaces the file, so two concurrent writers lost one
+    update: a poller that registered while ``register-child`` was mid-write vanished from ``child_processes`` (the
+    campaign then read PROCESS_DEAD), and a supervisor rewrite could restore ``ARMED_RUNNING`` over a shutdown.
+    Readers need no lock because the replace is atomic. A holder killed inside the section leaves the lock file
+    behind; it is broken once older than ``OWNERSHIP_LOCK_STALE_SECONDS``.
+    """
+
+    path = ownership_path(state_directory)
+    lock_path = path.with_name(path.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + OWNERSHIP_LOCK_WAIT_SECONDS
+    while True:
+        try:
+            lock_fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            try:
+                age = time.time() - lock_path.stat().st_mtime
+            except FileNotFoundError:
+                continue
+            if age > OWNERSHIP_LOCK_STALE_SECONDS:
+                lock_path.unlink(missing_ok=True)
+                continue
+            if time.monotonic() >= deadline:
+                raise OSError(f"ownership update lock held for {age:.1f}s: {lock_path}")
+            time.sleep(0.02)
+    try:
+        os.write(lock_fd, f"{os.getpid()}\n".encode("ascii"))
+        yield
+    finally:
+        os.close(lock_fd)
+        lock_path.unlink(missing_ok=True)
+
+
+def update_ownership(
+    state_directory: str | Path, mutate: Callable[[CampaignOwnership], None]
+) -> CampaignOwnership | None:
+    """Apply ``mutate`` to the current ownership record and persist it, under the update lock.
+
+    Returns the written record, or None when no ownership exists. ``mutate`` sees the record as persisted at that
+    moment, so it must express a change (set this field, replace this role) rather than restore an earlier copy.
+    """
+
+    with ownership_update_lock(state_directory):
+        ownership = read_ownership(state_directory)
+        if ownership is None:
+            return None
+        mutate(ownership)
+        write_ownership(ownership)
+        return ownership
 
 
 def read_ownership(state_directory: str | Path) -> CampaignOwnership | None:
@@ -1001,6 +1063,8 @@ __all__ = [
     "read_ownership",
     "redact_command_token",
     "safe_command_fingerprint",
+    "ownership_update_lock",
+    "update_ownership",
     "write_heartbeat",
     "write_ownership",
 ]

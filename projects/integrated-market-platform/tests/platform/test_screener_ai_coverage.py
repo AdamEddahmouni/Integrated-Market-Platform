@@ -46,9 +46,10 @@ class Harness:
         self.ledger = CoverageLedger()
         self.run_id = run_id()
 
-    def run(self, *, should_stop=lambda: False, scope=SCOPE, slice_plan=None):
+    def run(self, *, should_stop=lambda: False, scope=SCOPE, slice_plan=None, order_bounds=None):
         self.result = ScreenerAiCoverage(self.service, ledger=self.ledger, software_sha=SHA).run(
-            scope, run_id=self.run_id, account_id="PAPER-1", should_stop=should_stop, slice_plan=slice_plan)
+            scope, run_id=self.run_id, account_id="PAPER-1", should_stop=should_stop, slice_plan=slice_plan,
+            order_bounds=order_bounds)
         self.block = self.result["universe_coverage"]
         return self.result
 
@@ -298,6 +299,150 @@ class Snapshots:
         ids = [item["instrument"]["instrument_id"] for item in rows]
         return SimpleNamespace(values={key: {"price": 100.0, "volume": 5000.0, "change_pct": 1.0, "bid": None, "ask": None, "spread_pct": None} for key in ids},
                                row_as_of={key: now for key in ids}, refused=frozenset(), as_of=now, catalog_as_of=catalog_as_of), None
+
+
+STOCK_ORDER_BOUNDS = {
+    "stock_liquidity": {},
+    "risk": {"max_position_notional_minor": 500_000, "max_per_trade_risk_minor": 50_000,
+             "assumed_adverse_move_bps": 200, "max_aggregate_exposure_minor": 7_500_000},
+    "paper_account": {"max_order_shares": 100, "max_position_shares": 500, "price_scale": 100,
+                      "participation_cap_numerator": 1, "participation_cap_denominator": 100},
+}
+
+
+def stock_quote(price=100.0, *, volume=100_000, turnover=None, bid=None, ask=None):
+    return {"price": price, "volume": volume, "turnover": price * volume if turnover is None and volume else turnover,
+            "bid": price - 0.01 if bid is None else bid, "ask": price + 0.01 if ask is None else ask}
+
+
+class StockSnapshots(Snapshots):
+    def __init__(self, clock, quotes, *, ages=None, refused=(), after_first=None, fail_from=None):
+        super().__init__(clock, fail_from=fail_from)
+        self.quotes, self.ages, self.refused = quotes, ages or {}, refused
+        self.after_first = after_first or {}
+
+    def current(self, rows, *, catalog_as_of, force=False):
+        from datetime import UTC, datetime
+
+        snapshot, reason = super().current(rows, catalog_as_of=catalog_as_of, force=force)
+        if snapshot is None:
+            return snapshot, reason
+        quotes = {**self.quotes, **(self.after_first if len(self.sizes) > 1 else {})}
+        snapshot.values = {key: quotes[key] for key in snapshot.values if key in quotes}
+        snapshot.refused = frozenset(self.refused)
+        snapshot.row_as_of = {key: datetime.fromtimestamp(self.clock() - self.ages.get(key, 0), UTC).isoformat()
+                              for key in snapshot.values}
+        return snapshot, None
+
+
+class StockLiquidityTests(unittest.TestCase):
+    def harness(self, quotes, *, clock=lambda: NOW, **snapshot_options):
+        rows = universe(len(quotes), strong={i: 90.0 for i in range(len(quotes))})
+        for item in rows:
+            item["instrument"]["instrument_kind"] = "TRADABLE_SECURITY"
+        h = Harness(rows, clock=clock, reader=ClockReader(rows, clock))
+        source = StockSnapshots(clock, dict(zip(map(instrument_id, range(len(quotes))), quotes)), **snapshot_options)
+        h.service = ScreenerAiService(reader=h.reader, news=News(h.provider), clock=clock, market_snapshots=source)
+        return h, source
+
+    def test_before_dispatch_rejects_thin_stale_wide_and_missing_and_keeps_small_liquid_stock(self):
+        h, snapshots = self.harness([
+            stock_quote(), stock_quote(1.25, volume=20_000, bid=1.24, ask=1.25),
+            stock_quote(volume=20), stock_quote(bid=98, ask=102), stock_quote(),
+            stock_quote(volume=None), {**stock_quote(), "bid": None},
+            stock_quote(turnover=1), stock_quote(),
+        ], ages={instrument_id(4): 30}, refused=[instrument_id(8)])
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual(set(h.provider.seen[0]), {instrument_id(0), instrument_id(1)})
+        self.assertEqual(set(h.selected()), {instrument_id(0), instrument_id(1)})
+        self.assertEqual(snapshots.sizes, [9, 2])
+        self.assertEqual(h.block["eligible_count"], 2)
+        reasons = h.block["counts"]["reasons"]
+        for reason in ("INELIGIBLE:STOCK_SHARE_VOLUME_INSUFFICIENT", "INELIGIBLE:STOCK_SPREAD_EXCEEDS_ASSUMED_MOVE",
+                       "EVIDENCE_STALE:STOCK_QUOTE_STALE", "EVIDENCE_UNAVAILABLE:STOCK_SHARE_VOLUME_MISSING",
+                       "EVIDENCE_UNAVAILABLE:STOCK_BBO_MISSING", "INELIGIBLE:STOCK_DOLLAR_VOLUME_INSUFFICIENT",
+                       "UNSUPPORTED:MOOMOO_QUOTE_NOT_ENTITLED"):
+            self.assertEqual(reasons.get(reason), 1, reason)
+        reconciled(self, h.block, 9)
+
+    def test_smaller_order_fits_the_same_measured_volume(self):
+        quote = stock_quote(100, volume=1_000)
+        h, _ = self.harness([quote])
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual(h.provider.calls, 0)
+        h, _ = self.harness([quote])
+        h.run(order_bounds={**STOCK_ORDER_BOUNDS, "paper_account": {**STOCK_ORDER_BOUNDS["paper_account"], "max_order_shares": 5}})
+        self.assertEqual(h.selected(), [instrument_id(0)])
+
+    def test_page_or_stream_price_cannot_mask_snapshot_outage(self):
+        h, _ = self.harness([stock_quote()], fail_from=1)
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual((h.block["status"], h.block["reason"]), ("EVIDENCE_PROVIDER_UNAVAILABLE", "MARKET_SNAPSHOT_UNAVAILABLE"))
+        self.assertEqual(h.provider.calls, 0)
+
+    def test_quote_released_after_current_print_needs_a_new_observation(self):
+        h, _ = self.harness([stock_quote(), stock_quote()], ages={instrument_id(0): 4})
+        h.run(order_bounds={**STOCK_ORDER_BOUNDS, "quote_released_at": {instrument_id(0): NOW - 2, instrument_id(1): NOW - 2}})
+        self.assertEqual(h.selected(), [instrument_id(1)])
+        self.assertEqual(h.block["counts"]["reasons"].get("EVIDENCE_STALE:STOCK_QUOTE_NOT_RECOVERED_SINCE_RELEASE"), 1)
+
+    def test_quotes_are_checked_again_at_model_cutoff(self):
+        h, _ = self.harness([stock_quote(), stock_quote()], after_first={instrument_id(0): stock_quote(bid=96, ask=104)})
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual(h.provider.seen, [[instrument_id(1)]])
+        self.assertEqual(h.calls()[0]["dropped"][instrument_id(0)], ["INELIGIBLE", ["STOCK_SPREAD_EXCEEDS_ASSUMED_MOVE"]])
+
+    def test_a_request_with_no_ready_stock_records_why_without_calling_the_model(self):
+        h, _ = self.harness([stock_quote()], fail_from=2)
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual(h.provider.calls, 0)
+        self.assertEqual(h.calls()[0]["outcome"], "NOT_SENT")
+        self.assertEqual(h.calls()[0]["dropped"][instrument_id(0)], ["PROVIDER_UNAVAILABLE", ["MARKET_SNAPSHOT_UNAVAILABLE"]])
+
+    def test_quote_subscription_refusals_and_quota_are_distinct_and_no_slot_is_taken(self):
+        from unittest.mock import patch
+
+        from market_platform_foundation.market_data.subscription_manager import LiveSubscriptionManager
+
+        manager = LiveSubscriptionManager(max_quota=2)
+        manager.acquire(instrument_id=instrument_id(0), capability="BASIC_QUOTE", consumer_id="test")
+        manager.acquire(instrument_id="SPY", capability="BASIC_QUOTE", consumer_id="test")
+        errors = {("US." + instrument_id(1), "QUOTE"): {"message": "subscription limit exceeded"},
+                  ("US." + instrument_id(2), "QUOTE"): {"message": "no quote permission"}}
+        runtime = SimpleNamespace(lifecycle=SimpleNamespace(connection_state="CONNECTED"), subscriptions=manager,
+                                  feed=SimpleNamespace(subscription_errors=errors))
+        h, _ = self.harness([stock_quote()] * 4)
+        with patch("market_platform_foundation.market_data.live_runtime.get_live_runtime", return_value=runtime):
+            h.run(order_bounds={**STOCK_ORDER_BOUNDS, "stock_liquidity": {"subscription_required": True}})
+        self.assertEqual(h.selected(), [instrument_id(0)])
+        for reason in ("EVIDENCE_UNAVAILABLE:PROVIDER_QUOTA_EXHAUSTED", "UNSUPPORTED:ENTITLEMENT_MISSING",
+                       "EVIDENCE_UNAVAILABLE:QUOTA_EXHAUSTED"):
+            self.assertEqual(h.block["counts"]["reasons"].get(reason), 1)
+        self.assertEqual(manager.ref_count(instrument_id=instrument_id(3), capability="BASIC_QUOTE"), 0)
+
+    def test_a_disconnected_stream_does_not_spend_the_snapshot_or_model_budget(self):
+        from unittest.mock import patch
+
+        runtime = SimpleNamespace(lifecycle=SimpleNamespace(connection_state="RECONNECTING"), feed=object())
+        h, snapshots = self.harness([stock_quote()])
+        with patch("market_platform_foundation.market_data.live_runtime.get_live_runtime", return_value=runtime):
+            h.run(order_bounds={**STOCK_ORDER_BOUNDS, "stock_liquidity": {"subscription_required": True}})
+        self.assertEqual((h.provider.calls, snapshots.sizes), (0, []))
+        self.assertEqual(h.block["reason"], "OPEND_QUOTE_STREAM_RECONNECTING")
+
+    def test_market_open_requires_a_print_in_the_regular_session_and_close_refuses_dispatch(self):
+        from datetime import datetime
+
+        opening = datetime.fromisoformat("2026-10-02T13:30:03+00:00").timestamp()
+        h, _ = self.harness([stock_quote(), stock_quote()], clock=lambda: opening, ages={instrument_id(0): 4})
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual(h.selected(), [instrument_id(1)])
+        self.assertEqual(h.block["counts"]["reasons"].get("EVIDENCE_STALE:STOCK_QUOTE_BEFORE_REGULAR_OPEN"), 1)
+        close = datetime.fromisoformat("2026-10-02T20:00:00+00:00").timestamp()
+        h, snapshots = self.harness([stock_quote()], clock=lambda: close)
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual((h.provider.calls, snapshots.sizes), (0, []))
+        self.assertEqual(h.block["counts"]["reasons"].get("EVIDENCE_UNAVAILABLE:STOCK_SESSION_AFTER_HOURS"), 1)
 
 
 class TemporalTests(unittest.TestCase):
@@ -1729,6 +1874,23 @@ class CompactionBeforeSplitTests(unittest.TestCase):
         @staticmethod
         def _floor(packet) -> int:
             return 512 + 256 * max(1, len(packet.candidates))
+
+    def test_comparison_compaction_keeps_conflict_and_its_source_observations(self):
+        from market_platform_foundation.ui_api.screener_ai_coverage import ScreenerAiCoverage
+
+        identifier = 'EQ:TEST'
+        references = [ContextBoundedReductionTests._reference(identifier, index) for index in range(3)]
+        conflict = {'result': 'CONFLICTING', 'sentiment_refs': [references[2]['evidence_id']],
+                    'news_refs': [references[0]['evidence_id']], 'comparator_ref': 'EV:price'}
+        candidate = {
+            'instrument': {'instrument_id': identifier}, 'sufficient': True,
+            'current_market_evidence': [{'evidence_id': 'EV:price', 'capability': 'QUOTE', 'facts': {'price': 10}}],
+            'reference_evidence': references[:], 'alignments': [conflict, {'result': 'ALIGNED'}],
+        }
+        self.assertTrue(ScreenerAiCoverage._compact_comparison([candidate]))
+        self.assertEqual(candidate['alignments'], [conflict])
+        self.assertEqual(candidate['reference_evidence'], [references[0], references[2]])
+        self.assertTrue(candidate['sufficient'])
 
     def test_a_group_just_over_the_window_is_compacted_rather_than_halved(self):
         provider = self.JustOver()

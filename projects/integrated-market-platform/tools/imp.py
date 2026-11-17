@@ -317,7 +317,16 @@ def _read_validation_summary(path: Path, fallback: dict[str, Any]) -> dict[str, 
     }
 
 
+def _default_receipt_path(mode: str) -> Path:
+    """Outside the checkout, like every other routine artifact (tools/tracked_evidence.py)."""
+    return Path(tempfile.gettempdir()) / "imp-validation" / f"{mode}-validation.json"
+
+
 def _validation_command(root: Path, mode: str, args: argparse.Namespace) -> int:
+    # Every run keeps its receipt: a suite-level count alone cannot be debugged after the fact, so the
+    # existing --json artifact is written even when the caller did not name a path.
+    json_path = Path(getattr(args, "json_path", None) or _default_receipt_path(mode))
+    json_path.parent.mkdir(parents=True, exist_ok=True)
     command = [
         _validation_python(root),
         str(root / "tools" / "validate.py"),
@@ -331,8 +340,7 @@ def _validation_command(root: Path, mode: str, args: argparse.Namespace) -> int:
         command.extend(["--baseline", str(args.baseline)])
     if getattr(args, "paths_file", None):
         command.extend(["--paths-file", str(args.paths_file)])
-    if getattr(args, "json_path", None):
-        command.extend(["--json", str(args.json_path)])
+    command.extend(["--json", str(json_path)])
     if getattr(args, "explain", False):
         command.append("--explain")
     if getattr(args, "plan", False):

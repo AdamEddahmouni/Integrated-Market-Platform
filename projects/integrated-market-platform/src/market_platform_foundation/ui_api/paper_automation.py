@@ -1331,8 +1331,17 @@ class PaperAutomationService:
         """The caps every entry is sized under, so the run spends no model time on a row no entry could ever size."""
         account = self.store.paper_ledger.policy
         crypto = ('crypto_caps_version', 'crypto_max_order_notional_minor', 'crypto_max_position_notional_minor')
-        return dict(risk=dict(policy['risk']), paper_account={key: account[key] for key in ('max_order_shares', 'max_position_shares')}
-                    | dict(price_scale=account.get('price_scale', 100)) | {key: account[key] for key in crypto if key in account})
+        bounds = dict(risk=dict(policy['risk']), paper_account={key: account[key] for key in ('max_order_shares', 'max_position_shares')}
+                      | dict(price_scale=account.get('price_scale', 100)) | {key: account[key] for key in crypto if key in account})
+        if policy['scope'].get('universe') == 'US_EQUITIES':
+            bounds['paper_account'].update(participation_cap_numerator=account['participation_cap_numerator'],
+                                           participation_cap_denominator=account['participation_cap_denominator'])
+            # Only a live observational feed needs stream subscriptions before a row is dispatched; an
+            # internal-simulation store has no stream to subscribe to, so its requirement is absent, not assumed.
+            bounds['stock_liquidity'] = {'subscription_required': getattr(self.store, 'data_mode', None) == 'LIVE_OBSERVATIONAL'}
+            loop = self.reevaluation._current_loop() or {}
+            bounds['quote_released_at'] = dict(loop.get('quote_released_at') or {})
+        return bounds
 
     def _slice_plan(self, universe, policy, now, engine):
         """A rolling slice for the local engine: a first-pass deadline and each row's last evaluation. None otherwise."""
@@ -1422,6 +1431,9 @@ class PaperAutomationService:
                       required=(coverage.get('plan') or {}).get('required'), adopted=False,
                       slice_complete=bool(coverage.get('slice_complete')), slice=coverage.get('slice'),
                       ai_rejected_count=coverage.get('ai_rejected_count'))
+        if coverage.get('stock_liquidity'):
+            record['stock_liquidity'] = {**coverage['stock_liquidity'],
+                                         'reason_counts': dict((coverage.get('counts') or {}).get('reasons') or {})}
         record['epoch'] = self._advance_epoch(universe, record, now)
         complete = record['coverage_complete'] and record['selection_complete']
         if complete or (record['slice_complete'] and record['status'] == 'SLICE_SELECTION_COMPLETE'):

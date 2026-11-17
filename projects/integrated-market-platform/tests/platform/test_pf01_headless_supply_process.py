@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 from market_platform_foundation.market_data.headless_supply import supply_status
 from market_platform_foundation.market_data.persistence import MarketStreamWriter
+from market_platform_foundation.market_data.stream_store import create_stream_store, stream_store_path
 from market_platform_foundation.news.supervision import SUPERVISION_JOB
 from tests.platform import test_pf01_supervision_scenarios as scenarios
 from tests.support.pf01_synthetic_providers import KRAKEN_PAIRS, synthetic_probe
@@ -112,6 +115,26 @@ class SupervisedSupplyTests(SupplyProcessCase):
 
 
 class RecoveryTests(SupplyProcessCase):
+    def test_market_only_split_store_child_keeps_the_parent_lease(self):
+        stream = stream_store_path(self.path)
+        create_stream_store(stream)
+        owner = self.supervisor()
+        self.wait_for(lambda: self.running() and self.counts().get('moomoo_ticks', 0) > 0,
+                      seconds=10, message='market-only child receiving data')
+        child = self.processes[0]
+        started = time.monotonic()
+        self.wait_for(lambda: time.monotonic() - started >= 3, seconds=5, message='multiple lease checks')
+        self.assertIsNone(child.poll())
+        self.assertEqual((owner.status()['state'], owner.status()['crashes'], len(self.processes)), ('RUNNING', 0, 1))
+        owner.stop()
+        self.assertEqual(child.wait(timeout=30), 0)
+        with closing(sqlite3.connect(stream)) as db:
+            count, distinct = db.execute('SELECT COUNT(*), COUNT(DISTINCT record_id) FROM market_stream_records').fetchone()
+            self.assertGreater(count, 0)
+            self.assertEqual(count, distinct)
+            self.assertGreater(db.execute('SELECT COUNT(*) FROM market_stream_checkpoints').fetchone()[0], 0)
+        self.assert_no_network()
+
     def test_crashed_child_is_restarted_and_its_subscriptions_are_restored_from_configuration(self):
         owner = self.supervisor()
         self.wait_for(lambda: self.running() and self.collecting(), message='first child collecting')
@@ -163,8 +186,6 @@ class RecoveryTests(SupplyProcessCase):
         self.env['PF01_SYNTHETIC_RATE'] = '60'
         owner = self.supervisor()
         self.wait_for(lambda: self.running() and self.collecting(), message='collecting')
-        import sqlite3
-
         blocker = sqlite3.connect(self.path, isolation_level=None)
         try:
             blocker.execute('BEGIN IMMEDIATE')

@@ -327,6 +327,26 @@ class SupervisorStorageOutageTests(SupervisorCase):
         self.assertEqual((owner.status()['state'], owner.status()['crashes']), ('BACKOFF', 1))
         self.run_for(owner, 120); self.assertEqual(len(self.children), 2)
 
+    def test_heartbeat_waiting_for_a_write_lock_cannot_renew_a_lapsed_lease(self):
+        owner = self.supervisor()
+        owner.tick()
+        self.now += 119
+        blocker = sqlite3.connect(self.path, isolation_level=None)
+        self.addCleanup(blocker.close)
+        blocker.execute('BEGIN IMMEDIATE')
+
+        def release_after_expiry(_delay):
+            self.now += 2
+            blocker.execute('ROLLBACK')
+
+        with patch('market_platform_foundation.local_state.connection.time.sleep', side_effect=release_after_expiry):
+            owner.tick()
+
+        self.assertTrue(self.children[0].stopped)
+        self.assertEqual((owner.status()['state'], owner.status()['reason'], owner.status()['crashes']),
+                         ('BACKOFF', 'SUPERVISOR_LEASE_LAPSED', 1))
+        self.assertEqual(len(self.children), 1)
+
 
 class MediumDurationFailureTests(SupervisorCase):
     """A child that fails after 20 to 29 minutes never fills a rolling window and never reaches 30 healthy minutes."""

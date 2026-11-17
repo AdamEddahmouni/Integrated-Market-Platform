@@ -35,6 +35,7 @@ from ..intelligence.inference.hashing import input_hash_from_dict
 from ..intelligence.inference.evidence_compaction import OPTIMIZER_VERSION, semantic_hash
 from ..intelligence.inference.run_progress import relabelled, report_stage
 from .screener_ai_universe import UniverseEnumerationError, enumerate_universe
+from .screener_stock_liquidity import StockLiquidity
 
 RESULT_SCHEMA_VERSION = "screener-ai-screener/1.0.0"
 # One identity per serving process. A run ledger head carries it, so recovery can distinguish a genuine
@@ -49,6 +50,7 @@ BELOW_ORDER_MINIMUM = "BELOW_ORDER_MINIMUM"
 EMPTY_UNIVERSE = "EMPTY_UNIVERSE"
 # Nothing was eligible because the quote source itself returned nothing: not a statement about the rows.
 EVIDENCE_PROVIDER_UNAVAILABLE = "EVIDENCE_PROVIDER_UNAVAILABLE"
+STOCK_SESSION_UNAVAILABLE = "STOCK_SESSION_UNAVAILABLE"
 PROVISIONAL_PARTIAL_COVERAGE = "PROVISIONAL_PARTIAL_COVERAGE"
 BUDGET_INSUFFICIENT = "AI_COVERAGE_BUDGET_INSUFFICIENT"
 ENUMERATION_FAILED = "UNIVERSE_ENUMERATION_FAILED"
@@ -99,7 +101,7 @@ REDUCTION_REQUESTS_FLOOR = 12
 NO_PROGRESS_ROUNDS = 2
 _LIMITATIONS = {
     COMPLETE_NO_SELECTION: "Every eligible row was evaluated and compared; no candidate was selected.",
-    NO_ELIGIBLE_ROWS: "Every row was assessed; none had an admissible current price plus additional strong evidence, so no model was called.",
+    NO_ELIGIBLE_ROWS: "Every row was assessed and none passed the run's eligibility checks, so no model was called.",
     EMPTY_UNIVERSE: "The active Screener query matched no rows.",
     PROVISIONAL_PARTIAL_COVERAGE: "This run did not finish. Listed finalists are provisional and are not a global selection.",
     BUDGET_INSUFFICIENT: "The shared daily budget cannot pay for every eligible row plus the global comparison; no model was called.",
@@ -107,6 +109,7 @@ _LIMITATIONS = {
     STOPPED: "Stopped by the operator before the run finished. Listed finalists are provisional.",
     FAILED: "The run failed before it finished.",
     EVIDENCE_PROVIDER_UNAVAILABLE: "The quote source returned nothing, so no row could be assessed as eligible. This says nothing about the rows.",
+    STOCK_SESSION_UNAVAILABLE: "The regular US stock session was unavailable at the eligibility cutoff.",
     SLICE_SELECTION_COMPLETE: "A rolling slice: every row was classified, but only the rows this run's time budget reached were evaluated by the model and compared. This is not a global selection.",
     SLICE_COMPLETE_NO_SELECTION: "A rolling slice: the rows this run's time budget reached were evaluated and compared; none was selected. Rows outside the slice were not evaluated.",
 }
@@ -146,6 +149,11 @@ class _Run:
         self.cache_hits = 0
         self.query: dict[str, Any] = {}
         self.provider_reason: str | None = None
+        self.stock_session_reason: str | None = None
+        self.stock_liquidity: dict[str, Any] | None = None
+        # A run whose admitted market evidence is the quote snapshot. A store with no snapshot source
+        # keeps the established eligibility path instead of refusing every row for a source it never had.
+        self.liquidity_active = False
         self.excluded_finalists: list[dict[str, Any]] = []
         self.final_rows_recorded = False
         self.finalists: list[dict[str, Any]] = []
@@ -274,6 +282,10 @@ class ScreenerAiCoverage:
             self.identity["order_floor"] = {"risk": {key: self._order_bounds["risk"].get(key) for key in (
                 "max_position_notional_minor", "max_per_trade_risk_minor", "assumed_adverse_move_bps", "max_aggregate_exposure_minor")},
                 "paper_account": dict(self._order_bounds["paper_account"])}
+        if query["universe"] == "US_EQUITIES" and self._order_bounds and "stock_liquidity" in self._order_bounds:
+            run.stock_liquidity = self._order_bounds
+            self.identity["stock_liquidity"] = StockLiquidity(run.stock_liquidity, self.identity["started_at"],
+                                                              check_stream=False).metadata()
         if self._slice and getattr(provider, "runtime", None) != "LOCAL_MODEL":
             self._slice = None  # a paid engine plans and holds the whole run; it is never sliced
         if self._slice:
@@ -327,6 +339,8 @@ class ScreenerAiCoverage:
         run.eligible_count = len(sizeable)
         report_stage("ELIGIBILITY", assessed_count=len(run.classes), eligible_count=run.eligible_count)
         if not sizeable:
+            if run.stock_session_reason:
+                return self._terminal(run, STOCK_SESSION_UNAVAILABLE, run.stock_session_reason)
             if run.provider_reason:
                 return self._terminal(run, EVIDENCE_PROVIDER_UNAVAILABLE, run.provider_reason)
             return self._terminal(run, NO_ELIGIBLE_ROWS, "NO_ROW_SIZEABLE_UNDER_ORDER_CAPS" if eligible else None)
@@ -747,12 +761,32 @@ class ScreenerAiCoverage:
         """Class and reasons for every row, from the existing gates. Returns the eligible rows' candidates."""
         service = self.service
         raw = [run.rows[key] for key in run.order]
+        started = _iso(service._clock()) if run.stock_liquidity else None
+        liquidity = StockLiquidity(run.stock_liquidity, started) if started else None
+        if liquidity and (liquidity.session_reason or liquidity.provider_reason):
+            run.cutoffs["classification"] = started
+            run.stock_session_reason = liquidity.session_reason
+            run.provider_reason = liquidity.provider_reason
+            run.classes.update((key, liquidity.refusal(row['instrument'], None, None)) for key, row in zip(run.order, raw))
+            self._record_rows(run, "CLASSIFIED")
+            return {}
         # Shared news is refreshed before short-lived quotes are taken, as the single-request method does.
         service._news_for(run.universe, raw[:1], refresh=True)
         market, market_reason = service._market(run.universe, raw, acquire=True)
         run.provider_reason = market_reason
         now = _iso(service._clock())
         run.cutoffs["classification"] = now
+        if liquidity:
+            liquidity = StockLiquidity(run.stock_liquidity, now)
+            run.stock_session_reason = liquidity.session_reason
+            # A configured snapshot source that answered nothing is an outage: rows are refused rather than
+            # re-quoted from a page price. A store with no source at all reported no reason and keeps the
+            # established eligibility path.
+            run.liquidity_active = market is not None or market_reason is not None
+            if liquidity.provider_reason:
+                run.provider_reason = liquidity.provider_reason
+            elif market is None:
+                run.provider_reason = market_reason or "MARKET_SNAPSHOT_UNAVAILABLE"
         # Order flow is read here as it is for every request, so a row is classified on the evidence it would be sent with.
         candidates, _ = service._candidates(run.universe, run.envelope, raw, market=market, now=now, include_flow=True,
                                             market_reason=market_reason)
@@ -760,7 +794,9 @@ class ScreenerAiCoverage:
         kept: dict[str, dict[str, Any]] = {}
         maybe: list[str] = []
         for key, candidate in zip(run.order, candidates):
-            name, reasons = classify(candidate, provider_reason=market_reason, refused=key in refused)
+            liquidity_refusal = liquidity.refusal(run.rows[key]['instrument'], market, market_reason) \
+                if liquidity and run.liquidity_active else None
+            name, reasons = liquidity_refusal or classify(candidate, provider_reason=market_reason, refused=key in refused)
             run.classes[key] = (name, reasons)
             if name == ELIGIBLE:
                 kept[key] = candidate
@@ -1133,6 +1169,7 @@ class ScreenerAiCoverage:
         now = _iso(service._clock())
         run.cutoffs["first_batch"] = run.cutoffs["first_batch"] or now
         run.cutoffs["last_batch" if first_pass else "final"] = now
+        liquidity = StockLiquidity(run.stock_liquidity, now) if run.stock_liquidity and run.liquidity_active else None
         candidates, _ = service._candidates(run.universe, run.envelope, raw, market=market, now=now, include_flow=True,
                                             market_reason=market_reason)
         for key, candidate in zip(instrument_ids, candidates):
@@ -1141,13 +1178,23 @@ class ScreenerAiCoverage:
         refused = market.refused if market is not None else frozenset()
         dropped: dict[str, list[Any]] = {}
         keep: list[dict[str, Any]] = []
-        for key, candidate in zip(instrument_ids, candidates):
-            if candidate["sufficient"]:
+        liquidity_dropped = 0
+        for key, row, candidate in zip(instrument_ids, raw, candidates):
+            liquidity_refusal = liquidity.refusal(row['instrument'], market, market_reason) if liquidity else None
+            if liquidity_refusal:
+                dropped[key] = list(liquidity_refusal)
+                liquidity_dropped += 1
+            elif candidate["sufficient"]:
                 keep.append(candidate)
             else:
                 # Sufficient when classified, not at this request's cutoff: reported by its own reason, never sent.
                 dropped[key] = list(classify(candidate, provider_reason=market_reason, refused=key in refused))
         call_id = f"{stage}:{round_number or 0}:{index}"
+        if liquidity_dropped == len(instrument_ids) and liquidity_dropped:
+            self.ledger().append(run.run_id, "batch", {
+                "call_id": call_id, "stage": stage, "round": round_number, "index": index, "of": total,
+                "outcome": "NOT_SENT", "state": "NO_GROUNDED_CANDIDATES", "reason": "NO_STOCK_ROW_PASSED_LIQUIDITY_AT_CUTOFF",
+                "evidence_cutoff": now, "instrument_ids": [], "dropped": dropped, "selected": []})
         result: dict[str, Any] | None = None
         failure: str | None = None
         try:
@@ -1159,13 +1206,16 @@ class ScreenerAiCoverage:
             submitted = [candidate["instrument"]["instrument_id"] for candidate in keep]
             fitted: list[dict[str, Any]] = []
             compacted = False
+            attempt = 0
             base_call_id = call_id
             while keep:
                 if self._reducer.compact_input:
                     report_stage("COMPACTION", intake_count=len(keep))
                 from ..intelligence.inference.candidate_reduction import packet_candidates
                 manifest = {"scope":run.scope, "decision_cutoff":now, "candidates":packet_candidates(keep)}
-                attempt_id = base_call_id + (f":fit{len(fitted)}" if fitted else "")
+                attempt_id = base_call_id + (f":fit{attempt}" if attempt else "")
+                attempt += 1
+                call_id = attempt_id
                 self.ledger().append(run.run_id,"manifest",{"call_id":attempt_id, "semantic_hash":semantic_hash(manifest),
                     "optimizer_version":OPTIMIZER_VERSION, "canonical":manifest})
                 self.ledger().append(run.run_id, "batch_started", {
@@ -1186,24 +1236,6 @@ class ScreenerAiCoverage:
                                    or estimated + floor > window)
                     if not estimate.get("cached") and near_budget:
                         check = self._reducer.preflight(run.scope, keep, now, should_stop=should_stop)
-                if (check is not None and check.get("context_fit") is False and stage == "GLOBAL_REDUCTION"
-                        and len(keep) > 2 and not compacted):
-                    # A comparison refused only just over the window is compacted before it is split. Halving a group
-                    # costs a refused request each and ends the round comparing pairs and singles, where a lone
-                    # finalist has nothing to be compared against and the slice selects nothing. The same evidence
-                    # rules the pair path already uses apply: the exact count decides again on the compacted packet.
-                    if self._compact_comparison(keep):
-                        compacted = True
-                        run.comparison_compacted += 1
-                        for candidate in [item for item in keep if not item["sufficient"]]:
-                            keep.remove(candidate)
-                            dropped[candidate["instrument"]["instrument_id"]] = [
-                                UNPROCESSED, ["EVIDENCE_THINNED_BY_PACKET_CAP"]]
-                        submitted = [candidate["instrument"]["instrument_id"] for candidate in keep]
-                        if not keep:
-                            result, failure = None, "LOCAL_CONTEXT_EXCEEDED"
-                            break
-                        continue
                 if check is not None and check.get("context_fit") is False:
                     result = self._context_refusal(run, keep, now, check, estimate)
                     run.reduction_not_sent += 1
@@ -1214,61 +1246,28 @@ class ScreenerAiCoverage:
                                 result = self._reducer.reduce(run.scope, keep, now, allow_inference=not reuse_only, should_stop=should_stop)
                         else:
                             result = self._reducer.reduce(run.scope, keep, now, allow_inference=not reuse_only, should_stop=should_stop)
-                call_id = attempt_id
-                # A comparison of several finalists is split, never thinned: thinning could remove a finalist's only
-                # second strong item and exclude it. One row (any first-pass request, or a group of one) is thinned.
-                # A pair is the smallest comparison: halving it compares nothing, so a pair is thinned like one row.
+                # A pair is the smallest comparison. Give it the same bounded news thinning as a first-pass row.
                 target = self._context_fit_target(result, fitted) if first_pass or len(keep) <= 2 else None
-                if target is None:
-                    if (stage == "GLOBAL_REDUCTION" and len(keep) <= 2 and not compacted
-                            and self._context_refused(result) and self._compact_comparison(keep)):
-                        # News thinning is exhausted and the pair/single still does not fit. Keep every
-                        # current-market item (the quote and risk facts) and one non-news reference item;
-                        # the first-pass receipts retain the full evidence. A candidate that loses its
-                        # second strong item is dropped with the existing reason, never silently kept.
-                        compacted = True
-                        run.comparison_compacted += 1
-                        for candidate in [item for item in keep if not item["sufficient"]]:
-                            keep.remove(candidate)
-                            dropped[candidate["instrument"]["instrument_id"]] = [
-                                UNPROCESSED, ["EVIDENCE_THINNED_BY_PACKET_CAP"]]
-                        submitted = [candidate["instrument"]["instrument_id"] for candidate in keep]
-                        if not keep:
-                            result, failure = None, "LOCAL_CONTEXT_EXCEEDED"
-                            break
-                        continue
-                    break
-                # The exact send-time count refused this packet before any generation. The existing deterministic
-                # reference-evidence thinning, given the byte budget the count implies, removes stories from the row
-                # with the most; current-market evidence is never thinned and every remaining reference keeps its
-                # own clocks. A packet thinning cannot change is never resent; a refused attempt keeps one receipt.
-                attempted = semantic_hash(packet_candidates(keep))
-                fit_news(run.scope, keep, news, now=now, max_bytes=target)
-                if semantic_hash(packet_candidates(keep)) == attempted:
-                    if (stage == "GLOBAL_REDUCTION" and len(keep) <= 2 and not compacted
-                            and self._context_refused(result) and self._compact_comparison(keep)):
-                        # News thinning cannot change this pair/single; remove only the comparison metadata
-                        # and all but one non-news reference item, then let the exact count decide again.
-                        compacted = True
-                        run.comparison_compacted += 1
-                        for candidate in [item for item in keep if not item["sufficient"]]:
-                            keep.remove(candidate)
-                            dropped[candidate["instrument"]["instrument_id"]] = [
-                                UNPROCESSED, ["EVIDENCE_THINNED_BY_PACKET_CAP"]]
-                        submitted = [candidate["instrument"]["instrument_id"] for candidate in keep]
-                        if not keep:
-                            result, failure = None, "LOCAL_CONTEXT_EXCEEDED"
-                            break
-                        continue
+                retry_reason = None
+                if target is not None:
+                    attempted = semantic_hash(packet_candidates(keep))
+                    fit_news(run.scope, keep, news, now=now, max_bytes=target)
+                    if semantic_hash(packet_candidates(keep)) != attempted:
+                        retry_reason = "CONTEXT_FIT_THINNING"
+                        fitted.append({"packet_bytes": result.get("packet_bytes")})
+                if (retry_reason is None and stage == "GLOBAL_REDUCTION" and not compacted
+                        and self._context_refused(result) and self._compact_comparison(keep)):
+                    compacted = True
+                    run.comparison_compacted += 1
+                    retry_reason = "CONTEXT_FIT_COMPACTION"
+                if retry_reason is None:
                     break
                 run.counted_not_sent += int(result.get("tokens_input") or 0)
-                fitted.append({"call_id": attempt_id, "input_tokens": result.get("tokens_input"),
-                               "packet_bytes": result.get("packet_bytes"), "target_bytes": target})
                 self.ledger().append(run.run_id, "batch", {
                     "call_id": attempt_id, "stage": stage, "round": round_number, "index": index, "of": total,
                     "outcome": "NOT_SENT", "state": result["state"], "reason": result.get("reason"),
                     "tokens_input": result.get("tokens_input"), "packet_bytes": result.get("packet_bytes"),
-                    "superseded_by": "CONTEXT_FIT_THINNING", "target_bytes": target, "evidence_cutoff": now,
+                    "superseded_by": retry_reason, "target_bytes": target, "evidence_cutoff": now,
                     "instrument_ids": submitted, "dropped": dict(dropped), "selected": [],
                     "context": self._context_receipt(result, keep)})
                 for candidate in [item for item in keep if not item["sufficient"]]:
@@ -1295,6 +1294,7 @@ class ScreenerAiCoverage:
                 raise
             submitted = [candidate["instrument"]["instrument_id"] for candidate in keep]
             failure = "EVIDENCE_PACKET_BOUND_EXCEEDED"
+            result = None
             # The request was announced and never sent: close its receipt so it is not read as an unknown outcome.
             self.ledger().append(run.run_id, "batch", {
                 "call_id": call_id, "stage": stage, "round": round_number, "index": index, "of": total, "outcome": "NOT_SENT",
@@ -1310,12 +1310,16 @@ class ScreenerAiCoverage:
             report_stage(stage,reused_batches=run.cache_hits,new_inference_requests=run.calls,
                          actual_tokens=run.tokens_input+run.tokens_output)
             unknown = failure is not None and failure.endswith("TIMEOUT")
+            dispatched = result.get("inference_dispatched", True) if result.get("cache") != "HIT" else False
+            # Only the preflight refusal is NOT_SENT. A send-time exact-count refusal was submitted and refused, so
+            # it keeps its FAILED receipt and reason; ``inference_dispatched`` records that nothing was generated.
             refused = bool(result.get("preflight_refused"))
             self.ledger().append(run.run_id, "batch", {
                 "call_id": call_id, "stage": stage, "round": round_number, "index": index, "of": total,
                 "outcome": "COMPLETED" if failure is None else "UNKNOWN_PROVIDER_OUTCOME" if unknown
                 else "NOT_SENT" if refused else "FAILED",
                 "state": result["state"], "reason": result.get("reason"), "validation": result.get("validation"),
+                "inference_dispatched": dispatched,
                 "reduction_run_id": result["run_id"], "input_hash": result["input_hash"], "packet_bytes": result["packet_bytes"],
                 "output_schema_hash": result["output_schema_hash"], "cache": result["cache"],
                 "reuse":result.get("reuse"), "manifest_hash":semantic_hash(manifest),
@@ -1353,32 +1357,40 @@ class ScreenerAiCoverage:
         """True only for the local engine's exact count refusing before generation."""
         return (getattr(self._provider, "runtime", None) == "LOCAL_MODEL" and result is not None
                 and result.get("reason") == "LOCAL_CONTEXT_EXCEEDED"
+                and result.get("cache") != "HIT"
                 and not result.get("inference_dispatched"))
 
     @staticmethod
     def _compact_comparison(candidates: list[dict[str, Any]]) -> bool:
-        """Keep comparison-essential evidence when an exact count refuses even a thinned pair/single.
+        """Keep current evidence, conflicts and their references when a comparison exceeds context.
 
-        Current-market evidence is never removed: it carries the quote, spread and the risk facts the
-        downstream decision needs. One admitted non-news reference item stays for the second-strong-evidence
-        gate. News stories were already thinned by ``fit_news``; the empty story status and the alignment
-        projections are omitted, and the candidate is marked insufficient if its second item disappeared.
+        Keep a strong non-news reference when there is no conflict reference. Every retained observation
+        keeps its identity and clocks, and the normal sufficiency and citation checks still apply.
         """
         changed = False
         for candidate in candidates:
             reference = list(candidate.get("reference_evidence") or [])
-            kept = [item for item in reference if item.get("capability") != "NEWS"][:1]
+            alignments = candidate.get("alignments") or []
+            conflicts = [item for item in alignments if item.get("result") == "CONFLICTING"]
+            required_refs = {ref for item in conflicts for ref in (
+                *(item.get("news_refs") or []), *(item.get("sentiment_refs") or []), item.get("comparator_ref")) if ref}
+            kept = [item for item in reference if item.get("evidence_id") in required_refs]
+            if not any(not item.get("weak_reasons") for item in kept):
+                fallback = next((item for item in reference if item.get("capability") != "NEWS"
+                                 and not item.get("weak_reasons")), None)
+                if fallback is not None and fallback not in kept:
+                    kept.append(fallback)
             if len(kept) != len(reference):
                 candidate["reference_evidence"] = kept
                 changed = True
-            if candidate.get("alignments"):
-                candidate["alignments"] = []
+            if conflicts != alignments:
+                candidate["alignments"] = conflicts
                 changed = True
             news = candidate.get("news")
             if isinstance(news, dict) and (news.get("story_count") or news.get("providers")):
                 candidate["news"] = {
                     **{key: news.get(key) for key in ("state", "model_id", "limitations") if key in news},
-                    "story_count": 0, "providers": [],
+                    "story_count": sum(item.get("capability") == "NEWS" for item in kept), "providers": [],
                     "limitations": list(dict.fromkeys([*(news.get("limitations") or []), "COMPARISON_PACKET_COMPACTED"])),
                 }
                 changed = True
@@ -1421,7 +1433,8 @@ class ScreenerAiCoverage:
             "output_schema_hash": input_hash_from_dict(output_schema(candidates)),
             "provider_diagnostics": {"preflight": dict(check), "context": {
                 "configured_max_tokens": configured, "context_window": window, "input_tokens": tokens,
-                "output_allowance": (window - tokens) if isinstance(window, int) and isinstance(tokens, int) else None,
+                "output_allowance": max(0, min(configured, window - tokens))
+                if isinstance(window, int) and isinstance(tokens, int) else None,
                 "output_floor": floor, "input_budget": (window - floor) if isinstance(window, int) else None,
                 "context_fit": False, "source": "PREFLIGHT_EXACT_COUNT"}},
             "coverage": {"candidate_intake": len(candidates), "selected": 0},
@@ -1448,9 +1461,7 @@ class ScreenerAiCoverage:
 
         Only for the local engine's exact send-time refusal (nothing generated), at most CONTEXT_FIT_ATTEMPTS times,
         and only while each attempt actually shrinks the packet."""
-        if (getattr(self._provider, "runtime", None) != "LOCAL_MODEL" or result is None
-                or result.get("reason") != "LOCAL_CONTEXT_EXCEEDED" or result.get("inference_dispatched")
-                or len(fitted) >= CONTEXT_FIT_ATTEMPTS):
+        if not self._context_refused(result) or result is None or len(fitted) >= CONTEXT_FIT_ATTEMPTS:
             return None
         counted, size, window = result.get("tokens_input"), result.get("packet_bytes"), self._context_window()
         if not isinstance(counted, int) or not isinstance(size, int) or counted <= 0 or size <= 0 or window is None:
@@ -1518,7 +1529,7 @@ class ScreenerAiCoverage:
         planned = (run.plan or {}).get("batches_planned", 0)
         coverage_complete = reconciled and not run.excluded_finalists and counts["unprocessed"] == 0 and run.batches_completed == planned \
             and status not in (FAILED, STOPPED, ENUMERATION_FAILED, BUDGET_INSUFFICIENT, PROVISIONAL_PARTIAL_COVERAGE, INTERRUPTED,
-                               EVIDENCE_PROVIDER_UNAVAILABLE)
+                               EVIDENCE_PROVIDER_UNAVAILABLE, STOCK_SESSION_UNAVAILABLE)
         eligible_now = counts["evaluated"] + counts["unprocessed"]
         # A rolling slice is complete when every row is classified and accounted for and the rows the slice reached
         # were answered and compared; rows it did not reach stay UNPROCESSED with their own reasons.
@@ -1526,6 +1537,7 @@ class ScreenerAiCoverage:
         deferred = sum(1 for name, codes in run.classes.values() if name == UNPROCESSED and "DEFERRED_TO_NEXT_SLICE" in codes)
         return {
             "method_version": self.identity["method_version"], "method_name": self.identity["method_name"],
+            **({"stock_liquidity": self.identity["stock_liquidity"]} if run.stock_liquidity else {}),
             "coverage_run_id": run.run_id, "software_sha": self.identity["software_sha"], "status": status, "reason": reason,
             "shortlist": None if run.shortlist is None else {key: value for key, value in run.shortlist.items() if key != "ranked"},
             "universe_count": run.universe_count, "enumeration": run.enumeration, "assessed_count": len(run.classes),

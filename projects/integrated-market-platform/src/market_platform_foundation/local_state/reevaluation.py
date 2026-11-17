@@ -150,20 +150,23 @@ class ReevaluationRepository:
                       and (not session_date or v['session_date'] == session_date)]
             return sorted(reversed(values), key=lambda v: v['scheduled_epoch'], reverse=True)[:limit]
 
-    def model_calls_since(self, account_id, epoch, universe=None):
+    def model_calls_since(self, account_id, epoch, universe=None, *, held_crypto_only=False):
         """Across every loop of the account in the same universe: a reconfigured scope does not start a fresh budget,
-        and one market's loop does not spend another market's. Without ``universe``, the whole account."""
+        and one market's loop does not spend another market's. The optional held subtotal starts with receipts
+        that recorded it; historical calls always continue to count toward the shared caps."""
         with self.lock:
             if self.connection:
                 sql, params = 'SELECT loop_id FROM reevaluation_loops WHERE account_id=?', [account_id]
                 if universe is not None:
                     sql += " AND json_extract(payload,'$.scope.universe')=?"; params.append(universe)
+                field = "json_extract(payload,'$.held_crypto_model_call_count')" if held_crypto_only else 'model_calls'
                 return int(self.connection.execute(
-                    f'SELECT COALESCE(SUM(model_calls),0) FROM reevaluation_cycles WHERE scheduled_for>=? AND loop_id IN ({sql})',
+                    f'SELECT COALESCE(SUM({field}),0) FROM reevaluation_cycles WHERE scheduled_for>=? AND loop_id IN ({sql})',
                     (epoch, *params)).fetchone()[0])
             same = lambda loop_id: universe is None or (
                 loop_id in self._loops and (self._loops[loop_id][2].get('scope') or {}).get('universe') == universe)
-            return sum(v['model_call_count'] for v in map(json.loads, self._cycles.values())
+            field = 'held_crypto_model_call_count' if held_crypto_only else 'model_call_count'
+            return sum(v.get(field, 0) for v in map(json.loads, self._cycles.values())
                        if v['account_id'] == account_id and v['scheduled_epoch'] >= epoch and same(v['loop_id']))
 
     # --- loop configuration, liveness and lease ---------------------------------

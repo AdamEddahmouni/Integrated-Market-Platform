@@ -85,7 +85,8 @@ def _number(value: Any) -> float | None:
 def pending_quote_reason(runtime: Any, instrument_id: str) -> str:
     """Why an accepted quote subscription has no quote yet: the feed's real state, not a blanket wait."""
 
-    from .screener_specialist import _PERMISSION_WORDS, _QUOTA_WORDS, DISCONNECTED_STATES
+    from ..market_data.live_runtime import provider_symbol_for
+    from .screener_specialist import DISCONNECTED_STATES
 
     lifecycle = getattr(runtime, "lifecycle", None)
     connection = str(getattr(getattr(lifecycle, "connection_state", None), "value",
@@ -93,16 +94,19 @@ def pending_quote_reason(runtime: Any, instrument_id: str) -> str:
     if getattr(runtime, "feed", None) is None or connection in DISCONNECTED_STATES - {"CONNECTING"}:
         return "OPEND_UNAVAILABLE"
     errors = getattr(runtime.feed, "subscription_errors", {}) or {}
-    refusal = next((value for (code, name), value in errors.items()
-                    if name == "QUOTE" and code.split(".")[-1].upper() == instrument_id.upper()), None)
-    if refusal is not None:
-        message = str(refusal.get("message") or "").lower()
-        if any(word in message for word in _PERMISSION_WORDS):
-            return "ENTITLEMENT_MISSING"
-        if any(word in message for word in _QUOTA_WORDS):
-            return "PROVIDER_QUOTA_EXHAUSTED"
-        return "PROVIDER_SUBSCRIBE_REFUSED"
-    return "AWAITING_QUOTE"
+    refusal = errors.get((provider_symbol_for(instrument_id), "QUOTE"))
+    return quote_subscription_refusal_reason(refusal) if refusal is not None else "AWAITING_QUOTE"
+
+
+def quote_subscription_refusal_reason(refusal: dict[str, Any]) -> str:
+    from .screener_specialist import _PERMISSION_WORDS, _QUOTA_WORDS
+
+    message = str(refusal.get("message") or "").lower()
+    if any(word in message for word in _PERMISSION_WORDS):
+        return "ENTITLEMENT_MISSING"
+    if any(word in message for word in _QUOTA_WORDS):
+        return "PROVIDER_QUOTA_EXHAUSTED"
+    return "PROVIDER_SUBSCRIBE_REFUSED"
 
 
 def quote_view(runtime: Any, quote: Any) -> dict[str, Any]:

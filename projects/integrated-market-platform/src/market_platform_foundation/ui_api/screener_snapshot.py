@@ -34,6 +34,7 @@ SNAPSHOT_MAX_CALLS = 50            # below the vendor's 60 snapshot requests / 3
 BATCH_REFUSAL_REASON = "MOOMOO_PROTOCOL_ERROR"
 SNAPSHOT_RETAINED = 3              # pinned page chains keep their snapshot
 SNAPSHOT_STALE_AFTER = timedelta(days=7)  # a quote untouched this long is not current
+QUOTE_REFUSAL_TTL_SECONDS = 300
 
 
 def _finite(raw: Any) -> float | None:
@@ -57,7 +58,7 @@ def snapshot_values(source: dict[str, Any], taken_at: datetime) -> tuple[dict[st
 
     updated = _provider_time(source.get("update_time"))
     if updated is None or taken_at - updated > SNAPSHOT_STALE_AFTER:
-        return dict.fromkeys(("price", "change_pct", "volume", "bid", "ask", "spread_pct")), None
+        return dict.fromkeys(("price", "change_pct", "volume", "turnover", "bid", "ask", "spread_pct", "suspended", "delayed")), None
     price = _finite(source.get("last_price"))
     price = price if price is not None and price > 0 else None
     previous = _finite(source.get("prev_close_price"))
@@ -69,10 +70,15 @@ def snapshot_values(source: dict[str, Any], taken_at: datetime) -> tuple[dict[st
     ask = ask if ask is not None and ask > 0 else None
     spread = (ask - bid) / ((ask + bid) / 2) * 100 if bid is not None and ask is not None and ask >= bid else None
     volume = _finite(source.get("volume"))
+    turnover = _finite(source.get("turnover"))
+    status = str(source.get("sec_status") or "").upper()
     return ({"price": price,
              "change_pct": (price - previous) / previous * 100 if price is not None and previous and previous > 0 else None,
              "volume": volume if volume is not None and volume >= 0 else None,
-             "bid": bid, "ask": ask, "spread_pct": spread},
+             "turnover": turnover if turnover is not None and turnover >= 0 else None,
+             "bid": bid, "ask": ask, "spread_pct": spread,
+             "suspended": source.get("suspension") is True,
+             "delayed": any(token in status for token in ("DELAY", "NON_REALTIME"))},
             updated.isoformat().replace("+00:00", "Z"))
 
 
@@ -121,7 +127,7 @@ class EtfSnapshotSource:
         self._build_lock = threading.Lock()
         self._lock = threading.RLock()
         self._retained: OrderedDict[str, MarketSnapshot] = OrderedDict()
-        self._known_refused: set[str] = set()
+        self._known_refused: dict[str, float] = {}
         self._failure: tuple[float, str] | None = None
         self._sequence = 0
 
@@ -165,10 +171,13 @@ class EtfSnapshotSource:
         if not rows:
             return None, "MARKET_SNAPSHOT_UNAVAILABLE"
         by_code = {row["provider_symbol"]: row["instrument"]["instrument_id"] for row in rows}
+        started = self._clock()
         with self._lock:
-            refused = {code for code in self._known_refused if code in by_code}
+            self._known_refused = {code: at for code, at in self._known_refused.items()
+                                   if self._require_complete or started - at < QUOTE_REFUSAL_TTL_SECONDS}
+            refused = set(self._known_refused).intersection(by_code)
         pending = [code for code in by_code if code not in refused]
-        started, calls = self._clock(), 0
+        calls = 0
         vendor: dict[str, dict[str, Any]] = {}
         queue = [pending[index:index + SNAPSHOT_BATCH] for index in range(0, len(pending), SNAPSHOT_BATCH)]
         retried: set[tuple[str, ...]] = set()
@@ -176,9 +185,6 @@ class EtfSnapshotSource:
         while queue:
             batch = queue.pop(0)
             if calls >= SNAPSHOT_MAX_CALLS:
-                with self._lock:
-                    # Keep what this attempt learned so the next one spends no calls on it.
-                    self._known_refused |= refused
                 return None, "MARKET_SNAPSHOT_CALL_BUDGET"
             calls += 1
             try:
@@ -188,6 +194,8 @@ class EtfSnapshotSource:
             named = [code for code in result.get("refused_codes") or [] if code in batch]
             if named:
                 refused.update(named)
+                with self._lock:
+                    self._known_refused.update(dict.fromkeys(named, self._clock()))
                 rest = [code for code in batch if code not in named]
                 if rest:
                     queue.insert(0, rest)
@@ -221,8 +229,8 @@ class EtfSnapshotSource:
                 continue
             for item in result.get("rows") or []:
                 vendor[str(item.get("code"))] = item
-        if not vendor:
-            # An isolated refusal leaves the rest usable; nothing at all is the provider being down.
+        if not vendor and (self._require_complete or len(refused) != len(by_code)):
+            # All named refusals are attributable to the rows. Other empty results have no such proof.
             return None, failure_reason or "MARKET_SNAPSHOT_UNAVAILABLE"
         # Complete means every catalog code was returned or refused by name.
         missing = [code for code in pending if code not in vendor and code not in refused]
@@ -235,7 +243,6 @@ class EtfSnapshotSource:
             canonical = by_code[code]
             values[canonical], row_as_of[canonical] = snapshot_values(item, taken)
         with self._lock:
-            self._known_refused |= refused
             self._sequence += 1
             sequence = self._sequence
         as_of = taken.isoformat().replace("+00:00", "Z")

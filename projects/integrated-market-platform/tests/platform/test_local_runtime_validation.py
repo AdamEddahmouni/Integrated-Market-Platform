@@ -389,6 +389,12 @@ class ControlledLifecycleTests(unittest.TestCase):
         five, sent = self._reduction_request(input_tokens=8192 - 1700, candidates=5)
         self.assertEqual(five.error_message, 'LOCAL_CONTEXT_EXCEEDED')  # 5 candidates need 512 + 5*256
 
+    def test_prompt_larger_than_window_reports_zero_output_allowance(self):
+        result, sent = self._reduction_request(input_tokens=8300)
+        self.assertEqual(result.error_message, 'LOCAL_CONTEXT_EXCEEDED')
+        self.assertEqual(result.diagnostics['context']['output_allowance'], 0)
+        self.assertEqual(sent, [])
+
     def test_a_reply_that_reaches_its_allowance_is_refused_never_parsed(self):
         result, sent = self._reduction_request(input_tokens=6000, finish='length')
         self.assertEqual(len(sent), 1)
@@ -615,6 +621,7 @@ class ControlledLifecycleTests(unittest.TestCase):
         process=FakeProcess()
         server=self.harness.server(lambda *a:(503,b''),lambda command,**kw:process)
         server._ours=lambda:None;server.enforce_admission=True
+        server._process_alive = lambda pid: False
         lease=self.harness.manifest.runtime_path.parent/'imp-local-runtime.lock'
         lease.write_text('{"owner_pid": 31944}',encoding='utf-8')
         old=time.time()-server._startup_timeout_s-120
@@ -624,6 +631,24 @@ class ControlledLifecycleTests(unittest.TestCase):
         aside=list(lease.parent.glob('imp-local-runtime.lock.stale-*'))
         self.assertEqual([path.read_text(encoding='utf-8') for path in aside],['{"owner_pid": 31944}'])
         self.assertFalse(lease.exists())  # released again when the failed start was stopped
+
+    def test_unresponsive_runtime_cannot_displace_a_live_lease_owner(self):
+        import os
+        import time
+
+        spawn = unittest.mock.Mock()
+        server = self.harness.server(lambda *a: (0, b''), spawn)
+        server._ours = lambda: None
+        server.enforce_admission = True
+        server._process_alive = lambda pid: pid == 20184
+        lease = self.harness.manifest.runtime_path.parent / 'imp-local-runtime.lock'
+        lease.write_text('{"owner_pid":20184}', encoding='utf-8')
+        old = time.time() - server._startup_timeout_s - 120
+        os.utime(lease, (old, old))
+        with patch('market_platform_foundation.intelligence.inference.local_runtime.readiness', return_value={'rejection_reason': None}):
+            self.assertEqual(server.ensure_running(), 'LOCAL_RUNTIME_ALREADY_OWNED_OR_INTERRUPTED')
+        spawn.assert_not_called()
+        self.assertEqual(lease.read_text(encoding='utf-8'), '{"owner_pid":20184}')
 
     def _orphaned(self, *, owner_alive=False, pids=(4242,), stops=True):
         # 2026-11-12: a forced API stop left its llama-server answering; the next API refused it and evaluated nothing.
@@ -638,7 +663,8 @@ class ControlledLifecycleTests(unittest.TestCase):
         def spawn(command,**kw):
             launches.append(command);up['on']=True
             return FakeProcess()
-        def terminate(pid):
+        def terminate(pid, *, expected_executable=None):
+            self.assertEqual(expected_executable, server.manifest.runtime_path)
             stopped.append(pid)
             if stops:up['on']=False
             return stops
@@ -690,12 +716,32 @@ class ControlledLifecycleTests(unittest.TestCase):
             self.assertEqual(server.ensure_running(),'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME')
         self.assertEqual((stopped,launches),([],[]))
 
+    def test_orphan_scan_cannot_stop_a_runtime_after_the_lease_changes(self):
+        server, lease, stopped, launches = self._orphaned()
+
+        def changed_during_scan(path):
+            lease.write_text('{"owner_pid":1,"token":"new"}', encoding='utf-8')
+            return [4242]
+
+        server._runtime_pids = changed_during_scan
+        with patch('market_platform_foundation.intelligence.inference.local_runtime.readiness', return_value={'rejection_reason': None}):
+            self.assertEqual(server.ensure_running(), 'LOCAL_QUALIFICATION_REQUIRES_OWNED_PINNED_RUNTIME')
+        self.assertEqual((stopped, launches), ([], []))
+
+    def test_pid_termination_refuses_executable_mismatch(self):
+        import os
+        from market_platform_foundation.intelligence.inference.local_provider import terminate_pid
+
+        self.assertFalse(terminate_pid(os.getpid(), expected_executable=Path('a-different-runtime.exe')))
+
     def test_runtime_pid_probe_finds_this_interpreter(self):
         import os
         import sys
         from market_platform_foundation.intelligence.inference.local_provider import process_alive, runtime_pids
         self.assertTrue(process_alive(os.getpid()))
-        self.assertIn(os.getpid(),runtime_pids(Path(sys.executable)))
+        # Windows venv launchers set sys.executable to the redirector while the running image is the base Python.
+        executable = Path(sys._base_executable if os.name == 'nt' else sys.executable)
+        self.assertIn(os.getpid(), runtime_pids(executable), str(executable))
 
     def test_stopping_owner_never_removes_a_lease_a_later_owner_took(self):
         import json

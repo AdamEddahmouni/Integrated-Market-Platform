@@ -6,6 +6,7 @@ schedule; it never upgrades the freshness of the evidence it reads.
 from __future__ import annotations
 
 from enum import StrEnum
+from math import isfinite
 
 from ...market_data.freshness_contract import timestamp
 from .action_decision import STOP_BREACH_CONDITION, build_conditions
@@ -201,6 +202,33 @@ def material_change(prior, current, policy):
             and abs(new / old - 1) * 10000 >= policy['price_move_bps']:
         reasons.append('PRICE_MOVED')
     return reasons
+
+
+def held_crypto_fingerprint(candidate, fingerprint):
+    """Use admitted reference facts and story identities, without transport clocks."""
+    reference = []
+    for evidence in candidate['reference_evidence']:
+        if evidence.get('weak_reasons'):
+            continue
+        capability, facts = evidence['capability'], evidence['facts']
+        if capability == 'NEWS' and facts.get('story_id'):
+            facts = {'story_id': facts['story_id'], 'sentiment': (facts.get('sentiment') or {}).get('label')}
+        reference.append(input_hash_from_dict(dict(capability=capability, facts=facts)))
+    return dict(fingerprint, reference=sorted(set(reference)))
+
+
+def held_crypto_events(review, fingerprint, *, policy):
+    """Compare with the last model attempt and retain the admitted quote range between attempts."""
+    price = fingerprint['price']
+    if isinstance(price, (int, float)) and isfinite(price) and price > 0:
+        low, high = review.get('low', price), review.get('high', price)
+        review.update(low=min(low, price), high=max(high, price))
+    changes = material_change(review.get('fingerprint'), fingerprint, policy)
+    changes = [code for code in changes if code not in STOP_BOOKKEEPING_REASONS]
+    if review.get('low') and (review['high'] - review['low']) * 10000 >= review['low'] * policy['price_move_bps'] \
+            and 'PRICE_MOVED' not in changes:
+        changes.append('HELD_CRYPTO_VOLATILITY_CHANGED')
+    return changes
 
 
 def stability_decision(reasons, *, now, last_state_change, policy):

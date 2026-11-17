@@ -14,11 +14,11 @@ import time
 import uuid
 from datetime import UTC, datetime
 
-from ..intelligence.inference.action_decision import POLICY_ID as ACTION_POLICY_ID
+from ..intelligence.inference.action_decision import POLICY_ID as ACTION_POLICY_ID, STOP_BREACH_CONDITION
 from ..intelligence.inference.hashing import input_hash_from_dict
 from ..intelligence.inference.reevaluation import (
     CYCLE_SCHEMA, DEFAULT_POLICY, MAX_RECEIPT_BYTES, MAX_TRANSITIONS, POLICY_ID, STOP_BOOKKEEPING_REASONS, CycleStatus, ReevaluationTrigger,
-    TransitionClass, build_policy, cadence_readiness, effective_cadence, loop_identity, material_change,
+    TransitionClass, build_policy, cadence_readiness, effective_cadence, held_crypto_events, held_crypto_fingerprint, loop_identity, material_change,
     material_fingerprint, missed_slots, provider_states, reevaluation_pick, slot_at_or_after,
     stability_decision, worst_case_calls,
 )
@@ -26,7 +26,10 @@ from ..local_state.connection import transient_storage_error
 from ..local_state.reevaluation import reevaluation_repository
 from ..market_data.freshness_contract import timestamp
 from ..market_sessions import ET, us_equity_session_label
+from ..xa01.errors import Xa01Error
+from ..xa01.registry import get_registry
 from .paper_risk_control import quote_from_candidate
+from .screener_multi import QUOTE_REFUSAL_TTL_SECONDS
 
 LOOP_SCHEMA = 'reevaluation-loop/1.0.0'
 STATUS_SCHEMA = 'reevaluation-status/1.0.0'
@@ -477,6 +480,8 @@ class ReevaluationService:
                 code = str(exc) if _CODE.fullmatch(str(exc)) else type(exc).__name__
                 receipt = self._receipt(loop, trigger=trigger, scheduled=scheduled_for, started=started, status=CycleStatus.FAILED)
                 receipt.update(reason_codes=[code], model_call_count=spent['model_calls'])  # a spent call stays counted
+                if 'held_crypto_calls' in spent:
+                    receipt['held_crypto_model_call_count'] = spent['held_crypto_calls']
                 loop['last_error'] = dict(at=_iso(started), code=code)
             completed = self.clock()
             receipt.update(completed_at=_iso(completed), duration_ms=int(round((completed - started) * 1000)), missed_ticks_before=missed)
@@ -583,14 +588,23 @@ class ReevaluationService:
         watched = sorted(held, key=lambda i: seen.get(i, 0))[:bound]
         for position in [p for p in positions if p['instrument_id'] in watched and p['instrument_id'] not in by_id]:
             # A held instrument outside the bounded intake gets one targeted read, not a universe sweep.
-            if position.get('symbol'):
+            iid = position['instrument_id']
+            symbol = position.get('symbol')
+            if scope['universe'] == 'CRYPTO' and position.get('instrument_kind') == 'CRYPTO_PAIR' and symbol == iid:
+                # The canonical ledger projects the instrument id as its symbol. Kraken searches pair labels.
                 try:
-                    _, extra, extra_now, _ = self.ai._packet(dict(scope, search=str(position['symbol'])[:120], filters=[], result_set=None), refresh_news=bool(self.external_driver), include_flow=True)
+                    identity = get_registry().get(iid).descriptor.identity
+                    symbol = f"{identity.identity_key['base_asset']}/{identity.identity_key['quote_asset']}"
+                except (Xa01Error, KeyError):
+                    pass  # the existing evidence-unavailable path still runs its stop
+            if symbol:
+                try:
+                    _, extra, extra_now, _ = self.ai._packet(dict(scope, search=str(symbol)[:120], filters=[], result_set=None), refresh_news=bool(self.external_driver), include_flow=True)
                 except Exception:
                     continue  # recorded below as HELD_INSTRUMENT_EVIDENCE_UNAVAILABLE; the stop is still evaluated
                 for c in extra:
-                    if c['instrument']['instrument_id'] == position['instrument_id']:
-                        by_id[position['instrument_id']], cutoffs[position['instrument_id']] = c, extra_now
+                    if c['instrument']['instrument_id'] == iid:
+                        by_id[iid], cutoffs[iid] = c, extra_now
         external = loop.get('candidate_source') == 'FULL_UNIVERSE_SELECTION'
         pending_selection = loop.get('pending_selection') if external else None
         if external:
@@ -617,9 +631,34 @@ class ReevaluationService:
         hour = self.repository.model_calls_since(loop['account_id'], started - 3600, universe)
         day = self.repository.model_calls_since(loop['account_id'], started - 86400, universe)
         window_left = min(policy['max_model_calls_per_hour'] - hour, policy['max_model_calls_per_day'] - day)
+        crypto = universe == 'CRYPTO'
+        if crypto:
+            crypto_positions = {p['instrument_id']: p for p in positions if p.get('instrument_kind') == 'CRYPTO_PAIR'
+                                or (by_id.get(p['instrument_id']) or {}).get('instrument', {}).get('universe') == 'CRYPTO'}
+            reviews = loop.setdefault('held_crypto_reviews', {})
+            # Keep an unavailable holding's review baseline. Only a flat ledger position closes it.
+            crypto_positions.update({p['instrument_id']: p for p in positions if p['instrument_id'] in reviews})
+            revisions = {}
+            for event in reversed(ledger.events):
+                if len(revisions) == len(crypto_positions):
+                    break
+                if event.get('event_type') == 'PositionChanged':
+                    change = event['payload']
+                    iid = change.get('instrument_id')
+                    if iid in crypto_positions and iid not in revisions:
+                        revisions[iid] = change.get('fill_id')
+            held_hour = self.repository.model_calls_since(loop['account_id'], started - 3600, universe, held_crypto_only=True)
+            held_day = self.repository.model_calls_since(loop['account_id'], started - 86400, universe, held_crypto_only=True)
+            # Held reviews get half the existing rolling allowance. A cap of one still allows a review
+            # when that slot is free; a flat candidate has priority for the slot in a shared cycle.
+            held_hour_cap, held_day_cap = (max(1, cap // 2) if cap else 0 for cap in
+                (policy['max_model_calls_per_hour'], policy['max_model_calls_per_day']))
+            held_left = min(held_hour_cap - held_hour, held_day_cap - held_day)
         state = spent if spent is not None else {}
         state.update(remaining=max(0, min(policy['max_model_calls_per_cycle'], window_left)) if usable else 0,
                      model_calls=0, action_calls=0, material=0, unchanged=0)
+        if crypto:
+            state['held_crypto_calls'] = 0
         receipt = self._receipt(loop, trigger=trigger, scheduled=scheduled, started=started,
                                 status=CycleStatus.NO_MATERIAL_CHANGE, evidence_cutoff=now)
         if news_refresh is not None:
@@ -645,6 +684,14 @@ class ReevaluationService:
             transitions.append(dict(dict(instrument_id=instrument, classification=str(classification), reason_codes=list(dict.fromkeys(codes)),
                                          prior_decision_id=None, new_decision_id=None, prior_state=None, new_state=None,
                                          position_state=None, model_call=False, safety=False), **extra))
+
+        if crypto:
+            for iid in sorted(reviews.keys() - set(held)):
+                reviews.pop(iid)
+                loop.get('redecide', {}).pop(iid, None)
+                if iid not in loop['selected']:
+                    loop['tracked'].pop(iid, None)
+                note(iid, TransitionClass.POSITION_CHANGED, ['HELD_CRYPTO_POSITION_CLOSED'], position_state='FLAT')
 
         # AUTO-01: instruments whose latest decision the driver found bound to inputs that have since changed.
         redecide = loop.setdefault('redecide', {}) if loop.get('candidate_source') == 'FULL_UNIVERSE_SELECTION' else {}
@@ -675,6 +722,80 @@ class ReevaluationService:
             return dict(iid=iid, candidate=candidate, history=history, reasons=changes, fingerprint=fingerprint, context=context, stale=stale,
                         cutoff=cutoff)
 
+        def held_crypto_schedule(item, forced, server_exit, base):
+            """Apply a model-only cadence after the deterministic stop and evidence checks."""
+            iid, fingerprint = item['iid'], item['fingerprint']
+            observed = item['reasons']
+            previous = loop['tracked'].get(iid)
+            loop['tracked'][iid] = fingerprint
+            review = reviews.setdefault(iid, {})
+            if forced == 'QUOTE_STALE_OR_UNAVAILABLE':
+                review.setdefault('quote_lost_epoch', started)
+            if server_exit:
+                return list(dict.fromkeys([*observed, STOP_BREACH_CONDITION]))
+            if forced is not None:
+                if previous != 'FORCED:' + forced:
+                    loop['tracked'][iid] = 'FORCED:' + forced
+                    return observed
+                counters['model_calls_avoided'] += 1
+                note(iid, TransitionClass.REVALIDATION_REQUIRED, [forced], **base)
+                return None
+
+            position = crypto_positions[iid]
+            current = held_crypto_fingerprint(item['candidate'], fingerprint)
+            current.update(position_revision=revisions.get(iid), mark_quality=position.get('mark_quality'),
+                           stop_policy_id=(item['context'].get('risk_control') or {}).get('policy_id'))
+            item['review_fingerprint'] = current
+            last = review.get('last_attempt_epoch')
+            # A decision can reach its immutable history before the loop save. Recover its attempt clock
+            # on takeover, and seed previously deployed loops without an immediate duplicate review.
+            last_record = next((d for d in item['history'] if str((d.get('model') or {}).get('run_id', '')).startswith('RR-')
+                                and 'latency_ms' in d['model'] and 'PROVIDER_RATE_LIMIT' not in d['blocker_codes']
+                                and d['position']['state'] != 'FLAT'), None)
+            if last_record and previous is not None:
+                recorded_at = timestamp(last_record.get('evaluated_at') or last_record['decision_time']).timestamp()
+                if last is None or recorded_at > last:
+                    snapshot = last_record.get('evidence_snapshot') or {}
+                    last_candidate = snapshot.get('evidence') or item['candidate']
+                    last_context = snapshot.get('context') or {}
+                    last_policy = last_context.get('risk_policy')
+                    last_context = dict(last_context, position=last_record['position'],
+                                        policy_id=ACTION_POLICY_ID + ':' + input_hash_from_dict(last_policy)[:16] if last_policy else current['policy'],
+                                        opportunity_id=last_record.get('opportunity_id'))
+                    last_fingerprint = held_crypto_fingerprint(last_candidate,
+                        material_fingerprint(last_candidate, last_context, last_record['decision_time']))
+                    last_fingerprint.update({key: current[key] for key in ('position_revision', 'mark_quality', 'stop_policy_id')})
+                    review.update(last_attempt_epoch=recorded_at, fingerprint=last_fingerprint)
+                    if last_fingerprint['price']:
+                        review.update(low=last_fingerprint['price'], high=last_fingerprint['price'])
+                    last = recorded_at
+            changes = held_crypto_events(review, current, policy=policy)
+            baseline = review.get('fingerprint') or {}
+            if baseline.get('position_revision') != current['position_revision'] or 'POSITION_CHANGED' in observed:
+                changes.append('POSITION_CHANGED')
+            if baseline and (baseline.get('stop_policy_id'), baseline.get('mark_quality')) != (current['stop_policy_id'], current['mark_quality']):
+                changes.append('HELD_CRYPTO_RISK_INPUT_CHANGED')
+            quote_lost_at = review.get('quote_lost_epoch')
+            if quote_lost_at is not None:
+                changes.append('QUOTE_RESTORED')
+            if item.get('stale'):
+                source = redecide[iid]
+                changes.extend(['DECISION_INPUT_CHANGED', *([source] if _CODE.fullmatch(source) else [])])
+            if not changes and last is not None and started - last >= policy['decision_max_age_seconds']:
+                changes.append('DECISION_AGED_OUT')
+            if not changes:
+                state['unchanged'] += 1; counters['model_calls_avoided'] += 1
+                note(iid, TransitionClass.UNCHANGED, ['HELD_CRYPTO_STABLE'], **base)
+                return None
+            min_interval = max(policy['min_state_dwell_seconds'], policy['model_min_interval_seconds'])
+            dwell_since = max(last or 0, quote_lost_at or 0)
+            if dwell_since and 'POSITION_CHANGED' not in changes and started - dwell_since < min_interval:
+                counters['churn_suppressions'] += 1; counters['model_calls_avoided'] += 1
+                note(iid, TransitionClass.CHURN_SUPPRESSED, [*changes, 'HELD_CRYPTO_EVENT_DWELL'], **base,
+                     dwell_remaining_seconds=int(min_interval - (started - dwell_since)))
+                return None
+            return changes
+
         def execute(item):
             iid, history, changes, fingerprint = item['iid'], item['history'], item['reasons'], item['fingerprint']
             prior = history[0] if history else None
@@ -689,14 +810,34 @@ class ReevaluationService:
                     note(iid, TransitionClass.REVALIDATION_REQUIRED,
                          ['HELD_INSTRUMENT_EVIDENCE_UNAVAILABLE', *(['SMA_TRAILING_STOP_BREACHED'] if breached else [])], safety=breached)
                     loop['tracked'][iid] = marker
+                elif crypto and iid in crypto_positions:
+                    note(iid, TransitionClass.REVALIDATION_REQUIRED, ['HELD_INSTRUMENT_EVIDENCE_UNAVAILABLE'], safety=breached)
+                if crypto and iid in crypto_positions:
+                    reviews.setdefault(iid, {}).setdefault('quote_lost_epoch', started)
                 return
-            if not changes:
+            adaptive = crypto and iid in crypto_positions
+            if not changes and not adaptive:
                 state['unchanged'] += 1; counters['model_calls_avoided'] += 1
                 return
-            state['material'] += 1; counters['proposed_transitions'] += 1
             position = item['context']['position']
             base = dict(prior_decision_id=prior['decision_id'] if prior else None, prior_state=prior['action_state'] if prior else None,
                         position_state=position['state'])
+            # A breached stop is a server risk exit: no forced revalidation, no model budget, no model veto.
+            server_exit = (fingerprint.get('stop') or [None])[0] == 'BREACHED'
+            forced = None
+            if not server_exit:
+                if position['pending']:
+                    forced = 'PENDING_ORDER_REVALIDATION'
+                elif fingerprint['quote'] != 'MET':
+                    forced = 'QUOTE_STALE_OR_UNAVAILABLE'
+                elif 'AUTHORITY_LOST' in changes or (adaptive and not fingerprint['authority'] and
+                        ((reviews.get(iid) or {}).get('fingerprint') or {}).get('authority')):
+                    forced = 'PAPER_AUTHORITY_UNAVAILABLE'
+            if adaptive:
+                changes = held_crypto_schedule(item, forced, server_exit, base)
+                if changes is None:
+                    return
+            state['material'] += 1; counters['proposed_transitions'] += 1
             if set(changes) <= STOP_BOOKKEEPING_REASONS:
                 # A routine stop update is deterministic state, not a question for a model.
                 counters['model_calls_avoided'] += 1
@@ -705,8 +846,6 @@ class ReevaluationService:
                                         model_call=False, safety=False, **base))
                 loop['tracked'][iid] = fingerprint
                 return
-            # A breached stop is a server risk exit: no forced revalidation, no model budget, no model veto.
-            server_exit = (fingerprint.get('stop') or [None])[0] == 'BREACHED'
             recorded = (prior or {}).get('server_exit') or {}
             if server_exit and not item.get('stale') and recorded.get('stop_state_id') == item['context']['risk_control']['stop_state_id'] \
                     and prior['position']['quantity'] == position['quantity'] and timestamp(prior['valid_until']) > timestamp(now):
@@ -723,7 +862,9 @@ class ReevaluationService:
             # flapping quote buys at most one model call per dwell instead of one per recovery.
             since = changed_at if committed else prior['decision_time'] if prior and 'QUOTE_RESTORED' in changes else None
             stability = stability_decision(changes, now=now, last_state_change=since, policy=policy)
-            if item.get('stale') and position['state'] != 'FLAT' and not stability['safety']:
+            if adaptive:
+                stability = stability_decision(changes, now=now, last_state_change=None, policy=policy)
+            elif item.get('stale') and position['state'] != 'FLAT' and not stability['safety']:
                 # A held position whose decision went stale is downside control: it is decided again now.
                 stability = dict(evaluate=True, safety=True, reason_codes=['SAFETY_PRECEDENCE', 'DECISION_INPUT_CHANGED'])
             if not stability['evaluate']:
@@ -732,15 +873,6 @@ class ReevaluationService:
                                         reason_codes=[*changes, *stability['reason_codes']], new_decision_id=None, new_state=None,
                                         model_call=False, safety=False, dwell_remaining_seconds=stability['dwell_remaining_seconds'], **base))
                 return
-            forced = None
-            if server_exit:
-                pass
-            elif position['pending']:
-                forced = 'PENDING_ORDER_REVALIDATION'
-            elif fingerprint['quote'] != 'MET':
-                forced = 'QUOTE_STALE_OR_UNAVAILABLE'
-            elif 'AUTHORITY_LOST' in changes:
-                forced = 'PAPER_AUTHORITY_UNAVAILABLE'
             if position['state'] == 'FLAT' and iid in loop['selected']:
                 if forced == 'QUOTE_STALE_OR_UNAVAILABLE':
                     quote_misses[iid] = int(quote_misses.get(iid) or 0) + 1
@@ -761,8 +893,13 @@ class ReevaluationService:
                     loop['tracked'][iid] = fingerprint
                     return
             if forced is None and not server_exit:
-                if not usable or (window_left <= 0):
-                    transitions.append(dict(instrument_id=iid, classification=str(blocked_class), reason_codes=[*changes, engine['reason'] or 'MODEL_CALL_CAP_REACHED'],
+                held_exhausted = adaptive and state['held_crypto_calls'] >= held_left
+                if not usable or window_left <= 0 or held_exhausted:
+                    blocked_reasons = [engine['reason'] or 'MODEL_CALL_CAP_REACHED'] if not usable or window_left <= 0 else []
+                    if held_exhausted:
+                        blocked_reasons.append('HELD_CRYPTO_CALL_CAP_REACHED')
+                    classification = TransitionClass.BUDGET_BLOCKED if held_exhausted else blocked_class
+                    transitions.append(dict(instrument_id=iid, classification=str(classification), reason_codes=[*changes, *blocked_reasons],
                                             new_decision_id=None, new_state=None, model_call=False, safety=stability['safety'], **base))
                     return
                 if state['remaining'] <= 0 or state['action_calls'] >= policy['max_action_calls_per_cycle']:
@@ -779,6 +916,8 @@ class ReevaluationService:
             actions.repository.put('candidate_run', run['run_id'], run)
             if forced is None and not server_exit:
                 guard()
+                if adaptive:
+                    changes.append('HELD_CRYPTO_MODEL_SCHEDULED')
             try:
                 decision = actions.run(dict(run_id=run['run_id'], instrument_id=iid), revalidation_reason=forced)
             except ValueError as exc:  # one instrument failing closed must not hide the others
@@ -790,6 +929,11 @@ class ReevaluationService:
             called = decision['cache'] == 'MISS' and 'latency_ms' in decision['model'] and 'PROVIDER_RATE_LIMIT' not in decision['blocker_codes']
             if called:
                 state['model_calls'] += 1; state['action_calls'] += 1; state['remaining'] -= 1
+                if adaptive:
+                    state['held_crypto_calls'] += 1
+                    current = item['review_fingerprint']
+                    reviews[iid] = dict(last_attempt_epoch=self.clock(),
+                                        fingerprint=current, low=current['price'], high=current['price'])
             else:
                 counters['model_calls_avoided'] += 1
             proposal = decision.get('model_proposal') or {}
@@ -815,12 +959,20 @@ class ReevaluationService:
                                     new_decision_id=decision['decision_id'], new_state=decision['action_state'], model_call=called,
                                     safety=stability['safety'], execution_readiness=decision['execution_readiness'], **base))
             loop['tracked'][iid] = fingerprint
-            redecide.pop(iid, None)
+            if not adaptive or called or server_exit:
+                redecide.pop(iid, None)
 
-        # 1. Existing positions first: HOLD/EXIT work is never starved by new candidates.
+        # 1. Run every watched stop and deterministic revalidation before discretionary model work.
+        held_models = []
         for iid in watched:
             seen[iid] = started
-            execute(plan(iid))
+            item = plan(iid)
+            fingerprint = item['fingerprint']
+            if crypto and iid in crypto_positions and fingerprint and fingerprint['quote'] == 'MET' and not fingerprint['pending'] \
+                    and (fingerprint.get('stop') or [None])[0] != 'BREACHED' and 'AUTHORITY_LOST' not in item['reasons']:
+                held_models.append(item)
+            else:
+                execute(item)
         # 2. Is there a new candidate? Re-reduce only on material intake change, rate limited.
         flat = dict(position=dict(state='FLAT', quantity=0, pending=False), candidate_valid_until=None)
         intake = {c['instrument']['instrument_id']: material_fingerprint(c, flat, now) for c in candidates}
@@ -884,12 +1036,20 @@ class ReevaluationService:
                     reasons.append('CANDIDATE_REDUCTION_' + str(result.get('state')))
         # 3. Aged-out decisions, then materially new/changed selected candidates.
         plans = [plan(iid) for iid in loop['selected'] if iid not in held and iid in by_id]
-        for item in sorted(plans, key=lambda p: 0 if p['reasons'] == ['DECISION_AGED_OUT'] else 1):
+        first = 'FIRST_EVALUATION' if crypto else 'DECISION_AGED_OUT'
+        for item in sorted(plans, key=lambda p: first not in p['reasons']):
+            execute(item)
+        for item in sorted(held_models, key=lambda p: reviews.get(p['iid'], {}).get('last_attempt_epoch', 0)):
             execute(item)
         # 2026-11-12: thin names (FSTR, WRLD, YCBD, RPID) were adopted and never had a current quote again, so they held
         # selection slots and quote subscriptions for the whole selection lifetime. After the limit they are released;
         # a later slice may select them again. Nothing is ever acted on: release only removes a hypothesis.
         released = [iid for iid in loop['selected'] if iid not in held and int(quote_misses.get(iid) or 0) >= SELECTION_QUOTE_MISS_LIMIT]
+        if universe in ('US_EQUITIES', 'US_ETFS'):
+            release_times = {iid: at for iid, at in (loop.get('quote_released_at') or {}).items()
+                             if started - at < QUOTE_REFUSAL_TTL_SECONDS}
+            release_times.update(dict.fromkeys(released, started))
+            loop['quote_released_at'] = release_times
         for iid in released:
             state['material'] += 1
             note(iid, TransitionClass.CANDIDATE_REMOVED, ['SELECTION_RELEASED_QUOTE_UNAVAILABLE', 'QUOTE_STALE_OR_UNAVAILABLE'],
@@ -915,6 +1075,11 @@ class ReevaluationService:
                                          max_per_cycle=policy['max_model_calls_per_cycle'], max_per_hour=policy['max_model_calls_per_hour'],
                                          max_per_day=policy['max_model_calls_per_day']),
                        cycle_status=str(status))
+        if crypto:
+            receipt['held_crypto_model_call_count'] = state['held_crypto_calls']
+            receipt['budget_state'].update(held_crypto_calls_last_hour=held_hour + state['held_crypto_calls'],
+                                           held_crypto_calls_last_day=held_day + state['held_crypto_calls'],
+                                           held_crypto_max_per_hour=held_hour_cap, held_crypto_max_per_day=held_day_cap)
         return receipt
 
 
