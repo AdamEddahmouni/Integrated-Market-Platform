@@ -511,7 +511,7 @@
         "core",
         "ui"
       ],
-      "parallel_safety": "PARALLEL_SAFE",
+      "parallel_safety": "SERIAL_REQUIRED",
       "resource_weight": 2,
       "source_globs": [
         "src/market_platform_foundation/paper/**",

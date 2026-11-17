@@ -21,11 +21,11 @@ import sqlite3
 from contextlib import closing
 import time
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
 from uuid import uuid4
-from ..local_state.connection import LocalStateConnection, transient_storage_error
-from ..market_data.capacity import DEFAULT_MAX_DATABASE_BYTES, configured_max_database_bytes
-from ..market_data.stream_store import footprint_bytes
+
+if TYPE_CHECKING:
+    from ..local_state.connection import LocalStateConnection
 
 SUPERVISION_JOB = '__pf01_supervision__'
 LEASE_SECONDS = 120
@@ -63,6 +63,7 @@ EXECUTION_GATES = ('IMP_PAPER_EXECUTION','IMP_BROKER_PAPER_EXECUTION','IMP_MOOMO
 
 def require_current_schema(path: Path) -> None:
     """Read-only refusal: headless PF-01 entrypoints never migrate a store themselves."""
+    from ..local_state.connection import transient_storage_error
     from ..local_state.schema import SCHEMA_VERSION
     try:
         with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
@@ -177,6 +178,7 @@ class CollectionSupervisor:
         stat=connection.path.stat(); self._identity=(stat.st_dev,stat.st_ino)
         self._evidence=_defaults({'state':'DISABLED','reason':None})
         self._saved_at=self.clock()
+        from ..market_data.capacity import DEFAULT_MAX_DATABASE_BYTES, configured_max_database_bytes
         self._max_bytes=DEFAULT_MAX_DATABASE_BYTES
         if env.get('IMP_PF01_SUPERVISION_ENABLED') != '1': return
         self._max_bytes=configured_max_database_bytes(env)  # malformed or unapproved: refuse to supervise
@@ -239,6 +241,7 @@ class CollectionSupervisor:
         self._evidence.update(state=state,reason=reason)
 
     def _storage_fault(self) -> str | None:
+        from ..market_data.stream_store import footprint_bytes
         try:
             path=self.connection.path; stat=path.stat()
             size=footprint_bytes(path)  # with the market stream store beside it: one ceiling for both
@@ -369,6 +372,7 @@ class CollectionSupervisor:
                                       child_pid=child_pid,child_started=process_started_at(child_pid))
             self._save()
         except Exception as exc:
+            from ..local_state.connection import transient_storage_error
             if isinstance(exc,ValueError) and str(exc)=='OWNERSHIP_LOST': self._halt('OWNERSHIP_LOST')
             # Brief contention: the lease is still valid and the child keeps its own checks.
             elif self.child is not None and transient_storage_error(exc) and isinstance(exc,sqlite3.Error) \

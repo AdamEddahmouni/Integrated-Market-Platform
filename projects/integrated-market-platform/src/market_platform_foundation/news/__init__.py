@@ -1,20 +1,50 @@
-"""Canonical deterministic news/event ingestion, filtering, and replay."""
+"""Canonical deterministic news/event ingestion, filtering, and replay.
 
-from .aggregator import NewsAggregator, aggregate_news_items
-from .config import default_pipeline_config, verify_news_config
-from .contracts import (
-    FilterDecision,
-    FilterStage,
-    NewsArticleEvent,
-    PipelineConfig,
-    PipelineEventResult,
-    PublicationTimeQuality,
-)
-from .fixture_provider import FixtureNewsProvider
-from .pipeline import NewsPipeline, order_accepted_events
-from .providers import FinnhubNewsClient, NewsApiClient
-from .replay import NewsReplayHarness, ReplayResult
-from .service import NewsIntelligenceService
+Exports are resolved lazily. Importing any ``news`` submodule (the collector status
+reader, a supervisor process, a test helper) used to execute the aggregator, provider,
+pipeline and service modules as a side effect, even when the caller needed only one
+stdlib-level piece. The public names and ``__all__`` are unchanged; each name imports
+its owning module on first access and is cached afterwards.
+"""
+
+from __future__ import annotations
+
+from importlib import import_module
+from typing import Any
+
+_EXPORTS = {
+    "NewsAggregator": ".aggregator",
+    "aggregate_news_items": ".aggregator",
+    "default_pipeline_config": ".config",
+    "verify_news_config": ".config",
+    "FilterDecision": ".contracts",
+    "FilterStage": ".contracts",
+    "NewsArticleEvent": ".contracts",
+    "PipelineConfig": ".contracts",
+    "PipelineEventResult": ".contracts",
+    "PublicationTimeQuality": ".contracts",
+    "FixtureNewsProvider": ".fixture_provider",
+    "NewsPipeline": ".pipeline",
+    "order_accepted_events": ".pipeline",
+    "FinnhubNewsClient": ".providers",
+    "NewsApiClient": ".providers",
+    "NewsReplayHarness": ".replay",
+    "ReplayResult": ".replay",
+    "NewsIntelligenceService": ".service",
+}
+
+
+def __getattr__(name: str) -> Any:
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(module_name, __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *_EXPORTS})
 
 __all__ = [
     "FilterDecision",
