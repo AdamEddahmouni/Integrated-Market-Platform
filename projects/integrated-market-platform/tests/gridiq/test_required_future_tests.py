@@ -24,7 +24,7 @@ from market_platform_foundation.assistant import AbstainingInferenceStub, Assist
 from market_platform_foundation.assistant.service import AssistantResearchService
 from market_platform_foundation.canonical import sha256_bytes
 from market_platform_foundation.errors import OfflineBoundaryViolation
-from market_platform_foundation.offline_guard import install_guard
+from market_platform_foundation.offline_guard import install_guard, uninstall_guard
 from market_platform_foundation.research.dataset_pipeline import build_research_dataset_from_events
 from market_platform_foundation.research.dataset_reader import (
     DatasetProjectionSpec,
@@ -100,6 +100,7 @@ class GridIQRequiredFutureTests(unittest.TestCase):
   def test_offline_no_network_replay(self) -> None:
     log: list[dict[str, str]] = []
     install_guard(log)
+    self.addCleanup(uninstall_guard)
     with self.assertRaises(OfflineBoundaryViolation):
       socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     with (

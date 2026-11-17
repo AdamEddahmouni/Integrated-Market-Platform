@@ -19,7 +19,8 @@ class FractionalExecutionGovernanceTests(unittest.TestCase):
         ref = crypto()
         ref['instrument_id'] = 'inst-biya'
         kwargs = dict(opportunity=sample_opportunity(), policy=default_execution_policy(), portfolio=flat_portfolio(),
-            quote=MarketQuoteV1(instrument_id='inst-biya', bid_minor=101230, ask_minor=101234, available_time_ns=T, price_scale=10000),
+            # Quote prices are already in the ledger's minor unit; 1012 = $10.12 at scale 100.
+            quote=MarketQuoteV1(instrument_id='inst-biya', bid_minor=1012, ask_minor=1013, available_time_ns=T),
             proposal_time_ns=T+2_000_000_000, instrument_id='inst-biya', symbol='BTC/USD',
             instrument=ref, allocation_desired_quantity='0.125')
         kwargs.update(overrides)

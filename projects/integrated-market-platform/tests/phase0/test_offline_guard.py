@@ -5,13 +5,14 @@ import ast
 from pathlib import Path
 
 from market_platform_foundation.errors import OfflineBoundaryViolation
-from market_platform_foundation.offline_guard import install_guard
+from market_platform_foundation.offline_guard import install_guard, uninstall_guard
 
 
 class OfflineGuardTests(unittest.TestCase):
     def setUp(self):
         self.log = []
         install_guard(self.log)
+        self.addCleanup(uninstall_guard)
 
     def test_ipv4_ipv6_loopback_and_dns_are_denied(self):
         for action in (
@@ -40,6 +41,11 @@ class OfflineGuardTests(unittest.TestCase):
                 ["market_platform_foundation.offline_guard"],
                 path.as_posix(),
             )
+
+    def test_uninstall_restores_sockets_for_the_next_test(self):
+        uninstall_guard()
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.close()
 
     def test_install_is_idempotent_and_logs_sanitized_reason(self):
         install_guard(self.log)

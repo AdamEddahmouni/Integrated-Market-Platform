@@ -14,7 +14,7 @@ from market_platform_foundation.intelligence.production.live_feature_corpus impo
 )
 from market_platform_foundation.intelligence.signals.trade_direction import nearest_quote_before, quote_before_index
 from tests.intelligence.test_live_feature_corpus import populated_window
-from tests.intelligence.test_signal_fixtures import INSTRUMENT, ONE_SEC, T
+from tests.intelligence.test_signal_fixtures import INSTRUMENT, ONE_SEC, T, quote_event
 
 
 class QuoteBeforeIndexTests(unittest.TestCase):

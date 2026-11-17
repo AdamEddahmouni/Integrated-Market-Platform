@@ -174,6 +174,7 @@ class FinvizHttpStatusTests(unittest.TestCase):
         manager = FinvizRequestManager(min_interval_s=0)
         with mock.patch.object(urllib.request, "urlopen", side_effect=_unauthorized()), \
                 mock.patch.object(manager._credential_manager, "get_token", return_value=FAKE), \
+                mock.patch.object(manager._credential_manager, "should_attempt_recovery", return_value=True), \
                 mock.patch.object(manager._credential_manager, "attempt_recovery", return_value=False) as recovery:
             result = FinvizScreenerClient(api_key=FAKE, request_manager=manager).fetch_export(
                 filter_expr="geo_usa", columns="1", force=True)

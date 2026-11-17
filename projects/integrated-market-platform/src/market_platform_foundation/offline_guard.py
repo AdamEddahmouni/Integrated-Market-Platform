@@ -11,7 +11,9 @@ from .errors import OfflineBoundaryViolation
 
 _ACTIVE_LOG: list[dict[str, str]] | None = None
 _AUDIT_INSTALLED = False
+_AUDIT_ACTIVE = False
 _SOCKET_PATCHED = False
+_ORIGINAL_SOCKET: dict[str, object] = {}
 
 
 def _reject(event_category: str) -> NoReturn:
@@ -32,6 +34,8 @@ def _reject_socket(*_args: object, **_kwargs: object) -> NoReturn:
 
 
 def _audit_hook(event: str, _args: tuple[object, ...]) -> None:
+    if not _AUDIT_ACTIVE:
+        return
     if event in {
         "socket.__new__",
         "socket.getaddrinfo",
@@ -44,18 +48,45 @@ def _audit_hook(event: str, _args: tuple[object, ...]) -> None:
 
 def install_guard(log: list[dict[str, str]]) -> None:
     """Install an idempotent guard and direct sanitized events to *log*."""
-    global _ACTIVE_LOG, _AUDIT_INSTALLED, _SOCKET_PATCHED
+    global _ACTIVE_LOG, _AUDIT_INSTALLED, _AUDIT_ACTIVE, _SOCKET_PATCHED
     _ACTIVE_LOG = log
+    _AUDIT_ACTIVE = True
     if not _AUDIT_INSTALLED:
         sys.addaudithook(_audit_hook)
         _AUDIT_INSTALLED = True
     if not _SOCKET_PATCHED:
+        _ORIGINAL_SOCKET.update(
+            socket=socket.socket,
+            create_connection=socket.create_connection,
+            getaddrinfo=socket.getaddrinfo,
+            gethostbyname=socket.gethostbyname,
+            gethostbyname_ex=socket.gethostbyname_ex,
+        )
         socket.socket = _reject_socket  # type: ignore[assignment]
         socket.create_connection = _reject_socket  # type: ignore[assignment]
         socket.getaddrinfo = _reject_socket  # type: ignore[assignment]
         socket.gethostbyname = _reject_socket  # type: ignore[assignment]
         socket.gethostbyname_ex = _reject_socket  # type: ignore[assignment]
         _SOCKET_PATCHED = True
+
+
+def uninstall_guard() -> None:
+    """Deactivate the guard and restore socket constructors.
+
+    The audit hook cannot be removed from a running interpreter, so it stays
+    installed but becomes a no-op. Production entry points never call this;
+    it exists so an in-process test can leave the interpreter usable.
+    """
+    global _ACTIVE_LOG, _AUDIT_ACTIVE, _SOCKET_PATCHED
+    _ACTIVE_LOG = None
+    _AUDIT_ACTIVE = False
+    if _SOCKET_PATCHED:
+        socket.socket = _ORIGINAL_SOCKET["socket"]  # type: ignore[assignment]
+        socket.create_connection = _ORIGINAL_SOCKET["create_connection"]  # type: ignore[assignment]
+        socket.getaddrinfo = _ORIGINAL_SOCKET["getaddrinfo"]  # type: ignore[assignment]
+        socket.gethostbyname = _ORIGINAL_SOCKET["gethostbyname"]  # type: ignore[assignment]
+        socket.gethostbyname_ex = _ORIGINAL_SOCKET["gethostbyname_ex"]  # type: ignore[assignment]
+        _SOCKET_PATCHED = False
 
 
 def run_denial_self_test() -> list[dict[str, str]]:
