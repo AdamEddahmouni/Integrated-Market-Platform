@@ -7,8 +7,8 @@
 | Primary Truth Class | `CURRENT_CANONICAL_TRUTH` |
 | Canonical Subject | Topic-to-authority routing and conflict disposition |
 | Establishing Milestone | `IMP-REBASE-01` |
-| Version | `1.3` |
-| Last Verified | `2026-09-05` |
+| Version | `1.4` |
+| Last Verified | `2026-11-06` |
 | Supersedes | No single current whole-program authority index |
 | Superseded By | None |
 
@@ -35,7 +35,8 @@ validation counts, or gate logic.
 |---|---|---|---|---|---|
 | Program documentation index | [Platform documentation](README.md) | Canonical explanation | `CURRENT_CANONICAL_TRUTH` | Reading order and navigation | None |
 | Whole-program composition | [Master Architecture](MASTER_ARCHITECTURE.md) | Canonical explanation | `CURRENT_CANONICAL_TRUTH` | Program shape and architectural relationships | None |
-| Current program state | [Program Status](PROGRAM_STATUS.md) | Canonical explanation | `CURRENT_CANONICAL_TRUTH` | Material milestone, family, authority, and limitation state | None |
+| Current workstation state | [Current status](CURRENT_STATUS_20261106.md) | Canonical pointer | `CURRENT_CANONICAL_TRUTH` | Current installation state, release blockers, and authority register | None |
+| Historical program state | [Program Status](PROGRAM_STATUS.md) | Historical explanation | `HISTORICAL_TRUTH` | Accepted program state at the 2026-11-02 cutoff | Superseded only as current workstation explanation by the current-status pointer |
 | Post-core planning | [Master Roadmap](MASTER_ROADMAP.md) | Canonical roadmap | `APPROVED_FUTURE_DESIGN` | Milestone boundaries and dependencies only | None |
 | Documentation governance | [Documentation Standard](DOCUMENTATION_STANDARD.md) | Canonical explanation | `CURRENT_CANONICAL_TRUTH` | Prospective documentation rules | None |
 | Run, attempt, and reproducibility semantics | [Reproducibility and Run Standard](REPRODUCIBILITY_AND_RUN_STANDARD.md) | Canonical explanation | `CURRENT_CANONICAL_TRUTH` | Run identity, attempts, outcomes, dispositions, artifacts, attribution, and reproducibility classes | None |

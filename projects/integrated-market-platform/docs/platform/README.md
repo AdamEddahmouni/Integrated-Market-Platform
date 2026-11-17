@@ -7,8 +7,8 @@
 | Primary Truth Class | `CURRENT_CANONICAL_TRUTH` |
 | Canonical Subject | Program documentation navigation |
 | Establishing Milestone | `IMP-REBASE-01`; extended by `IMP-REBASE-02` |
-| Version | `1.1` |
-| Last Verified | `2026-08-27` |
+| Version | `1.2` |
+| Last Verified | `2026-11-06` |
 | Supersedes | No single current program-documentation index |
 | Superseded By | None |
 
@@ -39,7 +39,8 @@ scope.
 
 | Question | Canonical document |
 |---|---|
-| What is accepted now? | [Program Status](PROGRAM_STATUS.md) |
+| What is the current workstation state? | [Current status](CURRENT_STATUS_20261106.md) |
+| What was accepted at the 2026-11-02 cutoff? | [Program Status](PROGRAM_STATUS.md) (historical for workstation state) |
 | How does the program fit together? | [Master Architecture](MASTER_ARCHITECTURE.md) |
 | What comes next and what depends on what? | [Master Roadmap](MASTER_ROADMAP.md) |
 | Which source controls a topic? | [Canonical Truth Map](CANONICAL_TRUTH_MAP.md) |

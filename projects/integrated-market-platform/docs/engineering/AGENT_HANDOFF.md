@@ -1,8 +1,13 @@
 # Agent handoff — IMP-POST-RTH-CLOSE-08
 
+> **HISTORICAL HANDOFF — 2026-09-18.** Its `CURRENT_GIT_MAIN`, campaign state,
+> and “next work” are not current. See
+> [CURRENT_STATUS_20261106.md](../platform/CURRENT_STATUS_20261106.md) and
+> `D:\IMP\IMP-CURRENT-STATUS.md`. Body preserved.
+
 Skill: `imp-handoff`. Session: Lane G status / roadmap reconciliation (docs-only).
 
-## Canonical state
+## Historical state (2026-09-18)
 
 - repository: `AdamEddahmouni/market-trading-platform` (IMP at `projects/integrated-market-platform/`)
 - branch: `docs/imp-post-rth-close-08-status`
