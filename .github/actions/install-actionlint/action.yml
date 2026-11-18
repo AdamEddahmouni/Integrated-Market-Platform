@@ -16,7 +16,7 @@ runs:
   using: composite
   steps:
     - name: Cache actionlint
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ${{ github.workspace }}/.local/actionlint
         key: actionlint-${{ runner.os }}-${{ inputs.version }}
