@@ -388,9 +388,62 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
             service._reevaluation._loop.return_value = dict(selected=[], pending_selection=None)
             service._candidate_quotes(work, summary)
         self.assertEqual(work['subscriptions'], ['SPY'])
+        self.assertEqual(work['flow_subscriptions'], ['SPY'])
         self.assertEqual(calls, [('subscribe', 'SPY', ('BASIC_QUOTE',), 'paper-automation-candidates'),
+                                 ('subscribe', 'SPY', ('TRADES',), 'paper-automation-candidates'),
                                  ('subscribe', 'HUBS', ('BASIC_QUOTE',), 'paper-automation-candidates'),
+                                 ('subscribe', 'HUBS', ('TRADES',), 'paper-automation-candidates'),
                                  ('unsubscribe', 'HUBS')])
+
+    def test_equity_candidates_hold_trades_and_a_trade_refusal_keeps_the_quote(self):
+        # The AI Screener's ORDER_FLOW lane reads only streams something already holds; quotes alone left it empty.
+        from unittest.mock import patch
+        calls = []
+
+        class StubRuntime:
+            def subscribe(self, *, instrument_id, capabilities, consumer_id):
+                calls.append((instrument_id, tuple(capabilities)))
+                if instrument_id == 'HUBS' and capabilities == ['TRADES']:
+                    return [dict(accepted=False, reason='PROVIDER_QUOTA_EXHAUSTED')]
+                return [dict(accepted=True, reason=None)]
+
+            def unsubscribe(self, **kwargs):
+                calls.append(('unsubscribe', kwargs['instrument_id'], tuple(kwargs['capabilities'])))
+
+        _h, service = self.equity_service(['HUBS'])
+        work, summary = dict(), dict(actions=[], blockers=[])
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
+            service._candidate_quotes(work, summary)
+            self.assertEqual(work['subscriptions'], ['SPY', 'HUBS'])
+            self.assertEqual(work['flow_subscriptions'], ['SPY'])
+            self.assertEqual(summary['quote_refusals'], [])
+            self.assertEqual(summary['flow_refusals'], [dict(instrument_id='HUBS', reason='PROVIDER_QUOTA_EXHAUSTED')])
+            calls.clear()
+            # The next cycle retries only the refused trades; held quotes and trades are not re-requested.
+            service._candidate_quotes(work, summary)
+            self.assertEqual(calls, [('HUBS', ('TRADES',))])
+            calls.clear()
+            # Dropping the candidate releases its quote and trades together.
+            service._reevaluation._loop.return_value = dict(selected=[], pending_selection=None)
+            service._candidate_quotes(work, summary)
+        self.assertEqual(calls, [('unsubscribe', 'HUBS', ('BASIC_QUOTE', 'TRADES'))])
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions']), (['SPY'], ['SPY']))
+
+    def test_a_failed_trade_subscribe_is_recorded_not_raised(self):
+        from unittest.mock import patch
+
+        class StubRuntime:
+            def subscribe(self, *, instrument_id, capabilities, consumer_id):
+                if capabilities == ['TRADES']:
+                    raise RuntimeError('opend gone')
+                return [dict(accepted=True, reason=None)]
+
+        _h, service = self.equity_service([])
+        work, summary = dict(), dict(actions=[], blockers=[])
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
+            service._candidate_quotes(work, summary)
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions']), (['SPY'], []))
+        self.assertEqual(summary['flow_refusals'], [dict(instrument_id='SPY', reason='SUBSCRIBE_FAILED')])
 
     def test_outside_the_session_only_the_feed_reference_stays(self):
         # 2026-11-12 22:06Z: after an after-hours restart every equity quote had been released, nothing fed the
@@ -411,10 +464,10 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
         with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
             service._candidate_quotes(work, summary, out_of_session=True)
         self.assertEqual(work['subscriptions'], ['SPY'])
-        self.assertEqual(calls, [('unsubscribe', 'HUBS'), ('subscribe', 'SPY')])
+        self.assertEqual(calls, [('unsubscribe', 'HUBS'), ('subscribe', 'SPY'), ('subscribe', 'SPY')])  # quote, trades
         with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=None):
             service._candidate_quotes(work, summary, out_of_session=True)
-        self.assertEqual(work['subscriptions'], [])  # no runtime: everything is released as before
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions']), ([], []))  # no runtime: all released
 
     def test_status_projects_quotes_and_refusals_of_every_scope(self):
         from market_platform_foundation.ui_api.paper_automation import candidate_quote_projection

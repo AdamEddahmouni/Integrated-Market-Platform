@@ -1507,7 +1507,7 @@ class PaperAutomationService:
             runtime = get_live_runtime(create=False)
         if out_of_session and runtime is None:
             self._release_candidate_quotes(work.get('subscriptions') or [])
-            work['subscriptions'] = []
+            work['subscriptions'] = work['flow_subscriptions'] = []
             return
         if self.store.data_mode != 'LIVE_OBSERVATIONAL' or not (equity or universe == 'CRYPTO'):
             return
@@ -1539,6 +1539,28 @@ class PaperAutomationService:
                 summary.setdefault('quote_refusals', []).append(dict(instrument_id=iid, reason=str(results[0].get('reason'))))
         work['subscriptions'] = kept
         summary['subscriptions'] = list(kept)
+        self._candidate_trades(runtime, work, summary)
+
+    def _candidate_trades(self, runtime, work, summary):
+        """Every quoted equity candidate also holds the vendor trade stream, so the AI Screener's ORDER_FLOW lane sees
+        exchange-native buy/sell sides instead of always reading FLOW_QUALITY_OR_WINDOW_INSUFFICIENT.
+
+        Trades are extra evidence: a refusal is recorded and retried next cycle, and never costs the candidate its quote.
+        Releasing a quote releases its trades (``_release_candidate_quotes``)."""
+        quoted = work['subscriptions']
+        held = [iid for iid in work.get('flow_subscriptions') or [] if iid in quoted]
+        summary['flow_refusals'] = []
+        for iid in [i for i in quoted if i not in held]:
+            try:
+                results = runtime.subscribe(instrument_id=iid, capabilities=['TRADES'], consumer_id=CANDIDATE_QUOTE_CONSUMER)
+            except Exception:  # noqa: BLE001 - a failed subscribe leaves that candidate quoted but without trades
+                results = [dict(accepted=False, reason='SUBSCRIBE_FAILED')]
+            if all(r.get('accepted') for r in results):
+                held.append(iid)
+            else:
+                summary['flow_refusals'].append(dict(instrument_id=iid, reason=str(results[0].get('reason'))))
+        work['flow_subscriptions'] = held
+        summary['flow_subscriptions'] = list(held)
 
     def _crypto_candidate_quotes(self, work, summary):
         """Crypto candidates subscribe the controller's own Kraken Spot evidence stream (BOOK+TRADES)."""
@@ -1586,7 +1608,8 @@ class PaperAutomationService:
         runtime = get_live_runtime(create=False)
         for iid in instruments if runtime is not None else []:
             try:
-                runtime.unsubscribe(instrument_id=iid, capabilities=['BASIC_QUOTE'], consumer_id=CANDIDATE_QUOTE_CONSUMER)
+                # Trades ride with the quote; releasing a trade stream this consumer never held is a no-op.
+                runtime.unsubscribe(instrument_id=iid, capabilities=['BASIC_QUOTE', 'TRADES'], consumer_id=CANDIDATE_QUOTE_CONSUMER)
             except Exception:  # noqa: BLE001
                 pass
 
