@@ -135,7 +135,10 @@ EXPIRING_LATCH = "PERSISTENT_CHILD_FAILURE"
 # and before the 04:00 pre-market.
 STORE_VERIFY_WINDOW = ((20, 15), (3, 45))
 STORE_VERIFY_FRESH_SECONDS = 20 * 3600
-STORE_VERIFY_TIMEOUT_SECONDS = 3 * 3600
+# The check may use the whole window (7.5 h) and is stopped when the window closes, whatever its age. A 3 h limit
+# stopped it at 23:15 ET on 11 of 20 nights from 10-30 to 11-18 (passes took 34-110 min, the others needed more),
+# leaving 4.5 h of the window unused; the stream receipt then lapsed and every restart risked a long startup check.
+STORE_VERIFY_TIMEOUT_SECONDS = int(7.5 * 3600)
 STORE_VERIFY_OUTCOMES = {0: "OK", 2: "INVALIDATED", 3: "BUSY", 4: "STORE_MISSING"}
 # The nightly stream backup (Founder Decision 04-A): off unless this file names a destination. The tool's own deadline
 # ends it before the protected hours; this bound only stops a process that outlives it.
@@ -777,18 +780,20 @@ class Keeper:
         if self._verify_process is not None:
             code = self._verify_process.poll()
             elapsed = now - float(s.get("started_at") or now)
+            stopped_by = None
             if code is None:
-                if elapsed < STORE_VERIFY_TIMEOUT_SECONDS:
+                in_window = store_verify_window(now) == s.get("window")
+                if elapsed < STORE_VERIFY_TIMEOUT_SECONDS and in_window:
                     return "RUNNING"
                 try:
                     self._verify_process.kill()
                 except OSError:
                     pass
-                outcome = "TIMED_OUT"
+                outcome, stopped_by = "TIMED_OUT", "TIMEOUT" if in_window else "WINDOW_END"
             else:
                 outcome = STORE_VERIFY_OUTCOMES.get(int(code), "FAILED")
             self.log.record("STORE", "VERIFY", cause="NIGHTLY", outcome=outcome, exit_code=code,
-                            elapsed_seconds=round(elapsed, 1), pid=s.get("pid"))
+                            elapsed_seconds=round(elapsed, 1), pid=s.get("pid"), stopped_by=stopped_by)
             self._verify_process = None
             s.update(started_at=None, pid=None)
             return outcome

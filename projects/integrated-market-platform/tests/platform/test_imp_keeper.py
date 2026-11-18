@@ -812,6 +812,27 @@ class StoreVerifyTests(KeeperCase):
         self.assertEqual(len(self.ops.actions('store_verify_kill')), 1)
         self.assertEqual(self.log('STORE', 'VERIFY')[0]['outcome'], 'TIMED_OUT')
 
+    def test_a_long_check_keeps_running_while_the_window_is_open(self):
+        keeper = self.keeper()
+        self.ops.receipt_age = None
+        self.at(20, 15)
+        keeper.tick()
+        self.at(3, 44, day=28)  # 7 h 29 min in, past the old 3 h limit
+        self.assertEqual(keeper.tick()['store_verify'], 'RUNNING')
+        self.assertEqual(self.ops.actions('store_verify_kill'), [])
+
+    def test_a_check_still_running_when_the_window_closes_is_stopped(self):
+        keeper = self.keeper()
+        self.ops.receipt_age = None
+        self.at(23, 0)
+        keeper.tick()
+        self.at(3, 45, day=28)  # under 5 h in, but the pre-market is near
+        keeper.tick()
+        self.assertEqual(len(self.ops.actions('store_verify_kill')), 1)
+        record = self.log('STORE', 'VERIFY')[0]
+        self.assertEqual(record['outcome'], 'TIMED_OUT')
+        self.assertEqual(record['detail']['stopped_by'], 'WINDOW_END')
+
     def test_a_dry_run_starts_no_check(self):
         keeper = self.keeper(dry_run=True)
         self.ops.receipt_age = None
