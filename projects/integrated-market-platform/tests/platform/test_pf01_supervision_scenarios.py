@@ -289,7 +289,14 @@ class ScenarioD(ScenarioCase):
             try:
                 self.assertIsNotNone(worker)
                 deadline = time.monotonic() + 30
-                while collection.collection_status()['sources']['PENDING'] and time.monotonic() < deadline:
+
+                def unsettled():
+                    # 'sources' counts only settled states plus PENDING; a poll in flight is
+                    # COLLECTING and invisible there, so wait on the job states themselves.
+                    return any(job['state'] in ('PENDING', 'COLLECTING')
+                               for job in collection.collection_status()['jobs'])
+
+                while unsettled() and time.monotonic() < deadline:
                     time.sleep(0.2)
                 status = collection.collection_status()
                 jobs = {job['id'].split(':')[1]: job for job in status['jobs']}
