@@ -102,6 +102,79 @@ class ImpCliTests(unittest.TestCase):
         self.assertEqual(changed, ("ui/new.ts", "ui/staged.ts", "ui/tracked.ts"))
         self.assertEqual({classify_changed_area(path) for path in changed}, {"ui"})
 
+    def test_changed_since_lists_branch_commits_relative_to_the_git_root(self) -> None:
+        import shutil
+        import subprocess
+
+        from tools.imp import _git_paths_since
+
+        if shutil.which("git") is None:
+            self.skipTest("git is not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            project = repo / "projects" / "imp"
+            (project / "ui").mkdir(parents=True)
+            (project / "ui" / "base.ts").write_text("a\n", encoding="utf-8")
+
+            def git(*args: str) -> None:
+                subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+            identity = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
+            git("init", "-q", "-b", "main")
+            git("add", ".")
+            git(*identity, "commit", "-q", "-m", "seed")
+            git("switch", "-q", "-c", "topic")
+            (project / "ui" / "committed.ts").write_text("a\n", encoding="utf-8")
+            git("add", ".")
+            git(*identity, "commit", "-q", "-m", "topic work")
+            (project / "ui" / "base.ts").write_text("b\n", encoding="utf-8")
+            (project / "ui" / "untracked.ts").write_text("a\n", encoding="utf-8")
+            (repo / "ROOT.md").write_text("a\n", encoding="utf-8")
+
+            changed = _git_paths_since(project, "main")
+
+        # A committed branch is invisible to the working-tree-only default, which selected nothing.
+        self.assertEqual(
+            changed,
+            (
+                "ROOT.md",
+                "projects/imp/ui/base.ts",
+                "projects/imp/ui/committed.ts",
+                "projects/imp/ui/untracked.ts",
+            ),
+        )
+
+    def test_changed_since_excludes_explicit_path_sources(self) -> None:
+        parsed = build_parser().parse_args(["validate", "changed", "--since", "origin/main"])
+        self.assertEqual(parsed.since, "origin/main")
+        with patch("sys.stderr"), self.assertRaises(SystemExit):
+            build_parser().parse_args(["validate", "changed", "--since", "origin/main", "--paths-file", "p.txt"])
+
+    def test_focused_selectors_are_batched_below_the_windows_command_limit(self) -> None:
+        from tools.imp import _selector_batches
+
+        command = ["python", "tools/validation_worker.py"]
+        selectors = [f"tests/validation/test_{index:04d}.py::Case::test_value" for index in range(2_000)]
+        batches = _selector_batches(command, selectors)
+
+        self.assertGreater(len(batches), 1)
+        self.assertEqual([selector for batch in batches for selector in batch], selectors)
+        for batch in batches:
+            line = " ".join(command + [part for selector in batch for part in ("--selector", selector)])
+            self.assertLess(len(line), 32_767)
+        self.assertEqual(_selector_batches(command, selectors[:3]), [selectors[:3]])
+
+    def test_focused_reports_the_first_failing_batch(self) -> None:
+        import tools.imp as imp_module
+
+        selectors = [f"tests/validation/test_{index:04d}.py::Case::test_value" for index in range(2_000)]
+        outcomes = iter([{"exit_code": 0}, {"exit_code": 3}] + [{"exit_code": 0}] * 50)
+        with patch.object(imp_module, "_run", side_effect=lambda *a, **k: next(outcomes)) as run:
+            exit_code = imp_module.main(["test", "focused", *selectors])
+
+        self.assertEqual(exit_code, 3)
+        self.assertGreater(run.call_count, 1)
+
     def test_closure_report_preserves_baseline_failures_and_risk_status(self) -> None:
         report = build_closure_report(
             repository_root=Path("C:/repo"),

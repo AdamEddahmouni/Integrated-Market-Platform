@@ -61,7 +61,8 @@ IMP-scoped implementation skills remain under `projects/integrated-market-platfo
 
 ## Model policy (summary)
 
-Start on **Composer**. Escalate to **Grok 4.6 High** only for reasoning difficulty,
+Every tool (Claude Code, Cursor, Codex) uses its normal full-reasoning model, never a
+Fast variant. Cursor's ladder: start on **Composer**. Escalate to **Grok 4.6 High** only for reasoning difficulty,
 architectural reconciliation, difficult debugging, high-risk evidence decisions,
 multi-agent synthesis, or material Composer stall. Never Fast variants.
 Parallel lanes escalate individually. Orchestrator defaults to Composer.
