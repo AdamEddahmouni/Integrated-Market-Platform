@@ -231,12 +231,16 @@ describe("Screener S6 server paging", () => {
   });
 
   it("keeps a still-matched selection and its preview when the new first page does not contain it", async () => {
-    const all = symbols(300).map((symbol) => row(symbol));
+    // Small pages keep the scenario (selection on a page of the new chain that never arrives)
+    // without rendering hundreds of rows; the virtualizer mock renders every loaded row.
+    const pageSize = 20;
+    const all = symbols(2 * pageSize).map((symbol) => row(symbol));
     mocks.fetch.mockImplementation(async (query: Query, requested: Page, options: { selected?: string | null }) => {
       // In the new (descending) chain the selected row sits on a page that never arrives.
       if (query.descending && requested.offset > 0) await new Promise(() => undefined);
       const ordered = query.descending ? [...all].reverse() : all;
-      const payload = page(query, ordered.slice(requested.offset, requested.offset + 200), requested.offset, 300);
+      const payload = page(query, ordered.slice(requested.offset, requested.offset + pageSize), requested.offset,
+        all.length, { limit: pageSize });
       const index = options.selected ? ordered.findIndex((item) => item.instrument.instrument_id === options.selected) : -1;
       return { ...payload, selected_id: options.selected ?? null, selected_index: index >= 0 ? index : null };
     });
@@ -247,14 +251,14 @@ describe("Screener S6 server paging", () => {
     fireEvent.click(within(screen.getByRole("columnheader", { name: /Symbol/ })).getByRole("button", { name: /^Symbol/ }));
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledWith(expect.objectContaining({ descending: true }),
       { offset: 0, resultSet: null }, expect.objectContaining({ selected: "US_ETFS-E0010" })));
-    await screen.findByText("E0299", undefined, { timeout: 5_000 });
+    await screen.findByText("E0039", undefined, { timeout: 5_000 });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByRole("row", { name: /E0010/ })).not.toBeInTheDocument();
     expect(within(screen.getByLabelText("Preview")).getByText("Preview E0010")).toBeInTheDocument();
     const window = mocks.window.mock.calls.at(-1)![1] as string[];
     expect(window[0]).toBe("US_ETFS-E0010");
-  // 300 virtualized rows plus a deliberate unresolved page; under the full
-  // 202-file suite this exceeds 5s on CPU contention but is ~2s in isolation.
+  // With 300 rows in 200-row pages this took ~2.4 s alone and timed out at 10 s
+  // under CI CPU contention (run 44181094308); 40 rows in 20-row pages keep the scenario.
   }, 10_000);
 
   it("clears a selection the new query no longer matches", async () => {

@@ -283,8 +283,13 @@ describe("S4 Screener dock", () => {
     fireEvent.click(launcher().getByRole("button", { name: "Level 2" }));
     const panel = await screen.findByRole("region", { name: "Level 2 for AAPL" });
     expect(await within(panel).findByText("Waiting for a current book snapshot")).toBeInTheDocument();
+    // The wait clock (waitStart and the useNow interval) starts in passive effects that a loaded runner
+    // may not have flushed when "Waiting" first shows, so one jump can land before the interval exists.
     await act(async () => { vi.advanceTimersByTime(BOOK_WAIT_MS + 1_000); });
-    expect(await within(panel).findByText(/No order book from Moomoo after \d+s · Provider subscription quota exhausted\./)).toBeInTheDocument();
+    await waitFor(async () => {
+      await act(async () => { vi.advanceTimersByTime(5_000); });
+      expect(within(panel).getByText(/No order book from Moomoo after \d+s · Provider subscription quota exhausted\./)).toBeInTheDocument();
+    }, { timeout: 5_000 });
     const calls = mocks.depth.mock.calls.length;
     fireEvent.click(within(panel).getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(mocks.depth.mock.calls.length).toBeGreaterThan(calls));
