@@ -34,7 +34,7 @@ class PerformanceBudgetSchemaTests(unittest.TestCase):
     def test_load_budget_manifest(self) -> None:
         root = Path(__file__).resolve().parents[2]
         budget = load_performance_budget(root / "manifests" / "performance_budget.json")
-        self.assertEqual(budget.budget_version, "p7-bl-1110-1")
+        self.assertEqual(budget.budget_version, "p7-bl-1118-1")
         self.assertEqual(budget.gating_policy, "OBSERVE_ONLY")
         self.assertIn("fast", budget.workloads)
         self.assertIn("full", budget.workloads)

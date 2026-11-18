@@ -271,6 +271,28 @@ def _git_changed_files(root: Path) -> tuple[str, ...]:
     return tuple(sorted({value.decode("utf-8", errors="replace") for value in values if value}))
 
 
+def _git_paths_since(root: Path, ref: str) -> tuple[str, ...]:
+    """Paths changed since the merge-base with ``ref``: commits, staged, unstaged and untracked.
+
+    Paths are Git-root relative, the same form CI writes to its changed-paths file, so
+    ``validate.py --paths-file`` canonicalizes them the same way.
+    """
+
+    def git(*arguments: str) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(["git", *arguments], cwd=str(root), capture_output=True, check=False)
+
+    base = git("merge-base", ref, "HEAD")
+    if base.returncode != 0:
+        raise SystemExit(f"imp: cannot find a merge-base with {ref!r}: {base.stderr.decode(errors='replace').strip()}")
+    tracked = git("diff", "--no-relative", "--name-only", "-z", base.stdout.decode().strip())
+    # ":/" widens ls-files from the current directory to the whole repository, as the diff already is.
+    untracked = git("ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/")
+    if tracked.returncode != 0 or untracked.returncode != 0:
+        raise SystemExit(f"imp: git could not list the paths changed since {ref!r}")
+    values = tracked.stdout.split(b"\0") + untracked.stdout.split(b"\0")
+    return tuple(sorted({value.decode("utf-8", errors="replace") for value in values if value}))
+
+
 def _baseline_failures(root: Path, path: Path) -> list[dict[str, Any]]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -340,6 +362,15 @@ def _validation_command(root: Path, mode: str, args: argparse.Namespace) -> int:
         command.extend(["--baseline", str(args.baseline)])
     if getattr(args, "paths_file", None):
         command.extend(["--paths-file", str(args.paths_file)])
+    if getattr(args, "since", None):
+        # Without a paths file, validate.py sees only uncommitted work and selects nothing on a
+        # committed branch, so derive the branch's paths the way CI does.
+        paths_file = root / ".local" / "developer-workflow" / "changed-paths-since.txt"
+        paths_file.parent.mkdir(parents=True, exist_ok=True)
+        paths = _git_paths_since(root, args.since)
+        paths_file.write_text("".join(f"{path}\n" for path in paths), encoding="utf-8")
+        print(f"imp: {len(paths)} paths changed since merge-base with {args.since}")
+        command.extend(["--paths-file", str(paths_file)])
     command.extend(["--json", str(json_path)])
     if getattr(args, "explain", False):
         command.append("--explain")
@@ -572,6 +603,41 @@ def _performance_env_summary(root: Path) -> dict[str, Any]:
     return performance_status_for_env(root)
 
 
+def _add_changed_sources(parser: argparse.ArgumentParser) -> None:
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--baseline", type=Path)
+    sources.add_argument("--paths-file", type=Path)
+    sources.add_argument(
+        "--since",
+        metavar="REF",
+        help="select from the paths changed since the merge-base with REF (e.g. origin/main)",
+    )
+
+
+# Windows CreateProcess caps a command line at 32,767 characters (WinError 206 beyond it);
+# stay well under so long interpreter and repository paths still fit.
+FOCUSED_COMMAND_LIMIT = 24_000
+
+
+def _selector_batches(
+    command: Sequence[str], selectors: Sequence[str], limit: int = FOCUSED_COMMAND_LIMIT
+) -> list[list[str]]:
+    base = sum(len(part) + 3 for part in command)
+    batches: list[list[str]] = []
+    current: list[str] = []
+    length = base
+    for selector in selectors:
+        cost = len("--selector") + len(selector) + 6
+        if current and length + cost > limit:
+            batches.append(current)
+            current, length = [], base
+        current.append(selector)
+        length += cost
+    if current:
+        batches.append(current)
+    return batches
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     groups = parser.add_subparsers(dest="group", required=True)
@@ -650,8 +716,7 @@ def build_parser() -> argparse.ArgumentParser:
     test_actions = tests.add_subparsers(dest="action", required=True)
     affected = test_actions.add_parser("affected", help="run manifest-selected affected suites")
     affected.add_argument("--workers", type=int, default=2)
-    affected.add_argument("--baseline", type=Path)
-    affected.add_argument("--paths-file", type=Path)
+    _add_changed_sources(affected)
     affected.add_argument("--json", dest="json_path", type=Path)
     affected.add_argument("--explain", action="store_true")
     affected.add_argument("--plan", action="store_true")
@@ -666,8 +731,7 @@ def build_parser() -> argparse.ArgumentParser:
         command = validation_actions.add_parser(action)
         command.add_argument("--workers", type=int, default=2)
         if action == "changed":
-            command.add_argument("--baseline", type=Path)
-            command.add_argument("--paths-file", type=Path)
+            _add_changed_sources(command)
         command.add_argument("--json", dest="json_path", type=Path)
         command.add_argument("--explain", action="store_true")
         command.add_argument("--plan", action="store_true")
@@ -1448,12 +1512,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             "--suite-id",
             "focused",
         ]
-        for selector in args.selectors:
-            command.extend(["--selector", selector])
-        result = _run(root, label="test focused", command=command, env=_python_environment(root))
+        batches = _selector_batches(command, args.selectors)
+        results = []
+        for index, batch in enumerate(batches, start=1):
+            label = "test focused" if len(batches) == 1 else f"test focused {index}/{len(batches)}"
+            batch_command = list(command)
+            for selector in batch:
+                batch_command.extend(["--selector", selector])
+            results.append(_run(root, label=label, command=batch_command, env=_python_environment(root)))
+        exit_code = next((int(row["exit_code"]) for row in results if row["exit_code"]), 0)
         if args.json_path:
-            _write_json(args.json_path, result)
-        return int(result["exit_code"])
+            _write_json(args.json_path, results[0] if len(results) == 1 else {"exit_code": exit_code, "batches": results})
+        return exit_code
 
     if args.group == "validate":
         return _validation_command(root, args.action, args)

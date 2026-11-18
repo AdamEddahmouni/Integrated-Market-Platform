@@ -1,0 +1,12 @@
+#!/bin/sh
+# Strip a UTF-8 byte-order mark from the commit message.
+#
+# Windows PowerShell 5.1 writes a BOM with `Set-Content -Encoding utf8`, and Git then keeps
+# the BOM as the first bytes of the subject line. Opt in once per clone:
+#   git config core.hooksPath tools/git-hooks
+msg_file="$1"
+bom=$(printf '\357\273\277')
+if [ "$(head -c 3 "$msg_file")" = "$bom" ]; then
+    tail -c +4 "$msg_file" > "$msg_file.nobom" && mv "$msg_file.nobom" "$msg_file"
+fi
+exit 0
