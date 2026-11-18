@@ -90,6 +90,10 @@ class CiJobSelectorTests(unittest.TestCase):
         selection = select_ci_jobs((".github/workflows/imp-validate.yml",))
         self.assertTrue(selection["run_ui"])
 
+    def test_ui_nvmrc_forces_ui(self) -> None:
+        selection = select_ci_jobs(("ui/.nvmrc",))
+        self.assertTrue(selection["run_ui"])
+
     def test_imp_python_workflow_forces_replay_fixture(self) -> None:
         selection = select_ci_jobs((".github/workflows/imp-python.yml",))
         self.assertTrue(selection["checkout_replay_fixture"])
@@ -165,6 +169,26 @@ class CiJobSelectorTests(unittest.TestCase):
             python_workflow,
         )
         self.assertNotIn("bash <(curl https://raw.githubusercontent.com/rhysd/actionlint", validate)
+
+    def test_parent_workflows_pin_node24_toolchain(self) -> None:
+        validate_path = REPO_ROOT / ".github" / "workflows" / "imp-validate.yml"
+        python_path = REPO_ROOT / ".github" / "workflows" / "imp-python.yml"
+        if not validate_path.is_file() or not python_path.is_file():
+            self.skipTest("parent monorepo workflows are not in this checkout")
+        validate = validate_path.read_text(encoding="utf-8")
+        python_workflow = python_path.read_text(encoding="utf-8")
+        for workflow in (validate, python_workflow):
+            self.assertNotIn("ubuntu-latest", workflow)
+            self.assertNotIn("@v4", workflow)
+            self.assertNotIn("@v5", workflow)
+        self.assertIn("node-version-file: projects/integrated-market-platform/ui/.nvmrc", validate)
+        self.assertNotIn('node-version: "20"', validate)
+        self.assertIn("ready_for_review", validate)
+        self.assertIn("github.event.pull_request.draft != true", validate)
+        # Push to main relies on validate-python-changed (--always-run) instead of fast.
+        self.assertIn("github.event_name != 'push' && github.event.pull_request.draft != true", validate)
+        nvmrc = Path(__file__).resolve().parents[2] / "ui" / ".nvmrc"
+        self.assertEqual(nvmrc.read_text(encoding="utf-8").strip(), "24")
 
     def test_load_paths_skips_blanks_and_duplicates(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

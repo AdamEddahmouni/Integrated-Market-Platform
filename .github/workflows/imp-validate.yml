@@ -2,6 +2,8 @@ name: IMP Validation
 
 on:
   pull_request:
+    # Explicit types so marking a draft ready re-runs the draft-skipped jobs.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "projects/integrated-market-platform/**"
       - ".github/workflows/imp-validate.yml"
@@ -25,9 +27,9 @@ permissions:
 
 jobs:
   validate-workflows:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install actionlint
@@ -37,22 +39,27 @@ jobs:
         run: ${{ steps.get_actionlint.outputs.executable }} -color
         shell: bash
 
+  # Heavy jobs skip draft PRs. On push to main the fast tier is redundant:
+  # validate-python-changed runs with --always-run and `validate changed`
+  # always includes the fast mandatory selectors.
   validate-python:
+    if: github.event_name != 'push' && github.event.pull_request.draft != true
     uses: ./.github/workflows/imp-python.yml
     with:
       mode: fast
       workers: "2"
 
   validate-python-changed:
+    if: github.event.pull_request.draft != true
     uses: ./.github/workflows/imp-python.yml
     with:
       mode: changed
       workers: "2"
 
   validate-docs:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           # Full history so both the base and head commits are present locally.
@@ -81,7 +88,7 @@ jobs:
             --quiet \
             --github-output \
             --json .local/developer-workflow/ci-job-selection.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.ci_slices.outputs.run_docs == 'true'
         with:
           python-version: "3.11"
@@ -94,10 +101,11 @@ jobs:
         run: echo "Skipping docs link check; governance markdown unchanged."
 
   validate-ui:
-    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           # Full history so both the base and head commits are present locally.
@@ -126,10 +134,10 @@ jobs:
             --quiet \
             --github-output \
             --json .local/developer-workflow/ci-job-selection.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.ci_slices.outputs.run_ui == 'true'
         with:
-          node-version: "20"
+          node-version-file: projects/integrated-market-platform/ui/.nvmrc
           cache: npm
           cache-dependency-path: projects/integrated-market-platform/ui/package-lock.json
       - name: Install UI dependencies

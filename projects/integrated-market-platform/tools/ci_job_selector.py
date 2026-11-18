@@ -30,6 +30,7 @@ UI_PATTERNS = (
     "ui/index.html",
     "ui/package.json",
     "ui/package-lock.json",
+    "ui/.nvmrc",
     "ui/vite.config.ts",
     "ui/tsconfig.json",
     "ui/tsconfig.*.json",
