@@ -184,7 +184,9 @@ describe("ScreenerPage", () => {
     const config = await mocks.config();
     mocks.config.mockRejectedValue(new Error("config unavailable"));
     mount();
-    expect(await screen.findByRole("button", { name: "Retry Screener settings" }, { timeout: 2500 })).toBeInTheDocument();
+    // The config query retries once (retry: 1, ~1 s default backoff) before it reports the failure,
+    // so the button needs that delay plus two renders; 2.5 s was too tight on a loaded CI runner.
+    expect(await screen.findByRole("button", { name: "Retry Screener settings" }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Bonds" })).toBeInTheDocument();
     expect(screen.getByText(/Unknown source/)).toBeInTheDocument();
     mocks.config.mockResolvedValue(config);
