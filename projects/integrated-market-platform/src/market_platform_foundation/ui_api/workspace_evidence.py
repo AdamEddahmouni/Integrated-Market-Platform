@@ -152,6 +152,22 @@ def adapt_order_flow_lane(
             explain_ref=f"explain:order-flow:{instrument}",
             missing_evidence=missing,
         )
+    if live is not None:
+        # Live mode is on but the live flow is blocked: fail closed, never the fixture ledger.
+        reason = str(live.get("reason") or "UNAVAILABLE")
+        return _lane_base(
+            instrument=instrument,
+            lane=LANE_ORDER_FLOW,
+            evidence_type="LIVE_CVD",
+            quality=str(live.get("state") or "UNAVAILABLE"),
+            relevance="HIGH",
+            summary=reason,
+            freshness_label="—",
+            direction=DIRECTION_UNKNOWN,
+            reason_codes=[reason],
+            sources=["MOOMOO"],
+            explain_ref=f"explain:order-flow:{instrument}",
+        )
 
     from ..providers.projections import build_workspace_order_flow_payload
 
