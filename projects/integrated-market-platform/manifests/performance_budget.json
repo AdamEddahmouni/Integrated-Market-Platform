@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "telemetry_schema_version": "1.0",
-  "budget_version": "p7-bl-1110-1",
+  "budget_version": "p7-bl-1118-1",
   "parent_scheduler_version": "p2-bl-0901-1",
   "parent_selector_version": "p3-bl-0801-1",
   "baseline_date": "2026-11-10",
@@ -148,35 +148,46 @@
       "validation_mode": "full",
       "execution_profile": "parallel",
       "reference_workers": 2,
-      "baseline_wall_seconds": 198.882,
-      "baseline_median_seconds": 198.882,
+      "baseline_wall_seconds": 1421.567,
+      "baseline_median_seconds": 1421.567,
       "baseline_sample_count": 1,
       "baseline_variance": {
-        "min_seconds": 198.882,
-        "max_seconds": 198.882,
-        "mean_seconds": 198.882,
-        "median_seconds": 198.882,
+        "min_seconds": 1421.567,
+        "max_seconds": 1421.567,
+        "mean_seconds": 1421.567,
+        "median_seconds": 1421.567,
         "stdev_seconds": 0.0,
         "coefficient_of_variation": 0.0
       },
-      "reference_test_count": 4528,
+      "reference_test_count": 10893,
       "p2_inherited_seconds": 196.747,
       "inherited_baseline_status": "MEASURED_COMPATIBLE",
       "baseline_compatibility": "MEASURED_COMPATIBLE",
       "measurement_claim": "MEASURED",
-      "reference_skipped": 48,
+      "reference_skipped": 59,
       "serial_reference_seconds": 376.609,
       "environment_class": "local_windows_warm_venv",
-      "confidence": "MEDIUM",
+      "confidence": "LOW",
       "workload_identity_required": false,
       "superseded_measurements": [
+        {
+          "baseline_median_seconds": 198.882,
+          "reference_test_count": 4528,
+          "reference_skipped": 48,
+          "baseline_compatibility": "MEASURED_DIFFERENT_TEST_INVENTORY",
+          "repository_sha": "2a4e7008f0bdff230f09457643f8f828e51b3f27",
+          "note": "2026-11-10 P7 full baseline on 4,528 tests; the inventory has since grown to 10,893, so it no longer matches workload identity."
+        },
         {
           "baseline_median_seconds": 346.542,
           "baseline_compatibility": "MEASURED_DIFFERENT_REPOSITORY_CONTENT",
           "repository_sha": "efc9219ea4d1a79511278a4a8c0ea0d0d5e8e2fd",
           "note": "Measured before merging 6e44948 P5 donor/capability projection cache optimization."
         }
-      ]
+      ],
+      "measured_at": "2026-11-18T03:21:26Z",
+      "measured_repository_sha": "f506b2aa7f845935bcf15bcb6b15f0ffa6f431b6",
+      "measurement_note": "One local FULL --workers 2, off-hours, HDD shared with a running collector (evidence D:\\IMP\\_move-logs\\dev-speed-20261118\\h2-full-w2.json). serial_reference_seconds and p2_inherited_seconds are from the 4,528-test inventory."
     }
   },
   "remote_status": {
