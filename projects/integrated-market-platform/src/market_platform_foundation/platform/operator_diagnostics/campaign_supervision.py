@@ -256,6 +256,11 @@ def ownership_update_lock(state_directory: str | Path) -> Iterator[None]:
         try:
             lock_fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             break
+        except PermissionError:
+            # Windows refuses the create while the previous holder's unlink is still pending; that is contention.
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.02)
         except FileExistsError:
             try:
                 age = time.time() - lock_path.stat().st_mtime

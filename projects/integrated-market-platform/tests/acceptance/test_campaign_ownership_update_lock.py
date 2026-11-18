@@ -137,6 +137,28 @@ class OwnershipUpdateLockTests(unittest.TestCase):
         self.assertEqual(ownership.arm_status, "ARMED_RUNNING")
         self.lock.unlink()
 
+    def test_create_refused_while_an_unlink_is_pending_is_retried(self) -> None:
+        real_open = os.open
+        refusals = iter([PermissionError(13, "Permission denied")] * 2)
+
+        def _open(path, flags, *args):
+            for exc in refusals:
+                raise exc
+            return real_open(path, flags, *args)
+
+        with mock.patch.object(campaign_supervision.os, "open", side_effect=_open):
+            updated = update_ownership(self.state, lambda o: setattr(o, "arm_status", "CLEAN_SHUTDOWN"))
+        assert updated is not None
+        self.assertEqual(updated.arm_status, "CLEAN_SHUTDOWN")
+        self.assertFalse(self.lock.exists())
+
+    def test_a_lasting_permission_error_is_raised_after_the_wait(self) -> None:
+        with mock.patch.object(campaign_supervision, "OWNERSHIP_LOCK_WAIT_SECONDS", 0.1), mock.patch.object(
+            campaign_supervision.os, "open", side_effect=PermissionError(13, "Permission denied")
+        ):
+            with self.assertRaises(PermissionError):
+                update_ownership(self.state, lambda o: setattr(o, "arm_status", "CLEAN_SHUTDOWN"))
+
     def test_lock_is_released_when_the_change_raises(self) -> None:
         def _boom(_: CampaignOwnership) -> None:
             raise ValueError("refused")
