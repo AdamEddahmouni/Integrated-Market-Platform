@@ -712,6 +712,17 @@ class RiskTests(AutoBase):
         self.assertEqual([(r['outcome'], r['reason_codes']) for r in rejected], [('BLOCKED', ['ALLOCATION_QUANTITY_INVALID'])])
         self.assertIn('AAPL', previewed)
 
+    def test_a_universe_run_is_told_which_names_no_entry_could_follow(self):
+        # The run excludes these before any model call (test_screener_ai_coverage); here the controller supplies
+        # them from the ledger and from the order path's own minimum-lot check, the one execute_decision applies.
+        self.enter()
+        a = self.auto
+        bounds = a.service._order_bounds(a.service.status()['policy'])
+        self.assertEqual(bounds['occupied'], {'AAPL': 'ALREADY_HELD'})
+        stock = dict(instrument_id='MSFT', symbol='MSFT', instrument_kind='TRADABLE_SECURITY', universe='US_EQUITIES')
+        self.assertEqual(bounds['entry_lot_refusal']('MSFT', stock, 2000.0), ['ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION', 'TRADE_FRACTION_NAV'])
+        self.assertIsNone(bounds['entry_lot_refusal']('MSFT', stock, 50.0))
+
     def two_candidates(self, **sections):
         a = self.auto
         for instrument, price in (('AAPL', 150), ('NVDA', 120)):

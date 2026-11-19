@@ -1365,7 +1365,20 @@ class PaperAutomationService:
             bounds['stock_liquidity'] = {'subscription_required': getattr(self.store, 'data_mode', None) == 'LIVE_OBSERVATIONAL'}
             loop = self.reevaluation._current_loop() or {}
             bounds['quote_released_at'] = dict(loop.get('quote_released_at') or {})
+        # Names no entry could follow now are not worth a pick: one already held or with an order working, and an
+        # equity whose minimum lot the order path's own allocation check would refuse (``execute_decision``).
+        ledger = self.store.paper_ledger
+        occupied = {o['instrument_id']: 'WORKING_ORDER_PRESENT' for o in ledger.project_orders() if str(o.get('state')) in _WORKING}
+        occupied.update((p['instrument_id'], 'ALREADY_HELD') for p in ledger.project_positions() if p.get('quantity'))
+        bounds.update(occupied=occupied, entry_lot_refusal=self._entry_lot_refusal)
         return bounds
+
+    def _entry_lot_refusal(self, instrument_id, instrument, price):
+        """The order path's minimum-lot refusal codes for an entry in this instrument at this price, or None."""
+        record = dict(action_state='ENTER', instrument_id=instrument_id, instrument=dict(instrument),
+                      reference_quote=dict(source_value=str(price)))
+        lot = self.actions.entry_lot_refusal(record, instrument, 'BUY')
+        return lot['codes'] if lot else None
 
     def _slice_plan(self, universe, policy, now, engine):
         """A rolling slice for the local engine: a first-pass deadline and each row's last evaluation. None otherwise."""
