@@ -498,6 +498,41 @@ class CryptoAutonomousExecutionTests(AutoBase):
         self.assertEqual(work['subscriptions'], [self.iid])
         self.assertIn(('subscribe', self.iid, (BOOK, TRADES)), self.tape.calls)
 
+    def test_held_pair_is_resubscribed_and_priced_on_the_stream_after_a_restart(self):
+        # 2026-11-18: after the 16:11Z API restart the persisted subscriptions still listed both held crypto shorts, so
+        # the cycle kept them without subscribing the new process's Kraken stream. Nothing acknowledged TRADES, no
+        # print became an execution bar, and the 20:58Z EOD flattens were BLOCKED with REQUIRED_PRICE_MISSING.
+        a = self.auto
+        self.tape.market(self.iid, 800.0, 200.0)
+        self.start_crypto()
+        self.assertIsNotNone(a.position(self.iid))
+        feed = self.feed
+
+        class RestartedTape(Tape):
+            """The new process's stream: connected, nothing acknowledged until the controller subscribes."""
+
+            def subscribe(self, *, instrument_id, capabilities, consumer_id):
+                if TRADES in capabilities:
+                    self.ack(instrument_id, feed.now_ns())  # the venue acknowledges the new subscription
+                return super().subscribe(instrument_id=instrument_id, capabilities=capabilities, consumer_id=consumer_id)
+
+        self.tape = RestartedTape(connected_ns=feed.now_ns())
+        self.tape.market(self.iid, 801.0, 200.0)
+        instrument = a.store.paper_ledger.instrument_for(self.iid)
+        work, summary = dict(subscriptions=[self.iid]), {}  # persisted by the process before the restart
+        with patch.object(kraken_stream, '_RUNTIME', self.tape), \
+                patch.object(a.service, '_crypto_stream_runtime', lambda create: self.tape), \
+                patch.object(a.service.reevaluation, '_loop', lambda: dict(selected=[], pending_selection=None)):
+            # Before the controller re-subscribes, the close has no price: the stream never acknowledged the pair.
+            self.assertEqual(paper_projections._bars_for_paper_execution(a.store, instrument_id=self.iid, instrument=instrument), [])
+            a.service._crypto_candidate_quotes(work, summary)
+            self.assertEqual(work['subscriptions'], [self.iid])
+            self.assertEqual(self.tape.calls, [('subscribe', self.iid, (BOOK, TRADES))])
+            # A fresh print on the re-acquired stream is an execution bar on the close's own price path.
+            bars = paper_projections._bars_for_paper_execution(a.store, instrument_id=self.iid, instrument=instrument)
+        self.assertTrue(bars)
+        self.assertEqual({(bar['source'], Decimal(bar['bar_payload']['close'])) for bar in bars}, {('KRAKEN_TRADE_PRINT', Decimal('801'))})
+
 
 class BackgroundPrintBoundaryTests(unittest.TestCase):
     """Additional exact-boundary probes; no servers, providers, model, or wall-clock waits."""
