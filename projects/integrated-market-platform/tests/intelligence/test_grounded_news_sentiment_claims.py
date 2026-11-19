@@ -11,7 +11,7 @@ import json
 import unittest
 
 from market_platform_foundation.intelligence.inference.candidate_reduction import (
-    SCHEMA_VERSION, build_candidate, output_schema, parse_reduction, reference_ids,
+    SCHEMA_VERSION, build_candidate, output_schema, packet_candidates, parse_reduction, reference_ids,
 )
 from market_platform_foundation.market_data.freshness_contract import evaluate
 from tests.intelligence.test_ai_screener import NOW, output
@@ -124,6 +124,39 @@ class GroundedClaimTests(unittest.TestCase):
         # 8192-token window with a 2600-token output allowance.
         self.assertLess(len(prompt.template.encode('utf-8')), 6600)
         self.assertEqual(prompt.version, '3.4.1')
+
+
+class PerCandidateNewsNoteTests(unittest.TestCase):
+    """Lane A 2026-11-18: rationales said "no recent news" for candidates with none and were rejected as
+    UNGROUNDED_NEWS_CLAIM. Each packet candidate now says what was provided; the check itself is unchanged."""
+
+    def test_each_packet_candidate_states_its_news_or_that_it_has_none(self):
+        candidates = [make_candidate(symbol='B', news=False, sentiment=False), make_candidate(symbol='A'),
+                      make_candidate(symbol='C', sentiment=False)]
+        packet = packet_candidates(candidates)
+        self.assertEqual([p['news_provided'] for p in packet],
+                         ['no news provided; do not cite news', 'NEWS [2], SENTIMENT [3]', 'NEWS [2]'])
+        for projected in packet:
+            listed = [*projected['current_market_evidence'], *projected['reference_evidence']]
+            news = [e['reference_index'] for e in listed if e['capability'] == 'NEWS']
+            self.assertEqual(f'NEWS {news}' in projected['news_provided'], bool(news))
+        self.assertNotIn('news_provided', candidates[0])  # the canonical candidates are not mutated
+
+    def test_the_schema_explains_the_field_in_one_fixed_sentence(self):
+        def description(candidates):
+            return output_schema(candidates)['properties']['candidates']['items']['properties']['rationale']['description']
+        text = description([make_candidate()])
+        self.assertIn('news_provided', text)
+        self.assertIn('"no news provided; do not cite news"', text)
+        self.assertIn('not even to say there is none', text)
+        self.assertEqual(description([make_candidate(news=False, sentiment=False)] * 3), text)
+
+    def test_the_grounding_check_is_unchanged(self):
+        c = make_candidate(news=False, sentiment=False)
+        for rationale in ('There is no recent news for this name.', 'Sentiment data is unavailable.'):
+            with self.subTest(rationale=rationale):
+                self.assertEqual(parse_reduction(wire_output([pick([0, 1], rationale)]), [c])[1], 'UNGROUNDED_NEWS_CLAIM')
+        self.assertIsNone(parse_reduction(wire_output([pick([0, 1], 'Current quote and price change support review.')]), [c])[1])
 
 
 class ReductionContractTests(unittest.TestCase):
