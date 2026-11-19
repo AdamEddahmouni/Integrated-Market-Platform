@@ -332,10 +332,18 @@ def entry_risk_blockers(policy, *, positions, valuation, day_start_equity_minor,
         blockers.append('WORKING_ORDERS_PRESENT')
     if carry_pending:
         blockers.append('UNPLANNED_CARRY_PENDING')
-    cutoff = max(policy['schedule']['no_new_entries_minutes_before_close'], int(close_guard_minutes))
-    if session_label not in ('CONTINUOUS', 'TRADING') and (minutes_to_close is None or minutes_to_close <= cutoff):
+    if entry_window_closed(policy, minutes_to_close=minutes_to_close, session_label=session_label,
+                           close_guard_minutes=close_guard_minutes):
         blockers.append('ENTRY_WINDOW_CLOSED')
     return blockers
+
+
+def entry_window_closed(policy, *, minutes_to_close, session_label='REGULAR', close_guard_minutes=0):
+    """Whether no new entry may be attempted this close to the bell: the owner's cutoff or the close-out window,
+    whichever is wider. A continuous market has no close. The one predicate the entry gate and the controller's
+    entry-only work (universe runs, flat-candidate decisions) both read, so the two cannot drift apart."""
+    cutoff = max(policy['schedule']['no_new_entries_minutes_before_close'], int(close_guard_minutes))
+    return session_label not in ('CONTINUOUS', 'TRADING') and (minutes_to_close is None or minutes_to_close <= cutoff)
 
 
 def overnight_limits(policy):

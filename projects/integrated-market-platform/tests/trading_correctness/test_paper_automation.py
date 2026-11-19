@@ -735,6 +735,17 @@ class RiskTests(AutoBase):
         self.assertEqual([(r['outcome'], r['reason_codes']) for r in rejected], [('BLOCKED', ['ALLOCATION_QUANTITY_INVALID'])])
         self.assertIn('AAPL', previewed)
 
+    def test_a_universe_run_is_told_which_names_no_entry_could_follow(self):
+        # The run excludes these before any model call (test_screener_ai_coverage); here the controller supplies
+        # them from the ledger and from the order path's own minimum-lot check, the one execute_decision applies.
+        self.enter()
+        a = self.auto
+        bounds = a.service._order_bounds(a.service.status()['policy'])
+        self.assertEqual(bounds['occupied'], {'AAPL': 'ALREADY_HELD'})
+        stock = dict(instrument_id='MSFT', symbol='MSFT', instrument_kind='TRADABLE_SECURITY', universe='US_EQUITIES')
+        self.assertEqual(bounds['entry_lot_refusal']('MSFT', stock, 2000.0), ['ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION', 'TRADE_FRACTION_NAV'])
+        self.assertIsNone(bounds['entry_lot_refusal']('MSFT', stock, 50.0))
+
     def two_candidates(self, **sections):
         a = self.auto
         for instrument, price in (('AAPL', 150), ('NVDA', 120)):
@@ -809,17 +820,43 @@ class RiskTests(AutoBase):
 
     def test_entry_window_and_entry_switch(self):
         a = self.auto
-        a.minutes_to_close = 10
         a.quote('AAPL', 150, 2)
         a.opportunity('AAPL')
         a.go()
         a.cycle()
         a.select('AAPL')
-        outcomes = [o for _ in range(2) for o in a.cycle()['actions']]
-        self.assertEqual(outcomes[0]['outcome'], 'BLOCKED')
-        self.assertIn('ENTRY_WINDOW_CLOSED', outcomes[0]['reason_codes'])
-        self.assertEqual(len(outcomes), 1)  # the same refusal is recorded once, not every cycle
+        # 15:48 ET: past the owner's 15-minute cutoff. The selection is adopted, but nothing that only feeds an entry
+        # runs: no decision on the flat candidate, no entry intent, no new universe run.
+        a.minutes_to_close = 12
+        calls = a.provider.calls
+        outcomes = [o for _ in range(3) for o in a.cycle(1800)['actions']]
+        self.assertEqual(outcomes, [])
+        self.assertEqual(a.provider.calls, calls)
+        self.assertEqual(a.events('PAPER_INTENT_BLOCKED'), [])
+        self.assertEqual(len(a.runs.started), 1)
+        self.assertIn('ENTRY_WINDOW_CLOSED', a.events('UNIVERSE_RUN_SKIPPED')[0]['reason_codes'])
         self.assertEqual(self.automation_orders(), [])
+
+    def test_past_the_entry_cutoff_held_names_are_still_reviewed_exited_and_flattened(self):
+        self.enter()
+        a = self.auto
+        started = len(a.runs.started)
+        a.minutes_to_close = 12
+        a.quote('AAPL', 152, -2)  # the held name's review proposes the thesis exit
+        outcomes = [o for _ in range(2) for o in a.cycle(1800)['actions']]
+        self.assertEqual([(o['instrument_id'], o['action'], o['outcome']) for o in outcomes], [('AAPL', 'EXIT', 'SUBMITTED')])
+        self.assertIsNone(a.position('AAPL'))
+        self.assertEqual(len(a.runs.started), started)  # no universe run past the cutoff, even once the interval is due
+
+    def test_past_the_entry_cutoff_the_eod_flatten_still_runs(self):
+        self.enter()
+        a = self.auto
+        started = len(a.runs.started)
+        a.minutes_to_close = 8
+        a.quote('AAPL', 151, 2)
+        flattened = [o for o in a.cycle(1800)['actions'] if o['action'] == 'EOD_FLATTEN']
+        self.assertEqual([(o['outcome'], o['quantity']) for o in flattened], [('SUBMITTED', 6)])
+        self.assertEqual(len(a.runs.started), started)
 
     def test_entries_disabled_still_allows_exits(self):
         self.enter()

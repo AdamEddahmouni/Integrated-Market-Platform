@@ -380,6 +380,32 @@ class StockLiquidityTests(unittest.TestCase):
         self.assertEqual((h.block["status"], h.block["reason"]), ("EVIDENCE_PROVIDER_UNAVAILABLE", "MARKET_SNAPSHOT_UNAVAILABLE"))
         self.assertEqual(h.provider.calls, 0)
 
+    def test_held_working_and_lot_refused_names_are_not_sent_and_cannot_be_picked(self):
+        # 2026-11-18: TTWO was picked while held, COST was picked and then refused ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION.
+        asked = []
+
+        def lot(iid, instrument, price):
+            asked.append((iid, instrument["instrument_kind"], price))
+            return ["ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION", "TRADE_FRACTION_NAV"] if price > 500 else None
+
+        h, _ = self.harness([stock_quote(), stock_quote(), stock_quote(900.0), stock_quote()])
+        h.reader.rows[2]["fields"]["price"]["value"] = 900.0  # the row's admitted quote evidence
+        h.run(order_bounds={**STOCK_ORDER_BOUNDS, "entry_lot_refusal": lot,
+                            "occupied": {instrument_id(0): "ALREADY_HELD", instrument_id(1): "WORKING_ORDER_PRESENT"}})
+        self.assertEqual(h.provider.seen, [[instrument_id(3)]])
+        self.assertEqual(h.selected(), [instrument_id(3)])
+        self.assertEqual(h.block["eligible_count"], 1)
+        # Held and working rows are excluded without a lot check; the lot check is asked at the admitted price.
+        self.assertEqual(asked, [(instrument_id(2), "TRADABLE_SECURITY", 900.0), (instrument_id(3), "TRADABLE_SECURITY", 100.0)])
+        reasons = h.block["counts"]["reasons"]
+        self.assertEqual(reasons.get("INELIGIBLE:ENTRY_NOT_POSSIBLE"), 3, reasons)
+        reconciled(self, h.block, 4)
+
+    def test_no_occupancy_or_lot_check_leaves_the_stock_floor_unchanged(self):
+        h, _ = self.harness([stock_quote(900.0)])
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual(h.selected(), [instrument_id(0)])
+
     def test_quote_released_after_current_print_needs_a_new_observation(self):
         h, _ = self.harness([stock_quote(), stock_quote()], ages={instrument_id(0): 4})
         h.run(order_bounds={**STOCK_ORDER_BOUNDS, "quote_released_at": {instrument_id(0): NOW - 2, instrument_id(1): NOW - 2}})

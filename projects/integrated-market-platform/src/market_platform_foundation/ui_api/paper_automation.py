@@ -34,7 +34,7 @@ from ..build_identity import record_provenance
 from ..intelligence.inference.hashing import input_hash_from_dict
 from ..intelligence.inference.paper_automation import (
     ARM_ACKNOWLEDGEMENT, AutomationStatus, entry_below_minimum, IntentState, build_policy, decision_permitted, derive_status,
-    entry_risk_blockers, exposure_minor, intent_identity, optional_fields, required_fields, should_run_universe,
+    entry_risk_blockers, entry_window_closed, exposure_minor, intent_identity, optional_fields, required_fields, should_run_universe,
     size_entry, spending_gate, universe_fingerprint, universe_material_change, universe_scopes,
     overnight_limits, sessions_held, select_overnight_carry,
 )
@@ -1167,7 +1167,10 @@ class PaperAutomationService:
         # Action decisions are not withheld while a universe run is active: the local runtime admits one request at a
         # time, so a decision waits behind at most the batch in flight and is then measured on its own fresh evidence.
         model_gate = gate
-        receipt = self.reevaluation.driven_cycle(ReevaluationTrigger.SCHEDULED_CADENCE, scheduled, missed=missed, model_gate=model_gate)
+        # Past the entry cutoff a flat candidate's decision could only feed an entry the gate refuses: none is made.
+        # Held names keep their reviews, and stops and the end-of-day flatten run above, unaffected.
+        receipt = self.reevaluation.driven_cycle(ReevaluationTrigger.SCHEDULED_CADENCE, scheduled, missed=missed, model_gate=model_gate,
+                                                 entries_closed=self._entries_closed(policy, session))
         summary['reevaluation'] = dict(cycle_id=receipt['cycle_id'], cycle_status=receipt['cycle_status'], reason_codes=receipt['reason_codes'][:12],
                                        position_count=receipt['position_count'], candidate_count=receipt['candidate_count'],
                                        model_call_count=receipt['model_call_count'], candidate_source=receipt.get('candidate_source'),
@@ -1296,6 +1299,9 @@ class PaperAutomationService:
             # Only a run yields: a block or deferral keeps its own reason.
             decision = dict(decision='DEFER', reason_codes=['UNIVERSE_PEER_WAITING'], next_eligible_epoch=None,
                             detail=dict(run_id='SHARED_ACCOUNT_PEER_WAITING'))
+        if decision['decision'] == 'RUN' and self._entries_closed(policy, session):
+            # A selection only feeds new entries, and none may be attempted past the cutoff: no run, no model time.
+            decision = dict(decision='SKIP', reason_codes=['ENTRY_WINDOW_CLOSED'], next_eligible_epoch=None, detail={})
         previous = universe.get('last_decision') or {}
         universe['last_decision'] = dict(decision, at_iso=_iso(now), next_eligible_iso=_iso(decision['next_eligible_epoch']))
         if decision['decision'] == 'RUN' and not universe.get('active_run_id') and gate['allowed']:
@@ -1339,6 +1345,12 @@ class PaperAutomationService:
                                        decision=decision, next_due=_iso(decision['next_eligible_epoch']))
         work['universe'] = universe
 
+    @staticmethod
+    def _entries_closed(policy, session):
+        """The entry gate's own window test (see ``execute_decision``), for work that could only feed an entry."""
+        return entry_window_closed(policy, minutes_to_close=session.get('minutes_to_close'), session_label=session.get('label'),
+                                   close_guard_minutes=EOD_FLATTEN_MINUTES)
+
     def _order_bounds(self, policy):
         """The caps every entry is sized under, so the run spends no model time on a row no entry could ever size."""
         account = self.store.paper_ledger.policy
@@ -1353,7 +1365,20 @@ class PaperAutomationService:
             bounds['stock_liquidity'] = {'subscription_required': getattr(self.store, 'data_mode', None) == 'LIVE_OBSERVATIONAL'}
             loop = self.reevaluation._current_loop() or {}
             bounds['quote_released_at'] = dict(loop.get('quote_released_at') or {})
+        # Names no entry could follow now are not worth a pick: one already held or with an order working, and an
+        # equity whose minimum lot the order path's own allocation check would refuse (``execute_decision``).
+        ledger = self.store.paper_ledger
+        occupied = {o['instrument_id']: 'WORKING_ORDER_PRESENT' for o in ledger.project_orders() if str(o.get('state')) in _WORKING}
+        occupied.update((p['instrument_id'], 'ALREADY_HELD') for p in ledger.project_positions() if p.get('quantity'))
+        bounds.update(occupied=occupied, entry_lot_refusal=self._entry_lot_refusal)
         return bounds
+
+    def _entry_lot_refusal(self, instrument_id, instrument, price):
+        """The order path's minimum-lot refusal codes for an entry in this instrument at this price, or None."""
+        record = dict(action_state='ENTER', instrument_id=instrument_id, instrument=dict(instrument),
+                      reference_quote=dict(source_value=str(price)))
+        lot = self.actions.entry_lot_refusal(record, instrument, 'BUY')
+        return lot['codes'] if lot else None
 
     def _slice_plan(self, universe, policy, now, engine):
         """A rolling slice for the local engine: a first-pass deadline and each row's last evaluation. None otherwise."""
@@ -1648,10 +1673,12 @@ class PaperAutomationService:
         positions = [p for p in ledger.project_positions() if p.get('quantity')]
         held = [p['instrument_id'] for p in positions]
         queue = []
+        # Past the cutoff an entry is refused at the gate whatever it is, so none is walked into an intent.
+        actionable = ('EXIT',) if self._entries_closed(policy, session) else ('ENTER', 'EXIT')
         for iid in dict.fromkeys([*held, *(loop.get('selected') or [])]):
             history = self.actions.history(iid)
             latest = history[0] if history else None
-            if not latest or latest['action_state'] not in ('ENTER', 'EXIT') or timestamp(latest['valid_until']) <= timestamp(now):
+            if not latest or latest['action_state'] not in actionable or timestamp(latest['valid_until']) <= timestamp(now):
                 continue
             queue.append(latest)
         valuation = ledger.project_valuation()

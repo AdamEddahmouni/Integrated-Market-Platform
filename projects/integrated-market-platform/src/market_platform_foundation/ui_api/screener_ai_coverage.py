@@ -47,6 +47,8 @@ COMPLETE_NO_SELECTION = "COMPLETE_NO_SELECTION"
 NO_ELIGIBLE_ROWS = "NO_ELIGIBLE_ROWS"
 # An eligible row no entry could size under the automation's caps: ineligible, with the bound that refuses it.
 BELOW_ORDER_MINIMUM = "BELOW_ORDER_MINIMUM"
+# A row the automation could not enter now: already held, an order working, or a lot over the entry allocation.
+ENTRY_NOT_POSSIBLE = "ENTRY_NOT_POSSIBLE"
 EMPTY_UNIVERSE = "EMPTY_UNIVERSE"
 # Nothing was eligible because the quote source itself returned nothing: not a statement about the rows.
 EVIDENCE_PROVIDER_UNAVAILABLE = "EVIDENCE_PROVIDER_UNAVAILABLE"
@@ -825,23 +827,48 @@ class ScreenerAiCoverage:
 
         Only a crypto pair is judged: its venue order rules (minimum size, lot, minimum notional) come with the
         catalog row, and its current price with the admitted quote. A row missing any of these is kept: an unknown
-        is never a refusal here, and the order path still sizes and gates every entry."""
+        is never a refusal here, and the order path still sizes and gates every entry.
+
+        The automation's own bounds can also name rows no entry could follow now: ``occupied`` (instrument id ->
+        ``ALREADY_HELD`` or ``WORKING_ORDER_PRESENT``) and ``entry_lot_refusal``, the order path's own minimum-lot
+        check, asked for an equity or ETF at its admitted price. Those become INELIGIBLE with that reason, so a pick
+        is never spent on a name that cannot become an entry."""
         if not self._order_bounds:
             return eligible
+        occupied = self._order_bounds.get("occupied") or {}
         kept = []
         for key in eligible:
+            if key in occupied:
+                run.classes[key] = (INELIGIBLE, [ENTRY_NOT_POSSIBLE, occupied[key]])
+                continue
             reason = self._unsizeable(candidates[key], run.rows[key])
-            if reason is None:
-                kept.append(key)
-            else:
+            if reason is not None:
                 run.classes[key] = (INELIGIBLE, [BELOW_ORDER_MINIMUM, reason])
+                continue
+            refusal = self._lot_refused(candidates[key], run.rows[key])
+            if refusal:
+                run.classes[key] = (INELIGIBLE, [ENTRY_NOT_POSSIBLE, *refusal])
+                continue
+            kept.append(key)
         return kept
+
+    @staticmethod
+    def _quote_price(candidate: dict[str, Any]) -> Any:
+        return next((e["facts"].get("price") for e in candidate["current_market_evidence"]
+                     if e["capability"] == "QUOTE" and not e["weak_reasons"] and e["facts"].get("price")), None)
+
+    def _lot_refused(self, candidate: dict[str, Any], row: dict[str, Any]) -> list[str] | None:
+        check = self._order_bounds.get("entry_lot_refusal")
+        instrument = row.get("instrument") or {}
+        price = self._quote_price(candidate)
+        if not callable(check) or instrument.get("instrument_kind") not in ("TRADABLE_SECURITY", "ETF_FUND") or not price:
+            return None
+        return check(instrument["instrument_id"], instrument, price)
 
     def _unsizeable(self, candidate: dict[str, Any], row: dict[str, Any]) -> str | None:
         if (row.get("instrument") or {}).get("instrument_kind") != "CRYPTO_PAIR":
             return None
-        price = next((e["facts"].get("price") for e in candidate["current_market_evidence"]
-                      if e["capability"] == "QUOTE" and not e["weak_reasons"] and e["facts"].get("price")), None)
+        price = self._quote_price(candidate)
         decimals = row.get("price_decimals")
         try:
             scale = 10 ** int(decimals)
