@@ -888,6 +888,7 @@ class PaperExecutionLedger:
         entries = {str(entry["fill_id"]): entry for entry in projection["entries"]}
         entries.update(self._project_crypto_trade_entries())
         orders = {str(order.get("order_id")): order for order in self.project_orders()}
+        intents = self.intents_by_order()  # one pass; a per-fill lookup rescans every event (report timed out on 11-18)
         scale = int(self.policy["price_scale"])
         trades: list[dict[str, Any]] = []
         emitted_crypto_fills: set[str] = set()
@@ -903,7 +904,7 @@ class PaperExecutionLedger:
                 continue
             order_id = str(payload.get("order_id") or fill.get("order_id") or "")
             order = orders.get(order_id, {})
-            intent = self.lookup_intent_for_order(order_id) or {}
+            intent = intents.get(order_id) or {}
             snapshot = intent.get("decision_source_snapshot")
             reasons = snapshot.get("reasons", []) if isinstance(snapshot, dict) else []
             decision_id = next(
@@ -1263,6 +1264,7 @@ class PaperExecutionLedger:
         mutable counter, so replay/restart reproduces identical totals.
         """
         totals: dict[str, dict[str, Any]] = {}
+        intents = self.intents_by_order()  # once: this runs inside every project_orders() call
         for event in self.events:
             if event["event_type"] != "FillRecorded":
                 continue
@@ -1273,7 +1275,7 @@ class PaperExecutionLedger:
             fill = payload.get("fill")
             if not isinstance(fill, dict) or not order_id:
                 continue
-            intent = self.lookup_intent_for_order(order_id) or {}
+            intent = intents.get(order_id) or {}
             fractional = (intent.get("instrument") or {}).get("instrument_kind") == "CRYPTO_PAIR"
             quantity = exact_quantity(fill.get("fill_quantity") or 0) if fractional else int(fill.get("fill_quantity") or 0)
             price = int(fill.get("fill_price_minor") or 0)
@@ -1315,6 +1317,28 @@ class PaperExecutionLedger:
                 if isinstance(intent, dict) and str(intent.get("intent_id")) == intent_id:
                     return intent
         return None
+
+    def intents_by_order(self) -> dict[str, dict[str, Any]]:
+        """``lookup_intent_for_order`` for every submitted order in two passes, for callers that walk many fills."""
+        intents: dict[str, dict[str, Any]] = {}
+        for event in self.events:
+            if event["event_type"] != "OrderIntentCreated":
+                continue
+            payload = event.get("payload")
+            intent = payload.get("intent") if isinstance(payload, dict) else None
+            if isinstance(intent, dict):
+                intents.setdefault(str(intent.get("intent_id")), intent)
+        bound: dict[str, dict[str, Any]] = {}
+        for event in self.events:
+            if event["event_type"] != "OrderSubmitted":
+                continue
+            payload = event.get("payload")
+            if not isinstance(payload, dict) or not isinstance(payload.get("order"), dict):
+                continue
+            order_id, intent_id = str(payload["order"].get("order_id")), payload.get("intent_id")
+            if order_id not in bound and isinstance(intent_id, str) and intent_id in intents:
+                bound[order_id] = intents[intent_id]
+        return bound
 
     def append_late_fill_reconciliation(
         self,

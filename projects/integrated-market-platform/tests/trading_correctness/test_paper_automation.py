@@ -161,6 +161,29 @@ class EndToEndTests(AutoBase):
                          a.reevaluation.repository.latest_loop(after['account_id'])['policy'])
         self.assertEqual(self.store.paper_ledger.policy['max_order_shares'], 100)
 
+    def test_report_cost_does_not_grow_with_a_lookup_per_fill(self):
+        # Live 2026-11-18: /paper/automation/report ran past 90 s. Every trade called lookup_order, which rebuilds the
+        # whole order projection, and project_trades rescanned every event per fill. Each is now built once per call.
+        self.enter()
+        a = self.auto
+        a.quote('AAPL', 153, -2)
+        a.cycle(400)
+        ledger = a.service.store.paper_ledger
+        expected = {str(o['order_id']): ledger.lookup_intent_for_order(str(o['order_id'])) for o in ledger.project_orders()}
+        self.assertEqual({k: v for k, v in ledger.intents_by_order().items() if k in expected},
+                         {k: v for k, v in expected.items() if v is not None})
+        before = a.service.report()
+        with unittest.mock.patch.object(ledger, 'project_orders', wraps=ledger.project_orders) as orders, \
+                unittest.mock.patch.object(ledger, 'lookup_order', wraps=ledger.lookup_order) as per_trade:
+            report = a.service.report()
+        self.assertEqual(report['fills']['count'], 2)
+        self.assertEqual({k: v for k, v in report.items() if k != 'generated_at'}, {k: v for k, v in before.items() if k != 'generated_at'})
+        self.assertEqual(per_trade.call_count, 0)
+        self.assertLessEqual(orders.call_count, 3)  # report, project_trades, and at most one other projection; never per fill
+        with unittest.mock.patch.object(ledger, 'lookup_intent_for_order', wraps=ledger.lookup_intent_for_order) as per_fill:
+            self.assertEqual(len(ledger.project_trades()), 2)
+        self.assertEqual(per_fill.call_count, 0)
+
 
 class ImmediateRepreviewTests(AutoBase):
     clock_type = TickingClock
