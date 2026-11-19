@@ -1300,7 +1300,7 @@ class PaperAutomationService:
         universe['last_decision'] = dict(decision, at_iso=_iso(now), next_eligible_iso=_iso(decision['next_eligible_epoch']))
         if decision['decision'] == 'RUN' and not universe.get('active_run_id') and gate['allowed']:
             limit = self._remaining_allowance(policy, engine)
-            slice_plan = self._slice_plan(universe, policy, now, engine)
+            slice_plan = self._slice_plan(universe, policy, self._warm_local_engine(engine, now), engine)
             started = self.runs.start(account, policy['scope'], spend_limit=limit, origin='AUTOMATION',
                                       order_bounds=self._order_bounds(policy), **({'slice_plan': slice_plan} if slice_plan else {}))
             if started.get('deferred'):
@@ -1354,6 +1354,19 @@ class PaperAutomationService:
             loop = self.reevaluation._current_loop() or {}
             bounds['quote_released_at'] = dict(loop.get('quote_released_at') or {})
         return bounds
+
+    def _warm_local_engine(self, engine, now):
+        """Start the local model before the slice clock starts, so a cold start does not eat the slice. Returns the
+        time to plan from; a start failure changes nothing (each row then fails closed as it does today)."""
+        if engine.get('runtime') != 'LOCAL_MODEL':
+            return now
+        try:
+            warm = getattr(self.reevaluation.actions._provider(), 'warm_up', None)
+            if not callable(warm) or warm() is not None:
+                return now
+        except Exception:
+            return now
+        return max(now, self.clock())
 
     def _slice_plan(self, universe, policy, now, engine):
         """A rolling slice for the local engine: a first-pass deadline and each row's last evaluation. None otherwise."""
