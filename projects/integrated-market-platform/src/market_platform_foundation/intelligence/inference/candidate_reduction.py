@@ -47,8 +47,27 @@ def packet_candidates(candidates: list[dict]) -> list[dict]:
         offset = len(c['current_market_evidence'])
         item['current_market_evidence'] = [{**e, 'reference_index': i} for i, e in enumerate(c['current_market_evidence'])]
         item['reference_evidence'] = [{**e, 'reference_index': offset + i} for i, e in enumerate(c['reference_evidence'])]
+        item['news_provided'] = news_provided(c)
         result.append(item)
     return result
+
+
+NO_NEWS = 'no news provided; do not cite news'
+# The schema is flat across candidates (see output_schema), so the per-candidate statement lives in the packet.
+NEWS_NOTE = (' Each candidate\'s news_provided lists its NEWS and SENTIMENT reference_index values. When it says "'
+             + NO_NEWS + '", the rationale must not use the words news, headline, story, sentiment or FinBERT, not even to say there is none.')
+
+
+def news_provided(candidate: dict) -> str:
+    """Which NEWS and SENTIMENT items this candidate has, by reference_index, or that it has none.
+
+    The grounding check rejects any news or sentiment word without a matching reference, even "no recent news"
+    (Lane A, 2026-11-18: UNGROUNDED_NEWS_CLAIM). Stating it per candidate leaves the check unchanged.
+    """
+    listed = (*candidate['current_market_evidence'], *candidate['reference_evidence'])
+    found = [f'{family} {[i for i, e in enumerate(listed) if e["capability"] == family]}'
+             for family in ('NEWS', 'SENTIMENT') if any(e['capability'] == family for e in listed)]
+    return ', '.join(found) if found else NO_NEWS
 
 
 def bounded_facts(value: Any, *, depth: int = 0) -> Any:
@@ -176,7 +195,7 @@ def output_schema(candidates: list[dict]) -> dict:
     properties = dict(candidate_key={'type': 'integer', 'enum': list(range(len(candidates))) or [0],
             'description': 'The candidate_key of the selected candidate. It binds the instrument and its fixed weak and missing lists.'},
         rank={'type': 'integer', 'enum': list(range(1, MAX_SELECTED+1))}, rationale={'type': 'string',
-            'description': 'Grounded solely in cited supporting_refs: a sentence that mentions news or sentiment must have the matching NEWS or SENTIMENT reference_index in supporting_refs or conflicting_refs, and no sentence may describe evidence that is not cited.'},
+            'description': 'Grounded solely in cited supporting_refs: a sentence that mentions news or sentiment must have the matching NEWS or SENTIMENT reference_index in supporting_refs or conflicting_refs, and no sentence may describe evidence that is not cited.' + NEWS_NOTE},
         supporting_refs={**ref_list, 'items': {'type': 'integer', 'enum': strong_refs}, 'minItems': 1, 'description': 'reference_index values of the selected candidate: at least two strong references including a current quote; at most 12 distinct.'},
         conflicting_refs=conflict_list, uncertainties={'type': 'array', 'items': {'type': 'string'}, 'description': 'At most 12 distinct strings.'})
     items = dict(type='object', additionalProperties=False, required=list(properties), properties=properties)

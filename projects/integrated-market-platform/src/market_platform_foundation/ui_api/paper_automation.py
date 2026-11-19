@@ -2452,7 +2452,9 @@ class PaperAutomationService:
         """
         controller = self._controller()
         ledger, account = self.store.paper_ledger, controller['account_id']
-        trades = [t for t in ledger.project_trades() if str(t.get('order_id') or '') and str((ledger.lookup_order(t['order_id']) or {}).get('client_order_id') or '').startswith('PAI-')]
+        # One order projection for all trades: a per-trade lookup_order rebuilds it each time (report timed out on 11-18).
+        orders = {str(o.get('order_id')): o for o in ledger.project_orders()}
+        trades = [t for t in ledger.project_trades() if str(t.get('order_id') or '') and str((orders.get(str(t['order_id'])) or {}).get('client_order_id') or '').startswith('PAI-')]
         closing = [t for t in trades if t['realized_pnl_minor'] is not None]
         wins = [t['realized_pnl_minor'] for t in closing if t['realized_pnl_minor'] > 0]
         losses = [t['realized_pnl_minor'] for t in closing if t['realized_pnl_minor'] < 0]
