@@ -11,6 +11,12 @@ model. The application parser still validates every result.
 ``preflight`` sends the same request to the token-count endpoint, which bills nothing and
 generates nothing: it reports the input tokens and whether the provider accepts the body.
 
+Prompt caching: a cache write costs 1.25x the input price, so a breakpoint is sent only for a fixed prefix (tool,
+system and the prompt template's opening) that this process already sent in the last ``CACHE_TTL_SECONDS``: a
+one-off request never pays the write premium, a repeated one pays it once and then reads. The reported
+``tokens_input`` is the whole prompt (uncached + cache-written + cache-read); the split is in
+``diagnostics["cache_usage"]`` and settles the dollar ledger at the cached prices.
+
 ``BudgetedProvider`` wraps any provider with ``DailyBudget``, a persisted per-day
 limit on requests and tokens, and with the hard dollar caps of ``paid_spend.DollarLedger``. Before each call it reserves the worst case (the prompt
 estimate plus ``max_tokens``). A call that could cross either limit is refused before
@@ -27,6 +33,7 @@ operator sees, never a loop that keeps billing.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -45,7 +52,7 @@ from urllib.request import Request, urlopen
 
 from .anthropic_models import (
     CLAUDE_MODELS, TOOL_NAME, UNSUPPORTED, ModelRequestContractUnsupported, build_request, contract_status,
-    count_request, output_tokens,
+    count_request, output_tokens, static_prefix,
 )
 from .config import IntelligenceInferenceConfig
 from .contracts import IntelligenceInputPacket, IntelligenceTaskType, ParsingStatus
@@ -83,6 +90,8 @@ HOLD_IDLE_SECONDS = 900
 _HOLD: ContextVar[tuple[str, int] | None] = ContextVar("imp_synthesis_budget_hold", default=None)
 _BUDGET_LOCKS: dict[str, threading.RLock] = {}
 _BUDGET_LOCKS_LOCK = threading.Lock()
+# The vendor's 5-minute cache lifetime, measured start to start.
+CACHE_TTL_SECONDS = 300
 
 Poster = Callable[[str, bytes, dict[str, str], float], tuple[int, bytes]]
 
@@ -113,6 +122,23 @@ def rejection_reason(status: int, payload: dict[str, Any]) -> str:
             if any(marker in message for marker in markers):
                 return reason
     return f"ANTHROPIC_{kind}"
+
+
+def usage_counts(usage_block: dict[str, Any]) -> tuple[int | None, int | None, dict[str, int] | None]:
+    """(whole prompt tokens, output tokens, cache split) from a Messages ``usage`` block.
+
+    The API reports ``input_tokens`` as the uncached remainder only; the prompt is that plus the cache-written and
+    cache-read tokens. A malformed cache count makes the prompt size unknown rather than understated."""
+
+    uncached, output = usage_block.get("input_tokens"), usage_block.get("output_tokens")
+    written, read = usage_block.get("cache_creation_input_tokens", 0), usage_block.get("cache_read_input_tokens", 0)
+    written = 0 if written is None else written
+    read = 0 if read is None else read
+    if type(uncached) is not int or type(written) is not int or type(read) is not int or min(uncached, written, read) < 0:
+        return None, output, None
+    cache = {"cache_creation_input_tokens": written, "cache_read_input_tokens": read,
+             "uncached_input_tokens": uncached}
+    return uncached + written + read, output, cache
 
 
 def estimate_tokens(text: str, model_id: str | None = None) -> int:
@@ -341,16 +367,74 @@ class AnthropicSynthesisProvider:
     provider_id = PROVIDER_ID
     runtime = "PAID_API"
 
-    def __init__(self, *, api_key: str, model: str | None = None, poster: Poster = _http_post) -> None:
+    def __init__(self, *, api_key: str, model: str | None = None, poster: Poster = _http_post,
+                 prompt_caching: bool = True, clock: Callable[[], float] = time.monotonic) -> None:
         self._api_key = (api_key or "").strip()
         self.model_id = (model or "").strip() or DEFAULT_MODEL
         self._post = poster
+        # A request sent with cache breakpoints is reserved at the cache-write price (``will_cache``).
+        self.prompt_caching = bool(prompt_caching)
+        self._clock = clock
+        self._sent_prefixes: dict[str, float] = {}
 
     def _error(self, code: InferenceErrorCode, message: str, status: ParsingStatus, started: float,
-               usage: tuple[int | None, int | None] = (None, None)) -> ProviderInferenceResponse:
+               usage: tuple[int | None, int | None] = (None, None),
+               cache: dict[str, int] | None = None) -> ProviderInferenceResponse:
         return ProviderInferenceResponse(raw_text="", provider_id=self.provider_id, model_id=self.model_id, error_code=code,
                                          error_message=message, parsing_status=status, tokens_input=usage[0],
-                                         tokens_output=usage[1], latency_ms=int((time.perf_counter() - started) * 1000))
+                                         tokens_output=usage[1], latency_ms=int((time.perf_counter() - started) * 1000),
+                                         diagnostics={"cache_usage": cache} if cache else None)
+
+    def _fixed_prefix(self, packet: IntelligenceInputPacket, rendered_prompt: str,
+                      config: IntelligenceInferenceConfig) -> str:
+        """The prompt template's fixed opening when the rendered prompt starts with it, else empty."""
+
+        from .prompts import PromptRegistry
+
+        try:
+            prompt = (PromptRegistry().get_by_id(config.prompt_id) if config.prompt_id
+                      else PromptRegistry().get_for_task(packet.task_type))
+        except (KeyError, ValueError):
+            return ""
+        prefix = static_prefix(prompt.template)
+        return prefix if prefix and rendered_prompt.startswith(prefix) else ""
+
+    def _prefix_key(self, body: dict[str, Any], prefix: str) -> str:
+        fixed = json.dumps([self.model_id, body.get("tools"), body.get("system"), prefix], sort_keys=True,
+                           ensure_ascii=False, separators=(",", ":"))
+        return hashlib.sha256(fixed.encode("utf-8")).hexdigest()
+
+    def _cache_prefix(self, packet: IntelligenceInputPacket, rendered_prompt: str,
+                      config: IntelligenceInferenceConfig) -> tuple[str | None, str | None]:
+        """(cache_prefix for ``build_request``, the fixed prefix's key). None when this request should not cache."""
+
+        if not self.prompt_caching:
+            return None, None
+        from .schema_dispatch import schema_for_packet
+
+        prefix = self._fixed_prefix(packet, rendered_prompt, config)
+        plain = build_request(self.model_id, task_type=packet.task_type, input_schema=schema_for_packet(packet),
+                              rendered_prompt=rendered_prompt, max_tokens=config.max_tokens)
+        key = self._prefix_key(plain, prefix)
+        sent = self._sent_prefixes.get(key)
+        repeated = sent is not None and self._clock() - sent < CACHE_TTL_SECONDS
+        return (prefix if repeated else None), key
+
+    def will_cache(self, packet: IntelligenceInputPacket, *, rendered_prompt: str,
+                   config: IntelligenceInferenceConfig) -> bool:
+        """Whether this request would be sent with cache breakpoints (and may be billed as a cache write)."""
+
+        try:
+            return self._cache_prefix(packet, rendered_prompt, config)[0] is not None
+        except ModelRequestContractUnsupported:
+            return False
+
+    def _remember_prefix(self, key: str | None) -> None:
+        if key is None:
+            return
+        now = self._clock()
+        self._sent_prefixes = {k: t for k, t in self._sent_prefixes.items() if now - t < CACHE_TTL_SECONDS}
+        self._sent_prefixes[key] = now
 
     @property
     def reasoning_headroom(self) -> int:
@@ -369,8 +453,9 @@ class AnthropicSynthesisProvider:
 
         from .schema_dispatch import schema_for_packet
 
+        cache_prefix, _ = self._cache_prefix(packet, rendered_prompt, config)
         return build_request(self.model_id, task_type=packet.task_type, input_schema=schema_for_packet(packet),
-                             rendered_prompt=rendered_prompt, max_tokens=config.max_tokens)
+                             rendered_prompt=rendered_prompt, max_tokens=config.max_tokens, cache_prefix=cache_prefix)
 
     def _headers(self) -> dict[str, str]:
         return {"Content-Type": "application/json", "x-api-key": self._api_key, "anthropic-version": API_VERSION}
@@ -436,10 +521,13 @@ class AnthropicSynthesisProvider:
             return self._error(InferenceErrorCode.PROVIDER_AUTH_FAILURE, "API_KEY_MISSING", ParsingStatus.PROVIDER_ERROR, started)
         try:
             body = self.request_body(packet, rendered_prompt=rendered_prompt, config=config)
+            _, prefix_key = self._cache_prefix(packet, rendered_prompt, config)
         except ModelRequestContractUnsupported:
             # Refused here, before any request: the selected model stays on the receipt and nothing replaces it.
             return self._error(InferenceErrorCode.INFERENCE_UNAVAILABLE, UNSUPPORTED, ParsingStatus.PROVIDER_ERROR, started)
         response = self._dispatch(body, started, config)
+        if response.tokens_input is not None:
+            self._remember_prefix(prefix_key)  # the request reached the model: its prefix may be cached from now on
         return replace(response, diagnostics={**(response.diagnostics or {}), "request_settings": self.request_settings(body)})
 
     def _dispatch(self, body: dict[str, Any], started: float, config: IntelligenceInferenceConfig) -> ProviderInferenceResponse:
@@ -466,29 +554,31 @@ class AnthropicSynthesisProvider:
             # A stable class only (e.g. INVALID_REQUEST_ERROR for a bad model id or an empty credit balance).
             return self._error(code, rejection_reason(status, payload), ParsingStatus.PROVIDER_ERROR, started)
         usage_block = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
-        usage = (usage_block.get("input_tokens"), usage_block.get("output_tokens"))
+        prompt_tokens, output_count, cache = usage_counts(usage_block)
+        usage = (prompt_tokens, output_count)
         if payload.get("stop_reason") == "max_tokens":
             return self._error(InferenceErrorCode.PROVIDER_RESPONSE_MALFORMED, "ANTHROPIC_OUTPUT_TRUNCATED",
-                               ParsingStatus.MALFORMED, started, usage)
+                               ParsingStatus.MALFORMED, started, usage, cache)
         if payload.get("stop_reason") == "refusal":
             return self._error(InferenceErrorCode.PROVIDER_UNAVAILABLE, "ANTHROPIC_REFUSAL", ParsingStatus.PROVIDER_ERROR,
-                               started, usage)
+                               started, usage, cache)
         blocks = payload.get("content") if isinstance(payload.get("content"), list) else []
         calls = [block.get("input") for block in blocks if isinstance(block, dict)
                  and block.get("type") == "tool_use" and block.get("name") == TOOL_NAME]
         if not calls:
             # Text in place of the tool call is never parsed: the structured contract is the only accepted answer.
             return self._error(InferenceErrorCode.PROVIDER_RESPONSE_MALFORMED, "ANTHROPIC_TOOL_NOT_CALLED",
-                               ParsingStatus.MALFORMED, started, usage)
+                               ParsingStatus.MALFORMED, started, usage, cache)
         tool_input = calls[0]
         if len(calls) != 1 or not isinstance(tool_input, dict):
             return self._error(InferenceErrorCode.PROVIDER_RESPONSE_MALFORMED, "ANTHROPIC_RESPONSE_MALFORMED",
-                               ParsingStatus.MALFORMED, started, usage)
+                               ParsingStatus.MALFORMED, started, usage, cache)
         return ProviderInferenceResponse(raw_text=json.dumps(tool_input, ensure_ascii=False), provider_id=self.provider_id,
                                          model_id=self.model_id, tokens_input=usage[0], tokens_output=usage[1],
                                          latency_ms=int((time.perf_counter() - started) * 1000),
                                          provider_request_id=str(payload.get("id") or ""),
-                                         provider_response_id=str(payload.get("id") or ""))
+                                         provider_response_id=str(payload.get("id") or ""),
+                                         diagnostics={"cache_usage": cache} if cache else None)
 
 
 class BudgetedProvider:
@@ -581,9 +671,12 @@ class BudgetedProvider:
         reserved_micro = 0
         if self.ledger is not None:
             # Dollars first: the whole output allowance (thinking included) at the pinned price, plus the input.
+            # A request sent with cache breakpoints may bill its whole input as a cache write, the dearest input price.
             output_allowance = int(config.max_tokens) + self.reasoning_headroom
+            will_cache = getattr(self._provider, "will_cache", None)
+            caching = bool(callable(will_cache) and will_cache(packet, rendered_prompt=rendered_prompt, config=config))
             reserved_micro, reason = self.ledger.reserve(self.model_id, max(0, worst_case - output_allowance),
-                                                         output_allowance)
+                                                         output_allowance, **({"cache_write": True} if caching else {}))
             if reason is not None:
                 return ProviderInferenceResponse(raw_text="", provider_id=self.provider_id, model_id=self.model_id,
                                                  error_code=InferenceErrorCode.PROVIDER_RATE_LIMIT, error_message=reason,
@@ -617,7 +710,11 @@ class BudgetedProvider:
                 usage = (response.tokens_input, response.tokens_output)
             self.budget.settle(worst_case, *usage)
             if self.ledger is not None:
-                self.ledger.settle(reserved_micro, self.model_id, *usage)  # never raises; unsettled stays charged
+                cache = ((response.diagnostics or {}).get("cache_usage") or {}) if response is not None else {}
+                cached = {"cache_write_tokens": cache.get("cache_creation_input_tokens", 0),
+                          "cache_read_tokens": cache.get("cache_read_input_tokens", 0)} if cache else {}
+                # never raises; unsettled stays charged
+                self.ledger.settle(reserved_micro, self.model_id, *usage, **cached)
 
 
 def _int_setting(value: Callable[[str], str | None], name: str, default: int) -> int:
@@ -658,4 +755,4 @@ def build_paid_provider(value: Callable[[str], str | None], *, cache_dir: Path |
 __all__ = ["AnthropicSynthesisProvider", "BUDGET_RELATIVE", "BYTES_PER_TOKEN", "BudgetedProvider", "COUNT_TOKENS_URL",
            "DAILY_REQUESTS_ENV", "DAILY_TOKENS_ENV", "DEFAULT_BYTES_PER_TOKEN", "DEFAULT_DAILY_REQUESTS", "HOLD_IDLE_SECONDS",
            "DEFAULT_DAILY_TOKENS", "DEFAULT_MODEL", "DailyBudget", "MODEL_ENV", "TOOL_NAME", "build_paid_provider",
-           "drawing_from_hold", "estimate_tokens", "rejection_reason"]
+           "CACHE_TTL_SECONDS", "drawing_from_hold", "estimate_tokens", "rejection_reason", "usage_counts"]
