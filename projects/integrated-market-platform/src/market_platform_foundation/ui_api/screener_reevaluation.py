@@ -362,14 +362,16 @@ class ReevaluationService:
             loop.update(redecide=pending, updated_epoch=self.clock())
             self.repository.save_loop(loop, owner_id=self.owner_id)
 
-    def driven_cycle(self, trigger, scheduled_for, *, missed=0, model_gate=None):
-        """One scheduled cycle on behalf of the driver. ``model_gate`` can only withhold model calls."""
+    def driven_cycle(self, trigger, scheduled_for, *, missed=0, model_gate=None, entries_closed=False):
+        """One scheduled cycle on behalf of the driver. ``model_gate`` can only withhold model calls; ``entries_closed``
+        (the driver's entry cutoff has passed) withholds only the decisions on flat selected candidates."""
         if not self.external_driver:
             raise ValueError('REEVALUATION_DRIVER_REQUIRED')
         loop = self._loop()
         if not self.heartbeat(loop['loop_id']):
             raise ValueError('REEVALUATION_LEASE_LOST')
-        return self.evaluate_cycle(trigger, scheduled_for, missed=missed, loop_id=loop['loop_id'], model_gate=model_gate)
+        return self.evaluate_cycle(trigger, scheduled_for, missed=missed, loop_id=loop['loop_id'], model_gate=model_gate,
+                                   entries_closed=entries_closed)
 
     def renew_driver_lease(self):
         """The driver's own heartbeat keeps the loop it holds, so a cadence longer than the lease is not a lapse.
@@ -448,7 +450,7 @@ class ReevaluationService:
         return receipt
 
     # --- the single core cycle --------------------------------------------------
-    def evaluate_cycle(self, trigger, scheduled_for, *, missed=0, overran=False, loop_id=None, model_gate=None):
+    def evaluate_cycle(self, trigger, scheduled_for, *, missed=0, overran=False, loop_id=None, model_gate=None, entries_closed=False):
         """Used unchanged by Run Once and by the worker. Never overlaps itself."""
         trigger = ReevaluationTrigger(trigger)
         if not self.cycle_lock.acquire(blocking=False):
@@ -475,7 +477,8 @@ class ReevaluationService:
                                  wait=self.lease_wait) if fence else None
             try:
                 with keeper or contextlib.nullcontext():
-                    receipt = self._cycle(loop, trigger, scheduled_for, started, guard=guard, spent=spent, model_gate=model_gate)
+                    receipt = self._cycle(loop, trigger, scheduled_for, started, guard=guard, spent=spent, model_gate=model_gate,
+                                          entries_closed=entries_closed)
             except Exception as exc:  # a failed cycle is recorded, never silently retried
                 code = str(exc) if _CODE.fullmatch(str(exc)) else type(exc).__name__
                 receipt = self._receipt(loop, trigger=trigger, scheduled=scheduled_for, started=started, status=CycleStatus.FAILED)
@@ -546,7 +549,7 @@ class ReevaluationService:
         loop['last_error'] = dict(at=_iso(started), code=reasons[1])
         return receipt
 
-    def _cycle(self, loop, trigger, scheduled, started, *, guard=lambda: None, spent=None, model_gate=None):
+    def _cycle(self, loop, trigger, scheduled, started, *, guard=lambda: None, spent=None, model_gate=None, entries_closed=False):
         policy, scope, actions = loop['policy'], loop['scope'], self.actions
         ledger = self.store.paper_ledger
         positions = [p for p in ledger.project_positions() if p.get('quantity')]
@@ -1035,7 +1038,8 @@ class ReevaluationService:
                 else:
                     reasons.append('CANDIDATE_REDUCTION_' + str(result.get('state')))
         # 3. Aged-out decisions, then materially new/changed selected candidates.
-        plans = [plan(iid) for iid in loop['selected'] if iid not in held and iid in by_id]
+        # Past the driver's entry cutoff a flat candidate's decision could only be refused at the entry gate.
+        plans = [] if entries_closed else [plan(iid) for iid in loop['selected'] if iid not in held and iid in by_id]
         first = 'FIRST_EVALUATION' if crypto else 'DECISION_AGED_OUT'
         for item in sorted(plans, key=lambda p: first not in p['reasons']):
             execute(item)
