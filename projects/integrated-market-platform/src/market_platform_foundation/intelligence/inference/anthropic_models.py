@@ -6,6 +6,12 @@ call, never sent a guessed body and never replaced by another model.
 
 ``build_request`` returns the generation body. ``count_request`` is that same body without the fields the
 token-count endpoint does not take, so a count measures the request that would be generated from.
+
+Prompt caching: with ``cache_prefix`` set, the fixed part of the request carries ``cache_control`` breakpoints.
+The API renders tools, then system, then messages, so one breakpoint on the system block caches the tool and the
+system text, and a second one on the prompt's fixed opening (the template text before its first placeholder)
+caches that too. The prompt text is unchanged: it is only split into two text blocks at the end of the fixed part.
+A prefix the API finds shorter than the model's minimum is simply not cached; nothing else changes.
 """
 
 from __future__ import annotations
@@ -27,6 +33,8 @@ SYSTEM = "You write grounded evidence syntheses. Use only the supplied packet an
 SYSTEM_TOOL_REQUIRED = (SYSTEM + f" You must answer by calling the {TOOL_NAME} tool exactly once. Never answer in text.")
 # Fields of a generation body that the token-count endpoint does not accept.
 COUNT_EXCLUDED = ("max_tokens", "temperature")
+# The 5-minute cache: the only TTL IMP prices (``paid_prices``).
+EPHEMERAL = {"type": "ephemeral"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,9 +112,18 @@ def output_tokens(model: str, max_tokens: int) -> int:
     return int(max_tokens) + (THINKING_HEADROOM if capabilities is not None and capabilities.thinks_by_default else 0)
 
 
+def static_prefix(template: str) -> str:
+    """The fixed opening of a prompt template: its text before the first ``{{placeholder}}``."""
+
+    return (template or "").split("{{", 1)[0]
+
+
 def build_request(model: str, *, task_type: IntelligenceTaskType, input_schema: dict[str, Any], rendered_prompt: str,
-                  max_tokens: int) -> dict[str, Any]:
-    """The Messages API body for this model and task. Only parameters the model accepts are present."""
+                  max_tokens: int, cache_prefix: str | None = None) -> dict[str, Any]:
+    """The Messages API body for this model and task. Only parameters the model accepts are present.
+
+    ``cache_prefix`` None sends no cache breakpoint. A string marks the tool and system text for caching, and, when
+    the prompt starts with that non-empty string and continues past it, the prompt's fixed opening as well."""
 
     capabilities = model_contract(model, task_type)
     tool: dict[str, Any] = {"name": TOOL_NAME, "description": "Record the grounded synthesis of the supplied evidence.",
@@ -116,8 +133,16 @@ def build_request(model: str, *, task_type: IntelligenceTaskType, input_schema: 
     body: dict[str, Any] = {"model": model, "max_tokens": output_tokens(model, max_tokens)}
     if capabilities.temperature:
         body["temperature"] = 0
-    body["system"] = SYSTEM if capabilities.forced_tool_choice else SYSTEM_TOOL_REQUIRED
-    body["messages"] = [{"role": "user", "content": rendered_prompt}]
+    system = SYSTEM if capabilities.forced_tool_choice else SYSTEM_TOOL_REQUIRED
+    content: Any = rendered_prompt
+    if cache_prefix is None:
+        body["system"] = system
+    else:
+        body["system"] = [{"type": "text", "text": system, "cache_control": dict(EPHEMERAL)}]
+        if cache_prefix and rendered_prompt.startswith(cache_prefix) and len(rendered_prompt) > len(cache_prefix):
+            content = [{"type": "text", "text": cache_prefix, "cache_control": dict(EPHEMERAL)},
+                       {"type": "text", "text": rendered_prompt[len(cache_prefix):]}]
+    body["messages"] = [{"role": "user", "content": content}]
     body["tools"] = [tool]
     body["tool_choice"] = ({"type": "tool", "name": TOOL_NAME} if capabilities.forced_tool_choice
                            else {"type": "auto", "disable_parallel_tool_use": True})
@@ -130,7 +155,7 @@ def count_request(body: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in body.items() if key not in COUNT_EXCLUDED}
 
 
-__all__ = ["CLAUDE_MODELS", "COUNT_EXCLUDED", "STRICT_TOOL_SCHEMA", "SYSTEM", "SYSTEM_TOOL_REQUIRED",
+__all__ = ["CLAUDE_MODELS", "COUNT_EXCLUDED", "EPHEMERAL", "STRICT_TOOL_SCHEMA", "SYSTEM", "SYSTEM_TOOL_REQUIRED",
            "THINKING_HEADROOM", "TOOL_NAME", "TOOL_SCHEMA", "UNSUPPORTED", "ClaudeModel",
            "ModelRequestContractUnsupported", "build_request", "contract_status", "count_request",
-           "model_contract", "output_tokens", "required_contract"]
+           "model_contract", "output_tokens", "required_contract", "static_prefix"]

@@ -13,6 +13,15 @@ AI is off until the operator types in both caps. Every paid engine and the assis
 
 The file is read and written under a cross-process lock and fails closed: unreadable state refuses every call
 rather than becoming a fresh allowance.
+
+A call that may write the vendor's prompt cache reserves its input at the cache-write rate (the dearest input rate),
+and settles on the reported split of uncached, cache-written and cache-read tokens.
+
+``LaneLedger`` splits the same two caps between the Paper lanes (``LANE_SHARES``: lane A ``REALISTIC`` 70%, lane B
+``CONTINUOUS`` 30%; $1.40 and $0.60 of a $2 day). A call is charged to its lane's own ledger and to the shared
+ledger, so neither the lane share nor the total can be crossed. Within a lane the last ``EXIT_RESERVE`` (20%) of the
+daily share is kept for exit decisions: an entry, brief or review call that would reach into it is refused, so an
+open position can always get its exit decision.
 """
 
 from __future__ import annotations
@@ -23,8 +32,9 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -40,9 +50,18 @@ DAILY_CAP = "PAID_AI_DAILY_DOLLAR_CAP"
 MONTHLY_CAP = "PAID_AI_MONTHLY_DOLLAR_CAP"
 OVERRUN = "PAID_AI_USAGE_EXCEEDED_RESERVATION"
 UNREADABLE = "PAID_AI_LEDGER_UNREADABLE"
+EXIT_RESERVE_HELD = "PAID_AI_EXIT_RESERVE_HELD"
+LANE_UNKNOWN = "PAID_AI_LANE_UNKNOWN"
+# Shares of both caps per Paper lane (numerator, denominator), and the part of a lane's day kept for exits.
+LANE_SHARES = {"REALISTIC": (7, 10), "CONTINUOUS": (3, 10)}
+EXIT_RESERVE = (1, 5)
+ENTRY, EXIT = "ENTRY", "EXIT"
+# What the paid call on this thread is for; only an EXIT call may spend a lane's exit reserve.
+_PURPOSE: ContextVar[str] = ContextVar("imp_paid_ai_purpose", default=ENTRY)
 # Reason prefixes of a call refused before it was sent (token budget or dollar caps): nothing was billed.
 REFUSED_BEFORE_SEND = ("SYNTHESIS_", "PAID_AI_", "PAID_MODEL_")
-DOLLAR_REFUSALS = frozenset({CAP_NOT_SET, PRICE_UNKNOWN, DAILY_CAP, MONTHLY_CAP, OVERRUN, UNREADABLE})
+DOLLAR_REFUSALS = frozenset({CAP_NOT_SET, PRICE_UNKNOWN, DAILY_CAP, MONTHLY_CAP, OVERRUN, UNREADABLE,
+                             EXIT_RESERVE_HELD, LANE_UNKNOWN})
 _COUNTERS = ("day_micro", "month_micro", "day_reserved", "month_reserved")
 _LOCKS: dict[str, threading.RLock] = {}
 _LOCKS_LOCK = threading.Lock()
@@ -79,6 +98,19 @@ def paid_gate(value: Callable[[str], str | None], model: str | None, *, day: dat
     if price_for(model, day or datetime.now(UTC).date()) is None:
         return PRICE_UNKNOWN
     return None
+
+
+@contextmanager
+def paid_purpose(purpose: str) -> Iterator[None]:
+    """Paid calls made on this thread inside the block are for ``purpose`` (``ENTRY`` or ``EXIT``)."""
+
+    if purpose not in (ENTRY, EXIT):
+        raise ValueError("PAID_AI_PURPOSE_INVALID")
+    token = _PURPOSE.set(purpose)
+    try:
+        yield
+    finally:
+        _PURPOSE.reset(token)
 
 
 def usd(micro: int) -> float:
@@ -155,15 +187,25 @@ class DollarLedger:
         write_json_atomic(self._path, {**state, "daily_cap_micro": self.daily_micro,
                                        "monthly_cap_micro": self.monthly_micro})
 
-    def worst_case_micro(self, model: str | None, input_tokens: int, output_tokens: int) -> int | None:
-        return cost_micro(model, input_tokens, output_tokens, self.today())
+    def worst_case_micro(self, model: str | None, input_tokens: int, output_tokens: int, *,
+                         cache_write: bool = False) -> int | None:
+        """The call's highest possible cost; with ``cache_write`` the whole input may be billed as a cache write."""
 
-    def reserve(self, model: str | None, input_tokens: int, output_tokens: int) -> tuple[int, str | None]:
-        """(micro-dollars set aside, None), or (0, reason) when the call must not be sent."""
+        plain = cost_micro(model, input_tokens, output_tokens, self.today())
+        if not cache_write or plain is None:
+            return plain
+        written = cost_micro(model, input_tokens, output_tokens, self.today(), cache_write_tokens=input_tokens)
+        return None if written is None else max(written, plain)
+
+    def reserve(self, model: str | None, input_tokens: int, output_tokens: int, *, cache_write: bool = False,
+                ceiling_micro: int | None = None) -> tuple[int, str | None]:
+        """(micro-dollars set aside, None), or (0, reason) when the call must not be sent.
+
+        ``ceiling_micro`` is a lower daily limit for this one call (a lane's day less its exit reserve)."""
 
         if self.daily_micro <= 0 or self.monthly_micro <= 0:
             return 0, CAP_NOT_SET
-        amount = self.worst_case_micro(model, input_tokens, output_tokens)
+        amount = self.worst_case_micro(model, input_tokens, output_tokens, cache_write=cache_write)
         if amount is None:
             return 0, PRICE_UNKNOWN
         try:
@@ -173,6 +215,8 @@ class DollarLedger:
                     return 0, OVERRUN
                 if state["day_micro"] + state["day_reserved"] + amount > self.daily_micro:
                     return 0, DAILY_CAP
+                if ceiling_micro is not None and state["day_micro"] + state["day_reserved"] + amount > ceiling_micro:
+                    return 0, EXIT_RESERVE_HELD
                 if state["month_micro"] + state["month_reserved"] + amount > self.monthly_micro:
                     return 0, MONTHLY_CAP
                 state["day_reserved"] += amount
@@ -183,13 +227,16 @@ class DollarLedger:
         return amount, None
 
     def settle(self, reserved_micro: int, model: str | None, tokens_input: int | None,
-               tokens_output: int | None) -> int:
+               tokens_output: int | None, *, cache_write_tokens: int | None = 0,
+               cache_read_tokens: int | None = 0) -> int:
         """Replace a reservation with the reported usage's cost; with no usage, the worst case stays. Returns the
-        micro-dollars charged."""
+        micro-dollars charged. ``tokens_input`` is the whole prompt, its cached parts included."""
 
         reserved_micro = max(0, int(reserved_micro))
-        known = all(type(value) is int and value >= 0 for value in (tokens_input, tokens_output))
-        actual = cost_micro(model, tokens_input, tokens_output, self.today()) if known else None
+        cached = (cache_write_tokens or 0, cache_read_tokens or 0)
+        known = all(type(value) is int and value >= 0 for value in (tokens_input, tokens_output, *cached))
+        actual = cost_micro(model, tokens_input, tokens_output, self.today(), cache_write_tokens=cached[0],
+                            cache_read_tokens=cached[1]) if known else None
         charged = reserved_micro if actual is None else actual
         try:
             with self._locked():
@@ -238,6 +285,71 @@ def ledger_for(value: Callable[[str], str | None], cache_dir: Path | None) -> Do
                         daily_micro=daily, monthly_micro=monthly)
 
 
-__all__ = ["CAP_NOT_SET", "DAILY_CAP", "DAILY_USD_ENV", "DOLLAR_REFUSALS", "DollarLedger", "LEDGER_RELATIVE",
+def lane_share_micro(total_micro: int, lane: str) -> int:
+    numerator, denominator = LANE_SHARES[lane]
+    return int(total_micro) * numerator // denominator
+
+
+class LaneLedger:
+    """One Paper lane's share of the dollar caps, charged together with the shared ``DollarLedger``.
+
+    It has the ledger's interface (``reserve``, ``settle``, ``release``, ``status``, ``today``), so a
+    ``BudgetedProvider`` takes it in place of the shared ledger. The lane's own file sits next to the shared one."""
+
+    def __init__(self, shared: DollarLedger, lane: str, path: Path | None) -> None:
+        if lane not in LANE_SHARES:
+            raise ValueError(LANE_UNKNOWN)
+        self.shared, self.lane = shared, lane
+        self.own = DollarLedger(path, daily_micro=lane_share_micro(shared.daily_micro, lane),
+                                monthly_micro=lane_share_micro(shared.monthly_micro, lane), clock=shared._clock)
+        numerator, denominator = EXIT_RESERVE
+        self.exit_reserve_micro = self.own.daily_micro * numerator // denominator
+        self.daily_micro, self.monthly_micro = self.own.daily_micro, self.own.monthly_micro
+
+    def today(self) -> date:
+        return self.shared.today()
+
+    def reserve(self, model: str | None, input_tokens: int, output_tokens: int, *,
+                cache_write: bool = False) -> tuple[int, str | None]:
+        ceiling = None if _PURPOSE.get() == EXIT else self.own.daily_micro - self.exit_reserve_micro
+        amount, reason = self.own.reserve(model, input_tokens, output_tokens, cache_write=cache_write,
+                                          ceiling_micro=ceiling)
+        if reason is not None:
+            return 0, reason
+        _, reason = self.shared.reserve(model, input_tokens, output_tokens, cache_write=cache_write)
+        if reason is not None:
+            self.own.release(amount)
+            return 0, reason
+        return amount, None
+
+    def settle(self, reserved_micro: int, model: str | None, tokens_input: int | None, tokens_output: int | None, *,
+               cache_write_tokens: int | None = 0, cache_read_tokens: int | None = 0) -> int:
+        # The same worst case was set aside in both ledgers, so the same usage settles both.
+        self.own.settle(reserved_micro, model, tokens_input, tokens_output, cache_write_tokens=cache_write_tokens,
+                        cache_read_tokens=cache_read_tokens)
+        return self.shared.settle(reserved_micro, model, tokens_input, tokens_output,
+                                  cache_write_tokens=cache_write_tokens, cache_read_tokens=cache_read_tokens)
+
+    def release(self, reserved_micro: int) -> None:
+        self.own.release(reserved_micro)
+        self.shared.release(reserved_micro)
+
+    def status(self) -> dict[str, Any]:
+        own, shared = self.own.status(), self.shared.status()
+        state = shared["state"] if shared["state"] != "AVAILABLE" else own["state"]
+        return {**shared, "state": state, "reason": shared.get("reason") or own.get("reason"),
+                "lane": {"lane": self.lane, **{key: own.get(key) for key in (
+                    "spent_today_usd", "spent_month_usd", "reserved_usd", "daily_cap_usd", "monthly_cap_usd",
+                    "overrun")}, "exit_reserve_usd": usd(self.exit_reserve_micro)}}
+
+
+def lane_ledger_for(value: Callable[[str], str | None], cache_dir: Path | None, lane: str) -> LaneLedger:
+    path = None if cache_dir is None else cache_dir / LEDGER_RELATIVE.with_name(f"paid-ai-dollars-{lane.lower()}.json")
+    return LaneLedger(ledger_for(value, cache_dir), lane, path)
+
+
+__all__ = ["CAP_NOT_SET", "DAILY_CAP", "DAILY_USD_ENV", "DOLLAR_REFUSALS", "DollarLedger", "ENTRY", "EXIT",
+           "EXIT_RESERVE", "EXIT_RESERVE_HELD", "LANE_SHARES", "LANE_UNKNOWN", "LEDGER_RELATIVE", "LaneLedger",
            "MAX_CAP_USD", "MONTHLY_CAP", "MONTHLY_USD_ENV", "OVERRUN", "PRICE_UNKNOWN", "REFUSED_BEFORE_SEND",
-           "caps_micro", "ledger_for", "paid_gate", "parse_cap", "usd"]
+           "caps_micro", "lane_ledger_for", "lane_share_micro", "ledger_for", "paid_gate", "paid_purpose",
+           "parse_cap", "usd"]
