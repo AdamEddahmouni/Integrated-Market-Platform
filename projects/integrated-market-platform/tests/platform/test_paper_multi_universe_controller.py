@@ -326,9 +326,10 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
         self.assertEqual(work['subscriptions'], ['BTC'])
         self.assertEqual(summary['quote_refusals'], [])
         self.assertEqual(calls, [('subscribe', 'BTC', ('CRYPTO_BOOK', 'CRYPTO_TRADES'), 'paper-automation-candidates')])
-        # A second cycle with the same selection subscribes nothing new.
+        # A second cycle with the same selection re-acquires the pair (idempotent per consumer) and releases nothing.
         service._candidate_quotes(work, summary)
-        self.assertEqual(calls, [('subscribe', 'BTC', ('CRYPTO_BOOK', 'CRYPTO_TRADES'), 'paper-automation-candidates')])
+        self.assertEqual(work['subscriptions'], ['BTC'])
+        self.assertEqual(calls, [('subscribe', 'BTC', ('CRYPTO_BOOK', 'CRYPTO_TRADES'), 'paper-automation-candidates')] * 2)
 
     def test_dna_link_use_canonical_runtime_capabilities_and_release_ownership(self):
         from market_platform_foundation.crypto_market.kraken_stream import KrakenStreamRuntime
@@ -388,9 +389,129 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
             service._reevaluation._loop.return_value = dict(selected=[], pending_selection=None)
             service._candidate_quotes(work, summary)
         self.assertEqual(work['subscriptions'], ['SPY'])
-        self.assertEqual(calls, [('subscribe', 'SPY', ('BASIC_QUOTE',), 'paper-automation-candidates'),
-                                 ('subscribe', 'HUBS', ('BASIC_QUOTE',), 'paper-automation-candidates'),
-                                 ('unsubscribe', 'HUBS')])
+        self.assertEqual(work['flow_subscriptions'], ['SPY'])
+        quote, trades = ((lambda iid, cap=cap: ('subscribe', iid, (cap,), 'paper-automation-candidates')) for cap in ('BASIC_QUOTE', 'TRADES'))
+        # Every cycle re-acquires quotes, then trades, for every wanted name (idempotent on the runtime).
+        self.assertEqual(calls, [quote('SPY'), trades('SPY'),
+                                 quote('SPY'), quote('HUBS'), trades('SPY'), trades('HUBS'),
+                                 ('unsubscribe', 'HUBS'), quote('SPY'), trades('SPY')])
+
+    def test_restored_session_reacquires_the_feed_reference_on_the_new_runtime(self):
+        # 2026-11-18 16:12-16:30Z (and 11-12): the controller's persisted subscriptions still listed SPY after an API
+        # restart, so the cycle kept it without subscribing. The status read showed SPY SUBSCRIBED (FEED_REFERENCE)
+        # while /provider/health had no active subscription, and the restored session stayed BLOCKED_BY_AUTHORITY.
+        from unittest.mock import patch
+        from market_platform_foundation.market_data.live_runtime import LiveObservationalRuntime
+        from market_platform_foundation.market_data.subscription_manager import LiveSubscriptionManager
+
+        def fresh_runtime():
+            runtime = LiveObservationalRuntime.__new__(LiveObservationalRuntime)
+            runtime.subscriptions = LiveSubscriptionManager()
+            runtime.lifecycle = SimpleNamespace(active_subscriptions=[], quota_used=0)
+            runtime.scope_symbols = []
+            return runtime
+
+        def held(runtime):
+            return [(row['instrument_id'], row['capability'], row['consumers']) for row in runtime.subscriptions.active_subscriptions()]
+
+        consumer = ['paper-automation-candidates']
+        both = [('HUBS', 'US_EQUITY_L1', consumer), ('HUBS', 'US_EQUITY_TICKS', consumer),
+                ('SPY', 'US_EQUITY_L1', consumer), ('SPY', 'US_EQUITY_TICKS', consumer)]
+        _h, service = self.equity_service(['HUBS'])
+        # Quotes and trade streams persisted by the previous process; the new runtime holds none of them.
+        work, summary = dict(subscriptions=['SPY', 'HUBS'], flow_subscriptions=['SPY', 'HUBS']), dict(actions=[], blockers=[])
+        runtime = fresh_runtime()
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=runtime):
+            service._candidate_quotes(work, summary)
+            self.assertEqual(held(runtime), both)
+            service._candidate_quotes(work, summary)  # a later cycle holds the same one reference each, not two
+        self.assertEqual(held(runtime), both)
+        for capability in ('BASIC_QUOTE', 'TRADES'):
+            self.assertEqual(runtime.subscriptions.ref_count(instrument_id='SPY', capability=capability), 1)
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions']), (['SPY', 'HUBS'], ['SPY', 'HUBS']))
+        # Out of the session the reference (quote and trades) is re-acquired the same way.
+        runtime = fresh_runtime()
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=runtime):
+            service._candidate_quotes(work, summary, out_of_session=True)
+        self.assertEqual(held(runtime), [('SPY', 'US_EQUITY_L1', consumer), ('SPY', 'US_EQUITY_TICKS', consumer)])
+        # With no runtime nothing is held, so nothing is reported SUBSCRIBED.
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=None):
+            service._candidate_quotes(work, summary)
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions'], summary['quote_refusals']),
+                         ([], [], [dict(instrument_id='SPY', reason='LIVE_RUNTIME_UNAVAILABLE')]))
+
+    def test_restored_crypto_scope_reacquires_its_pairs_on_the_new_stream(self):
+        from market_platform_foundation.crypto_market.kraken_stream import KrakenStreamRuntime
+        import threading
+        runtime = KrakenStreamRuntime.__new__(KrakenStreamRuntime)
+        runtime._lock = threading.RLock()
+        runtime._pairs = {}
+        runtime._resolve = lambda iid: (iid, iid.replace('/', ''))
+        runtime._symbols = {}; runtime._by_symbol = {}; runtime._consumers = {}; runtime._acked = {}
+        runtime._shutdown_status = {'state': 'NOT_REQUESTED'}
+        runtime._wake = threading.Event(); runtime._ensure_worker = lambda: None
+        service = self.crypto_service(lambda create: runtime)[1]
+        service.reevaluation._loop.return_value = dict(selected=['LINK/USD'], pending_selection=None)
+        work, summary = dict(subscriptions=['LINK/USD']), dict(actions=[], blockers=[])  # persisted before the restart
+        service._candidate_quotes(work, summary)
+        self.assertEqual(work['subscriptions'], ['LINK/USD'])
+        self.assertEqual(runtime._consumers, {('LINK/USD', 'CRYPTO_BOOK'): {'paper-automation-candidates'},
+                                              ('LINK/USD', 'CRYPTO_TRADES'): {'paper-automation-candidates'}})
+        service = self.crypto_service(lambda create: None)[1]
+        service._candidate_quotes(work, summary)
+        self.assertEqual(work['subscriptions'], [])
+
+    def test_equity_candidates_hold_trades_and_a_trade_refusal_keeps_the_quote(self):
+        # The AI Screener's ORDER_FLOW lane reads only streams something already holds; quotes alone left it empty.
+        from unittest.mock import patch
+        calls = []
+
+        class StubRuntime:
+            def subscribe(self, *, instrument_id, capabilities, consumer_id):
+                calls.append((instrument_id, tuple(capabilities)))
+                if instrument_id == 'HUBS' and capabilities == ['TRADES']:
+                    return [dict(accepted=False, reason='PROVIDER_QUOTA_EXHAUSTED')]
+                return [dict(accepted=True, reason=None)]
+
+            def unsubscribe(self, **kwargs):
+                calls.append(('unsubscribe', kwargs['instrument_id'], tuple(kwargs['capabilities'])))
+
+        _h, service = self.equity_service(['HUBS'])
+        work, summary = dict(), dict(actions=[], blockers=[])
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
+            service._candidate_quotes(work, summary)
+            self.assertEqual(work['subscriptions'], ['SPY', 'HUBS'])
+            self.assertEqual(work['flow_subscriptions'], ['SPY'])
+            self.assertEqual(summary['quote_refusals'], [])
+            self.assertEqual(summary['flow_refusals'], [dict(instrument_id='HUBS', reason='PROVIDER_QUOTA_EXHAUSTED')])
+            calls.clear()
+            # The next cycle re-acquires every quote and trade stream (idempotent on the runtime), so the refused
+            # trades are retried and the held ones are re-asserted on whatever runtime is current.
+            service._candidate_quotes(work, summary)
+            self.assertEqual(calls, [('SPY', ('BASIC_QUOTE',)), ('HUBS', ('BASIC_QUOTE',)), ('SPY', ('TRADES',)), ('HUBS', ('TRADES',))])
+            self.assertEqual(summary['flow_refusals'], [dict(instrument_id='HUBS', reason='PROVIDER_QUOTA_EXHAUSTED')])
+            calls.clear()
+            # Dropping the candidate releases its quote and trades together.
+            service._reevaluation._loop.return_value = dict(selected=[], pending_selection=None)
+            service._candidate_quotes(work, summary)
+        self.assertEqual(calls, [('unsubscribe', 'HUBS', ('BASIC_QUOTE', 'TRADES')), ('SPY', ('BASIC_QUOTE',)), ('SPY', ('TRADES',))])
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions']), (['SPY'], ['SPY']))
+
+    def test_a_failed_trade_subscribe_is_recorded_not_raised(self):
+        from unittest.mock import patch
+
+        class StubRuntime:
+            def subscribe(self, *, instrument_id, capabilities, consumer_id):
+                if capabilities == ['TRADES']:
+                    raise RuntimeError('opend gone')
+                return [dict(accepted=True, reason=None)]
+
+        _h, service = self.equity_service([])
+        work, summary = dict(), dict(actions=[], blockers=[])
+        with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
+            service._candidate_quotes(work, summary)
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions']), (['SPY'], []))
+        self.assertEqual(summary['flow_refusals'], [dict(instrument_id='SPY', reason='SUBSCRIBE_FAILED')])
 
     def test_outside_the_session_only_the_feed_reference_stays(self):
         # 2026-11-12 22:06Z: after an after-hours restart every equity quote had been released, nothing fed the
@@ -411,10 +532,10 @@ class CryptoEvidenceIntegrationTests(unittest.TestCase):
         with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=StubRuntime()):
             service._candidate_quotes(work, summary, out_of_session=True)
         self.assertEqual(work['subscriptions'], ['SPY'])
-        self.assertEqual(calls, [('unsubscribe', 'HUBS'), ('subscribe', 'SPY')])
+        self.assertEqual(calls, [('unsubscribe', 'HUBS'), ('subscribe', 'SPY'), ('subscribe', 'SPY')])  # quote, trades
         with patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=None):
             service._candidate_quotes(work, summary, out_of_session=True)
-        self.assertEqual(work['subscriptions'], [])  # no runtime: everything is released as before
+        self.assertEqual((work['subscriptions'], work['flow_subscriptions']), ([], []))  # no runtime: all released
 
     def test_status_projects_quotes_and_refusals_of_every_scope(self):
         from market_platform_foundation.ui_api.paper_automation import candidate_quote_projection

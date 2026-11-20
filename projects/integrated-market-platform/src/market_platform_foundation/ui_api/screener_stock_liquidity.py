@@ -1,6 +1,7 @@
 """Pre-inference tradability for autonomous US equity intake. Reads no new vendor data."""
 from __future__ import annotations
 
+import os
 from decimal import Decimal, InvalidOperation
 
 from ..intelligence.inference.coverage_plan import (
@@ -13,6 +14,19 @@ from .paper_market_evidence import PAPER_QUOTE_MAX_AGE_SECONDS
 from .screener_snapshot import QUOTE_REFUSAL_TTL_SECONDS, SOURCE
 
 POLICY = "AUTOMATION_STOCK_LIQUIDITY_V1"
+# Universe intake only. Order-time quote freshness stays PAPER_QUOTE_MAX_AGE_SECONDS (paper_market_evidence).
+INTAKE_QUOTE_MAX_AGE_SECONDS = 60
+INTAKE_QUOTE_MAX_AGE_BOUNDS = (PAPER_QUOTE_MAX_AGE_SECONDS, 120)
+
+
+def intake_quote_max_age_seconds():
+    """Screening freshness limit; IMP_UNIVERSE_INTAKE_QUOTE_MAX_AGE_SECONDS overrides it within bounds."""
+    try:
+        value = int(os.environ.get("IMP_UNIVERSE_INTAKE_QUOTE_MAX_AGE_SECONDS", ""))
+    except ValueError:
+        return INTAKE_QUOTE_MAX_AGE_SECONDS
+    low, high = INTAKE_QUOTE_MAX_AGE_BOUNDS
+    return value if low <= value <= high else INTAKE_QUOTE_MAX_AGE_SECONDS
 
 
 def _positive(value):
@@ -97,7 +111,7 @@ class StockLiquidity:
             return EVIDENCE_UNAVAILABLE, ["STOCK_QUOTE_CLOCK_MISSING"]
         if observed > received or received > self.now:
             return EVIDENCE_UNAVAILABLE, ["STOCK_QUOTE_FUTURE_CLOCK"]
-        if (self.now - observed).total_seconds() > PAPER_QUOTE_MAX_AGE_SECONDS:
+        if (self.now - observed).total_seconds() > intake_quote_max_age_seconds():
             return EVIDENCE_STALE, ["STOCK_QUOTE_STALE"]
         if observed.astimezone(ET).date() != self.session_date or us_equity_session_label(observed) != "REGULAR":
             return EVIDENCE_STALE, ["STOCK_QUOTE_BEFORE_REGULAR_OPEN"]
@@ -139,7 +153,7 @@ class StockLiquidity:
         return None
 
     def metadata(self):
-        return {"policy": POLICY, "source": SOURCE, "quote_max_age_seconds": PAPER_QUOTE_MAX_AGE_SECONDS,
+        return {"policy": POLICY, "source": SOURCE, "quote_max_age_seconds": intake_quote_max_age_seconds(),
                 "spread_limit_bps": self.risk["assumed_adverse_move_bps"],
                 "participation_numerator": self.account["participation_cap_numerator"],
                 "participation_denominator": self.account["participation_cap_denominator"],

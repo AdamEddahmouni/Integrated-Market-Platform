@@ -52,6 +52,8 @@ STARTUP_S_PER_GB = 30.0
 STARTUP_TIMEOUT_MAX_S = 900.0
 PREREAD_CHUNK_BYTES = 8 * 1024 * 1024
 IDLE_SHUTDOWN_S = 15 * 60
+IDLE_SHUTDOWN_ENV = "IMP_LOCAL_LLM_IDLE_SHUTDOWN_S"
+IDLE_SHUTDOWN_MIN_S, IDLE_SHUTDOWN_MAX_S = 60.0, 6 * 3600.0
 LOCAL_UNAVAILABLE = "LOCAL_MODEL_UNAVAILABLE"
 _LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
@@ -68,6 +70,19 @@ def startup_timeout_for(manifest: Any) -> float:
     except (OSError, TypeError, AttributeError):
         size = 0
     return min(STARTUP_TIMEOUT_MAX_S, STARTUP_TIMEOUT_S + STARTUP_S_PER_GB * size / 1e9)
+
+
+def idle_shutdown_from_env(environ: dict[str, str] | None = None) -> float:
+    """``IMP_LOCAL_LLM_IDLE_SHUTDOWN_S`` clamped to 1 minute - 6 hours; unset or unparsable keeps the 15-minute default."""
+
+    raw = (os.environ if environ is None else environ).get(IDLE_SHUTDOWN_ENV)
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return float(IDLE_SHUTDOWN_S)
+    if value != value:
+        return float(IDLE_SHUTDOWN_S)
+    return min(IDLE_SHUTDOWN_MAX_S, max(IDLE_SHUTDOWN_MIN_S, value))
 
 
 def read_sequentially(path: Path, keep_going: Callable[[], bool]) -> int:
@@ -553,6 +568,10 @@ class LocalChatInferenceProvider:
                                          error_message=message, parsing_status=status, inference_dispatched=dispatched,
                                          latency_ms=int((time.perf_counter() - started) * 1000))
 
+    def warm_up(self) -> str | None:
+        """Start the managed server ahead of the first request; None when it answers, else the stable reason code."""
+        return None if self._server is None else self._server.ensure_running()
+
     def infer(self, packet: IntelligenceInputPacket, *, rendered_prompt: str,
               config: IntelligenceInferenceConfig) -> ProviderInferenceResponse:
         return self._run(packet, rendered_prompt=rendered_prompt, config=config)
@@ -913,7 +932,8 @@ def _managed_server(manifest: LocalModelManifest, cache_dir: Path) -> LocalLlama
         server = _SERVERS.get(key)
         if server is None:
             (cache_dir / "logs").mkdir(parents=True, exist_ok=True)
-            server = LocalLlamaServer(manifest, log_path=cache_dir / "logs" / "llama-server.log")
+            server = LocalLlamaServer(manifest, log_path=cache_dir / "logs" / "llama-server.log",
+                                      idle_shutdown_s=idle_shutdown_from_env())
             _SERVERS[key] = server
             atexit.register(server.stop)
         return server

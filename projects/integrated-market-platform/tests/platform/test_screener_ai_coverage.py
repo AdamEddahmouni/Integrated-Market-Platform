@@ -351,7 +351,7 @@ class StockLiquidityTests(unittest.TestCase):
             stock_quote(volume=20), stock_quote(bid=98, ask=102), stock_quote(),
             stock_quote(volume=None), {**stock_quote(), "bid": None},
             stock_quote(turnover=1), stock_quote(),
-        ], ages={instrument_id(4): 30}, refused=[instrument_id(8)])
+        ], ages={instrument_id(4): 90}, refused=[instrument_id(8)])
         h.run(order_bounds=STOCK_ORDER_BOUNDS)
         self.assertEqual(set(h.provider.seen[0]), {instrument_id(0), instrument_id(1)})
         self.assertEqual(set(h.selected()), {instrument_id(0), instrument_id(1)})
@@ -364,6 +364,21 @@ class StockLiquidityTests(unittest.TestCase):
                        "UNSUPPORTED:MOOMOO_QUOTE_NOT_ENTITLED"):
             self.assertEqual(reasons.get(reason), 1, reason)
         reconciled(self, h.block, 9)
+
+    def test_intake_accepts_quote_older_than_order_limit_but_not_older_than_intake_limit(self):
+        from unittest import mock
+        from market_platform_foundation.ui_api import screener_stock_liquidity as liquidity
+        from market_platform_foundation.ui_api.paper_market_evidence import PAPER_QUOTE_MAX_AGE_SECONDS
+        self.assertEqual(PAPER_QUOTE_MAX_AGE_SECONDS, 15)  # order-time freshness is not relaxed
+        self.assertEqual(liquidity.intake_quote_max_age_seconds(), 60)
+        h, _ = self.harness([stock_quote(), stock_quote()], ages={instrument_id(0): 45, instrument_id(1): 75})
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        reasons = h.block["counts"]["reasons"]
+        self.assertEqual(reasons.get("EVIDENCE_STALE:STOCK_QUOTE_STALE"), 1)
+        self.assertEqual(h.block["eligible_count"], 1)
+        for raw, expected in (("20", 20), ("5", 60), ("500", 60), ("x", 60), ("120", 120)):
+            with mock.patch.dict("os.environ", {"IMP_UNIVERSE_INTAKE_QUOTE_MAX_AGE_SECONDS": raw}):
+                self.assertEqual(liquidity.intake_quote_max_age_seconds(), expected, raw)
 
     def test_smaller_order_fits_the_same_measured_volume(self):
         quote = stock_quote(100, volume=1_000)
@@ -379,6 +394,32 @@ class StockLiquidityTests(unittest.TestCase):
         h.run(order_bounds=STOCK_ORDER_BOUNDS)
         self.assertEqual((h.block["status"], h.block["reason"]), ("EVIDENCE_PROVIDER_UNAVAILABLE", "MARKET_SNAPSHOT_UNAVAILABLE"))
         self.assertEqual(h.provider.calls, 0)
+
+    def test_held_working_and_lot_refused_names_are_not_sent_and_cannot_be_picked(self):
+        # 2026-11-18: TTWO was picked while held, COST was picked and then refused ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION.
+        asked = []
+
+        def lot(iid, instrument, price):
+            asked.append((iid, instrument["instrument_kind"], price))
+            return ["ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION", "TRADE_FRACTION_NAV"] if price > 500 else None
+
+        h, _ = self.harness([stock_quote(), stock_quote(), stock_quote(900.0), stock_quote()])
+        h.reader.rows[2]["fields"]["price"]["value"] = 900.0  # the row's admitted quote evidence
+        h.run(order_bounds={**STOCK_ORDER_BOUNDS, "entry_lot_refusal": lot,
+                            "occupied": {instrument_id(0): "ALREADY_HELD", instrument_id(1): "WORKING_ORDER_PRESENT"}})
+        self.assertEqual(h.provider.seen, [[instrument_id(3)]])
+        self.assertEqual(h.selected(), [instrument_id(3)])
+        self.assertEqual(h.block["eligible_count"], 1)
+        # Held and working rows are excluded without a lot check; the lot check is asked at the admitted price.
+        self.assertEqual(asked, [(instrument_id(2), "TRADABLE_SECURITY", 900.0), (instrument_id(3), "TRADABLE_SECURITY", 100.0)])
+        reasons = h.block["counts"]["reasons"]
+        self.assertEqual(reasons.get("INELIGIBLE:ENTRY_NOT_POSSIBLE"), 3, reasons)
+        reconciled(self, h.block, 4)
+
+    def test_no_occupancy_or_lot_check_leaves_the_stock_floor_unchanged(self):
+        h, _ = self.harness([stock_quote(900.0)])
+        h.run(order_bounds=STOCK_ORDER_BOUNDS)
+        self.assertEqual(h.selected(), [instrument_id(0)])
 
     def test_quote_released_after_current_print_needs_a_new_observation(self):
         h, _ = self.harness([stock_quote(), stock_quote()], ages={instrument_id(0): 4})

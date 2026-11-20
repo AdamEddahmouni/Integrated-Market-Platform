@@ -117,6 +117,27 @@ class ActionDecisionTests(unittest.TestCase):
         self.assertIn('MISSING_PROPOSAL', result['blocker_codes'])
         self.assertNotIn('ILLEGAL_POSITION_ACTION', result['blocker_codes'])
 
+    def test_a_failed_hold_names_which_check_failed_and_stays_blocked(self):
+        # Live 2026-11-18 (HOOD long, review 19:46:50Z): a well-formed HOLD whose server thesis check failed was
+        # reported as HOLD_BASIS_UNAVAILABLE. It is still never a hold; only the code now says which check failed.
+        held, hold = self.context(quantity=10), proposal('HOLD', 'LONG')
+
+        def gated(change, p=hold):
+            c = candidate()
+            c['current_market_evidence'][1]['facts']['change_pct'] = change
+            return self.gate(p, held, c)
+        codes = {'HOLD_BASIS_UNAVAILABLE', 'THESIS_REVERSED', 'DIRECTION_EVIDENCE_UNAVAILABLE'}
+        self.assertEqual(gated(2)['action_state'], 'HOLD')
+        self.assertFalse(codes & set(gated(2)['blocker_codes']))
+        cases = [(hold, -2, 'THESIS_REVERSED'), (hold, 0, 'DIRECTION_EVIDENCE_UNAVAILABLE'),
+                 (dict(hold, hold_conditions=['DECISION_EXPIRED']), -2, 'HOLD_BASIS_UNAVAILABLE'),
+                 (dict(hold, exit_conditions=[]), 2, 'HOLD_BASIS_UNAVAILABLE')]
+        for p, change, code in cases:
+            with self.subTest(code=code, change=change):
+                result = gated(change, p)
+                self.assertEqual((result['action_state'], result['execution_readiness']), ('REVALIDATION_REQUIRED', 'BLOCKED'))
+                self.assertEqual(codes & set(result['blocker_codes']), {code})
+
     def test_bounded_states_and_unknown_execution_keys(self):
         for p in [dict(proposal(), proposal_state='STRONG_BUY'), dict(proposal(), quantity=1000),
                   dict(proposal(), exit_conditions=['stop_at_184']), dict(proposal(), rationale='Guaranteed profit'),

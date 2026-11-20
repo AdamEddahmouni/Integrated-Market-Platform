@@ -112,6 +112,16 @@ def budget_requirement(batch_tokens: list[int], rounds: list[int]) -> dict[str, 
             'batch_tokens': sum(batch_tokens), 'reduction_tokens': reduction_calls * largest, 'reduction_calls': reduction_calls}
 
 
+def paid_budget_requirement(paid_calls: list[int]) -> dict[str, int]:
+    """The run hold for a hybrid-routed run: only its paid calls (worst-case tokens each), never the local ranking.
+
+    Local candidate reduction spends no paid request or token, so holding the daily allowance for it would only
+    starve other runs. Each entry is one planned paid call's worst-case tokens (prompt plus output allowance)."""
+    calls = [max(0, int(tokens)) for tokens in paid_calls]
+    return {'requests': len(calls), 'tokens': sum(calls), 'batch_tokens': 0, 'reduction_tokens': 0,
+            'reduction_calls': 0, 'paid_calls': len(calls)}
+
+
 def tally(classes: dict[str, tuple[str, list[str]]]) -> dict[str, Any]:
     """Counts by bucket and by class, and reason counts for everything not evaluated."""
     buckets = {'evaluated': 0, 'ineligible': 0, 'evidence_blocked': 0, 'unprocessed': 0}
@@ -132,4 +142,4 @@ def reconciles(counts: dict[str, Any], universe: int) -> bool:
 
 __all__ = ['AI_EVALUATED', 'AI_REJECTED', 'AWAITING_EVIDENCE', 'BUCKETS', 'ELIGIBLE', 'EVIDENCE_STALE', 'EVIDENCE_UNAVAILABLE',
            'INELIGIBLE', 'INTAKE_METHOD_VERSION', 'METHOD_NAME', 'METHOD_VERSION', 'NOT_SHORTLISTED', 'PROVIDER_UNAVAILABLE', 'UNPROCESSED',
-           'UNSUPPORTED', 'budget_requirement', 'chunks', 'classify', 'fair_order', 'reconciles', 'reduction_rounds', 'tally']
+           'UNSUPPORTED', 'budget_requirement', 'chunks', 'paid_budget_requirement', 'classify', 'fair_order', 'reconciles', 'reduction_rounds', 'tally']

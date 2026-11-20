@@ -95,6 +95,22 @@ _SCHEDULE_OPTIONAL = dict(universe_max_age_seconds=int, universe_material_change
 # Selective overnight holds (owner decision 6, rebuild step 7) are optional and additive in the same way: a body
 # without them keeps its exact policy id and carries nothing over the close. The three are supplied together.
 _RISK_OPTIONAL = dict(max_overnight_positions=int, max_overnight_exposure_minor=int, max_hold_sessions=int)
+# Hybrid AI routing (``HYBRID_METHOD_ID``) is optional and additive too, and its five keys are supplied together:
+# local ranks every candidate, Haiku briefs up to ``max_paid_finalists`` setup-labelled finalists, the decision engine
+# confirms ENTER / material-change EXIT / overnight carry, the review engine writes one daily review. Paid stages run
+# only for the triggers the owner lists. A body without the keys keeps its exact policy id and routes nothing.
+_AI_ROUTING_OPTIONAL = dict(ranking_engine=str, decision_engine=str, review_engine=str, max_paid_finalists=int,
+                            paid_triggers=list)
+HYBRID_METHOD_ID = 'HYBRID_ROUTED_LOCAL_PAID/1.0.0'
+LOCAL_ENGINE = 'local'
+BRIEF_MODEL = 'claude-haiku-5-5'
+ROUTING_ENGINES = dict(ranking_engine=(LOCAL_ENGINE,), decision_engine=(LOCAL_ENGINE, 'claude-sonnet-5-5'),
+                       review_engine=(LOCAL_ENGINE, 'claude-opus-5-5'))
+PAID_TRIGGERS = ('SETUP_LABEL', 'ENTER', 'EXIT_MATERIAL_CHANGE', 'OVERNIGHT_CARRY', 'DAILY_REVIEW')
+# Routing stages: which policy key names the engine, and which trigger lets that stage spend.
+ROUTING_STAGES = dict(RANK=('ranking_engine', None), BRIEF=(None, 'SETUP_LABEL'),
+                      DECISION=('decision_engine', None), REVIEW=('review_engine', 'DAILY_REVIEW'))
+DECISION_TRIGGERS = ('ENTER', 'EXIT_MATERIAL_CHANGE', 'OVERNIGHT_CARRY')
 _SECTIONS = dict(
     schedule=dict(sessions=list, cadence_seconds=int, universe_evaluation_interval_seconds=int,
                   no_new_entries_minutes_before_close=int),
@@ -111,6 +127,7 @@ _SECTIONS = dict(
 _ALLOWED = {section: set(fields) for section, fields in _SECTIONS.items()}
 _ALLOWED['schedule'] = set(_SECTIONS['schedule']) | set(_SCHEDULE_OPTIONAL)
 _ALLOWED['risk'] = set(_SECTIONS['risk']) | set(_RISK_OPTIONAL)
+_ALLOWED['ai'] = set(_SECTIONS['ai']) | set(_AI_ROUTING_OPTIONAL)
 _INT_BOUNDS = dict(
     max_overnight_positions=(0, 5), max_overnight_exposure_minor=(0, 2_500_000), max_hold_sessions=(1, 5),
     cadence_seconds=(60, 3600), universe_evaluation_interval_seconds=(300, 86400),
@@ -119,6 +136,7 @@ _INT_BOUNDS = dict(
     max_position_notional_minor=(1, 10 ** 13), max_aggregate_exposure_minor=(1, 10 ** 13), max_open_positions=(1, 50),
     max_daily_loss_minor=(1, 10 ** 13), max_per_trade_risk_minor=(1, 10 ** 13), assumed_adverse_move_bps=(1, 10000),
     max_paid_requests_per_day=(0, 100000), max_paid_tokens_per_day=(0, 10 ** 10), max_consecutive_failures=(1, 20),
+    max_paid_finalists=(0, 5),
 )
 
 
@@ -130,7 +148,8 @@ def required_fields():
 def optional_fields():
     """Owner decisions that enable adaptive scheduling or overnight holds. Omitting one is a choice, never a default."""
     return ['scopes', *sorted(f'schedule.{field}' for field in _SCHEDULE_OPTIONAL),
-            *sorted(f'risk.{field}' for field in _RISK_OPTIONAL)]
+            *sorted(f'risk.{field}' for field in _RISK_OPTIONAL),
+            *sorted(f'ai.{field}' for field in _AI_ROUTING_OPTIONAL)]
 
 
 def universe_scopes(policy):
@@ -189,6 +208,7 @@ def build_policy(body, *, account_id, experiment_id, initial_capital_minor, ledg
         if not _INT_BOUNDS[field][0] <= value <= _INT_BOUNDS[field][1]:
             raise ValueError('AUTOMATION_POLICY_FIELD_OUT_OF_RANGE:' + f'risk.{field}')
         policy['risk'][field] = value
+    _routing(body['ai'], policy['ai'])
     schedule, risk, ai = policy['schedule'], policy['risk'], policy['ai']
     if overnight and (risk['max_overnight_positions'] > risk['max_open_positions']
                       or risk['max_overnight_exposure_minor'] > risk['max_aggregate_exposure_minor']):
@@ -256,10 +276,79 @@ def build_policy(body, *, account_id, experiment_id, initial_capital_minor, ledg
     return policy
 
 
-def spending_gate(policy, engine):
-    """Whether this policy lets the selected engine be called at all. A refusal sends no request."""
+def _routing(body_ai, ai):
+    """Validate the optional hybrid routing keys into ``ai`` and stamp the method id; absent keys change nothing."""
+    supplied = [field for field in _AI_ROUTING_OPTIONAL if field in body_ai]
+    if not supplied:
+        return
+    if len(supplied) != len(_AI_ROUTING_OPTIONAL):
+        raise ValueError('AUTOMATION_POLICY_INCOMPLETE:' + ','.join(f'ai.{field}' for field in _AI_ROUTING_OPTIONAL
+                                                                    if field not in body_ai))
+    for field, kind in _AI_ROUTING_OPTIONAL.items():
+        value = body_ai[field]
+        if type(value) is not kind:
+            raise ValueError('AUTOMATION_POLICY_FIELD_INVALID:' + f'ai.{field}')
+        if field in ROUTING_ENGINES and value not in ROUTING_ENGINES[field]:
+            raise ValueError('AUTOMATION_POLICY_FIELD_INVALID:' + f'ai.{field}')
+        if field in _INT_BOUNDS and not _INT_BOUNDS[field][0] <= value <= _INT_BOUNDS[field][1]:
+            raise ValueError('AUTOMATION_POLICY_FIELD_OUT_OF_RANGE:' + f'ai.{field}')
+    triggers = body_ai['paid_triggers']
+    if len(set(triggers)) != len(triggers) or not all(type(item) is str for item in triggers) \
+            or set(triggers) - set(PAID_TRIGGERS):
+        raise ValueError('AUTOMATION_POLICY_FIELD_INVALID:ai.paid_triggers')
+    paid = (body_ai['decision_engine'] != LOCAL_ENGINE or body_ai['review_engine'] != LOCAL_ENGINE
+            or (body_ai['max_paid_finalists'] and 'SETUP_LABEL' in triggers))
+    if not ai['allow_local_inference']:
+        raise ValueError('AUTOMATION_ROUTING_LOCAL_INFERENCE_REQUIRED')  # local ranks and is the fallback
+    if paid and not ai['allow_paid_inference']:
+        raise ValueError('AUTOMATION_PAID_SPENDING_NOT_AUTHORIZED')
+    if triggers and not paid:
+        raise ValueError('AUTOMATION_ROUTING_TRIGGERS_WITHOUT_PAID_ENGINE')
+    ai.update({field: (sorted(body_ai[field], key=PAID_TRIGGERS.index) if field == 'paid_triggers'
+                       else body_ai[field]) for field in _AI_ROUTING_OPTIONAL})
+    ai['routing_method'] = HYBRID_METHOD_ID
+
+
+def stage_engine(policy, stage):
+    """The engine a routing stage uses under this policy (``'local'`` or a model id), or None without routing."""
+    ai = policy['ai']
+    if ai.get('routing_method') != HYBRID_METHOD_ID:
+        return None
+    if stage not in ROUTING_STAGES:
+        raise ValueError('HYBRID_STAGE_UNKNOWN')
+    if stage == 'BRIEF':
+        return BRIEF_MODEL if ai['max_paid_finalists'] and 'SETUP_LABEL' in ai['paid_triggers'] else LOCAL_ENGINE
+    return ai[ROUTING_STAGES[stage][0]]
+
+
+def _stage_refusal(policy, engine, stage, trigger):
+    expected = stage_engine(policy, stage)
+    if expected is None:
+        return 'HYBRID_ROUTING_NOT_CONFIGURED'
+    local = engine.get('runtime') == 'LOCAL_MODEL'
+    if (expected == LOCAL_ENGINE) != local or (not local and engine.get('model') not in (None, expected)):
+        return 'HYBRID_STAGE_ENGINE_MISMATCH'
+    if local:
+        return None
+    needed = ROUTING_STAGES[stage][1] or trigger
+    if stage == 'DECISION' and trigger not in DECISION_TRIGGERS:
+        return 'HYBRID_PAID_TRIGGER_NOT_AUTHORIZED'
+    if needed not in policy['ai']['paid_triggers']:
+        return 'HYBRID_PAID_TRIGGER_NOT_AUTHORIZED'
+    return None
+
+
+def spending_gate(policy, engine, stage=None, trigger=None):
+    """Whether this policy lets the selected engine be called at all. A refusal sends no request.
+
+    With ``stage`` (a ``ROUTING_STAGES`` key) the engine must be the one the policy routes that stage to, and a paid
+    stage must be for a trigger the owner listed (``trigger`` names it for ``DECISION``)."""
     if engine.get('state') == 'NOT_CONFIGURED':
         return dict(allowed=False, reason='MODEL_UNAVAILABLE')
+    if stage is not None:
+        refusal = _stage_refusal(policy, engine, stage, trigger)
+        if refusal:
+            return dict(allowed=False, reason=refusal)
     ai = policy['ai']
     if engine.get('runtime') == 'LOCAL_MODEL':
         return dict(allowed=bool(ai['allow_local_inference']),
@@ -332,10 +421,18 @@ def entry_risk_blockers(policy, *, positions, valuation, day_start_equity_minor,
         blockers.append('WORKING_ORDERS_PRESENT')
     if carry_pending:
         blockers.append('UNPLANNED_CARRY_PENDING')
-    cutoff = max(policy['schedule']['no_new_entries_minutes_before_close'], int(close_guard_minutes))
-    if session_label not in ('CONTINUOUS', 'TRADING') and (minutes_to_close is None or minutes_to_close <= cutoff):
+    if entry_window_closed(policy, minutes_to_close=minutes_to_close, session_label=session_label,
+                           close_guard_minutes=close_guard_minutes):
         blockers.append('ENTRY_WINDOW_CLOSED')
     return blockers
+
+
+def entry_window_closed(policy, *, minutes_to_close, session_label='REGULAR', close_guard_minutes=0):
+    """Whether no new entry may be attempted this close to the bell: the owner's cutoff or the close-out window,
+    whichever is wider. A continuous market has no close. The one predicate the entry gate and the controller's
+    entry-only work (universe runs, flat-candidate decisions) both read, so the two cannot drift apart."""
+    cutoff = max(policy['schedule']['no_new_entries_minutes_before_close'], int(close_guard_minutes))
+    return session_label not in ('CONTINUOUS', 'TRADING') and (minutes_to_close is None or minutes_to_close <= cutoff)
 
 
 def overnight_limits(policy):

@@ -161,6 +161,29 @@ class EndToEndTests(AutoBase):
                          a.reevaluation.repository.latest_loop(after['account_id'])['policy'])
         self.assertEqual(self.store.paper_ledger.policy['max_order_shares'], 100)
 
+    def test_report_cost_does_not_grow_with_a_lookup_per_fill(self):
+        # Live 2026-11-18: /paper/automation/report ran past 90 s. Every trade called lookup_order, which rebuilds the
+        # whole order projection, and project_trades rescanned every event per fill. Each is now built once per call.
+        self.enter()
+        a = self.auto
+        a.quote('AAPL', 153, -2)
+        a.cycle(400)
+        ledger = a.service.store.paper_ledger
+        expected = {str(o['order_id']): ledger.lookup_intent_for_order(str(o['order_id'])) for o in ledger.project_orders()}
+        self.assertEqual({k: v for k, v in ledger.intents_by_order().items() if k in expected},
+                         {k: v for k, v in expected.items() if v is not None})
+        before = a.service.report()
+        with unittest.mock.patch.object(ledger, 'project_orders', wraps=ledger.project_orders) as orders, \
+                unittest.mock.patch.object(ledger, 'lookup_order', wraps=ledger.lookup_order) as per_trade:
+            report = a.service.report()
+        self.assertEqual(report['fills']['count'], 2)
+        self.assertEqual({k: v for k, v in report.items() if k != 'generated_at'}, {k: v for k, v in before.items() if k != 'generated_at'})
+        self.assertEqual(per_trade.call_count, 0)
+        self.assertLessEqual(orders.call_count, 3)  # report, project_trades, and at most one other projection; never per fill
+        with unittest.mock.patch.object(ledger, 'lookup_intent_for_order', wraps=ledger.lookup_intent_for_order) as per_fill:
+            self.assertEqual(len(ledger.project_trades()), 2)
+        self.assertEqual(per_fill.call_count, 0)
+
 
 class ImmediateRepreviewTests(AutoBase):
     clock_type = TickingClock
@@ -712,6 +735,17 @@ class RiskTests(AutoBase):
         self.assertEqual([(r['outcome'], r['reason_codes']) for r in rejected], [('BLOCKED', ['ALLOCATION_QUANTITY_INVALID'])])
         self.assertIn('AAPL', previewed)
 
+    def test_a_universe_run_is_told_which_names_no_entry_could_follow(self):
+        # The run excludes these before any model call (test_screener_ai_coverage); here the controller supplies
+        # them from the ledger and from the order path's own minimum-lot check, the one execute_decision applies.
+        self.enter()
+        a = self.auto
+        bounds = a.service._order_bounds(a.service.status()['policy'])
+        self.assertEqual(bounds['occupied'], {'AAPL': 'ALREADY_HELD'})
+        stock = dict(instrument_id='MSFT', symbol='MSFT', instrument_kind='TRADABLE_SECURITY', universe='US_EQUITIES')
+        self.assertEqual(bounds['entry_lot_refusal']('MSFT', stock, 2000.0), ['ENTRY_MINIMUM_LOT_EXCEEDS_ALLOCATION', 'TRADE_FRACTION_NAV'])
+        self.assertIsNone(bounds['entry_lot_refusal']('MSFT', stock, 50.0))
+
     def two_candidates(self, **sections):
         a = self.auto
         for instrument, price in (('AAPL', 150), ('NVDA', 120)):
@@ -786,17 +820,43 @@ class RiskTests(AutoBase):
 
     def test_entry_window_and_entry_switch(self):
         a = self.auto
-        a.minutes_to_close = 10
         a.quote('AAPL', 150, 2)
         a.opportunity('AAPL')
         a.go()
         a.cycle()
         a.select('AAPL')
-        outcomes = [o for _ in range(2) for o in a.cycle()['actions']]
-        self.assertEqual(outcomes[0]['outcome'], 'BLOCKED')
-        self.assertIn('ENTRY_WINDOW_CLOSED', outcomes[0]['reason_codes'])
-        self.assertEqual(len(outcomes), 1)  # the same refusal is recorded once, not every cycle
+        # 15:48 ET: past the owner's 15-minute cutoff. The selection is adopted, but nothing that only feeds an entry
+        # runs: no decision on the flat candidate, no entry intent, no new universe run.
+        a.minutes_to_close = 12
+        calls = a.provider.calls
+        outcomes = [o for _ in range(3) for o in a.cycle(1800)['actions']]
+        self.assertEqual(outcomes, [])
+        self.assertEqual(a.provider.calls, calls)
+        self.assertEqual(a.events('PAPER_INTENT_BLOCKED'), [])
+        self.assertEqual(len(a.runs.started), 1)
+        self.assertIn('ENTRY_WINDOW_CLOSED', a.events('UNIVERSE_RUN_SKIPPED')[0]['reason_codes'])
         self.assertEqual(self.automation_orders(), [])
+
+    def test_past_the_entry_cutoff_held_names_are_still_reviewed_exited_and_flattened(self):
+        self.enter()
+        a = self.auto
+        started = len(a.runs.started)
+        a.minutes_to_close = 12
+        a.quote('AAPL', 152, -2)  # the held name's review proposes the thesis exit
+        outcomes = [o for _ in range(2) for o in a.cycle(1800)['actions']]
+        self.assertEqual([(o['instrument_id'], o['action'], o['outcome']) for o in outcomes], [('AAPL', 'EXIT', 'SUBMITTED')])
+        self.assertIsNone(a.position('AAPL'))
+        self.assertEqual(len(a.runs.started), started)  # no universe run past the cutoff, even once the interval is due
+
+    def test_past_the_entry_cutoff_the_eod_flatten_still_runs(self):
+        self.enter()
+        a = self.auto
+        started = len(a.runs.started)
+        a.minutes_to_close = 8
+        a.quote('AAPL', 151, 2)
+        flattened = [o for o in a.cycle(1800)['actions'] if o['action'] == 'EOD_FLATTEN']
+        self.assertEqual([(o['outcome'], o['quantity']) for o in flattened], [('SUBMITTED', 6)])
+        self.assertEqual(len(a.runs.started), started)
 
     def test_entries_disabled_still_allows_exits(self):
         self.enter()

@@ -411,8 +411,12 @@ def gate_proposal(proposal, candidate, context, *, now):
     review = context.get('overnight_review') if position['state'] in ('LONG', 'SHORT') else None
     holds = set(proposal['hold_conditions']) if proposal else set()
     hold_basis = holds == {'THESIS_CONTINUES'} or bool(review and holds == {'THESIS_CONTINUES', OVERNIGHT_CONDITION})
-    if state == 'HOLD' and (not hold_basis or by_id['THESIS_CONTINUES']['status'] != 'MET' or not proposal['exit_conditions']):
+    if state == 'HOLD' and (not hold_basis or not proposal['exit_conditions']):
         blockers.append('HOLD_BASIS_UNAVAILABLE'); state = 'REVALIDATION_REQUIRED'
+    elif state == 'HOLD' and by_id['THESIS_CONTINUES']['status'] != 'MET':
+        # A well-formed hold whose server thesis check failed: say whether the observed direction disagrees or is missing.
+        blockers.append('DIRECTION_EVIDENCE_UNAVAILABLE' if by_id['THESIS_CONTINUES'].get('direction') is None else 'THESIS_REVERSED')
+        state = 'REVALIDATION_REQUIRED'
     if server_exit:
         # The breach stands whatever else is degraded: blockers gate the Paper preview, not the risk state.
         state = 'EXIT' if position['state'] in ('LONG','SHORT') else 'REVALIDATION_REQUIRED'
