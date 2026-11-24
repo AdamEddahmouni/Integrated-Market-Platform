@@ -402,7 +402,7 @@ describe("Lane A unified shell", () => {
     expect(screen.getByTestId("platform-shell")).toBe(shell);
     expect(screen.getByLabelText("Screener probe")).toBe(probe);
     expect(screen.getByLabelText("Screener probe")).toHaveValue("NVDA");
-    expect(screen.getByTestId("paper-command-probe")).toBeInTheDocument();
+    expect(await screen.findByTestId("paper-command-probe")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Paper Command" })).toBeInTheDocument();
     expect(screen.getByTestId("screener-probe").closest("#stock-discovery")).not.toBeNull();
   });
