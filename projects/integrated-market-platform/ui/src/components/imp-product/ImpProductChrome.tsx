@@ -214,7 +214,7 @@ export function ImpProductChrome({
         </div>
       ) : null}
       {topStack ? <div className="imp-shell-topstack">{topStack}</div> : null}
-      <div className="imp-app-body">{children}</div>
+      <main className="imp-app-body">{children}</main>
       <ImpKeyboardShortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );

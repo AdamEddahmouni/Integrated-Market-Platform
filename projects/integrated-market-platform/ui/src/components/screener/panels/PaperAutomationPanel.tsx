@@ -138,13 +138,22 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
   const [error, setError] = useState<string | null>(null);
   // A failed read is not an absence of activity, so each section reports its own read failure.
   const [unread, setUnread] = useState({ history: false, report: false });
+  const [statusUnread, setStatusUnread] = useState(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const refresh = async (includeDetails = true) => {
-    const next = await paperAutomationStatus();
+    let next: PaperAutomationStatus;
+    try {
+      next = await paperAutomationStatus();
+    } catch {
+      // Keep the last successful body only to decide whether polling should continue; never render it as current.
+      if (mounted.current) setStatusUnread(true);
+      return;
+    }
     const configured = next.status !== "NOT_CONFIGURED";
     if (!includeDetails) {
       if (!mounted.current) return;
+      setStatusUnread(false);
       setStatus(next);
       if (!configured) { setEvents([]); setReport(null); setUnread({ history: false, report: false }); }
       return;
@@ -158,6 +167,7 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
       summary = await paperAutomationReport().catch(() => { reportFailed = true; return null; });
     }
     if (!mounted.current) return;
+    setStatusUnread(false);
     setStatus(next);
     if (!configured) { setEvents([]); setReport(null); setUnread({ history: false, report: false }); return; }
     // A failed read keeps the last good data and says so, instead of rendering as "nothing happened".
@@ -186,7 +196,9 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
     <button type="button" disabled={busy} onClick={() => { setOpen(true); request(async () => undefined); }}>Open Paper automation controls</button>
     {open && <>
       {error && <p role="alert">Paper automation request rejected: {error}</p>}
-      {status && <>
+      {statusUnread && <p role="alert">Trader status is unavailable. The last successful status is not shown as current, and controls are disabled until a fresh read succeeds.</p>}
+      {statusUnread && <button type="button" disabled={busy} onClick={() => request(async () => undefined)}>Retry trader status</button>}
+      {status && !statusUnread && <>
         <h4>AUTONOMOUS PAPER OPERATIONS</h4>
         <p role="status">Automation: <strong>{status.status}</strong> — {status.status_label}</p>
         <p>Internal Paper simulation only ({status.boundary.execution_mode} · {status.boundary.execution_provider}). No real-money order route is reachable from this controller, and simulated fills are not market truth.</p>
@@ -289,7 +301,7 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
             <p>Report generated {stampText(report.generated_at)} · portfolio valuation {text(report.portfolio.valuation_quality)}. A new report does not make old market data fresh.</p>
             <p>{report.statement}</p>
             <p>Fills {report.fills.count} ({report.fills.opening} opening, {report.fills.closing} closing) · costs {money(report.fills.costs_minor)} · realized {money(report.outcomes.realized_pnl_minor)} · wins {report.outcomes.wins} · losses {report.outcomes.losses} · equity {money(report.portfolio.equity_minor)} · total P&amp;L {money(report.portfolio.total_pnl_minor)} · drawdown over recent snapshots {money(report.portfolio.max_drawdown_minor_last_snapshots)}</p>
-            <p>Decisions {report.decisions.intents}: {report.decisions.submitted} submitted, {report.decisions.refused_or_deferred} refused or deferred{Object.keys(report.decisions.refusal_reasons).length ? ` (${Object.entries(report.decisions.refusal_reasons).map(([code, count]) => `${code} ×${count}`).join(", ")})` : ""} · AI universe runs {report.ai.universe_runs} ({report.ai.incomplete_runs} incomplete) · tokens in {report.ai.tokens_input} / out {report.ai.tokens_output}</p>
+            <p>Decisions {report.decisions.intents}: {report.decisions.submitted} submitted, {report.decisions.refused_or_deferred} refused or deferred{Object.keys(report.decisions.refusal_reasons).length ? ` (${Object.entries(report.decisions.refusal_reasons).map(([code, count]) => `${code} ×${count}`).join(", ")})` : ""}{report.decisions.breakdown_count != null && report.decisions.breakdown_count < report.decisions.intents ? ` · reason and origin breakdown covers the latest ${report.decisions.breakdown_count}` : ""} · AI universe runs {report.ai.universe_runs} ({report.ai.incomplete_runs} incomplete){report.ai.breakdown_count != null && report.ai.breakdown_count < report.ai.universe_runs ? ` · run details cover the latest ${report.ai.breakdown_count}` : ""} · tokens in {report.ai.tokens_input} / out {report.ai.tokens_output}</p>
             <p>{report.outcomes.sample_note}</p>
           </>}
 

@@ -393,6 +393,7 @@ const ACTION_TABLE: Record<string, Entry> = {
 const DATA_HEALTH_TABLE: Record<string, Entry> = {
   GOOD: { tone: "live", label: "Market data healthy" },
   PASS: { tone: "live", label: "Mark data current" },
+  CURRENT: { tone: "live", label: "Mark data current" },
   PARTIAL: {
     tone: "caution",
     label: "Market data is partial",
@@ -438,6 +439,7 @@ const DATA_HEALTH_TABLE: Record<string, Entry> = {
 const RECORDED_DATA_HEALTH_TABLE: Record<string, Entry> = {
   GOOD: { tone: "replay", label: "Recorded data · quality good" },
   PASS: { tone: "replay", label: "Marks from recording" },
+  CURRENT: { tone: "replay", label: "Recorded marks · at cutoff" },
   LIVE: { tone: "replay", label: "Recorded" },
   FRESH: { tone: "replay", label: "Recorded" },
 };

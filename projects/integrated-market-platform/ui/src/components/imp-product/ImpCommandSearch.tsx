@@ -127,8 +127,7 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
         }}
         aria-activedescendant={focused && suggestions[activeIndex] ? `imp-search-option-${activeIndex}` : undefined}
         aria-autocomplete="list"
-        aria-controls="imp-command-search-menu"
-        aria-expanded={focused && suggestions.length > 0}
+        aria-controls={focused && suggestions.length > 0 ? "imp-command-search-menu" : undefined}
         autoComplete="off"
         spellCheck={false}
       />

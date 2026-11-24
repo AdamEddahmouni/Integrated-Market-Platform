@@ -830,7 +830,16 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
             <ShellLocationMarker />
             <CapabilityErrorBoundary label="Main Screener" resetKey="screener">
               <LazyBoundary label="Loading Screener…">
-                <ScreenerEntry shellHandlesConnection />
+                <ScreenerEntry
+                  shellHandlesConnection
+                  mode={mode}
+                  paperActionsPermitted={operatorPaperSubmitPermitted}
+                  onWhy={openExplain}
+                  onExplain={openExplain}
+                  onInspect={openInspect}
+                  onOpenWorkspace={openAttentionWorkspace}
+                  onAttentionRetry={() => void client.invalidateQueries({ queryKey: queryKeys.attention })}
+                />
               </LazyBoundary>
             </CapabilityErrorBoundary>
           </section>

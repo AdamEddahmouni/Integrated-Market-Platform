@@ -173,6 +173,7 @@ describe("resolveSemanticState", () => {
     it("maps both quality vocabularies", () => {
       expect(resolveSemanticState("dataHealth", "GOOD").tone).toBe("live");
       expect(resolveSemanticState("dataHealth", "PASS").tone).toBe("live");
+      expect(resolveSemanticState("dataHealth", "CURRENT").label).toBe("Mark data current");
       expect(resolveSemanticState("dataHealth", "PARTIAL").tone).toBe("caution");
       expect(resolveSemanticState("dataHealth", "DEGRADED").tone).toBe("caution");
       expect(resolveSemanticState("dataHealth", "STALE").sentence).toContain("delayed");
@@ -192,7 +193,11 @@ describe("resolveSemanticState", () => {
           tone: "replay",
           label: "Marks from recording",
         });
-        for (const raw of ["GOOD", "PASS", "LIVE", "FRESH"]) {
+        expect(resolveSemanticState("dataHealth", "CURRENT", { dataMode })).toMatchObject({
+          tone: "replay",
+          label: "Recorded marks · at cutoff",
+        });
+        for (const raw of ["GOOD", "PASS", "CURRENT", "LIVE", "FRESH"]) {
           const label = resolveSemanticState("dataHealth", raw, { dataMode }).label;
           expect(label).not.toMatch(/healthy|current|just now|live|fresh/i);
         }

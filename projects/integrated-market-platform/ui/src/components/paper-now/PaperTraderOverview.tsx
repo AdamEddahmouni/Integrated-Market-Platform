@@ -16,6 +16,48 @@ const count = (value: number | null | undefined) => value == null ? "Unavailable
 const stamp = (value: string | null | undefined) => value ? new Date(value).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) : "Unavailable";
 const marketStamp = (value: number | null | undefined) => value == null ? "Unavailable" : new Date(value / 1_000_000).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" });
 
+const BLOCKER_EXPLANATIONS: Record<string, string> = {
+  PAPER_EXECUTION_ENVIRONMENT_DISABLED: "Paper execution is disabled in the installed environment.",
+  LIVE_INTERNAL_SIMULATION_ENVIRONMENT_DISABLED: "The live-data Paper composition is not authorized.",
+  LIVE_INTERNAL_SIMULATION_DEFERRED: "Execution through the live-data Paper composition is deferred.",
+  EXECUTION_AUTHORITY_BLOCKED: "The ledger is refusing Paper execution authority.",
+  RESTORED_SESSION_EXECUTION_DEFERRED: "This restored session must be explicitly activated before it can trade.",
+  PAPER_AUTHORITY_UNAVAILABLE: "The backend cannot establish Paper execution authority.",
+  LIVE_EXECUTION_ENVIRONMENT_ENABLED: "A live-execution gate is set, so autonomous Paper trading is blocked.",
+  BROKER_PAPER_ENVIRONMENT_ENABLED: "A broker-Paper gate is set, so internal-only automation is blocked.",
+  EXECUTION_MODE_NOT_INTERNAL_SIMULATION: "The account is not using the internal simulator.",
+  EXECUTION_PROVIDER_NOT_INTERNAL: "The account is not bound to the internal execution provider.",
+  ACTIVE_PAPER_EXPERIMENT_REQUIRED: "There is no active Paper experiment for this controller.",
+  AUTOMATION_ACCOUNT_MISMATCH: "The controller policy and current Paper account do not match.",
+  PAPER_RISK_POLICY_CHANGED: "The account risk policy changed after this controller was configured.",
+  RUNNING_ELSEWHERE: "Another process owns this Paper controller.",
+  CONTROLLER_NOT_ALIVE: "The controller should be running, but its worker is not alive.",
+  LIVE_RUNTIME_UNAVAILABLE: "The live market-data runtime is unavailable.",
+  LIVE_FEED_UNHEALTHY: "The market-data connection is not healthy enough for trading.",
+  LIVE_FEED_SILENT: "The market-data connection is open but no fresh events are arriving.",
+  EVIDENCE_READ_FAILED: "The trader could not read the market evidence it needs.",
+  CYCLE_OVERDUE: "The controller has missed its expected evaluation heartbeat.",
+  ENTRY_WINDOW_CLOSED: "New entries are closed for this market session.",
+  DAY_START_EQUITY_UNAVAILABLE: "The session's starting equity is unavailable, so risk cannot be evaluated.",
+  DAILY_LOSS_LIMIT: "The owner's daily-loss limit has halted new entries.",
+  SHORT_MAINTENANCE_MARGIN_BREACH: "A short position needs a maintenance-margin cover.",
+  AUTONOMOUS_SPENDING_NOT_AUTHORIZED: "Unattended AI spending is not authorized.",
+  AI_COVERAGE_BUDGET_INSUFFICIENT: "The approved AI budget cannot cover the planned evaluation.",
+  LOCAL_RUNTIME_ARCHIVE_NOT_FOUND: "The pinned local runtime trust archive is missing.",
+  LOCAL_ARTIFACT_VERIFICATION_UNAVAILABLE: "The local AI artifacts could not be verified.",
+};
+
+function explainCode(code: string) {
+  if (code.startsWith("BATCH_FAILED:")) {
+    return `The local AI evaluation failed. ${explainCode(code.slice("BATCH_FAILED:".length))}`;
+  }
+  return BLOCKER_EXPLANATIONS[code] ?? "The server reported a condition that prevents normal operation.";
+}
+
+function DiagnosticCode({ code }: { code: string }) {
+  return <details className="paper-trader-diagnostic"><summary>Diagnostic code</summary><code>{code}</code></details>;
+}
+
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return <div className="paper-trader-fact"><dt>{label}</dt><dd>{children}</dd></div>;
 }
@@ -39,7 +81,10 @@ export function PaperTraderOverview({ status: observedStatus, statusState, repor
   return <section className="paper-trader-overview" aria-labelledby="paper-trader-heading">
     <header className="paper-trader-overview-header">
       <div><span className="paper-eyebrow">Autonomous US stock trader</span><h2 id="paper-trader-heading">Trader status</h2></div>
-      <StatePill tone={primary.tone} label={primary.label} raw={status?.status} />
+      <div className="paper-trader-header-actions">
+        <a href="#stock-discovery">Stock discovery</a>
+        <StatePill tone={primary.tone} label={primary.label} raw={status?.status} />
+      </div>
     </header>
     {statusState === "error" && <p role="alert">Trader status is unavailable. No authority or activity is inferred from this failed read.</p>}
     <dl className="paper-trader-facts">
@@ -47,16 +92,16 @@ export function PaperTraderOverview({ status: observedStatus, statusState, repor
       <Fact label="Authorized"><StatePill tone={authorityState.tone} label={authority?.allowed ? "Internal simulation authorized" : "Not authorized"} raw={authority?.execution_authority} size="sm" />{authority && authority.blockers.length > 0 ? <span className="paper-trader-detail">{authority.blockers.join(", ")}</span> : null}</Fact>
       <Fact label="Market session">{status?.session ? `${status.session.label} · ${status.session.session_date}${status.session.minutes_to_close != null ? ` · ${status.session.minutes_to_close} min to close` : ""}` : "Unavailable"}</Fact>
       <Fact label="Market data"><StatePill tone={provider.tone} label={provider.label} raw={status?.provider?.state} size="sm" /><span className="paper-trader-detail">Portfolio marks: {valuation.label}</span></Fact>
-      <Fact label="Local AI"><StatePill tone={ai.tone} label={ai.label} raw={status?.engine?.state} size="sm" />{status?.engine?.reason ? <span className="paper-trader-detail">{status.engine.reason}</span> : null}</Fact>
+      <Fact label="Local AI"><StatePill tone={ai.tone} label={ai.label} raw={status?.engine?.state} size="sm" />{status?.engine?.reason ? <><span className="paper-trader-detail">{explainCode(status.engine.reason)}</span><DiagnosticCode code={status.engine.reason} /></> : null}</Fact>
       <Fact label="Controller">{status ? `${status.armed ? "Armed" : "Not armed"} · desired ${status.desired_state} · worker ${status.liveness?.worker_alive ? "alive" : "not alive"}` : "Unavailable"}</Fact>
     </dl>
 
     <div className="paper-trader-explanation">
       <h3>{blockers.length ? "Why it is not trading" : "Current blockers"}</h3>
       {!status ? <p>Trader status is unavailable; no blocker or activity is inferred from this failed or pending read.</p>
-        : blockers.length ? <ul>{blockers.map((blocker, index) => <li key={`${blocker.category}-${blocker.code}-${index}`}><strong>{blocker.category}</strong> · {blocker.code}</li>)}</ul>
+        : blockers.length ? <ul>{blockers.map((blocker, index) => <li key={`${blocker.category}-${blocker.code}-${index}`}><strong>{blocker.category}</strong> · {explainCode(blocker.code)}<DiagnosticCode code={blocker.code} /></li>)}</ul>
         : <p>No open blockers were reported. This does not assert that a model decision or fill occurred.</p>}
-      {status?.universe?.last_result?.reason ? <p>Last universe run: <strong>{status.universe.last_result.reason}</strong></p> : null}
+      {status?.universe?.last_result?.reason ? <div className="paper-trader-universe">Last universe run: <strong>{explainCode(status.universe.last_result.reason)}</strong><DiagnosticCode code={status.universe.last_result.reason} /></div> : null}
     </div>
 
     <div className="paper-trader-summary-grid">

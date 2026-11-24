@@ -318,6 +318,16 @@ class RepositoryContract:
         self.assertEqual([i['intent_id'] for i in repo.intents('acct')], ['PAI-2', 'PAI-1'])
         self.assertEqual([i['intent_id'] for i in repo.intents('acct', states=['SUBMITTED'])], ['PAI-1'])
         self.assertEqual(repo.intents('other'), [])
+        self.assertEqual(repo.intent_counts('acct'), dict(total=2, submitted=1, refused_or_deferred=1))
+        self.assertEqual(repo.intent_counts('other'), dict(total=0, submitted=0, refused_or_deferred=0))
+
+    def test_intent_totals_do_not_stop_at_the_history_cap(self):
+        repo = self.repository()
+        for index in range(205):
+            repo.put_intent(dict(intent_id=f'PAI-{index}', account_id='acct', decision_id=f'AD-{index}',
+                                 state='SUBMITTED' if index < 5 else 'BLOCKED', updated_epoch=float(index)), now=float(index))
+        self.assertEqual(len(repo.intents('acct', limit=200)), 200)
+        self.assertEqual(repo.intent_counts('acct'), dict(total=205, submitted=5, refused_or_deferred=200))
 
     def test_events_are_append_only_bounded_and_paged_newest_first(self):
         repo = self.repository()

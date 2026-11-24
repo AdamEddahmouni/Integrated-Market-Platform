@@ -299,6 +299,29 @@ describe("Paper automation controls", () => {
       vi.useRealTimers();
     }
   });
+  it("hides stale status and controls after a failed poll, then recovers on a fresh read", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      api.status.mockResolvedValueOnce(running).mockRejectedValueOnce(new Error("status offline")).mockResolvedValue(running);
+      api.history.mockResolvedValue({ events }); api.report.mockResolvedValue(report);
+      render(<PaperAutomationPanel scope={scope} />);
+      open();
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Automation: RUNNING"));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Trader status is unavailable");
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry trader status" })).toBeEnabled();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await screen.findByRole("status")).toHaveTextContent("Automation: RUNNING");
+      expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Retry trader status" })).not.toBeInTheDocument();
+      for (const call of [api.pause, api.stop, api.emergency, api.disarm]) expect(call).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("requires all overnight settings and sends the dollar amount in minor units", async () => {
     api.status.mockResolvedValueOnce(bare).mockResolvedValue(disarmed); api.configure.mockResolvedValue(disarmed);
     api.history.mockResolvedValue({ events: [] }); api.report.mockResolvedValue(report);

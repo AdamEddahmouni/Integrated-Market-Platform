@@ -378,6 +378,37 @@ class SessionAndProviderTests(AutoBase):
         self.assertEqual((cycle['status'], a.runs.started), ('BLOCKED_BY_DATA', []))
         self.assertEqual(cycle['universe']['withheld']['reason'], 'LIVE_RUNTIME_UNAVAILABLE')
 
+    def test_provider_health_preserves_degraded_and_refuses_unqualified_states(self):
+        from types import SimpleNamespace
+        from market_platform_foundation.market_data.provider_lifecycle import ProviderConnectionState
+        a = self.auto
+        previous_mode = a.store.data_mode
+        a.store.data_mode = 'LIVE_OBSERVATIONAL'
+        a.service._provider_health = None
+        subscriptions = SimpleNamespace(quota_report=lambda: dict(used=0, available=100))
+        try:
+            for connection, expected, reasons in (
+                (ProviderConnectionState.CONNECTED, 'CONNECTED', []),
+                (ProviderConnectionState.CONNECTED_DEGRADED, 'CONNECTED_DEGRADED', []),
+                (ProviderConnectionState.CONNECTING, 'UNHEALTHY', ['LIVE_FEED_UNHEALTHY']),
+                (ProviderConnectionState.DEGRADED, 'UNHEALTHY', ['LIVE_FEED_UNHEALTHY']),
+                (ProviderConnectionState.ENTITLEMENT_MISSING, 'UNHEALTHY', ['LIVE_FEED_UNHEALTHY']),
+                (None, 'UNHEALTHY', ['LIVE_FEED_UNHEALTHY']),
+            ):
+                with self.subTest(connection=connection):
+                    runtime = SimpleNamespace(lifecycle=SimpleNamespace(connection_state=connection),
+                                              feed_watchdog=SimpleNamespace(state='HEALTHY'), subscriptions=subscriptions)
+                    with unittest.mock.patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=runtime):
+                        health = a.service.provider_health()
+                    self.assertEqual((health['state'], health['reasons']), (expected, reasons))
+            runtime = SimpleNamespace(lifecycle=SimpleNamespace(connection_state=ProviderConnectionState.CONNECTED),
+                                      feed_watchdog=SimpleNamespace(state='SILENT'), subscriptions=subscriptions)
+            with unittest.mock.patch('market_platform_foundation.market_data.live_runtime.get_live_runtime', return_value=runtime):
+                silent = a.service.provider_health()
+            self.assertEqual((silent['state'], silent['reasons']), ('UNHEALTHY', ['LIVE_FEED_SILENT']))
+        finally:
+            a.store.data_mode = previous_mode
+
     def test_missing_quote_is_never_an_entry(self):
         a = self.auto
         a.quote('AAPL', 150, 2)
@@ -2027,6 +2058,34 @@ class IsolationTests(AutoBase):
         for path in ('/paper/automation/configure', '/paper/automation/disarm', '/paper/automation/pause', '/paper/automation/stop',
                      '/paper/automation/emergency-stop'):
             self.assertEqual(policy_for('POST', path).capability, 'state.write', path)
+
+
+class ReportProjectionTests(AutoBase):
+    def test_report_totals_are_exact_while_reason_breakdowns_name_their_history_bound(self):
+        a = self.auto
+        a.go()
+        repo = a.service.repository
+        account = a.service._account()
+        before = repo.intent_counts(account)
+        for index in range(205):
+            repo.put_intent(dict(intent_id=f'PAI-report-{index}', account_id=account, decision_id=f'AD-report-{index}',
+                                 state='SUBMITTED' if index < 5 else 'BLOCKED', updated_epoch=float(index),
+                                 reason_codes=['TEST_REFUSAL'], decision_origin='MODEL_PROPOSAL_GATED'), now=float(index))
+        before_runs = repo.event_counts(account).get('UNIVERSE_RUN_FINISHED', 0)
+        for index in range(205):
+            repo.append_event(account, 'UNIVERSE_RUN_FINISHED', dict(coverage_complete=index % 2 == 0,
+                              tokens_input=1, tokens_output=2, model=dict(model_id='fixture')), now=float(index))
+        report = a.service.report()
+        self.assertEqual(report['decisions']['intents'], before['total'] + 205)
+        self.assertEqual(report['decisions']['submitted'], before['submitted'] + 5)
+        self.assertEqual(report['decisions']['refused_or_deferred'], before['refused_or_deferred'] + 200)
+        self.assertEqual(report['decisions']['breakdown_count'], 200)
+        self.assertEqual(report['decisions']['breakdown_scope'], 'LATEST_200_INTENTS')
+        self.assertEqual(report['decisions']['refusal_reasons']['TEST_REFUSAL'], 200)
+        self.assertEqual(report['ai']['universe_runs'], before_runs + 205)
+        self.assertEqual(report['ai']['breakdown_count'], 200)
+        self.assertEqual(report['ai']['breakdown_scope'], 'LATEST_200_UNIVERSE_RUN_EVENTS')
+        self.assertEqual((report['ai']['tokens_input'], report['ai']['tokens_output']), (200, 400))
 
 
 class HttpRouteTests(AutoBase):

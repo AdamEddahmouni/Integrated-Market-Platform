@@ -179,6 +179,33 @@ class CryptoShortAutomationTests(_CryptoFixture):
         self.assertEqual([row['side'] for row in closed],['BUY'])
         self.assertIsNone(a.position(self.iid))
 
+    def test_stock_only_policy_does_not_block_a_separately_authorized_manual_legacy_cover(self):
+        from market_platform_foundation.ui_api import paper_projections
+        a=self.auto; self.tape.market(self.iid,8000.0,1000.0)
+        a.quote(self.iid,8000,-2); a.opportunity(self.iid,side=OpportunitySide.SHORT)
+        body=policy_body(risk=dict(allow_short=True,allowed_universes=['US_EQUITIES','CRYPTO'],max_position_notional_minor=90000))
+        body['scopes']=[dict(scope=body['scope'],sessions=['REGULAR']),dict(scope=dict(universe='CRYPTO'),sessions=['CONTINUOUS'])]
+        a.session_label='CLOSED';a.service.configure(body);a.arm();a.service.start(threaded=False)
+        a.cycle(); a.runs.finish(a.service._controller()['universes']['CRYPTO']['universe']['active_run_id'],[self.iid])
+        outcomes=[row for _ in range(3) for row in a.cycle()['actions']]
+        self.assertEqual([(row['side'],row['filled_quantity']) for row in outcomes if row['outcome']=='SUBMITTED'],[('SELL','0.112')])
+        self.assertEqual(a.position(self.iid)['quantity'],'-0.112')
+
+        # The owner may separately authorize a manual simulated close. Reconfiguring the unattended policy to
+        # stocks-only must not widen automation or make the canonical manual cover path unreachable.
+        a.service.disarm()
+        stock_only=a.service.configure(policy_body())
+        self.assertEqual(stock_only['policy']['risk']['allowed_universes'],['US_EQUITIES'])
+        self.tape.market(self.iid,7000.0,1000.0);a.quote(self.iid,7000,2)
+        request=dict(instrument_id=self.iid,side='BUY',quantity='0.112',
+                     client_order_id='manual-legacy-cover',idempotency_key='manual-legacy-cover')
+        preview=paper_projections.preview_paper_order(a.store,request)['preview']
+        submission=paper_projections.submit_paper_order(a.store,dict(request,preview_id=preview['preview_id']))['submission']
+        self.assertEqual(submission['order']['state'],'FILLED')
+        self.assertIsNone(a.position(self.iid))
+        self.assertTrue(any(order.get('client_order_id')=='manual-legacy-cover' for order in a.orders()))
+        self.assertNotIn('AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED',submission['order'].get('reason_codes',[]))
+
     def test_creation_records_opt_in_and_rejects_non_boolean_flag(self):
         self.assertTrue(self.store.paper_ledger.allows_crypto_short())
         paper_experiment.close_experiment(self.store,self.experiment['experiment_id'])
@@ -256,7 +283,8 @@ class ReviewRegressionTests(CryptoShortTests):
         self.book=book(crypto_max_order_notional_minor=300,crypto_max_position_notional_minor=300)
         self.opened();self.mark(4)
         service=SimpleNamespace(store=SimpleNamespace(paper_ledger=self.book),_event=lambda *args,**kw:None)
-        with patch('market_platform_foundation.ui_api.paper_projections.preview_paper_order',return_value={'preview':{'risk_status':'FAIL','reason_codes':['CONTROLLED']}}) as preview:
+        with patch('market_platform_foundation.ui_api.paper_projections.preview_paper_order',return_value={'preview':{'risk_status':'FAIL','reason_codes':['CONTROLLED']}}) as preview, \
+                patch('market_platform_foundation.ui_api.paper_projections._admit_focus_instrument',return_value=self.instrument):
             PaperAutomationService._close_position(service,{'arming':{'arming_id':'fixture'}},{'policy_id':'fixture'},
                 {'actions':[]},200,iid=IID,held=Decimal('-1.5'),key='cover',action='MARGIN_COVER',event='fixture',headline='fixture',reason={})
         self.assertEqual(preview.call_args.args[1]['quantity'],'0.75')

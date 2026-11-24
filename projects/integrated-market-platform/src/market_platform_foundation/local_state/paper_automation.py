@@ -182,6 +182,24 @@ class PaperAutomationRepository:
             return counts
 
     # --- one intent per Action Decision ---------------------------------------------
+    def intent_counts(self, account_id):
+        """Exact account totals, independent of the bounded history projection."""
+        with self.lock:
+            if self.connection:
+                rows = self.connection.execute('SELECT state, COUNT(*) FROM paper_automation_intents WHERE account_id=? GROUP BY state',
+                                               (account_id,)).fetchall()
+                counts = {row[0]: int(row[1]) for row in rows}
+            else:
+                counts = {}
+                for encoded in self._intents.values():
+                    intent = json.loads(encoded)
+                    if intent['account_id'] == account_id:
+                        state = intent['state']
+                        counts[state] = counts.get(state, 0) + 1
+        total = sum(counts.values())
+        submitted = counts.get('SUBMITTED', 0)
+        return dict(total=total, submitted=submitted, refused_or_deferred=total - submitted)
+
     def get_intent(self, intent_id):
         with self.lock:
             if self.connection:

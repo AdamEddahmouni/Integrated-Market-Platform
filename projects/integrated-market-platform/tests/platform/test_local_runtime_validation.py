@@ -166,6 +166,18 @@ class RuntimeAdmissionTests(unittest.TestCase):
         archive.write_bytes(b'not the pinned archive')
         self.assertEqual(runtime.verify_artifacts(manifest),'LOCAL_RUNTIME_ARCHIVE_CHECKSUM_FAILED')
 
+    def test_corrupt_archive_is_rejected_before_the_model_is_read(self):
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        _root,archive,_exe,_dll,model,manifest=self.artifact_fixture()
+        archive.write_bytes(b'not the pinned archive')
+        original=runtime._digest
+        def guarded(path):
+            if path==model:
+                raise AssertionError('a corrupt trust archive must not trigger the multi-gigabyte model hash')
+            return original(path)
+        with patch.object(runtime,'_digest',side_effect=guarded):
+            self.assertEqual(runtime.verify_artifacts(manifest),'LOCAL_RUNTIME_ARCHIVE_CHECKSUM_FAILED')
+
     def test_readiness_carries_safe_expected_artifact_identity(self):
         from market_platform_foundation.intelligence.inference import local_runtime as runtime
         _root,archive,_exe,_dll,_model,manifest=self.artifact_fixture()

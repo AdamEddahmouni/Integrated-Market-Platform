@@ -1518,9 +1518,12 @@ function ScreenerCurrentMarketPage() {
     </Suspense></ScreenerErrorBoundary> : newsMode ? <ScreenerErrorBoundary label="The News view" resetKey={universe}><Suspense fallback={<div className="screener-message" role="status">Loading news view…</div>}>
       <NewsView universe={universe} universeLabel={activeSpec?.label ?? UNIVERSE_LABELS[universe]} search={location.search} onUpdate={(updates) => urlUpdate(updates)} />
     </Suspense></ScreenerErrorBoundary> :
+    <>{query.isPending ? <span className="sr-only" role="status">{snapshotQuery
+      ? `Evaluating the current ${activeSpec?.label ?? "universe"} market snapshot…`
+      : `Loading current ${activeSpec?.label ?? "US equity"} universe…`}</span> : null}
     <div className="screener-grid" role="grid" aria-label={universe === "US_EQUITIES" ? "US equity screener" : `${activeSpec?.label ?? universe} screener`} aria-rowcount={(resultCount ?? rows.length) + 1} aria-colcount={table.getVisibleLeafColumns().length}
       aria-activedescendant={selected ? `screener-row-${selected}` : undefined} aria-describedby="screener-grid-keys"
-      aria-busy={query.isFetching} tabIndex={0}
+      aria-busy={query.isFetching && !query.isPending} tabIndex={0}
       onKeyDown={onGridKeyDown} ref={scrollRef}>
       <span id="screener-hint-not-sortable" hidden>{NOT_SORTABLE_HINT}</span><span id="screener-hint-live-window" hidden>{LIVE_WINDOW_HINT}</span>
       <span id="screener-grid-keys" hidden>{GRID_KEYS}</span>
@@ -1559,11 +1562,7 @@ function ScreenerCurrentMarketPage() {
           </div>;
         })}
       </div>
-      {query.isPending ? <div className="screener-skeleton" role="status" aria-label="Loading rows">
-        {/* The words stay for assistive technology; the operator sees rows where the data will land. */}
-        <span className="screener-sr-only">{snapshotQuery
-          ? `Evaluating the current ${activeSpec?.label ?? "universe"} market snapshot…`
-          : `Loading current ${activeSpec?.label ?? "US equity"} universe…`}</span>
+      {query.isPending ? <div className="screener-skeleton" aria-hidden="true">
         {Array.from({ length: 14 }, (_, index) => <div className="screener-skeleton-row" key={index} aria-hidden="true">
           <span /><span /><span /><span /><span /><span />
         </div>)}
@@ -1626,7 +1625,7 @@ function ScreenerCurrentMarketPage() {
             </div>;
           })}
         </div>}
-    </div>}
+    </div></>}
     {previewOpen && !narrow && <div className="screener-splitter" role="separator" aria-orientation="vertical" aria-label="Resize quick preview"
       aria-valuemin={PREVIEW_MIN} aria-valuemax={PREVIEW_MAX} aria-valuenow={previewWidth} tabIndex={0}
       onPointerDown={onSplitterPointerDown} onKeyDown={onSplitterKeyDown} />}

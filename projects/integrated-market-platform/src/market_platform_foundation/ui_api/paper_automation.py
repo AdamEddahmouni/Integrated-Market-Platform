@@ -492,13 +492,15 @@ class PaperAutomationService:
         if self.store.data_mode != 'LIVE_OBSERVATIONAL':
             return dict(state='NOT_LIVE', data_mode=str(self.store.data_mode), reasons=[])
         from ..market_data.live_runtime import get_live_runtime
-        from ..market_data.provider_lifecycle import ProviderConnectionState
         runtime = get_live_runtime(create=False)
         if runtime is None:
             return dict(state='UNAVAILABLE', data_mode='LIVE_OBSERVATIONAL', reasons=['LIVE_RUNTIME_UNAVAILABLE'])
         state = runtime.lifecycle.connection_state
-        bad = state in {ProviderConnectionState.DISCONNECTED, ProviderConnectionState.RECONNECTING,
-                        ProviderConnectionState.ERROR, ProviderConnectionState.DISABLED}
+        connection_state = str(getattr(state, 'value', state))
+        # Only a fully connected feed is unconditionally healthy. A connected-degraded feed remains visibly
+        # degraded (the watchdog may still qualify its fresh events); transitional, entitlement and unknown
+        # states fail closed instead of being collapsed into CONNECTED.
+        bad = connection_state not in {'CONNECTED', 'CONNECTED_DEGRADED'}
         reasons = ['LIVE_FEED_UNHEALTHY'] if bad else []
         # Connected is not flowing: the data-flow watchdog judges by receipts (2026-10-19..22 read CONNECTED for hours).
         watchdog = getattr(runtime, 'feed_watchdog', None)
@@ -509,7 +511,8 @@ class PaperAutomationService:
         gate = dict(execution_deferred=bool(getattr(self.store, 'execution_deferred', False)),
                     execution_authority=str(getattr(self.store, 'execution_authority', None)),
                     watchdog=getattr(watchdog, 'state', None))
-        return dict(state='UNHEALTHY' if bad else 'CONNECTED', data_mode='LIVE_OBSERVATIONAL', connection_state=str(getattr(state, 'value', state)),
+        health_state = 'UNHEALTHY' if bad else connection_state
+        return dict(state=health_state, data_mode='LIVE_OBSERVATIONAL', connection_state=connection_state,
                     reasons=reasons, quota=runtime.subscriptions.quota_report(), detail=gate)
 
     # --- operator controls ---------------------------------------------------------------
@@ -2529,6 +2532,7 @@ class PaperAutomationService:
         closing = [t for t in trades if t['realized_pnl_minor'] is not None]
         wins = [t['realized_pnl_minor'] for t in closing if t['realized_pnl_minor'] > 0]
         losses = [t['realized_pnl_minor'] for t in closing if t['realized_pnl_minor'] < 0]
+        intent_totals = self.repository.intent_counts(account)
         intents = self.repository.intents(account, limit=200)
         refusals = {}
         for intent in intents:
@@ -2547,6 +2551,7 @@ class PaperAutomationService:
         valuation = ledger.project_valuation(orders=order_rows, positions=positions, projection=projection)
         counts = self.repository.event_counts(account)
         universe = self.repository.events(account, limit=200, kinds=['UNIVERSE_RUN_FINISHED'])
+        universe_total = counts.get('UNIVERSE_RUN_FINISHED', 0)
         generated_at = _iso(self.clock())
         time_context = dict(
             market_event_time_ns=dict(oldest=valuation.get('oldest_mark_event_time_ns'), newest=valuation.get('newest_mark_event_time_ns')),
@@ -2573,15 +2578,17 @@ class PaperAutomationService:
                            unrealized_pnl_minor=valuation.get('unrealized_pnl_minor'), total_pnl_minor=valuation.get('total_pnl_minor'),
                            valuation_quality=valuation.get('quality'), exposure_minor=exposure_minor(positions), open_positions=len(positions),
                            max_drawdown_minor_last_snapshots=drawdown, drawdown_basis='PERSISTED_EQUITY_SNAPSHOTS_NEWEST_100'),
-            decisions=dict(intents=len(intents), submitted=sum(1 for i in intents if i['state'] == 'SUBMITTED'),
-                           refused_or_deferred=sum(1 for i in intents if i['state'] != 'SUBMITTED'), refusal_reasons=refusals,
+            decisions=dict(intents=intent_totals['total'], submitted=intent_totals['submitted'],
+                           refused_or_deferred=intent_totals['refused_or_deferred'], refusal_reasons=refusals,
                            by_origin={origin: sum(1 for i in intents if i.get('decision_origin') == origin)
-                                      for origin in ('MODEL_PROPOSAL_GATED', 'DETERMINISTIC_RISK_CONTROL')}),
-            ai=dict(universe_runs=len(universe), complete_runs=sum(1 for u in universe if u.get('coverage_complete')),
+                                      for origin in ('MODEL_PROPOSAL_GATED', 'DETERMINISTIC_RISK_CONTROL')},
+                           breakdown_scope='LATEST_200_INTENTS', breakdown_count=len(intents)),
+            ai=dict(universe_runs=universe_total, complete_runs=sum(1 for u in universe if u.get('coverage_complete')),
                     incomplete_runs=sum(1 for u in universe if not u.get('coverage_complete')),
                     tokens_input=sum(int(u.get('tokens_input') or 0) for u in universe),
                     tokens_output=sum(int(u.get('tokens_output') or 0) for u in universe),
                     models=sorted({str((u.get('model') or {}).get('model_id')) for u in universe if (u.get('model') or {}).get('model_id')}),
+                    breakdown_scope='LATEST_200_UNIVERSE_RUN_EVENTS', breakdown_count=len(universe),
                     reevaluation_model_calls_last_day=self.reevaluation.repository.model_calls_since(account, self.clock() - 86400)),
             activity=counts, decision_day=self._decision_day(), generated_at=generated_at, time_context=time_context)
 

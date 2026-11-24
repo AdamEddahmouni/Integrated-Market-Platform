@@ -1,9 +1,43 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { AttentionItem } from "../../api/client";
 import { api } from "../../api/endpoints";
-import { queryKeys } from "../../api/hooks";
+import { queryKeys, useAttentionQuery } from "../../api/hooks";
+import type { Mode } from "../mode-session/types";
+import { ModeNowRoute } from "../ModeNowRoute";
 import { ScreenerPage } from "./ScreenerPage";
 import type { ScreenerSessionGate } from "./ScreenerReplaySurface";
+
+type PaperCommandProps = {
+  paperActionsPermitted: boolean;
+  onWhy: (item: AttentionItem) => void;
+  onExplain: (item: AttentionItem) => void;
+  onInspect: (item: AttentionItem) => void;
+  onOpenWorkspace: (item: AttentionItem) => void;
+  onAttentionRetry: () => void;
+};
+
+function PaperCommandSurface(props: PaperCommandProps) {
+  const attention = useAttentionQuery();
+  const attentionState = attention.isLoading ? "loading" : attention.isError || !attention.data ? "error" : "ready";
+  return <ModeNowRoute
+    mode="PAPER"
+    paperActionsPermitted={props.paperActionsPermitted}
+    items={attention.data?.items ?? []}
+    attentionState={attentionState}
+    replayState="ready"
+    cursorIndex={0}
+    scrubState="idle"
+    portfolioState="ready"
+    onScrub={() => undefined}
+    onWhy={props.onWhy}
+    onExplain={props.onExplain}
+    onInspect={props.onInspect}
+    onOpenWorkspace={props.onOpenWorkspace}
+    onAttentionRetry={props.onAttentionRetry}
+    desk="overview"
+  />;
+}
 
 /**
  * The Main Screener is mounted for every admitted session. The live grid is
@@ -12,7 +46,16 @@ import type { ScreenerSessionGate } from "./ScreenerReplaySurface";
  * shell. No current quote is ever substituted for historical data, and the
  * backend's session policy remains the authority.
  */
-export function ScreenerEntry({ shellHandlesConnection = false }: { shellHandlesConnection?: boolean } = {}) {
+export function ScreenerEntry({ shellHandlesConnection = false, mode, paperActionsPermitted = false, onWhy = () => undefined, onExplain = () => undefined, onInspect = () => undefined, onOpenWorkspace = () => undefined, onAttentionRetry = () => undefined }: {
+  shellHandlesConnection?: boolean;
+  mode?: Mode;
+  paperActionsPermitted?: boolean;
+  onWhy?: (item: AttentionItem) => void;
+  onExplain?: (item: AttentionItem) => void;
+  onInspect?: (item: AttentionItem) => void;
+  onOpenWorkspace?: (item: AttentionItem) => void;
+  onAttentionRetry?: () => void;
+} = {}) {
   const context = useQuery({
     queryKey: queryKeys.context,
     queryFn: api.getContext,
@@ -73,10 +116,20 @@ export function ScreenerEntry({ shellHandlesConnection = false }: { shellHandles
 
   return (
     <div
-      className="imp-screener-entry"
+      className={`imp-screener-entry${mode === "PAPER" ? " imp-screener-entry--paper" : ""}`}
       data-screener-session={gate ? gate.state : "current"}
     >
-      <ScreenerPage sessionGate={gate} />
+      {mode === "PAPER" ? <PaperCommandSurface
+        paperActionsPermitted={paperActionsPermitted}
+        onWhy={onWhy}
+        onExplain={onExplain}
+        onInspect={onInspect}
+        onOpenWorkspace={onOpenWorkspace}
+        onAttentionRetry={onAttentionRetry}
+      /> : null}
+      <div id="stock-discovery" className="imp-stock-discovery">
+        <ScreenerPage sessionGate={gate} />
+      </div>
     </div>
   );
 }

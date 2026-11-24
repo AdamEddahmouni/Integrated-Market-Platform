@@ -99,6 +99,11 @@ vi.mock("./api/hooks", async (importOriginal) => ({
   useAssistantStatusQuery: () => ({ data: undefined }),
   useAssistantMessagesQuery: () => ({ data: undefined, isLoading: false }),
   usePaperPortfolioQuery: () => ({ data: undefined }),
+  useAttentionQuery: () => ({ data: { items: [] }, isLoading: false, isError: false }),
+}));
+
+vi.mock("./components/ModeNowRoute", () => ({
+  ModeNowRoute: ({ mode }: { mode: string }) => <section data-testid="paper-command-probe"><h1>{mode === "PAPER" ? "Paper Command" : "Now desk"}</h1></section>,
 }));
 
 vi.mock("./components/mode-session/StatusBar", () => ({
@@ -397,6 +402,9 @@ describe("Lane A unified shell", () => {
     expect(screen.getByTestId("platform-shell")).toBe(shell);
     expect(screen.getByLabelText("Screener probe")).toBe(probe);
     expect(screen.getByLabelText("Screener probe")).toHaveValue("NVDA");
+    expect(screen.getByTestId("paper-command-probe")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Paper Command" })).toBeInTheDocument();
+    expect(screen.getByTestId("screener-probe").closest("#stock-discovery")).not.toBeNull();
   });
 
   it("follows the backend session in the mode chip instead of a stale Demo selection", async () => {

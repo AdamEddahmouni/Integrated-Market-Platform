@@ -35,16 +35,22 @@
 .paper-trader-overview { min-width: 0; padding: 18px; border: 1px solid var(--paper-line); background: var(--paper-panel); }
 .paper-trader-overview-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
 .paper-trader-overview-header h2 { margin: 4px 0 0; font-size: 1.35rem; }
+.paper-trader-header-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.paper-trader-header-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper-accent); }
 .paper-trader-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--paper-line); }
 .paper-trader-fact { min-width: 0; padding: 12px; background: #101923; }
 .paper-trader-fact dt, .paper-trader-summary-grid dt, .paper-trader-clocks dt { color: var(--text-muted); font: 0.64rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .paper-trader-fact dd { margin: 6px 0 0; overflow-wrap: anywhere; }
 .paper-trader-detail { display: block; margin-top: 6px; color: var(--text-secondary); font-size: 0.76rem; }
+.paper-trader-diagnostic { display: inline-block; margin: 4px 0 0 6px; font-size: 0.68rem; }
+.paper-trader-diagnostic summary { cursor: pointer; color: var(--text-muted); }
+.paper-trader-diagnostic code { overflow-wrap: anywhere; }
 .paper-trader-explanation { margin-top: 16px; padding: 14px; border-left: 3px solid var(--warning, #e1b85b); background: rgba(0, 0, 0, 0.2); }
 .paper-trader-explanation h3, .paper-trader-summary-grid h3 { margin: 0 0 8px; font-size: 0.92rem; }
 .paper-trader-explanation ul { margin: 0; padding-left: 20px; }
 .paper-trader-explanation li + li { margin-top: 5px; }
 .paper-trader-explanation p:last-child { margin-bottom: 0; }
+.paper-trader-universe { margin-top: 10px; }
 .paper-trader-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 .paper-trader-summary-grid section { min-width: 0; padding: 14px; border: 1px solid var(--paper-line); }
 .paper-trader-summary-grid ul { margin: 0; padding-left: 18px; }

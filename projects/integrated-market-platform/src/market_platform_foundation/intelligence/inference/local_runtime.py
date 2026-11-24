@@ -127,8 +127,10 @@ def verify_artifacts(manifest):
 
     Success is cached only for unchanged file identities. Failures are not cached.
     Never executes or downloads an artifact to verify it. Required paths are
-    checked before any weights are read, so a missing trust archive is reported
-    precisely and cannot trigger a needless multi-gigabyte model hash.
+    checked before any weights are read, then the pinned archive and adjacent
+    runtime binaries are authenticated before the multi-gigabyte model hash.
+    A missing or corrupt trust archive therefore cannot trigger a needless
+    model read.
     """
     pin = model_pin(manifest)
     if not pin:
@@ -154,8 +156,8 @@ def verify_artifacts(manifest):
         with _VERIFY_LOCK:
             if key in _VERIFIED:
                 return None
-            if manifest.model_path.stat().st_size != pin.weight_bytes or _digest(manifest.model_path) != pin.sha256:
-                return 'MODEL_CHECKSUM_FAILED'
+            # Authenticate the small trust anchor and the executables it covers first. The model is the largest
+            # artifact and is read only after the runtime archive has already proved usable.
             if _digest(archive) != ARCHIVE_HASH:
                 return 'LOCAL_RUNTIME_ARCHIVE_CHECKSUM_FAILED'
             with zipfile.ZipFile(archive) as bundle:
@@ -167,6 +169,8 @@ def verify_artifacts(manifest):
                         expected = hashlib.file_digest(stream, 'sha256').hexdigest()
                     if _digest(path) != expected:
                         return 'LOCAL_RUNTIME_CHECKSUM_FAILED'
+            if manifest.model_path.stat().st_size != pin.weight_bytes or _digest(manifest.model_path) != pin.sha256:
+                return 'MODEL_CHECKSUM_FAILED'
             current=tuple((str(p.resolve()),p.stat().st_size,p.stat().st_mtime_ns,p.stat().st_ctime_ns) for p in paths)
             if current!=file_key:return 'LOCAL_ARTIFACT_CHANGED_DURING_VERIFICATION'
             if len(_VERIFIED) >= 16:

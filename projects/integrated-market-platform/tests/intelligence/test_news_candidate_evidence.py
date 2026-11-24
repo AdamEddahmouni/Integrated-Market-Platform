@@ -440,6 +440,65 @@ class NewsCandidateEvidenceTests(unittest.TestCase):
             stale=build_candidate({'instrument_id':'EQ:AAPL'},flow_observation(ROWS['US_EQUITIES'][0],'US_EQUITIES',now=NEWS_ISO),now=NEWS_ISO)
         self.assertFalse(any(row['capability'] in {'CVD','LEVEL2'} for row in stale['current_market_evidence']))
 
+    def test_cvd_l2_scenario_matrix_has_honest_availability_and_decision_effect(self):
+        from types import SimpleNamespace
+        from market_platform_foundation.ui_api.screener_ai import flow_observation
+        from market_platform_foundation.ui_api import screener_specialist
+        from market_platform_foundation.intelligence.inference.hybrid_routing import order_flow_agreement
+        window={'start':'2026-09-28T13:59:00Z','end':NEWS_ISO,'truncated':False}
+        flow={'provider':'CONTROLLED','state':'CURRENT','window':window,'latest_event_at':NEWS_ISO,'latest_received_at':NEWS_ISO,
+              'summary':{'trade_count':3,'native_count':3,'inferred_count':0,'unknown_count':0,'net_signed_volume':42}}
+        cvd={'provider':'CONTROLLED','state':'CURRENT','window':window,'points':[],'latest_event_at':NEWS_ISO,'latest_received_at':NEWS_ISO,
+             'summary':{'trade_count':3,'cvd':120,'recent_delta':42,'classified_volume_pct':100,
+                        'aggressor_states':{'NATIVE':3,'INFERRED':0,'UNKNOWN':0}}}
+        depth={'provider':'CONTROLLED','state':'CURRENT','latest_event_at':NEWS_ISO,'latest_received_at':NEWS_ISO,
+               'freshness':{'status':'FRESH','age_ms':0,'ttl_ms':5000},
+               'completeness':{'venue_scope':'CONTROLLED_VENUE','update_semantics':'SNAPSHOT'},
+               'imbalance':[{'levels':5,'signed':0.25,'complete':True}], 'bids':[], 'asks':[],
+               'best_bid':123,'best_ask':124,'spread':1,'mid':123.5,'spread_bps':80,'quality_flags':[]}
+
+        def service(flow_payload=flow, cvd_payload=cvd, depth_payload=depth):
+            return SimpleNamespace(order_flow=lambda _identifier: copy.deepcopy(flow_payload),
+                                   cvd=lambda _identifier: copy.deepcopy(cvd_payload),
+                                   depth=lambda _identifier: copy.deepcopy(depth_payload))
+
+        def candidate_for(reader):
+            with patch.object(screener_specialist,'_SERVICE',reader):
+                return build_candidate({'instrument_id':'EQ:AAPL'},
+                    flow_observation(ROWS['US_EQUITIES'][0],'US_EQUITIES',now=NEWS_ISO),now=NEWS_ISO)
+
+        cases = [
+            ('A_no_flow_or_depth', SimpleNamespace(), set()),
+            ('B_cvd_only', SimpleNamespace(cvd=lambda _identifier: copy.deepcopy(cvd)), {'CVD'}),
+            ('C_depth_only', SimpleNamespace(depth=lambda _identifier: copy.deepcopy(depth)), {'LEVEL2'}),
+            ('D_both_qualified', service(), {'ORDER_FLOW','CVD','LEVEL2'}),
+            ('E_conflicting_pressure_and_depth', service(depth_payload={**depth,'imbalance':[{'levels':5,'signed':-0.25,'complete':True}]}),
+             {'ORDER_FLOW','CVD','LEVEL2'}),
+            ('F_stale', service(flow_payload={**flow,'state':'STALE'}, cvd_payload={**cvd,'state':'STALE'},
+                                depth_payload={**depth,'freshness':{'status':'STALE','age_ms':6000,'ttl_ms':5000}}), set()),
+            ('G_missing_depth', SimpleNamespace(order_flow=lambda _identifier: copy.deepcopy(flow),
+                                                cvd=lambda _identifier: copy.deepcopy(cvd)), {'ORDER_FLOW','CVD'}),
+            ('H_unknown_aggressor', service(flow_payload={**flow,'summary':{**flow['summary'],'unknown_count':1}},
+                                           cvd_payload={**cvd,'summary':{**cvd['summary'],'aggressor_states':{'NATIVE':2,'INFERRED':0,'UNKNOWN':1}}}),
+             {'LEVEL2'}),
+            ('I_sequence_gap', service(flow_payload={**flow,'window':{**window,'truncated':True}},
+                                       cvd_payload={**cvd,'window':{**window,'truncated':True}},
+                                       depth_payload={**depth,'state':'INVALID','reason':'SEQUENCE_GAP','quality_flags':['SEQUENCE_GAP']}), set()),
+        ]
+        for label, reader, expected in cases:
+            with self.subTest(label=label):
+                candidate=candidate_for(reader)
+                evidence={row['capability']:row for row in candidate['current_market_evidence']}
+                self.assertEqual(set(evidence),expected)
+                if label=='D_both_qualified':
+                    self.assertEqual(order_flow_agreement(candidate,'LONG',NEWS_ISO),['ORDER_FLOW','LEVEL2'])
+                elif label=='E_conflicting_pressure_and_depth':
+                    self.assertEqual(order_flow_agreement(candidate,'LONG',NEWS_ISO),['ORDER_FLOW'])
+                elif label in {'B_cvd_only','C_depth_only','G_missing_depth','H_unknown_aggressor'}:
+                    self.assertEqual(len(order_flow_agreement(candidate,'LONG',NEWS_ISO)),1)
+                else:
+                    self.assertEqual(order_flow_agreement(candidate,'LONG',NEWS_ISO),[])
+
     def test_inference_error_remains_unscored(self):
         with tempfile.TemporaryDirectory() as folder:
             def fail_load(path):
