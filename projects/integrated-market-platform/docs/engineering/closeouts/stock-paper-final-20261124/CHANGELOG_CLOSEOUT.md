@@ -10,5 +10,6 @@
 | `957cdb78` | Record diagnosis, benchmark, operator procedures and acceptance matrix in existing closeout/architecture docs | closeout index, architecture contracts, work log | Docs links 335 files; tracking 10/10 |
 | `c593db95` | Show report freshness and add Paper automation semantic-state coverage | Paper automation panel, overview regression, semantic-state test | Targeted TS syntax transpilation; full UI gates queued |
 | `43a8444b` | Name the live internal-simulation environment gate | authority diagnostics and regression | Authority + Action Decision selectors 51 passed + 14 subtests; FAST 23/23 on final code |
+| `c80d0c53` | Hide retained trader status/report after refetch errors | Paper overview and regression | Targeted TS syntax; full UI gates queued |
 
 No push, merge, deploy, restart, stop, pause, re-arm, policy/sizing change, credential change, paid service, or production-state mutation was performed.

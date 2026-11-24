@@ -8,7 +8,7 @@
 | Source repo | `AdamEddahmouni/market-trading-platform`, root `D:\IMP\w-swarm-storage` | OBSERVED |
 | Remote `main` | `82486a9298956b4278d896b9c6b971886f19305f` | OBSERVED |
 | Local branch | `closeout/stock-paper-final-20261124` | OBSERVED |
-| Local code candidate | `43a8444b` (main implementation `8eaeedc0` plus UI/authority follow-ups) | OBSERVED after local commits |
+| Local code candidate | `c80d0c53` (backend `43a8444b` plus final stale-data UI fix) | OBSERVED after local commits |
 | Installed build | `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac` | OBSERVED |
 | Main CI | IMP Validation success, run `44824380363`, on `82486a92` | OBSERVED (session brief) |
 | Runtime | UI/API/control listeners up | OBSERVED |
@@ -25,7 +25,7 @@
 
 ## Discrepancies that matter
 
-1. Remote source includes PR #518; the installed workstation does not. The final candidate commit `43a8444b` is also not installed.
+1. Remote source includes PR #518; the installed workstation does not. The final candidate commit `c80d0c53` is also not installed.
 2. The active policy already says `US_EQUITIES`; the candidate closes the canonical non-stock admission gap and now has a real canonical ETF metadata regression.
 3. The controller is safely blocked. Local AI artifact failure is separate and remains an external-material blocker.
 4. Candidate report improvements are measured only on an isolated synthetic ledger. They do not prove the installed HTTP endpoint is responsive.

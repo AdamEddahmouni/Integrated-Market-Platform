@@ -3,7 +3,7 @@
 **Timestamp:** 2026-11-24, continuous single-agent session
 **Branch:** `closeout/stock-paper-final-20261124`
 **Starting HEAD:** `2006b0a10fe33b41e2216e32cd7cdf2543356c30`
-**Code candidate:** `43a8444b` (main implementation `8eaeedc0` plus UI/authority follow-ups)
+**Code candidate:** `c80d0c53` (backend `43a8444b` plus final stale-data UI fix)
 **Remote main:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Installed:** `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac`
 **Disposition:** `CONDITIONAL_LOCAL_RC`
@@ -18,7 +18,7 @@
 6. Report clocks now distinguish market event/receive/available, valuation, controller, report generation, and client refresh time.
 7. Qualified CVD and Level 2 fixture evidence now reaches autonomous candidates. Correlated tape lanes count once; live entitlement and coverage remain unverified.
 8. The primary Paper interface now leads with trader readiness, blockers, positions, simulated risk, results, and explicit data/AI/authority state.
-9. FAST is 23/23 and focused backend evidence is green. UI, changed, and FULL gates are queued for off-hours, not passed.
+9. FAST is 23/23 and the exact-revision focused backend run is 405 passed plus 41 subtests. UI, changed, and FULL gates are queued for off-hours, not passed.
 10. The trader is not operational: installed code is older, authority is blocked, the local trust archive is absent, two legacy crypto shorts remain, and broader/live acceptance is incomplete.
 
 ## Acceptance matrix
@@ -69,6 +69,7 @@
 | `957cdb78` | Closeout/operator/architecture evidence | Docs links and tracking checks |
 | `c593db95` | Report freshness and UI state coverage | TS syntax check; UI gates queued |
 | `43a8444b` | Live-simulation environment authority diagnostic | 51 focused tests + 14 subtests; FAST 23/23 |
+| `c80d0c53` | Hide retained trader status/report after refetch errors | Targeted TS syntax; full UI gates queued |
 
 ## Consequential owner decisions
 

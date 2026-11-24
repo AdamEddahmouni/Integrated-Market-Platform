@@ -2,7 +2,7 @@
 
 ## Safety and deployment
 
-- Local candidate `43a8444b` only; not installed, deployed, merged, pushed, or released.
+- Local candidate `c80d0c53` only; not installed, deployed, merged, pushed, or released.
 - H-1a remains ACTIVE. The November 20 `RESULT.md` exception covers only PR #518 merge approval.
 - No runtime process, active experiment, credential, policy, or protected state was mutated.
 - Live-money and broker execution remain prohibited and unreachable from automation.

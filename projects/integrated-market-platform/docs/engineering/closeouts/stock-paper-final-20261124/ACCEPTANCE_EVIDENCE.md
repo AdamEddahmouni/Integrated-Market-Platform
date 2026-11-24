@@ -1,13 +1,13 @@
 # ACCEPTANCE_EVIDENCE — stock Paper closeout
 
-**Code candidate SHA:** `43a8444b` (main implementation `8eaeedc0` plus UI/authority follow-ups)
+**Code candidate SHA:** `c80d0c53` (backend `43a8444b` plus final stale-data UI fix)
 **Documentation candidate:** `957cdb78`; the exact final branch HEAD is recorded in the session handoff. Changed/FULL/UI receipts must name the exact HEAD they tested.
 **Base SHA:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Environment:** Windows, Python 3.11 venv at `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv`; `PYTHONPATH=src`; isolated worktree `D:\IMP\w-swarm-storage`.
 
 ## Reconciliation
 
-- Remote `main`: `82486a92`; installed: `dbc0822f`; candidate code: `8eaeedc0`.
+- Remote `main`: `82486a92`; installed: `dbc0822f`; candidate code: `c80d0c53`.
 - H-1a ACTIVE; `RESULT.md` is scoped only to PR #518 merge approval.
 - Live status GET at 19:24Z: armed, `BLOCKED_BY_AUTHORITY`, worker alive, no working orders, two legacy crypto shorts.
 - Local AI diagnosis: pinned model/runtime exist; required trust archive absent from `cache\downloads`.
@@ -42,10 +42,11 @@ Combined command:
   tests/trading_correctness/test_cvd_session.py -q
 ```
 
-Result: **404 passed, 41 subtests passed, 1 failed** in 95.48 s. The failure was the report equivalence assertion: it excluded `generated_at` but not the newly added, intentionally varying `time_context.portfolio_valuation_time_ns`. The assertion was corrected to compare stable report fields and separately verify the clock contract; the selector was re-run **GREEN**. No product behavior failed in that run.
+Final exact-revision backend run on `3550f1c8`: **405 passed, 41 subtests passed** in 95.65 s. The final `c80d0c53` commit changes only the Paper overview's stale-data handling and its UI regression; targeted TypeScript syntax transpilation passes, while full UI gates remain queued.
 
 Earlier regression reconciliation:
 
+- An earlier report-equivalence assertion excluded `generated_at` but not the intentionally varying valuation clock. It was corrected to compare stable fields and separately verify the clock contract; the selector passed before the final exact-revision run.
 - Authority diagnostics initially assumed `store.data_mode` on lightweight `SimpleNamespace` stores: 21 Action Decision failures. Fixed with a ledger-backed fallback; full `test_action_decision.py` then **50 passed + 14 subtests**.
 - Status began surfacing the existing restored-session deferral, exposing three restart tests that expected `RUNNING` before the first cycle. Start now re-evaluates the existing execution gate and refuses/clears through the canonical path; all three recovery selectors passed. This strengthened fail-closed behavior rather than weakening the tests.
 

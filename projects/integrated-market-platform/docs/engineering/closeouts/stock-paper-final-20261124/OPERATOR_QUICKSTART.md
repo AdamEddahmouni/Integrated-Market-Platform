@@ -3,7 +3,7 @@
 ## What is running now
 
 - Installed: `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f`.
-- Local candidate: `43a8444b` on `closeout/stock-paper-final-20261124`; **not installed**.
+- Local candidate: `c80d0c53` on `closeout/stock-paper-final-20261124`; **not installed**.
 - Controller: armed and desired `RUNNING`, but safely `BLOCKED_BY_AUTHORITY`; worker alive; no working orders.
 - Two legacy simulated crypto shorts remain. The stock-only candidate does not close them automatically.
 - Stock discovery is blocked by a missing pinned local-runtime trust archive.
