@@ -10,7 +10,10 @@ as ``token`` / ``key`` / ``auth``). A narrow name+value-shape allowlist treats
 public operator metadata as benign when values are uppercase policy enums
 (``credential_state``, ``status_token``, ``boundary_token``, …) or documented
 non-secret shapes (config ``fields[n].key`` env identifiers, ``backend_authority``
-module paths). Live secret-bearing values remain blocked.
+module paths). Known report count maps (``blocker_occurrences``,
+``refusal_reasons``, ``reason_counts``) also accept uppercase public reason
+codes only when the value is a non-negative integer. Live secret-bearing
+values remain blocked.
 
 Findings never carry the secret value — only the path/rule id and a short
 SHA-256 fingerprint prefix so two findings can be correlated without
@@ -131,6 +134,15 @@ _MODEL_TOKEN_COUNT_KEYS: frozenset[str] = frozenset(
         "max_paid_tokens_per_day",
     )
 )
+
+# Report maps use public reason codes as keys and non-negative integer counts as values. A code such as
+# SYNTHESIS_DAILY_TOKEN_LIMIT is not a credential merely because its name contains TOKEN. The exception is
+# scoped to these exact count-map names and requires both an uppercase enum key and a whole-number count.
+_PUBLIC_REASON_COUNT_MAP_KEYS: frozenset[str] = frozenset({
+    "blockeroccurrences",
+    "refusalreasons",
+    "reasoncounts",
+})
 
 # Finviz diagnostics publish finite status enums and integer counters, never tokens.
 _PUBLIC_FINVIZ_ENUMS = {
@@ -260,6 +272,19 @@ def _is_model_token_count(key: str, value: Any) -> bool:
     )
 
 
+def _is_public_reason_count(path: str, key: str, value: Any, *, segments: tuple[str | int, ...]) -> bool:
+    """Counts keyed by public uppercase reason codes in known report maps."""
+    if len(segments) < 2 or normalize_key(str(segments[-2])) not in _PUBLIC_REASON_COUNT_MAP_KEYS:
+        return False
+    return (
+        isinstance(key, str)
+        and bool(_PUBLIC_POLICY_ENUM_VALUE_RE.fullmatch(key.strip()))
+        and isinstance(value, int)
+        and not isinstance(value, bool)
+        and value >= 0
+    )
+
+
 def _is_finviz_matrix_authority_path(segments: tuple[str | int, ...]) -> bool:
     """Only the standalone and aggregate provider-health response structures."""
     if len(segments) == 5 and segments[0] == "finviz":
@@ -286,6 +311,8 @@ def _structural_secret_key_is_benign(
     if normalized in BENIGN_SECRET_SHAPED_KEYS:
         return True
     if _is_model_token_count(str(key), value):
+        return True
+    if _is_public_reason_count(path, str(key), value, segments=segments):
         return True
     if _is_public_skill_group_key(str(key), value):
         return True

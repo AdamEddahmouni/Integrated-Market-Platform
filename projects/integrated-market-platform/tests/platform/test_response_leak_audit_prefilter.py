@@ -262,6 +262,28 @@ class ParticipantSkillGroupKeyTests(unittest.TestCase):
             leak_audit.assert_no_secrets_in_payload({"other_key": "JANE OFFICER"})
 
 
+class ReasonCountMapTests(unittest.TestCase):
+    def test_public_reason_code_counts_are_not_secret_fields(self) -> None:
+        for path in (
+            {"decision_day": {"blocker_occurrences": {"SYNTHESIS_DAILY_TOKEN_LIMIT": 2}}},
+            {"decisions": {"refusal_reasons": {"SYNTHESIS_DAILY_TOKEN_LIMIT": 3}}},
+            {"stock_liquidity": {"reason_counts": {"LOCAL_TOKENIZER_UNAVAILABLE": 1}}},
+        ):
+            with self.subTest(path=path):
+                leak_audit.assert_no_secrets_in_payload(path)
+
+    def test_the_exception_does_not_admit_arbitrary_token_fields_or_values(self) -> None:
+        invalid = (
+            {"token": "SYNTHESIS_DAILY_TOKEN_LIMIT"},
+            {"decision_day": {"blocker_occurrences": {"SYNTHESIS_DAILY_TOKEN_LIMIT": "2"}}},
+            {"decision_day": {"blocker_occurrences": {"SYNTHESIS_DAILY_TOKEN_LIMIT": -1}}},
+            {"decision_day": {"blocker_occurrences": {"mixedCaseToken": 2}}},
+        )
+        for payload in invalid:
+            with self.subTest(payload=payload), self.assertRaises(leak_audit.SecretLeakError):
+                leak_audit.assert_no_secrets_in_payload(payload)
+
+
 class LeakGateTests(unittest.TestCase):
     def test_clean_payload_passes_and_live_secret_is_blocked(self) -> None:
         leak_audit.assert_no_secrets_in_payload({"rows": [{"symbol": "AAPL", "price": 10.0}]})

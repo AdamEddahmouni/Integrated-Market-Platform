@@ -1976,6 +1976,16 @@ class HttpRouteTests(AutoBase):
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read() or b'{}')
 
+    def test_report_blocker_token_count_is_not_a_secret_leak(self):
+        payload = dict(schema_version='paper-automation-report/1.0.0',
+                       decision_day=dict(blocker_occurrences={'SYNTHESIS_DAILY_TOKEN_LIMIT': 2}),
+                       decisions=dict(refusal_reasons={'SYNTHESIS_DAILY_TOKEN_LIMIT': 3}))
+        with unittest.mock.patch.object(self.auto.service, 'report', return_value=payload):
+            status, body = self.call('/paper/automation/report')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['decision_day']['blocker_occurrences']['SYNTHESIS_DAILY_TOKEN_LIMIT'], 2)
+        self.assertEqual(body['decisions']['refusal_reasons']['SYNTHESIS_DAILY_TOKEN_LIMIT'], 3)
+
     def test_operator_controls_over_http(self):
         status, payload = self.call('/paper/automation/status')
         self.assertEqual((status, payload['status']), (200, 'NOT_CONFIGURED'))
