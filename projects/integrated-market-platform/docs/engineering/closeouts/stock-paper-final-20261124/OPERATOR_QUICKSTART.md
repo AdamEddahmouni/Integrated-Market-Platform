@@ -3,7 +3,7 @@
 ## What is running now
 
 - Installed: `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f`.
-- Local candidate: `c80d0c53` on `closeout/stock-paper-final-20261124`; **not installed**.
+- Local code candidate: `c47a0c8f` on `closeout/stock-paper-final-20261124`; **not installed**.
 - Controller: armed and desired `RUNNING`, but safely `BLOCKED_BY_AUTHORITY`; worker alive; no working orders.
 - Two legacy simulated crypto shorts remain. The stock-only candidate does not close them automatically.
 - Stock discovery is blocked by a missing pinned local-runtime trust archive.
@@ -50,11 +50,17 @@ Verified 2026-11-24: `33,093,265` bytes and the expected SHA-256 above. The back
 
 Owner-approved repair: copy that exact verified archive to the expected path, verify source/destination hashes, and let the next admitted inference attempt verify it. Do not substitute another build, edit the manifest, download through the agent, or restart under H-1a without separate approval. A real completed managed inference receipt—not merely a configured provider—is the success evidence.
 
+Session 03's isolated rehearsal passed: non-overwriting temporary copy, expected SHA-256, ZIP CRC, exact 51-file runtime set, and every active runtime executable/DLL hash. See `SESSION-03-RECOVERY.md` and `LOCAL-AI-ARCHIVE-REHEARSAL.json`. Full model verification and real inference remain separate gates.
+
 ### 2. Paper execution authority is disabled
 
 Current installed configuration has `IMP_PAPER_EXECUTION=0`, `IMP_LIVE_INTERNAL_SIMULATION=0`, and `IMP_MOOMOO_LIVE=0`; restored execution is deferred and the provider is connected-degraded. Arming records owner intent but does not grant authority.
 
 The candidate names the exact failed gate and refuses controller start with it. Recovery still requires separate owner rulings and the existing session/provider/keeper procedure. See `LOCAL-AI-AUTHORITY-DIAGNOSIS.md` in the dated evidence folder for the complete ordered procedure and rollback boundary.
+
+### H-1a remains active despite a newer passing receipt
+
+The stream receipt now passes at `2026-11-24T07:41:25Z` (keeper `VERIFY OK` at `07:41:54Z`). Under the existing 168-hour setting it expires `2026-12-01T07:41:25Z`. `RESULT.md` still records only the PR #518 scoped exception, and no separate founder release authorization exists. Do not treat the nightly pass as deployment, restart, rollback, storage-maintenance, or Paper authority permission.
 
 ## Legacy ETH/SOL shorts
 
@@ -70,7 +76,7 @@ $env:PYTHONPATH='src'
 & $env:IMP_PYTHON tools/imp.py validate fast --workers 2
 ```
 
-FAST is already 23/23 on the candidate code. Do not run changed/FULL/UI build or test work during 04:00–20:00 ET. The existing off-hours queue contains changed validation, UI related tests/typecheck/build/budget, and FULL. Queued is not passed; reconcile receipts under `D:\IMP\_move-logs\offhours-20261124\` before any release request.
+Session 03 FAST is 23/23; focused backend is 262 passed + 33 subtests and the crypto short suite is 30 passed + 7 subtests. Changed UI sources pass syntax transpilation, and browser Lighthouse accessibility is 1.00. Do not run changed/FULL/UI build or test work during 04:00–20:00 ET. The exact-HEAD off-hours queue contains changed validation and UI related/typecheck/build/budget checks; FULL follows only after those receipts are reconciled. Queued is not passed; inspect `D:\IMP\_move-logs\offhours-20261124\` before any release request.
 
 ## Owner-gated operations
 

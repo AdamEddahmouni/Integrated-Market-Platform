@@ -2,7 +2,7 @@
 
 ## Safety and deployment
 
-- Local candidate `c80d0c53` only; not installed, deployed, merged, pushed, or released.
+- Local code candidate `c47a0c8f` only; not installed, deployed, merged, pushed, or released.
 - H-1a remains ACTIVE. The November 20 `RESULT.md` exception covers only PR #518 merge approval.
 - No runtime process, active experiment, credential, policy, or protected state was mutated.
 - Live-money and broker execution remain prohibited and unreachable from automation.
@@ -18,7 +18,7 @@
 
 ## Evidence and validation
 
-- FAST 23/23 and focused backend evidence are green. UI related tests/typecheck/build/budget, changed validation and FULL are queued off-hours.
+- Session 03 FAST 23/23, focused backend 262 + 33 subtests, and crypto short suite 30 + 7 subtests are green. UI related tests/typecheck/build/budget, changed validation and FULL remain exact-candidate off-hours gates.
 - No candidate CI exists because nothing was pushed.
 - No live-session acceptance, restart/deploy rehearsal, rollback rehearsal, or installed-build proof exists.
 - No profitability claim is made. Simulated historical P&L is not an edge estimate.
@@ -39,10 +39,10 @@
 
 ## UI
 
-- The primary Paper view now leads with trader status, authority, market/data/AI/controller readiness, blockers, positions, simulated risk and recorded results.
+- The primary Paper view is mounted in Paper mode above the existing Screener and leads with trader status, authority, market/data/AI/controller readiness, blockers, positions, simulated risk and recorded results.
 - Detailed clocks distinguish event, receive, available, valuation, controller and report time; UI refresh remains client-owned.
-- Report polling in the automation detail panel no longer fetches the full report every five seconds.
-- UI automated gates and browser accessibility/visual acceptance are still pending.
+- Report polling in the automation detail panel no longer fetches the full report every five seconds; failed status polls hide stale controls.
+- Browser visual/interaction checks and Lighthouse accessibility 1.00 are recorded. Automated Vitest/typecheck/build/budget gates remain pending.
 
 ## Deferred product scope
 

@@ -48,13 +48,17 @@ The stock-only gate prevents automation from opening or closing ETFs, crypto, op
 
 Arming is intent, not execution authority. Controller start re-evaluates the existing execution gate, then checks the independent Paper environment, ledger authority, execution-mode, and restored-session conditions. Status/cycle/intent receipts name the failed gate; none grants authority. A configured local engine is `UNVERIFIED` until a managed admission receipt exists, and a failed artifact receipt remains visible.
 
-Local artifact trust is anchored in the pinned runtime archive and adjacent executable/DLL hashes. Required paths are checked before weights are read. A missing archive is reported as `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND`; integrity enforcement is unchanged.
+Local artifact trust is anchored in the pinned runtime archive and adjacent executable/DLL hashes. Required paths are checked before weights are read, then the archive and runtime binaries are authenticated before the model hash. A missing archive is reported as `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND`; a corrupt archive cannot trigger a needless multi-gigabyte model read. Integrity enforcement is unchanged.
+
+Provider health preserves connected-degraded state and fails closed for transitional, entitlement-missing, degraded, unknown, or silent states. Connection state and fresh-event evidence remain separate.
 
 ## Reporting read snapshot and clocks
 
 One report request builds one order projection, one position projection, and one immutable ledger replay, then shares them across trade filtering, valuation, exposure, and short-margin accounting. There is no cross-request cache. Order intents and symbols are indexed once rather than resolved per fill/order.
 
-Report clocks are explicit: market event, market receive, market available, portfolio valuation, controller cycle, report generation, and client-owned UI refresh. A newly generated report never changes the source time of its marks.
+Report clocks are explicit: market event, market receive, market available, portfolio valuation, controller cycle, report generation, and client-owned UI refresh. A newly generated report never changes the source time of its marks. Decision and universe-run totals are exact; reason/origin and per-run breakdowns are explicitly scoped to the latest 200 records.
+
+The application shell mounts the Paper Command overview above the existing Screener only in Paper mode. The overview links to the same stock-discovery surface; it does not create a second navigation system. Failed status/report reads hide retained data, and failed automation-control polls hide stale controls until a fresh read succeeds.
 
 ## Conditional CVD/L2
 

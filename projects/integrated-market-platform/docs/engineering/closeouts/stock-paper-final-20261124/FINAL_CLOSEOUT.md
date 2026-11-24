@@ -1,25 +1,28 @@
 # FINAL_CLOSEOUT — IMP autonomous stock Paper candidate
 
-**Timestamp:** 2026-11-24, continuous single-agent session
+**Timestamp:** 2026-11-24, single-agent session 03
 **Branch:** `closeout/stock-paper-final-20261124`
 **Starting HEAD:** `2006b0a10fe33b41e2216e32cd7cdf2543356c30`
-**Code candidate:** `c80d0c53` (backend `43a8444b` plus final stale-data UI fix)
+**Previous checkpoint HEAD:** `666b2a23c0de9c5d87170362e5c235db803e590d`
+**Code candidate:** `c47a0c8fb841635d1b77284f82288d24e65bbc35`
 **Remote main:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Installed:** `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac`
 **Disposition:** `CONDITIONAL_LOCAL_RC`
 
 ## Executive result
 
-1. One agent, one existing worktree, one implementation branch; no subagent, swarm, delegation, push, merge, deploy, restart, re-arm, or protected-state mutation.
-2. The four prior fixes remain intact: deterministic close attribution, canonical stock-only admission, reason-count leak false-positive repair, and UTC request/error timestamps.
-3. Local AI failure is now precisely diagnosed: the pinned model/runtime exist, but the required trust archive is missing from the active cache. A hash-matching 33,093,265-byte backup copy is verified and available for an owner-approved restore. Verification still fails closed; no model availability is fabricated.
-4. Paper authority failure is now precisely diagnosed: environment gates are disabled and restored execution is deferred. Start/status/intent receipts name the cause and cannot grant authority.
-5. Report projection amplification is repaired. On 5,000 isolated fills, median time fell from 1,034.99 ms to 284.96 ms with zero errors; installed HTTP acceptance remains pending.
-6. Report clocks now distinguish market event/receive/available, valuation, controller, report generation, and client refresh time.
-7. Qualified CVD and Level 2 fixture evidence now reaches autonomous candidates. Correlated tape lanes count once; live entitlement and coverage remain unverified.
-8. The primary Paper interface now leads with trader readiness, blockers, positions, simulated risk, results, and explicit data/AI/authority state.
-9. FAST is 23/23 and the exact-revision focused backend run is 405 passed plus 41 subtests. UI, changed, and FULL gates are queued for off-hours, not passed.
-10. The trader is not operational: installed code is older, authority is blocked, the local trust archive is absent, two legacy crypto shorts remain, and broader/live acceptance is incomplete.
+1. One agent, one existing worktree, one implementation branch; no subagent, swarm, delegation, push, merge, deploy, restart, stop, re-arm, live/broker execution, credential/policy change, or protected-state mutation.
+2. The four original fixes remain intact: deterministic close attribution, canonical stock-only admission, reason-count leak-audit repair, and UTC request/error timestamps.
+3. Local AI verification now authenticates the pinned archive/runtime before hashing model weights. The preserved archive passed an isolated copy/hash/CRC/runtime-file rehearsal; active-cache restoration and real inference remain owner-gated.
+4. Paper authority remains correctly blocked. Provider health now preserves degradation and fails closed for transitional, entitlement-missing, degraded, unknown, or silent states.
+5. Report projection remains optimized. Exact decision/universe totals no longer stop at the 200-row cap; bounded reason/origin/run breakdowns say so. The production HTTP handler boundary measured 44.763 ms median at 1,000 fills and 297.015 ms at 5,000, with zero errors; installed latency remains unproven.
+6. Report clocks still separate market event/receive/available, valuation, controller, report generation, and client refresh time.
+7. CVD/L2 fixture coverage now includes absent, single-source, combined, conflict, stale, missing-depth, unknown-aggressor, and sequence-gap scenarios. Live entitlement, venue coverage, and decision lift remain unverified.
+8. The Paper overview is now mounted in Paper mode above the existing Screener, with plain-language blockers, honest availability/freshness, stale-read handling, and a working stock-discovery link.
+9. Browser Lighthouse accessibility and best-practices scores are 1.00. Automated Vitest/typecheck/build/budget gates remain pending.
+10. A stocks-only automation policy does not block a separately authorized canonical manual legacy cover; the full crypto short suite passes.
+11. Session 03 FAST is 23/23; focused backend is 262 passed + 33 subtests; crypto short suite is 30 passed + 7 subtests. Changed/UI/FULL receipts remain exact-candidate off-hours work.
+12. The trader is not operational: installed code is older, active authority and local trust material remain blocked, two legacy crypto shorts remain, H-1a is active, and live acceptance is incomplete.
 
 ## Acceptance matrix
 
@@ -31,31 +34,33 @@
 | G03 | Candidate-to-decision | PARTIAL | Stock fixture and CVD/L2 candidate transport pass; live universe/model receipt blocked |
 | G04 | Risk/preview revalidation | PARTIAL | Canonical path reused; focused E2E/risk tests green; FULL pending |
 | G05 | Duplicate/order integrity | PARTIAL | Idempotency/restart selectors green; FULL pending |
-| G06 | Controller/recovery | PARTIAL | Precise authority/start recovery tests green; operational rehearsal pending |
-| G07 | Reporting health | PARTIAL | Leak 500 fixed; isolated latency improved; installed HTTP/timeout acceptance pending |
-| G08 | Ledger attribution/reconciliation | PARTIAL | Attribution and shared projection regressions green; FULL/deployed reconciliation pending |
+| G06 | Controller/recovery | PARTIAL | Authority/start recovery tests green; operational rehearsal pending |
+| G07 | Reporting health | PARTIAL | Exact totals and honest bounded breakdowns; isolated projection and HTTP-boundary benchmarks green; installed HTTP/timeout acceptance pending |
+| G08 | Ledger attribution/reconciliation | PARTIAL | Attribution, exact totals, manual legacy-cover and shared projection regressions green; FULL/deployed reconciliation pending |
 | G09 | Execution realism | PARTIAL | Assumptions disclosed; policy unchanged |
 | G10 | Positive E2E replay | PASS | Stock selection-entry-hold-exit-accounting selector |
-| G11 | Refusal replay | PARTIAL | Non-stock/ETF, stale flow/depth, authority and risk refusals covered; FULL pending |
+| G11 | Refusal replay | PARTIAL | Non-stock/ETF, stale flow/depth, authority/risk refusals and A–I CVD/L2 matrix covered; FULL pending |
 | G12 | CVD qualified pressure | PARTIAL | Qualified fixture reaches candidate; live entitlement/coverage unverified |
 | G13 | L2 qualified depth | PARTIAL | Fresh valid two-sided fixture reaches candidate; live entitlement/sequence evidence unverified |
-| G14 | CVD/L2 decision effect | PARTIAL | Fallback counts independent groups and blocks correlated-only tape; live decision effect unverified |
-| G15 | Daily-driver UI | IMPLEMENTED_PENDING_GATES | Paper overview and polling repair implemented; UI tests/typecheck/build/browser acceptance queued |
-| G16 | Tests/closure | BLOCKED | FAST/focused green; changed/UI/FULL queued |
+| G14 | CVD/L2 decision effect | PARTIAL | Independent-group fallback and conflict/absence matrix proven; live decision effect unverified |
+| G15 | Daily-driver UI | IMPLEMENTED_PENDING_GATES | Overview mounted, workflows linked, stale reads hidden, Lighthouse 1.00; automated UI gates pending |
+| G16 | Tests/closure | BLOCKED | FAST/focused/browser evidence green; changed/UI/FULL pending |
 | G17 | No unapproved external changes | PASS | Local commits/tests/docs only; no runtime or external mutation |
-| G18 | Operator handoff | PARTIAL | Diagnosis, recovery, benchmark and quickstart complete; final validation/install rehearsal pending |
+| G18 | Operator handoff | PARTIAL | Recovery packet, H-1a disposition, benchmarks, quickstart and browser evidence complete; final validation/install rehearsal pending |
 
 ## Readiness classification
 
 | Dimension | Classification |
 |---|---|
-| Local engineering readiness | CONDITIONAL — meaningful candidate functionality and focused proof; broader gates pending |
-| Operational installation readiness | BLOCKED — H-1a, CI/FULL, backup/rollback rehearsal and owner approvals incomplete |
+| Local engineering readiness | CONDITIONAL — coherent candidate and focused/browser proof; broader exact-HEAD gates pending |
+| Operational installation readiness | BLOCKED — H-1a, CI/FULL, M5 backup/rollback rehearsal and owner approvals incomplete |
 | Market-data readiness | BLOCKED — connected-degraded, entitlement/freshness/coverage unverified |
-| Autonomous stock-trading readiness | BLOCKED — authority disabled, local archive missing, installed build older |
-| CVD/L2 readiness | FIXTURE_PARTIAL — candidate integration proven; live qualification blocked |
-| UI readiness | IMPLEMENTED_PENDING_GATES — source complete; automated and browser acceptance pending |
-| Research/performance evidence | INSUFFICIENT — synthetic projection benchmark only; no profitability or live-session claim |
+| AI readiness | BLOCKED — active trust archive absent; isolated archive rehearsal passes; real managed inference not observed |
+| Authority readiness | BLOCKED — environment gates disabled and restored execution deferred |
+| Autonomous trading readiness | BLOCKED — authority disabled, active archive missing, installed build older |
+| CVD/L2 readiness | FIXTURE_PARTIAL — candidate integration and A–I scenarios proven; live qualification blocked |
+| UI readiness | IMPLEMENTED_PENDING_GATES — browser/accessibility proof recorded; automated UI gates pending |
+| Research/performance evidence | INSUFFICIENT — synthetic projection/request benchmarks only; no profitability or live-session claim |
 
 ## Patch ledger
 
@@ -65,19 +70,34 @@
 | `938e0e45` | Stock-only autonomous admission | Negative matrix, forged entry/close, stock E2E |
 | `15ea913f` | Public reason-count leak-audit fix | HTTP RED 500 -> GREEN 200 |
 | `031d132d` | UTC request/error timestamps | Duration/privacy selector |
-| `8eaeedc0` | Readiness diagnostics, report snapshot/clocks, CVD/L2 candidate integration, Paper overview | FAST 23/23; focused backend 404 passed + 41 subtests; report selector green; isolated benchmark; UI/changed/FULL queued |
+| `8eaeedc0` | Readiness diagnostics, report snapshot/clocks, CVD/L2 candidate integration, Paper overview | FAST 23/23; historical focused backend 404 + 41 subtests; isolated benchmark |
 | `957cdb78` | Closeout/operator/architecture evidence | Docs links and tracking checks |
-| `c593db95` | Report freshness and UI state coverage | TS syntax check; UI gates queued |
-| `43a8444b` | Live-simulation environment authority diagnostic | 51 focused tests + 14 subtests; FAST 23/23 |
-| `c80d0c53` | Hide retained trader status/report after refetch errors | Targeted TS syntax; full UI gates queued |
+| `c593db95` | Report freshness and UI state coverage | TS syntax; UI gates queued |
+| `43a8444b` | Live-simulation environment authority diagnostic | Authority + Action Decision selectors; FAST 23/23 |
+| `c80d0c53` | Hide retained trader status/report after refetch errors | Targeted TS syntax; UI gates queued |
+| `c47a0c8f` | Archive-first verification, provider health, exact report totals, Paper shell integration, stale controls, plain-language status, accessibility, CVD/L2 matrix, legacy manual-cover proof | FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; TS syntax; Lighthouse accessibility/best-practices 1.00; changed/UI/FULL pending |
 
-## Consequential owner decisions
+## Owner approval packet
 
-1. **Paper authority/session activation:** approve or refuse the exact installed environment/session/provider changes. Unlocks any future controller start; does not authorize deploy/restart by itself. Rollback is approved stop/disarm with no ledger rewrite.
-2. **Local trust archive restore:** approve the exact pinned archive source/path and hash verification. Unlocks real local inference; no restart or policy change is implied.
-3. **Legacy ETH/SOL resolution:** approve the audited simulated-close and experiment-closure procedure. Preconditions are identity/attribution/mark evidence and canonical pricing; rollback before submit is no mutation.
-4. **Future release:** separately approve candidate CI, one final FULL, backup/rollback rehearsal, exact install/restart and post-install observation. No prior approval implies this one.
+Each action is separate. Approval of one does not imply another.
+
+| Action | Preconditions and verification | Rollback boundary | Unlocks |
+|---|---|---|---|
+| Restore verified local archive | Exact source/destination and SHA-256 in `SESSION-03-RECOVERY.md`; destination absent; non-overwriting copy; before/after hash and ZIP checks | Remove only the newly copied archive on failure; no restart implied | Normal managed artifact verification, then a real inference receipt |
+| Record November 24 H-1a receipt | Owner accepts the passing receipt into the H-1a record; no policy change | Record remains advisory; hold otherwise unchanged | Closes only the stream-receipt recording criterion |
+| Authorize release | Separate founder go-ahead after H-1a, M5 rehearsal/rollback, candidate CI/FULL and other blockers | No deployment without the later exact install approval | Release eligibility decision, not installation |
+| Publish candidate | Exact final SHA, CI and repository approval | Remote ref rollback under separate approval | Candidate CI and review |
+| Deploy/install candidate | Release authorization, exact build, backup/rollback rehearsal, installed-state precheck | Existing audited deploy rollback only | Installed candidate identity |
+| Restart/stop services | H-1a/owner approval and exact service list | Existing service recovery procedure; keeper emergency behavior unchanged | New installed code begins serving |
+| Resolve legacy ETH/SOL shorts | Frozen identity/attribution/marks, canonical pricing, separate simulated-close authority, idempotency and reconciliation | Before submit: no mutation; after submit: audited cancel/recovery, never delete fills | Flat legacy account and existing experiment-closure procedure |
+| Authorize Paper environment/session | Rule on IMP-262/264; exact env/session/provider changes; H-1a controls restart | Approved stop/disarm; no ledger rewrite | Backend Paper authority can be established |
+| Activate/close experiment | Existing Paper-session or experiment-closure procedure; all positions/orders reconciled | No migration or history rewrite | Fresh stock-only experiment or legacy closure |
+| Arm/start controller | Installed validated candidate, authority, fresh provider/model evidence, owner policy and explicit arming | Approved pause/stop/disarm; no liquidation | Autonomous stock Paper observation |
+
+## H-1a disposition
+
+The latest stream receipt passes at `2026-11-24T07:41:25Z`; keeper logged `VERIFY OK` at `07:41:54Z`. Under the existing 168-hour setting it expires `2026-12-01T07:41:25Z`. `RESULT.md` still records only the PR #518 scoped exception, and no general founder release authorization exists. Gate 4 remains 58/58; Gate 5 remains owner-gated. Recommendation: retain `H-1a ACTIVE` and `CONDITIONAL_LOCAL_RC`.
 
 ## Release-candidate justification
 
-`CONDITIONAL_LOCAL_RC`: the candidate now has coherent diagnostics, a faster report projection, explicit clocks, qualified fixture flow integration, and a primary operator overview. It is not `PASS_LOCAL_RC`, not deployment-ready, not operationally accepted, and not installed. Changed/UI/FULL receipts and all owner-gated operational prerequisites remain open.
+`c47a0c8f` is a stable, reproducible local engineering candidate with focused backend proof, request-boundary measurements, archive recovery rehearsal, legacy manual-cover proof, and browser accessibility evidence. It is not `PASS_LOCAL_RC`, not deployment-ready, not operationally accepted, and not installed. Exact-HEAD changed/UI/FULL receipts and all owner-gated operational prerequisites remain open.

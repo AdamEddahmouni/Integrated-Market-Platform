@@ -1,17 +1,55 @@
 # ACCEPTANCE_EVIDENCE — stock Paper closeout
 
-**Code candidate SHA:** `c80d0c53` (backend `43a8444b` plus final stale-data UI fix)
-**Documentation candidate:** `957cdb78`; the exact final branch HEAD is recorded in the session handoff. Changed/FULL/UI receipts must name the exact HEAD they tested.
+**Code candidate SHA:** `c47a0c8f`
+**Documentation candidate:** session 03 closeout update; the exact final branch HEAD is recorded in the session handoff. Changed/FULL/UI receipts must name the exact HEAD they tested.
 **Base SHA:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Environment:** Windows, Python 3.11 venv at `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv`; `PYTHONPATH=src`; isolated worktree `D:\IMP\w-swarm-storage`.
 
 ## Reconciliation
 
-- Remote `main`: `82486a92`; installed: `dbc0822f`; candidate code: `c80d0c53`.
+- Remote `main`: `82486a92`; installed: `dbc0822f`; candidate code: `c47a0c8f`.
 - H-1a ACTIVE; `RESULT.md` is scoped only to PR #518 merge approval.
 - Live status GET at 19:24Z: armed, `BLOCKED_BY_AUTHORITY`, worker alive, no working orders, two legacy crypto shorts.
 - Local AI diagnosis: pinned model/runtime exist; required trust archive absent from `cache\downloads`.
 - Collecting window was active for UI/changed/FULL work; those jobs remain queued, not passed.
+
+## Session 03 stabilization evidence
+
+### Backend and policy
+
+```powershell
+$env:PYTHONPATH='src'
+& 'D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv\Scripts\python.exe' -m pytest tests/platform/test_local_runtime_validation.py tests/intelligence/test_paper_automation_policy.py tests/trading_correctness/test_paper_automation.py tests/intelligence/test_news_candidate_evidence.py -q
+```
+
+Result on `666b2a23` plus the session 03 working tree: **262 passed, 33 subtests passed** in 87.75 s.
+
+```powershell
+& 'D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv\Scripts\python.exe' -m pytest tests/trading_correctness/test_paper_crypto_shorts.py -q
+```
+
+Result: **30 passed, 7 subtests passed** in 14.65 s. This includes the separately authorized manual legacy-cover proof and the corrected canonical-instrument fixture for the pre-existing cover-split regression.
+
+Mandatory FAST on the session 03 working tree: **23 passed, 0 skipped/failures/errors**.
+
+### Request boundary
+
+Production `UiApiHandler` `/paper/automation/report` on loopback, leak audit and JSON serialization, in-memory ledger and temporary SQLite automation repository:
+
+| Fills | Sequential median | Max | p95 | Errors | 4-worker median | Concurrent errors |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 44.763 ms | 73.994 ms | 45.819 ms | 0 | 199.138 ms | 0 |
+| 5,000 | 297.015 ms | 349.853 ms | 346.270 ms | 0 | 1,310.220 ms | 0 |
+
+Stable non-clock response content was identical across sequential and concurrent reads. This is not installed HTTP/SQLite-ledger acceptance. See `REPORT-BOUNDARY.md` and raw JSON.
+
+### Local AI archive rehearsal
+
+`LOCAL-AI-ARCHIVE-REHEARSAL.json`: **PASS** — expected 33,093,265-byte SHA-256, non-overwriting temporary copy, ZIP CRC, exact 51-file runtime set and every active executable/DLL hash. No active cache write, server start, model invocation, or 2.5 GB model rehash.
+
+### Browser and accessibility
+
+Candidate dev server on `5174`, read-only installed API data. Paper overview mounting, growing layout, blocker explanations, stale-read handling and stock-discovery anchor were browser-verified. Lighthouse: **accessibility 1.00, best practices 1.00**; SEO 0.60 is deferred for the internal app. See `UI-BROWSER-QA.md`, screenshots and `UI-LIGHTHOUSE.json`. Changed UI files pass TypeScript syntax transpilation; Vitest/typecheck/Vite/budget remain separate gates.
 
 ## Mandatory FAST
 
@@ -42,7 +80,7 @@ Combined command:
   tests/trading_correctness/test_cvd_session.py -q
 ```
 
-Final exact-revision backend run on `3550f1c8`: **405 passed, 41 subtests passed** in 95.65 s. The final `c80d0c53` commit changes only the Paper overview's stale-data handling and its UI regression; targeted TypeScript syntax transpilation passes, while full UI gates remain queued.
+Historical exact-revision backend run on `3550f1c8`: **405 passed, 41 subtests passed** in 95.65 s. The subsequent `c80d0c53` commit changed only the Paper overview's stale-data handling and its UI regression; targeted TypeScript syntax transpilation passed, while full UI gates remained queued. Session 03 evidence above supersedes it for the current code candidate.
 
 Earlier regression reconciliation:
 
@@ -76,20 +114,19 @@ No p95 is claimed from five samples. This excludes HTTP, SQLite, leak audit, pro
 
 ## Queued / not yet run
 
-Off-hours queue `D:\IMP\.claude\offhours-queue.json` contains:
+The original six jobs were still pending at session start and no validator was running. Session 03 replaces them at freeze with exact-HEAD-guarded jobs for:
 
-1. `stock-paper-changed-20261124` — `tools/imp.py validate changed --since origin/main --workers 2 --json .local/developer-workflow/changed.json`
-2. `stock-paper-ui-related-20261124` — Vitest related tests for changed UI modules
-3. `stock-paper-ui-typecheck-20261124` — TypeScript `--noEmit -p tsconfig.typecheck.json`
-4. `stock-paper-ui-build-20261124` — Vite production build
-5. `stock-paper-ui-budget-20261124` — bundle-budget check
-6. `stock-paper-full-20261124` — `tools/imp.py validate full --workers 2 --json .local/developer-workflow/full.json`
+1. changed validation — `tools/imp.py validate changed --since origin/main --workers 2 --json .local/developer-workflow/changed.json`;
+2. Vitest related tests for every changed UI source/test;
+3. TypeScript `--noEmit -p tsconfig.typecheck.json`;
+4. Vite production build;
+5. bundle-budget check.
 
-Queue entries validated structurally. The runner correctly refused to start at 15:07 ET because the collecting window was active. No queued result is described as passed.
+FULL is deliberately deferred until those five receipts are reconciled, so a UI regression cannot waste a FULL run on an obsolete candidate. Each wrapper refuses a dirty tree or a HEAD other than the frozen SHA and rechecks HEAD after completion. The authoritative queue snapshot is `OFFHOURS-QUEUE-SESSION03.json`; no result is described as passed before its receipt exists.
 
 ## Still not established
 
-- UI test/typecheck/build/budget results and browser accessibility acceptance.
+- UI Vitest/typecheck/build/budget results (browser interaction and Lighthouse accessibility are recorded above).
 - Changed and FULL validation on the final applicable candidate.
 - Candidate CI on a pushed SHA (nothing pushed).
 - Installed-runtime report latency or HTTP acceptance.

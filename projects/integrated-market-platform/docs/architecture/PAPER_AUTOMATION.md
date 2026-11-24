@@ -227,6 +227,12 @@ a persisted arming record never substitutes for authority. A local engine is
 `UNVERIFIED` until a managed admission receipt exists, and a failed artifact
 receipt remains visible with its stable reason.
 
+Provider health preserves `CONNECTED_DEGRADED` as degraded rather than
+relabeling it connected. Connecting, entitlement-missing, degraded, unknown and
+silent/unrecoverable states fail closed. The existing watchdog may still qualify
+fresh events from a connected-degraded feed; connection state alone never
+proves data freshness.
+
 ## Schedule, lease and restart
 
 - Slots are `anchor + n × cadence`. A cycle that overruns skips the slots it
@@ -419,9 +425,10 @@ All routes are scoped to the Paper ledger account.
 
 `GET /paper/automation/report` is `SIMULATED_PAPER_FILLS_NOT_MARKET_TRUTH`:
 fills, costs, realized and unrealized P&L, win and loss counts, drawdown over
-persisted snapshots, refusals by reason, decision origin and AI usage. It is
-accounting of simulated fills, not evidence of a profitable strategy or a
-durable edge.
+persisted snapshots, refusals by reason, decision origin and AI usage. Decision
+and universe-run totals are exact; reason/origin and per-run breakdowns are
+explicitly scoped to the latest 200 records. It is accounting of simulated
+fills, not evidence of a profitable strategy or a durable edge.
 
 One request shares a single immutable order projection, position projection and
 ledger replay across report sections; there is no cross-request cache. Its
@@ -475,8 +482,9 @@ and `test_live_feature_corpus.py`.
 ## Limitations
 
 - Regular US session, US equities and ETFs, market orders, the experiment
-  account only. No early-close list exists in the calendar: the 16:00 ET close
-  is used, so the entry window is wrong on half days.
+  account only. The versioned NYSE calendar includes early closes through its
+  stated coverage horizon; dates outside that horizon fail closed as
+  `CALENDAR_UNAVAILABLE` rather than guessing a 16:00 ET close.
 - Single host: the worker is a thread in the UI API process with a SQLite
   lease. After a crash a new process waits out the lease (≤180 s).
 - After an entry changes the account, another candidate's pending ENTER is

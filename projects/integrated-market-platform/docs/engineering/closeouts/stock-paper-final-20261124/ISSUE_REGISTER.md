@@ -1,7 +1,7 @@
 # ISSUE_REGISTER — stock Paper closeout
 
 **Source base:** `82486a92`
-**Code candidate:** `c80d0c53` (backend `43a8444b` plus final stale-data UI fix)
+**Code candidate:** `c47a0c8f`
 
 | ID | Priority | Status | Finding / reproduction | Proof / blocker |
 |---|---|---|---|---|
@@ -14,18 +14,27 @@
 | SP-007 | P0 | DIAGNOSED | Stock universe fails local artifact verification | Required `cache\downloads\llama-b11269-bin-win-vulkan-x64.zip` absent; hash-matching 33,093,265-byte backup copy verified; `8eaeedc0` adds precise `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND` and safe identity diagnostics; copy/restart still owner-controlled |
 | SP-008 | P0 | BLOCKED | Two legacy ETH/SOL simulated shorts remain | Owner-approved audited resolution required; procedure documented; stock-only gate will not close them |
 | SP-009 | P0 | BLOCKED | Installed build predates remote and candidate | Deploy/restart prohibited; H-1a scoped exception is not deploy authority |
-| SP-010 | P0 | QUEUED | Required changed/FULL/UI validation not complete | FAST 23/23 and focused backend green; off-hours queue has changed, UI related/typecheck/build/budget, FULL |
+| SP-010 | P0 | QUEUED | Required changed/FULL/UI validation not complete | Session 03 FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; exact-HEAD off-hours queue reconciliation pending |
 | SP-011 | P1 | FIXED | Paper report blurred market, valuation, controller and report clocks | `8eaeedc0`; explicit event/receive/available/valuation/controller/report/client-owned clocks; regression passed |
-| SP-012 | P1 | PARTIAL | CVD/L2 did not reach autonomous candidate evidence | `8eaeedc0`; qualified CVD/LEVEL2 observations and correlation groups; fixture path/fallback tests pass; live entitlement/coverage unverified |
-| SP-013 | P1 | IMPLEMENTED_PENDING_UI_GATES | Primary Paper view did not explain trader readiness | `8eaeedc0`; autonomous status/authority/data/AI/controller/positions/risk/results overview; detail polling reduced; UI gates queued |
+| SP-012 | P1 | PARTIAL | CVD/L2 did not reach autonomous candidate evidence | `8eaeedc0` plus session 03 A–I scenario matrix; qualified transport, conflict, stale, missing-depth, unknown-aggressor and sequence-gap behavior proven; live entitlement/coverage unverified |
+| SP-013 | P1 | IMPLEMENTED_PENDING_UI_GATES | Primary Paper view did not explain trader readiness | Now mounted in Paper mode; plain-language blockers, honest clocks, stale-read handling and stock-discovery link; Lighthouse accessibility 1.00; automated UI gates queued |
 | SP-014 | P1 | DEFERRED | Cost/slippage policy change | Would alter active experiment methodology; separate owner approval required |
 | SP-015 | P2 | DEFERRED | Crypto/ETF/options/futures product expansion | Outside final product scope; legacy code/history preserved |
+| SP-016 | P0 | FIXED | Corrupt runtime archive was rejected only after hashing the 2.5 GB model | Archive/runtime authentication now precedes the model hash; focused regression proves no model read on corrupt archive |
+| SP-017 | P0 | FIXED | Provider health collapsed degraded/transitional/entitlement states into `CONNECTED` | Connected-degraded remains visible; unqualified and silent states fail closed; six-state focused matrix passes |
+| SP-018 | P0 | FIXED | Report decision/AI totals silently stopped at the 200-row history cap | Exact totals plus explicitly scoped latest-200 breakdowns; ephemeral/SQLite/report regressions pass |
+| SP-019 | P1 | FIXED | Paper overview existed but was not mounted by the application shell | Paper mode now mounts it above the existing Screener with a working stock-discovery link; browser-verified |
+| SP-020 | P1 | FIXED | Automation controls could show stale running status after a failed poll | Failed status reads hide controls and recover on a fresh poll; UI regression queued for Vitest |
+| SP-021 | P1 | FIXED | Blocker codes and `CURRENT` valuation quality lacked honest presentation | Plain-language explanations, progressive diagnostic codes, live/recorded `CURRENT` semantics; Lighthouse accessibility 1.00 |
+| SP-022 | P1 | FIXED | Legacy crypto cover-split fixture lacked canonical admission required by stock-only gate | Fixture now supplies canonical instrument; full crypto short suite passes |
+| SP-023 | P1 | VERIFIED_FIXTURE | Stock-only automation could be misread as blocking separately authorized legacy recovery | Isolated legacy short -> stocks-only policy -> canonical manual cover passes with no position remaining |
 
 ## Ordered remaining queue
 
-1. Reconcile off-hours changed/UI/FULL receipts on the exact final candidate.
+1. Reconcile exact-HEAD off-hours changed/UI receipts, then run one FULL on the unchanged final candidate.
 2. Restore the pinned local trust archive through an owner-approved source and prove a real managed inference receipt.
 3. Obtain separate owner rulings for Paper authority/session activation and legacy crypto resolution.
-4. Measure the installed report endpoint after a future approved install; compare against the isolated baseline.
-5. Qualify live CVD/L2 entitlement, venue coverage, freshness and regular-session decision evidence.
-6. Complete UI browser/accessibility acceptance and the operational install/recovery rehearsal.
+4. Record the November 24 passing stream receipt in H-1a and obtain the separate founder release authorization; complete M5 rehearsal/rollback evidence.
+5. Measure the installed report endpoint after a future approved install; compare against the isolated and request-boundary baselines.
+6. Qualify live CVD/L2 entitlement, venue coverage, freshness and regular-session decision evidence.
+7. Complete the operational install/recovery rehearsal and a real market-session observation.
