@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 from market_platform_foundation.intelligence.inference.paper_automation import (
-    AutomationStatus, build_policy, decision_permitted, derive_status, entry_risk_blockers, exposure_minor,
-    intent_identity, required_fields, size_entry, spending_gate, unsizeable_from_flat,
+    AutomationStatus, automation_instrument_refusal, build_policy, decision_permitted, derive_status, entry_risk_blockers,
+    exposure_minor, intent_identity, required_fields, size_entry, spending_gate, stock_only_policy, unsizeable_from_flat,
 )
 from market_platform_foundation.local_state.connection import LocalStateConnection
 from market_platform_foundation.local_state.paper_automation import PaperAutomationRepository
@@ -126,6 +126,28 @@ class SizingTests(unittest.TestCase):
         for change, code in cases:
             self.assertIn(code, entry_risk_blockers(policy(), **dict(ok, **change)), code)
         self.assertEqual(entry_risk_blockers(policy(risk=dict(allow_entries=False, allow_long=False)), **ok), ['AUTOMATION_ENTRIES_DISABLED'])
+
+    def test_stock_only_policy_requires_canonical_us_equity(self):
+        stock_policy = policy()
+        self.assertTrue(stock_only_policy(stock_policy))
+        valid = dict(asset_class='EQUITY', instrument_kind='TRADABLE_SECURITY', venue='US_EQUITY')
+        self.assertIsNone(automation_instrument_refusal(stock_policy, valid))
+        for invalid in (
+            dict(valid, asset_class='ETF_FUND'),
+            dict(valid, instrument_kind='CRYPTO_PAIR', asset_class='CRYPTO', venue='KRAKEN'),
+            dict(valid, instrument_kind='OPTION_CONTRACT', asset_class='OPTION'),
+            dict(valid, instrument_kind='FUTURE_CONTRACT', asset_class='FUTURE'),
+            dict(valid, venue='KRAKEN'),
+            dict(valid, asset_class=None),
+            None,
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(automation_instrument_refusal(stock_policy, invalid),
+                                 'AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED')
+        multi = policy(risk=dict(allowed_universes=['US_EQUITIES', 'CRYPTO']))
+        self.assertFalse(stock_only_policy(multi))
+        self.assertIsNone(automation_instrument_refusal(multi, dict(valid, instrument_kind='CRYPTO_PAIR',
+                                                                   asset_class='CRYPTO', venue='KRAKEN')))
 
     def test_decision_permission(self):
         enter = dict(action_state='ENTER', direction='LONG', instrument=dict(universe='US_EQUITIES'))

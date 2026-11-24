@@ -33,9 +33,9 @@ from datetime import UTC, datetime
 from ..build_identity import record_provenance
 from ..intelligence.inference.hashing import input_hash_from_dict
 from ..intelligence.inference.paper_automation import (
-    ARM_ACKNOWLEDGEMENT, AutomationStatus, entry_below_minimum, IntentState, build_policy, decision_permitted, derive_status,
-    entry_risk_blockers, entry_window_closed, exposure_minor, intent_identity, optional_fields, required_fields, should_run_universe,
-    size_entry, spending_gate, universe_fingerprint, universe_material_change, universe_scopes,
+    ARM_ACKNOWLEDGEMENT, AutomationStatus, automation_instrument_refusal, entry_below_minimum, IntentState, build_policy,
+    decision_permitted, derive_status, entry_risk_blockers, entry_window_closed, exposure_minor, intent_identity, optional_fields,
+    required_fields, should_run_universe, size_entry, spending_gate, universe_fingerprint, universe_material_change, universe_scopes,
     overnight_limits, sessions_held, select_overnight_carry,
 )
 from ..local_state.connection import transient_storage_error
@@ -1808,6 +1808,11 @@ class PaperAutomationService:
             # A target the order boundary cannot admit is this decision's refusal, recorded on its intent. It never
             # aborts the scope's cycle and the decisions queued behind it.
             return finish(IntentState.BLOCKED, [_code(exc)], side=draft['side'])
+        stock_refusal = automation_instrument_refusal(policy, instrument)
+        if stock_refusal:
+            return finish(IntentState.BLOCKED,
+                          [stock_refusal, str(instrument.get('instrument_kind') or 'UNKNOWN'),
+                           str(instrument.get('asset_class') or 'UNKNOWN')], side=draft['side'])
         if (state == 'ENTER' and draft['side'] == 'SELL' and instrument.get('instrument_kind') not in SHORTABLE_KINDS
                 and not (instrument.get('instrument_kind') == 'CRYPTO_PAIR' and ledger.allows_crypto_short())):
             # A SELL from flat opens a short. The approved short policy covers equities and ETFs only, so a spot pair
@@ -2299,6 +2304,16 @@ class PaperAutomationService:
         ledger = self.store.paper_ledger
         from .screener_action import capped_exit_quantity
         try:
+            instrument = paper_projections._admit_focus_instrument(self.store, iid)
+            stock_refusal = automation_instrument_refusal(policy, instrument)
+            if stock_refusal:
+                outcome = dict(decision_id=None, instrument_id=iid, action=action, side=side, quantity=quantity_wire(quantity),
+                               client_order_id=key, outcome='BLOCKED',
+                               reason_codes=[stock_refusal, str(instrument.get('instrument_kind') or 'UNKNOWN'),
+                                             str(instrument.get('asset_class') or 'UNKNOWN')])
+                self._event(event, **outcome)
+                summary['actions'].append(outcome)
+                return outcome
             quantity = capped_exit_quantity(ledger, iid, quantity)
         except (ValueError, KeyError, TypeError, ArithmeticError) as exc:  # a bad instrument field blocks this close only
             outcome = dict(decision_id=None, instrument_id=iid, action=action, side=side, quantity=quantity_wire(quantity),

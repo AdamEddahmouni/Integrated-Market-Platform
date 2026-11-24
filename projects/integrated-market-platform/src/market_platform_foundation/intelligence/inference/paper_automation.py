@@ -554,6 +554,39 @@ def unsizeable_from_flat(order_bounds, *, price_minor, instrument=None):
     return None
 
 
+def stock_only_policy(policy):
+    """True for the final product's US-listed common-stock automation scope.
+
+    Legacy multi-asset policies keep their existing behavior; a policy that
+    explicitly allows only US_EQUITIES gains the stricter canonical instrument
+    gate below.
+    """
+    allowed = policy.get('risk', {}).get('allowed_universes')
+    if allowed != ['US_EQUITIES']:
+        return False
+    return all((item.get('scope') or {}).get('universe') == 'US_EQUITIES' for item in universe_scopes(policy))
+
+
+def automation_instrument_refusal(policy, instrument):
+    """Canonical stock-only admission for a US_EQUITIES-only automation policy.
+
+    The caller passes the instrument resolved by the real order boundary, not
+    model text. Unknown, ETF, crypto, option, future, bond, and wrong-venue
+    identities fail closed. Legacy non-stock positions remain readable; this
+    gate prevents automation from opening or closing them under the stock-only
+    product scope.
+    """
+    if not stock_only_policy(policy):
+        return None
+    if not isinstance(instrument, dict):
+        return 'AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED'
+    if (instrument.get('asset_class') != 'EQUITY'
+            or instrument.get('instrument_kind') != 'TRADABLE_SECURITY'
+            or instrument.get('venue') != 'US_EQUITY'):
+        return 'AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED'
+    return None
+
+
 def decision_permitted(policy, decision):
     """Whether the owner's policy lets this already-gated Action Decision reach the Paper adapter."""
     state, risk = decision.get('action_state'), policy['risk']

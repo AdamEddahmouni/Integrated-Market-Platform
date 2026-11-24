@@ -58,6 +58,25 @@ provenance revalidation, pre-trade admission and risk path. The cancel route's
 broker branch is refused before it is reached, including on Emergency Stop.
 LIVE-001 and every Live gate are unchanged.
 
+### Stock-only product scope
+
+A policy whose only allowed universe is `US_EQUITIES` is the final autonomous
+stock-paper product scope. After the canonical order boundary resolves the
+instrument, the adapter requires all three canonical facts before sizing,
+preview, or submit:
+
+- `asset_class=EQUITY`;
+- `instrument_kind=TRADABLE_SECURITY`;
+- `venue=US_EQUITY`.
+
+ETFs, crypto, options, futures, bonds, unknown identities, and wrong-venue
+aliases are refused with `AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED`. The same
+gate applies to deterministic EOD, carry-close, and margin-cover closes, so a
+stock-only controller cannot silently dispose of legacy non-stock positions.
+Those positions remain readable in status and accounting; their resolution is
+a separate owner-approved operation. Legacy multi-asset policies retain their
+existing behavior outside this final product scope.
+
 ## Owner policy `paper-automation-policy/1.0.0`
 
 Every field is required. Nothing has a default and unknown fields are refused;

@@ -952,6 +952,48 @@ class RiskTests(AutoBase):
         self.assertEqual([o for o in again['actions'] if o['action'] == 'EOD_FLATTEN'], [])
         self.assertEqual(len([o for o in a.orders() if str(o.get('client_order_id') or '').startswith('PAI-EOD-')]), 1)
 
+    def test_stock_only_policy_blocks_non_stock_at_authoritative_admission(self):
+        a = self.auto
+        a.quote('AAPL', 150, 2)
+        a.opportunity('AAPL')
+        a.go()
+        policy, work = a.service.status()['policy'], a.service._controller()
+        work['day'] = dict(session_date=a.session_date, start_equity_minor=10_000_000)
+        decision = dict(decision_id='AD-FORGED-NONSTOCK', instrument_id='AAPL', action_state='ENTER', direction='LONG',
+                        instrument=dict(instrument_id='AAPL', symbol='AAPL', universe='US_EQUITIES',
+                                        asset_class='EQUITY', instrument_kind='TRADABLE_SECURITY'),
+                        execution_readiness='PREVIEW_ALLOWED', blocker_codes=[])
+        draft = dict(instrumentId='AAPL', side='BUY', quantity=1, sourceAttentionId='opportunity:forged',
+                     sourceContext=dict(headline='forged non-stock proposal', source_time=int(a.clock() * 1e9), reasons=[]))
+        crypto = dict(instrument_id='XA01:CRYPTO', symbol='BTC/USD', asset_class='CRYPTO',
+                      instrument_kind='CRYPTO_PAIR', venue='KRAKEN')
+        with unittest.mock.patch.object(a.actions, 'handoff', return_value=draft), \
+                unittest.mock.patch.object(controller_module, 'register_catalog_equity', return_value=None), \
+                unittest.mock.patch('market_platform_foundation.ui_api.paper_projections._admit_focus_instrument',
+                                    return_value=crypto):
+            outcome = a.service.execute_decision(decision, policy, work, a.session(a.clock()))
+        self.assertEqual((outcome['outcome'], outcome['reason_codes']),
+                         ('BLOCKED', ['AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED', 'CRYPTO_PAIR', 'CRYPTO']))
+        self.assertEqual(a.orders(), [])
+
+    def test_stock_only_policy_blocks_automated_close_of_legacy_non_stock(self):
+        a = self.auto
+        a.go()
+        policy, work = a.service.status()['policy'], a.service._controller()
+        crypto = dict(instrument_id='XA01:CRYPTO', symbol='BTC/USD', asset_class='CRYPTO',
+                      instrument_kind='CRYPTO_PAIR', venue='KRAKEN')
+        summary = dict(actions=[])
+        with unittest.mock.patch('market_platform_foundation.ui_api.paper_projections._admit_focus_instrument',
+                                 return_value=crypto):
+            outcome = a.service._close_position(
+                work, policy, summary, a.clock(), iid='XA01:CRYPTO', held=-1, key='PAI-EOD-legacy-1',
+                action='EOD_FLATTEN', event='PAPER_EOD_FLATTEN', headline='legacy non-stock',
+                reason=dict(code='PAPER_AUTOMATION_EOD_FLATTEN', label=a.session_date),
+            )
+        self.assertEqual((outcome['outcome'], outcome['reason_codes']),
+                         ('BLOCKED', ['AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED', 'CRYPTO_PAIR', 'CRYPTO']))
+        self.assertEqual(a.orders(), [])
+
     def test_eod_flatten_trade_is_attributed_to_automation_not_manual(self):
         self.enter()
         a = self.auto
