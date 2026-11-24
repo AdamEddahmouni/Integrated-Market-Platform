@@ -1,0 +1,10 @@
+# CHANGELOG_CLOSEOUT — stock Paper only
+
+| Commit | Change | Files | Focused validation |
+|---|---|---|---|
+| `83ba88c2` | Attribute deterministic automation closes correctly | `paper/ledger.py`, automation/accounting tests, lifecycle doc, work log | 4 selectors passed; RED reproduced EOD `MANUAL_TEST` first |
+| `938e0e45` | Enforce canonical stock-only autonomous admission | pure policy, UI automation adapter, policy/automation tests, automation doc, work log | 7 negative subtests; forged entry + legacy close blocked; stock E2E and multi-asset crypto green |
+| `15ea913f` | Allow public reason-count maps through leak audit | `leak_audit.py`, leak-audit tests, HTTP regression, work log | HTTP RED 500 -> GREEN 200; 5 tests + 7 subtests passed |
+| `031d132d` | Timestamp slow request/internal-error logs | `ui_api/server.py`, duration test, work log | Focused duration/privacy test passed |
+
+No push, merge, deploy, restart, stop, pause, re-arm, policy/sizing change, credential change, paid service, or production-state mutation was performed.
