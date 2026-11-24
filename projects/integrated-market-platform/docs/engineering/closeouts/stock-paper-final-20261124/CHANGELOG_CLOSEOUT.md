@@ -12,5 +12,6 @@
 | `43a8444b` | Name the live internal-simulation environment gate | authority diagnostics and regression | Authority + Action Decision selectors 51 passed + 14 subtests; FAST 23/23 on final code |
 | `c80d0c53` | Hide retained trader status/report after refetch errors | Paper overview and regression | Targeted TS syntax; full UI gates queued |
 | `c47a0c8f` | Stabilize local-artifact verification, provider health, exact report totals, Paper shell mounting, stale controls, blocker explanations, accessibility, CVD/L2 matrix and legacy manual-cover proof | runtime/provider/report/UI/tests/docs | FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; TS syntax; Lighthouse accessibility/best-practices 1.00; exact-HEAD changed/UI/FULL pending |
+| `cdb93651` | Lazy-load only PaperNowPage from the Screener bridge | Screener entry and shell regression | TypeScript syntax; candidate browser mount/console check; exact-HEAD UI/build gates pending |
 
 No push, merge, deploy, restart, stop, pause, re-arm, policy/sizing change, credential change, paid service, or production-state mutation was performed.

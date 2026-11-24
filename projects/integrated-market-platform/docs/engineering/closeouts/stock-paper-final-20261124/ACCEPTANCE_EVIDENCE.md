@@ -1,13 +1,13 @@
 # ACCEPTANCE_EVIDENCE — stock Paper closeout
 
-**Code candidate SHA:** `c47a0c8f`
+**Code candidate SHA:** `cdb93651`
 **Documentation candidate:** session 03 closeout update; the exact final branch HEAD is recorded in the session handoff. Changed/FULL/UI receipts must name the exact HEAD they tested.
 **Base SHA:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Environment:** Windows, Python 3.11 venv at `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv`; `PYTHONPATH=src`; isolated worktree `D:\IMP\w-swarm-storage`.
 
 ## Reconciliation
 
-- Remote `main`: `82486a92`; installed: `dbc0822f`; candidate code: `c47a0c8f`.
+- Remote `main`: `82486a92`; installed: `dbc0822f`; candidate code: `cdb93651`.
 - H-1a ACTIVE; `RESULT.md` is scoped only to PR #518 merge approval.
 - Live status GET at 19:24Z: armed, `BLOCKED_BY_AUTHORITY`, worker alive, no working orders, two legacy crypto shorts.
 - Local AI diagnosis: pinned model/runtime exist; required trust archive absent from `cache\downloads`.
@@ -49,7 +49,7 @@ Stable non-clock response content was identical across sequential and concurrent
 
 ### Browser and accessibility
 
-Candidate dev server on `5174`, read-only installed API data. Paper overview mounting, growing layout, blocker explanations, stale-read handling and stock-discovery anchor were browser-verified. Lighthouse: **accessibility 1.00, best practices 1.00**; SEO 0.60 is deferred for the internal app. See `UI-BROWSER-QA.md`, screenshots and `UI-LIGHTHOUSE.json`. Changed UI files pass TypeScript syntax transpilation; Vitest/typecheck/Vite/budget remain separate gates.
+Candidate dev server on `5174`, read-only installed API data. Paper overview mounting, growing layout, blocker explanations, stale-read handling and stock-discovery anchor were browser-verified. The bridge lazy-loads only `PaperNowPage`, avoiding the unused Demo/Live desk graph. Lighthouse: **accessibility 1.00, best practices 1.00**; SEO 0.60 is deferred for the internal app. See `UI-BROWSER-QA.md`, screenshots and `UI-LIGHTHOUSE.json`. Changed UI files pass TypeScript syntax transpilation; Vitest/typecheck/Vite/budget remain separate gates.
 
 ## Mandatory FAST
 

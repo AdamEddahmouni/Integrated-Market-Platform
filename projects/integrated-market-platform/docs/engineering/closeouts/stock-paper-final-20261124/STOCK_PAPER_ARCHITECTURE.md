@@ -58,7 +58,7 @@ One report request builds one order projection, one position projection, and one
 
 Report clocks are explicit: market event, market receive, market available, portfolio valuation, controller cycle, report generation, and client-owned UI refresh. A newly generated report never changes the source time of its marks. Decision and universe-run totals are exact; reason/origin and per-run breakdowns are explicitly scoped to the latest 200 records.
 
-The application shell mounts the Paper Command overview above the existing Screener only in Paper mode. The overview links to the same stock-discovery surface; it does not create a second navigation system. Failed status/report reads hide retained data, and failed automation-control polls hide stale controls until a fresh read succeeds.
+The application shell mounts the Paper Command overview above the existing Screener only in Paper mode. The bridge lazy-loads only `PaperNowPage`, not the unused Demo/Live desk graph. The overview links to the same stock-discovery surface; it does not create a second navigation system. Failed status/report reads hide retained data, and failed automation-control polls hide stale controls until a fresh read succeeds.
 
 ## Conditional CVD/L2
 

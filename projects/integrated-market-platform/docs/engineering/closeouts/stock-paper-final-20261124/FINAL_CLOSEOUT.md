@@ -4,7 +4,7 @@
 **Branch:** `closeout/stock-paper-final-20261124`
 **Starting HEAD:** `2006b0a10fe33b41e2216e32cd7cdf2543356c30`
 **Previous checkpoint HEAD:** `666b2a23c0de9c5d87170362e5c235db803e590d`
-**Code candidate:** `c47a0c8fb841635d1b77284f82288d24e65bbc35`
+**Code candidate:** `cdb936515418ca49454488e5c01d77f8fd965f5f`
 **Remote main:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Installed:** `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac`
 **Disposition:** `CONDITIONAL_LOCAL_RC`
@@ -76,6 +76,7 @@
 | `43a8444b` | Live-simulation environment authority diagnostic | Authority + Action Decision selectors; FAST 23/23 |
 | `c80d0c53` | Hide retained trader status/report after refetch errors | Targeted TS syntax; UI gates queued |
 | `c47a0c8f` | Archive-first verification, provider health, exact report totals, Paper shell integration, stale controls, plain-language status, accessibility, CVD/L2 matrix, legacy manual-cover proof | FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; TS syntax; Lighthouse accessibility/best-practices 1.00; changed/UI/FULL pending |
+| `cdb93651` | Lazy-load only `PaperNowPage` from the Screener bridge | TypeScript syntax; candidate browser mount/console check; exact-HEAD UI/build gates pending |
 
 ## Owner approval packet
 
@@ -100,4 +101,4 @@ The latest stream receipt passes at `2026-11-24T07:41:25Z`; keeper logged `VERIF
 
 ## Release-candidate justification
 
-`c47a0c8f` is a stable, reproducible local engineering candidate with focused backend proof, request-boundary measurements, archive recovery rehearsal, legacy manual-cover proof, and browser accessibility evidence. It is not `PASS_LOCAL_RC`, not deployment-ready, not operationally accepted, and not installed. Exact-HEAD changed/UI/FULL receipts and all owner-gated operational prerequisites remain open.
+`cdb93651` is a stable, reproducible local engineering candidate with focused backend proof, request-boundary measurements, archive recovery rehearsal, legacy manual-cover proof, and browser accessibility evidence. It is not `PASS_LOCAL_RC`, not deployment-ready, not operationally accepted, and not installed. Exact-HEAD changed/UI/FULL receipts and all owner-gated operational prerequisites remain open.
