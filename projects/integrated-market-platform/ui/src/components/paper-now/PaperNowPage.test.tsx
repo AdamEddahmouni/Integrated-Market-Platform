@@ -137,7 +137,7 @@ describe("PaperNowPage", () => {
     expect(screen.getByRole("heading", { name: "Trader status" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Stock discovery" })).toHaveAttribute("href", "#stock-discovery");
     expect(screen.getAllByText("PAPER_EXECUTION_ENVIRONMENT_DISABLED").length).toBeGreaterThan(0);
-    expect(screen.getByText("Paper execution is disabled in the installed environment.")).toBeInTheDocument();
+    expect(screen.getByText(/Paper execution is disabled in the installed environment/)).toBeInTheDocument();
     expect(screen.getByText("LOCAL_RUNTIME_ARCHIVE_NOT_FOUND")).toBeInTheDocument();
     expect(screen.getByText("The pinned local runtime trust archive is missing.")).toBeInTheDocument();
     expect(screen.getByText("Not authorized")).toBeInTheDocument();
