@@ -8,7 +8,7 @@
 | Source repo | `AdamEddahmouni/market-trading-platform`, root `D:\IMP\w-swarm-storage` | OBSERVED |
 | Remote `main` | `82486a9298956b4278d896b9c6b971886f19305f` | OBSERVED (`git ls-remote`) |
 | Local branch | `closeout/stock-paper-final-20261124` | OBSERVED |
-| Local HEAD | `031d132d801a63b7d5421f55e7568d6bd4f1ff69` | OBSERVED |
+| Local code HEAD at observation | `031d132d801a63b7d5421f55e7568d6bd4f1ff69` (closeout docs committed separately afterward) | OBSERVED |
 | Installed build | `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac` | OBSERVED (`BUILD-IDENTITY.json`) |
 | Main CI | IMP Validation success, run `44824380363`, on `82486a92` | OBSERVED (session brief) |
 | Runtime | UI/API/control listeners up; `RUN_IMP.py status` reports partial because UI HTTP probe failed | OBSERVED |

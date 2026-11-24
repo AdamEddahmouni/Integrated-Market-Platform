@@ -1,7 +1,9 @@
 # FINAL_CLOSEOUT — IMP autonomous stock Paper candidate
 
 **Timestamp:** 2026-11-24 14:00 ET
-**Branch/HEAD:** `closeout/stock-paper-final-20261124` @ `031d132d801a63b7d5421f55e7568d6bd4f1ff69`
+**Branch:** `closeout/stock-paper-final-20261124`
+**Code candidate SHA:** `031d132d801a63b7d5421f55e7568d6bd4f1ff69`
+**Closeout documentation:** committed separately on the same branch; exact final HEAD is reported in the session handoff.
 **Remote main:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Installed:** `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac`
 **Disposition:** `CONDITIONAL_LOCAL_RC`

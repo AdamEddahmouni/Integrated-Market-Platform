@@ -1,6 +1,7 @@
 # ACCEPTANCE_EVIDENCE — stock Paper closeout
 
-**Candidate SHA:** `031d132d801a63b7d5421f55e7568d6bd4f1ff69`
+**Code candidate SHA:** `031d132d801a63b7d5421f55e7568d6bd4f1ff69`
+**Final validation SHA:** the exact branch HEAD after the closeout documentation commit (reported in the session handoff).
 **Base SHA:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Environment:** Windows, Python 3.11 venv at `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv`; `PYTHONPATH=src`; isolated worktree `D:\IMP\w-swarm-storage`.
 
