@@ -189,6 +189,14 @@ This reporting contract does not change order admission, preview authority,
 BUILD 22 minimum size, owner limits, or forecast requirements. It is not proof
 that the autonomous fractional crypto admission path is complete.
 
+Trade rows derive `decision_source` from the immutable intent snapshot. An
+`ACTION_DECISION` reason remains `AI_DECISION_GOVERNED`; deterministic
+controller closes (`PAPER_AUTOMATION_EOD_FLATTEN`,
+`PAPER_AUTOMATION_OPEN_CLOSE`, or `PAPER_AUTOMATION_MARGIN_COVER`) are
+`DETERMINISTIC_RISK_CONTROL`. Only orders without either provenance remain
+`MANUAL_TEST`. This is a projection correction: existing ledger events and
+historical fills are not rewritten.
+
 ## Stages
 
 ### 1. Attention / lane origin

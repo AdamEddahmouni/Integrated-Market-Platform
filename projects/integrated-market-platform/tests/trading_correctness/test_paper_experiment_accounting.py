@@ -537,6 +537,22 @@ class OrderVersusTradeTests(unittest.TestCase):
         self.assertEqual(manual["position_after"], 0)
         self.assertTrue(governed["order_id"] and governed["fill_id"] and governed["intent_id"])
 
+    def test_deterministic_automation_close_reasons_are_not_manual(self) -> None:
+        for code in (
+            "PAPER_AUTOMATION_EOD_FLATTEN",
+            "PAPER_AUTOMATION_OPEN_CLOSE",
+            "PAPER_AUTOMATION_MARGIN_COVER",
+        ):
+            with self.subTest(code=code):
+                ledger = _experiment_ledger()
+                _Orders(ledger).submit(
+                    "AAA", "BUY", 1, "50.00",
+                    decision_source_snapshot={"reasons": [{"code": code, "label": "2026-11-24"}]},
+                )
+                trade = ledger.project_trades()[0]
+                self.assertEqual(trade["decision_source"], "DETERMINISTIC_RISK_CONTROL")
+                self.assertIsNone(trade["decision_id"])
+
 
 class ExecutionBoundaryTests(unittest.TestCase):
     def test_live_execution_mode_is_hard_rejected(self) -> None:

@@ -952,6 +952,18 @@ class RiskTests(AutoBase):
         self.assertEqual([o for o in again['actions'] if o['action'] == 'EOD_FLATTEN'], [])
         self.assertEqual(len([o for o in a.orders() if str(o.get('client_order_id') or '').startswith('PAI-EOD-')]), 1)
 
+    def test_eod_flatten_trade_is_attributed_to_automation_not_manual(self):
+        self.enter()
+        a = self.auto
+        a.minutes_to_close = 8
+        a.quote('AAPL', 151, 2)
+        flattened = [o for o in a.cycle(400)['actions'] if o['action'] == 'EOD_FLATTEN']
+        self.assertEqual([(o['outcome'], o['quantity']) for o in flattened], [('SUBMITTED', 6)])
+        closing = next(t for t in a.store.paper_ledger.project_trades() if t['position_effect'] == 'CLOSE')
+        self.assertEqual(closing['decision_source'], 'DETERMINISTIC_RISK_CONTROL')
+        self.assertIsNone(closing['decision_id'])
+        self.assertTrue(closing['order_id'])
+
     def test_eod_flatten_waits_for_the_window(self):
         self.enter()
         a = self.auto

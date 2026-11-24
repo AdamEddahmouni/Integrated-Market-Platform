@@ -57,6 +57,14 @@ ACCOUNT_SCOPE_PORTFOLIO = "PORTFOLIO"
 # degrades the portfolio valuation.
 CURRENT_MARK_QUALITIES: frozenset[str] = frozenset({"PASS", "OK", "GOOD", "FRESH", "LIVE", "CURRENT"})
 
+# Deterministic controller closes carry their own reason code rather than an Action Decision. They are not operator
+# test orders, and trade projections must preserve that distinction without rewriting immutable history.
+AUTOMATION_RISK_CONTROL_REASONS: frozenset[str] = frozenset({
+    "PAPER_AUTOMATION_EOD_FLATTEN",
+    "PAPER_AUTOMATION_OPEN_CLOSE",
+    "PAPER_AUTOMATION_MARGIN_COVER",
+})
+
 
 OPEN_ORDER_STATES: frozenset[str] = frozenset(
     {"ACTIVATED", "WORKING", "PARTIALLY_FILLED", "REPLACE_PENDING", "REPLACED"}
@@ -907,10 +915,17 @@ class PaperExecutionLedger:
             intent = intents.get(order_id) or {}
             snapshot = intent.get("decision_source_snapshot")
             reasons = snapshot.get("reasons", []) if isinstance(snapshot, dict) else []
+            reason_codes = {str(r.get("code")) for r in reasons if isinstance(r, dict)}
             decision_id = next(
                 (str(r.get("label")) for r in reasons if isinstance(r, dict) and r.get("code") == "ACTION_DECISION"),
                 None,
             )
+            if decision_id:
+                decision_source = "AI_DECISION_GOVERNED"
+            elif reason_codes & AUTOMATION_RISK_CONTROL_REASONS:
+                decision_source = "DETERMINISTIC_RISK_CONTROL"
+            else:
+                decision_source = "MANUAL_TEST"
             instrument_id = str(entry["instrument_id"])
             effect = str(entry["position_effect"])
             closing = effect in {"REDUCE", "CLOSE", "REVERSE"}
@@ -932,7 +947,7 @@ class PaperExecutionLedger:
                     "commission_minor": int(entry["commission_minor"]),
                     "costs_minor": int(entry["commission_minor"]) + int(entry["fees_minor"]),
                     "decision_id": decision_id,
-                    "decision_source": "AI_DECISION_GOVERNED" if decision_id else "MANUAL_TEST",
+                    "decision_source": decision_source,
                     "decision_time_ns": intent.get("created_time"),
                     "fees_minor": int(entry["fees_minor"]),
                     "fill_id": str(fill.get("fill_id")),
