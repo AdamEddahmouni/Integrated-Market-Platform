@@ -1,6 +1,6 @@
 # ACCEPTANCE_EVIDENCE — stock Paper closeout
 
-**Code candidate SHA:** `8eaeedc0`
+**Code candidate SHA:** `43a8444b` (main implementation `8eaeedc0` plus UI/authority follow-ups)
 **Documentation candidate:** `957cdb78`; the exact final branch HEAD is recorded in the session handoff. Changed/FULL/UI receipts must name the exact HEAD they tested.
 **Base SHA:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Environment:** Windows, Python 3.11 venv at `D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv`; `PYTHONPATH=src`; isolated worktree `D:\IMP\w-swarm-storage`.

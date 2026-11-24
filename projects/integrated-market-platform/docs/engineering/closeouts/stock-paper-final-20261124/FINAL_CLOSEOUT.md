@@ -3,7 +3,7 @@
 **Timestamp:** 2026-11-24, continuous single-agent session
 **Branch:** `closeout/stock-paper-final-20261124`
 **Starting HEAD:** `2006b0a10fe33b41e2216e32cd7cdf2543356c30`
-**Code candidate:** `8eaeedc0`
+**Code candidate:** `43a8444b` (main implementation `8eaeedc0` plus UI/authority follow-ups)
 **Remote main:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Installed:** `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac`
 **Disposition:** `CONDITIONAL_LOCAL_RC`
@@ -66,6 +66,9 @@
 | `15ea913f` | Public reason-count leak-audit fix | HTTP RED 500 -> GREEN 200 |
 | `031d132d` | UTC request/error timestamps | Duration/privacy selector |
 | `8eaeedc0` | Readiness diagnostics, report snapshot/clocks, CVD/L2 candidate integration, Paper overview | FAST 23/23; focused backend 404 passed + 41 subtests; report selector green; isolated benchmark; UI/changed/FULL queued |
+| `957cdb78` | Closeout/operator/architecture evidence | Docs links and tracking checks |
+| `c593db95` | Report freshness and UI state coverage | TS syntax check; UI gates queued |
+| `43a8444b` | Live-simulation environment authority diagnostic | 51 focused tests + 14 subtests; FAST 23/23 |
 
 ## Consequential owner decisions
 

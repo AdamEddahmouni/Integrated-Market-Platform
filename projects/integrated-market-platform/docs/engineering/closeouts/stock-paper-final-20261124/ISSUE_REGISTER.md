@@ -1,7 +1,7 @@
 # ISSUE_REGISTER — stock Paper closeout
 
 **Source base:** `82486a92`
-**Code candidate:** `8eaeedc0`
+**Code candidate:** `43a8444b` (main implementation `8eaeedc0` plus follow-ups)
 
 | ID | Priority | Status | Finding / reproduction | Proof / blocker |
 |---|---|---|---|---|
