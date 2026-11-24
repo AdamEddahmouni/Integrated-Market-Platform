@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { AttentionItem } from "../../api/client";
 import { api } from "../../api/endpoints";
-import { queryKeys, useAttentionQuery } from "../../api/hooks";
+import { queryKeys, useAttentionQuery, usePaperPortfolioQuery } from "../../api/hooks";
 import type { Mode } from "../mode-session/types";
-import { ModeNowRoute } from "../ModeNowRoute";
 import { ScreenerPage } from "./ScreenerPage";
 import type { ScreenerSessionGate } from "./ScreenerReplaySurface";
+
+const PaperNowPage = lazy(() =>
+  import("../paper-now/PaperNowPage").then((module) => ({ default: module.PaperNowPage })),
+);
 
 type PaperCommandProps = {
   paperActionsPermitted: boolean;
@@ -19,24 +22,23 @@ type PaperCommandProps = {
 
 function PaperCommandSurface(props: PaperCommandProps) {
   const attention = useAttentionQuery();
+  const portfolio = usePaperPortfolioQuery();
   const attentionState = attention.isLoading ? "loading" : attention.isError || !attention.data ? "error" : "ready";
-  return <ModeNowRoute
-    mode="PAPER"
-    paperActionsPermitted={props.paperActionsPermitted}
-    items={attention.data?.items ?? []}
-    attentionState={attentionState}
-    replayState="ready"
-    cursorIndex={0}
-    scrubState="idle"
-    portfolioState="ready"
-    onScrub={() => undefined}
-    onWhy={props.onWhy}
-    onExplain={props.onExplain}
-    onInspect={props.onInspect}
-    onOpenWorkspace={props.onOpenWorkspace}
-    onAttentionRetry={props.onAttentionRetry}
-    desk="overview"
-  />;
+  const portfolioState = portfolio.isLoading ? "loading" : portfolio.isError || !portfolio.data ? "error" : "ready";
+  return <Suspense fallback={<p role="status">Loading Paper Command…</p>}>
+    <PaperNowPage
+      items={attention.data?.items ?? []}
+      attentionState={attentionState}
+      portfolio={portfolio.data}
+      portfolioState={portfolioState}
+      paperActionsPermitted={props.paperActionsPermitted}
+      onWhy={props.onWhy}
+      onExplain={props.onExplain}
+      onInspect={props.onInspect}
+      onAttentionRetry={props.onAttentionRetry}
+      desk="overview"
+    />
+  </Suspense>;
 }
 
 /**

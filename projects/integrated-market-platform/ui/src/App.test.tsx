@@ -102,8 +102,8 @@ vi.mock("./api/hooks", async (importOriginal) => ({
   useAttentionQuery: () => ({ data: { items: [] }, isLoading: false, isError: false }),
 }));
 
-vi.mock("./components/ModeNowRoute", () => ({
-  ModeNowRoute: ({ mode }: { mode: string }) => <section data-testid="paper-command-probe"><h1>{mode === "PAPER" ? "Paper Command" : "Now desk"}</h1></section>,
+vi.mock("./components/paper-now/PaperNowPage", () => ({
+  PaperNowPage: () => <section data-testid="paper-command-probe"><h1>Paper Command</h1></section>,
 }));
 
 vi.mock("./components/mode-session/StatusBar", () => ({
