@@ -491,6 +491,8 @@ def _apply_portfolio_marks(store: ReplayStore, runtime: Any, *, market=None, clo
                 mark_quality=str(mark["mark_quality"]),
                 instrument_id=instrument_id,
                 freshness_ms=mark.get("freshness_ms"),
+                mark_event_time_ns=mark.get("mark_event_time_ns"),
+                mark_receive_time_ns=mark.get("mark_receive_time_ns"),
             )
             changed = True
         elif existing is not None and existing["mark_quality"] not in {"STALE", "RESTORED"}:

@@ -161,6 +161,27 @@ class EndToEndTests(AutoBase):
                          a.reevaluation.repository.latest_loop(after['account_id'])['policy'])
         self.assertEqual(self.store.paper_ledger.policy['max_order_shares'], 100)
 
+    def test_report_separates_market_valuation_controller_and_client_clocks(self):
+        self.enter()
+        a = self.auto
+        ledger = a.store.paper_ledger
+        event_ns = int((self.clock() - 2) * 1e9)
+        receive_ns = event_ns + 100_000_000
+        available_ns = receive_ns + 100_000_000
+        ledger.apply_live_mark(mark_minor=15300, mark_provider='FIXTURE', mark_as_of_ns=available_ns,
+                               mark_event_time_ns=event_ns, mark_receive_time_ns=receive_ns,
+                               mark_quality='PASS', instrument_id='AAPL', freshness_ms=0)
+        report = a.service.report()
+        clocks = report['time_context']
+        self.assertEqual(clocks['market_event_time_ns'], dict(oldest=event_ns, newest=event_ns))
+        self.assertEqual(clocks['market_receive_time_ns'], dict(oldest=receive_ns, newest=receive_ns))
+        self.assertEqual(clocks['market_available_time_ns'], dict(oldest=available_ns, newest=available_ns))
+        self.assertIsInstance(clocks['portfolio_valuation_time_ns'], int)
+        self.assertNotEqual(clocks['portfolio_valuation_time_ns'], available_ns)
+        self.assertIsNotNone(clocks['controller_last_cycle_completed_at'])
+        self.assertEqual(clocks['report_generated_at'], report['generated_at'])
+        self.assertIsNone(clocks['ui_refresh_time_ns'])
+
     def test_report_cost_does_not_grow_with_a_lookup_per_fill(self):
         # Live 2026-11-18: /paper/automation/report ran past 90 s. Every trade called lookup_order, which rebuilds the
         # whole order projection, and project_trades rescanned every event per fill. Each is now built once per call.
@@ -174,12 +195,17 @@ class EndToEndTests(AutoBase):
                          {k: v for k, v in expected.items() if v is not None})
         before = a.service.report()
         with unittest.mock.patch.object(ledger, 'project_orders', wraps=ledger.project_orders) as orders, \
+                unittest.mock.patch.object(ledger, 'project_positions', wraps=ledger.project_positions) as positions, \
                 unittest.mock.patch.object(ledger, 'lookup_order', wraps=ledger.lookup_order) as per_trade:
             report = a.service.report()
         self.assertEqual(report['fills']['count'], 2)
-        self.assertEqual({k: v for k, v in report.items() if k != 'generated_at'}, {k: v for k, v in before.items() if k != 'generated_at'})
+        stable = lambda value: {k: v for k, v in value.items() if k not in ('generated_at', 'time_context')}
+        self.assertEqual(stable(report), stable(before))
+        self.assertEqual(report['time_context']['report_generated_at'], report['generated_at'])
+        self.assertIn('MARK_CLOCKS_ARE_MARKET_DATA', report['time_context']['semantics'])
         self.assertEqual(per_trade.call_count, 0)
-        self.assertLessEqual(orders.call_count, 3)  # report, project_trades, and at most one other projection; never per fill
+        self.assertEqual(orders.call_count, 1)  # one immutable projection shared by trades and valuation
+        self.assertEqual(positions.call_count, 1)  # one position projection shared by valuation and exposure
         with unittest.mock.patch.object(ledger, 'lookup_intent_for_order', wraps=ledger.lookup_intent_for_order) as per_fill:
             self.assertEqual(len(ledger.project_trades()), 2)
         self.assertEqual(per_fill.call_count, 0)
@@ -1931,7 +1957,45 @@ class IsolationTests(AutoBase):
         finally:
             os.environ['IMP_PAPER_EXECUTION'] = '1'
         self.assertEqual(cycle['status'], 'BLOCKED_BY_AUTHORITY')
+        self.assertIn(dict(category='AUTHORITY', code='PAPER_EXECUTION_ENVIRONMENT_DISABLED'), cycle['blockers'])
         self.assertEqual(len(self.automation_orders()), 1)
+
+    def test_authority_diagnostics_distinguish_environment_authority_and_restore_gates(self):
+        a = self.auto
+        a.configure();a.arm()
+        self.store.execution_deferred = True
+        a.service.start(threaded=False)
+        allowed = a.service.status()['authority']
+        self.assertTrue(allowed['allowed'])
+        self.assertEqual(allowed['blockers'], [])
+
+        ledger = self.store.paper_ledger
+        previous_authority = ledger.execution_authority
+        try:
+            ledger.execution_authority = 'BLOCKED'
+            blocked = a.service.status()['authority']
+            self.assertFalse(blocked['allowed'])
+            self.assertIn('EXECUTION_AUTHORITY_BLOCKED', blocked['blockers'])
+        finally:
+            ledger.execution_authority = previous_authority
+
+        previous_deferred = getattr(self.store, 'execution_deferred', False)
+        try:
+            self.store.execution_deferred = True
+            restored = a.service.status()['authority']
+            self.assertFalse(restored['allowed'])
+            self.assertIn('RESTORED_SESSION_EXECUTION_DEFERRED', restored['blockers'])
+        finally:
+            self.store.execution_deferred = previous_deferred
+
+        with unittest.mock.patch.dict(os.environ, {'IMP_PAPER_EXECUTION': '0'}):
+            disabled = a.service.status()['authority']
+            self.assertFalse(disabled['allowed'])
+            self.assertIn('PAPER_EXECUTION_ENVIRONMENT_DISABLED', disabled['blockers'])
+        a.service.stop()
+        with unittest.mock.patch.dict(os.environ, {'IMP_PAPER_EXECUTION': '0'}):
+            with self.assertRaisesRegex(ValueError, 'PAPER_EXECUTION_ENVIRONMENT_DISABLED'):
+                a.service.start(threaded=False)
 
     def test_the_controller_imports_no_broker_or_live_order_route(self):
         for relative in ('ui_api/paper_automation.py', 'intelligence/inference/paper_automation.py', 'local_state/paper_automation.py'):

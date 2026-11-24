@@ -149,6 +149,18 @@ class SizingTests(unittest.TestCase):
         self.assertIsNone(automation_instrument_refusal(multi, dict(valid, instrument_kind='CRYPTO_PAIR',
                                                                    asset_class='CRYPTO', venue='KRAKEN')))
 
+    def test_real_canonical_etf_metadata_cannot_bypass_stock_only_gate(self):
+        from market_platform_foundation.xa01.compatibility import register_etf_fund
+        from market_platform_foundation.xa01.registry import InstrumentRegistry
+        registry = InstrumentRegistry()
+        etf_id = register_etf_fund(symbol='SPY', registry=registry)
+        descriptor = registry.get(etf_id).descriptor
+        instrument = dict(asset_class=descriptor.identity.asset_class.value,
+                          instrument_kind=descriptor.identity.instrument_kind.value,
+                          venue=descriptor.venue_id, instrument_id=etf_id)
+        self.assertEqual(instrument['asset_class'], 'ETF_FUND')
+        self.assertEqual(automation_instrument_refusal(policy(), instrument), 'AUTOMATION_STOCK_ONLY_INSTRUMENT_REQUIRED')
+
     def test_decision_permission(self):
         enter = dict(action_state='ENTER', direction='LONG', instrument=dict(universe='US_EQUITIES'))
         self.assertIsNone(decision_permitted(policy(), enter))

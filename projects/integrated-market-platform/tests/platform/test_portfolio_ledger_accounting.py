@@ -94,6 +94,25 @@ class PortfolioLedgerAccountingTests(unittest.TestCase):
         self.assertEqual(state["position_cost_basis_minor"], 400)
         self.assertEqual(state["realized_pnl_minor"], 200)
 
+    def test_working_order_intent_resolution_is_batched_not_per_order(self) -> None:
+        from unittest.mock import patch
+        from market_platform_foundation.paper.ledger import PaperExecutionLedger
+        ledger = PaperExecutionLedger.open_session(
+            replay_session_id='projection-batch', instrument_id='AAPL', symbol='AAPL',
+            execution_mode='INTERNAL_SIMULATION', execution_authority='AUTHORIZED', experiment_id='PPE-BATCH',
+        )
+        instrument = dict(instrument_id='AAPL', symbol='AAPL', instrument_kind='TRADABLE_SECURITY',
+                          asset_class='EQUITY', venue_id='US_EQUITY', price_scale=100, currency='USD')
+        intent = dict(intent_id='I-1', instrument_id='AAPL', instrument=instrument, side='BUY', order_type='LIMIT',
+                      desired_quantity=2, quantity=2, client_order_id='PAI-1', idempotency_key='PAI-1')
+        ledger.append_intent(intent)
+        ledger.append_order(dict(order_id='O-1', instrument_id='AAPL', state='WORKING', quantity=2,
+                                 direction='long', order_type='LIMIT', limit_price_minor=10000), intent=intent)
+        with patch.object(ledger, 'lookup_intent_for_order', wraps=ledger.lookup_intent_for_order) as lookup:
+            obligations = ledger.working_order_obligations_by_currency()
+        self.assertEqual(obligations['USD'], 20000)
+        self.assertEqual(lookup.call_count, 0)
+
     def test_scheduler_reports_due_unsettled_entry(self) -> None:
         entry = SimpleNamespace(
             availability_cutoff_ns=100,

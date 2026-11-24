@@ -213,6 +213,8 @@ def ledger_from_session(row: dict[str, Any], events: list[dict[str, Any]], idemp
                 mark_as_of_ns=int(stored.get("mark_as_of_ns") or 0),
                 mark_quality="RESTORED",
                 instrument_id=str(stored["instrument_id"]),
+                mark_event_time_ns=int(stored["mark_event_time_ns"]) if stored.get("mark_event_time_ns") else None,
+                mark_receive_time_ns=int(stored["mark_receive_time_ns"]) if stored.get("mark_receive_time_ns") else None,
             )
     if snapshot and snapshot.get("live_mark_minor") is not None:
         ledger.apply_live_mark(

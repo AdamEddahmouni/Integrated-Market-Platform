@@ -230,12 +230,13 @@ class PaperExecutionLedger:
             )
             self._canonical_portfolio = portfolio
             # Restored ledgers rebuild exact non-equity state from immutable fills.
+            intents = self.intents_by_order()
             for event in self.events:
                 if event["event_type"] != "FillRecorded":
                     continue
                 payload = event.get("payload") or {}
                 fill = payload.get("fill") or {}
-                intent = self._lookup_intent_for_fill(fill, {"order_id": payload.get("order_id")})
+                intent = self._intent_for_fill(fill, {"order_id": payload.get("order_id")}, intents)
                 if not self._is_derivative_fill(fill, intent):
                     continue
                 apply_paper_fill_to_portfolio(portfolio, fill=fill, intent=intent, policy=self.policy, applied_fill_ids=self._applied_fill_ids)
@@ -262,6 +263,16 @@ class PaperExecutionLedger:
             if str(intent.get("instrument_id", "")) == str(fill.get("instrument_id", "")):
                 return intent
         return None
+
+    def _intent_for_fill(self, fill: dict[str, Any], order: dict[str, Any],
+                         intents: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+        """Resolve a fill against one prebuilt order-intent index, with legacy fallback."""
+        order_id = str(order.get("order_id") or fill.get("order_id") or "")
+        if order_id in self._fill_intents:
+            return self._fill_intents[order_id]
+        if order_id in intents:
+            return intents[order_id]
+        return self._lookup_intent_for_fill(fill, order)
 
     def _is_derivative_fill(self, fill: dict[str, Any], intent: dict[str, Any] | None) -> bool:
         instrument = fill.get("instrument")
@@ -438,17 +449,20 @@ class PaperExecutionLedger:
             if order.get("instrument_id") == instrument_id and order.get("direction") == "short"
             and order.get("state") in OPEN_ORDER_STATES), Decimal(0))
 
-    def working_order_obligations_by_currency(self, *, exclude_order_id: str | None = None) -> dict[str, int]:
+    def working_order_obligations_by_currency(self, *, exclude_order_id: str | None = None,
+                                              orders: list[dict[str, Any]] | None = None) -> dict[str, int]:
         """Conservative settlement-money obligations, derived from working orders."""
         buckets: dict[str, int] = {}
         money_scale = Decimal(self.policy["price_scale"])
-        for order in self.project_orders():
+        orders = self.project_orders() if orders is None else orders
+        intents = self.intents_by_order()
+        for order in orders:
             if order.get("state") not in OPEN_ORDER_STATES or order.get("direction") != "long" or order.get("order_id") == exclude_order_id:
                 continue
             quantity = exact_quantity(order.get("working_remaining", 0))
             if quantity <= 0:
                 continue
-            intent = self.lookup_intent_for_order(str(order["order_id"])) or {}
+            intent = intents.get(str(order["order_id"])) or {}
             instrument = intent.get("instrument") or {}
             currency = str(instrument.get("currency") or self.policy["currency"]).upper()
             if instrument.get("instrument_kind") == "FUTURE_CONTRACT":
@@ -481,10 +495,10 @@ class PaperExecutionLedger:
             buckets[currency] = buckets.get(currency, 0) + int(required.to_integral_value(rounding=ROUND_CEILING))
         return buckets
 
-    def reserved_cash_minor(self) -> int:
+    def reserved_cash_minor(self, *, orders: list[dict[str, Any]] | None = None) -> int:
         """Cash obligated to working long orders (existing financial-enforcement rule)."""
         currency = str(self.policy.get("currency", "USD")).upper()
-        return int(self.working_order_obligations_by_currency().get(currency, 0))
+        return int(self.working_order_obligations_by_currency(orders=orders).get(currency, 0))
 
     def allows_short(self) -> bool:
         """Equity/ETF shorting is a frozen account term, and only on the internal simulator."""
@@ -506,12 +520,14 @@ class PaperExecutionLedger:
         return int((Decimal(value_minor) * (10_000 + self._short_rate(kind, "initial_margin_bps")) / 10_000)
                    .to_integral_value(rounding=ROUND_CEILING))
 
-    def short_margin_status(self) -> dict[str, Any]:
+    def short_margin_status(self, *, positions: list[dict[str, Any]] | None = None,
+                            orders: list[dict[str, Any]] | None = None,
+                            projection: dict[str, Any] | None = None) -> dict[str, Any]:
         """Exact quantities and account-scale exposures; no mark means unknown equity, never a guessed breach."""
         if not self.allows_short():
             return dict(allow_short=False, maintenance_breached=False, maintenance_requirement_minor=0,
                         short_margin_reserved_minor=0, short_market_value_minor=0, short_positions=[])
-        positions = {row["instrument_id"]: row for row in self.project_positions()}
+        positions = {row["instrument_id"]: row for row in (self.project_positions() if positions is None else positions)}
         shorts, unmarked = [], []
         short_value = working_value = 0
         reserved = maintenance = Decimal(0)
@@ -532,11 +548,13 @@ class PaperExecutionLedger:
             shorts.append(dict(instrument_id=row["instrument_id"], market_value_minor=value,
                 quantity=serialized_quantity(quantity,instrument), symbol=row["symbol"],
                 instrument_kind=kind, unrealized_pnl_minor=row["unrealized_pnl_minor"]))
-        for order in self.project_orders():
+        orders = self.project_orders() if orders is None else orders
+        intents = self.intents_by_order()
+        for order in orders:
             if order.get("state") not in OPEN_ORDER_STATES or order.get("direction") != "short":
                 continue
             iid = str(order.get("instrument_id"))
-            intent = self.lookup_intent_for_order(str(order["order_id"])) or {}
+            intent = intents.get(str(order["order_id"])) or {}
             instrument = intent.get("instrument") or {}
             kind = instrument.get("instrument_kind", "TRADABLE_SECURITY")
             opening = exact_quantity(order.get("working_remaining",0)) - max(Decimal(0),exact_quantity((positions.get(iid) or {}).get("quantity",0)))
@@ -555,7 +573,8 @@ class PaperExecutionLedger:
             reserved += Decimal(value) * (10_000 + self._short_rate(kind,"initial_margin_bps")) / 10_000
         equity = None
         if all(row["mark_minor"] is not None for row in positions.values()):
-            equity = int(self._project_ledger()["cash_minor"]) + sum(int(row["market_value_minor"]) for row in positions.values())
+            state = self._project_ledger() if projection is None else projection
+            equity = int(state["cash_minor"]) + sum(int(row["market_value_minor"]) for row in positions.values())
         maintenance = int(maintenance.to_integral_value(rounding=ROUND_CEILING))
         return dict(allow_short=True, borrow_basis=SHORT_BORROW_BASIS, equity_minor=equity,
             maintenance_breached=bool(shorts) and equity is not None and equity < maintenance,
@@ -651,6 +670,8 @@ class PaperExecutionLedger:
         mark_quality: str,
         instrument_id: str | None = None,
         freshness_ms: int | None = None,
+        mark_event_time_ns: int | None = None,
+        mark_receive_time_ns: int | None = None,
     ) -> None:
         if instrument_id is not None:
             if isinstance(mark_minor, bool) or not isinstance(mark_minor, int) or mark_minor <= 0:
@@ -659,6 +680,8 @@ class PaperExecutionLedger:
                 "freshness_ms": freshness_ms,
                 "instrument_id": str(instrument_id),
                 "mark_as_of_ns": mark_as_of_ns,
+                "mark_event_time_ns": mark_event_time_ns,
+                "mark_receive_time_ns": mark_receive_time_ns,
                 "mark_minor": mark_minor,
                 "mark_provider": mark_provider,
                 "mark_quality": mark_quality,
@@ -690,8 +713,27 @@ class PaperExecutionLedger:
             return self._primary_symbol()
         return instrument_id
 
-    def _project_portfolio_positions(self) -> list[dict[str, Any]]:
-        projection = self._project_ledger()
+    def _symbols_by_instrument(self) -> dict[str, str]:
+        """Latest admitted symbol per instrument in one reverse event pass."""
+        symbols: dict[str, str] = {}
+        for event in reversed(self.events):
+            if event["event_type"] != "OrderIntentCreated":
+                continue
+            intent = (event.get("payload") or {}).get("intent")
+            if not isinstance(intent, dict):
+                continue
+            instrument_id = str(intent.get("instrument_id", ""))
+            instrument = intent.get("instrument")
+            symbol = instrument.get("symbol") if isinstance(instrument, dict) else None
+            if instrument_id and symbol and instrument_id not in symbols:
+                symbols[instrument_id] = str(symbol)
+        primary = self._primary_instrument_id()
+        symbols.setdefault(primary, self._primary_symbol())
+        return symbols
+
+    def _project_portfolio_positions(self, *, projection: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        projection = self._project_ledger() if projection is None else projection
+        symbols = self._symbols_by_instrument()
         scale = int(self.policy["price_scale"])
         rows: list[dict[str, Any]] = []
         for instrument_id in sorted(projection["positions"]):
@@ -699,7 +741,7 @@ class PaperExecutionLedger:
             shares = int(position["position_shares"])
             if shares == 0:
                 continue
-            symbol = self._symbol_for_instrument(instrument_id)
+            symbol = symbols.get(instrument_id, instrument_id)
             basis = int(position["position_cost_basis_minor"])
             avg_fill = abs(basis) // abs(shares)
             mark = self._marks.get(instrument_id)
@@ -718,6 +760,8 @@ class PaperExecutionLedger:
                     "instrument_id": instrument_id,
                     "latest_fill_time_ns": position["latest_fill_time"],
                     "mark_as_of_ns": mark["mark_as_of_ns"] if mark is not None else None,
+                    "mark_event_time_ns": mark.get("mark_event_time_ns") if mark is not None else None,
+                    "mark_receive_time_ns": mark.get("mark_receive_time_ns") if mark is not None else None,
                     "mark_display": decimal_minor_to_display(mark_minor, scale=scale) if mark_minor is not None else None,
                     "mark_freshness_ms": mark["freshness_ms"] if mark is not None else None,
                     "mark_minor": mark_minor,
@@ -736,7 +780,9 @@ class PaperExecutionLedger:
             )
         return rows
 
-    def project_valuation(self, *, as_of_ns: int | None = None) -> dict[str, Any]:
+    def project_valuation(self, *, as_of_ns: int | None = None, orders: list[dict[str, Any]] | None = None,
+                          positions: list[dict[str, Any]] | None = None,
+                          projection: dict[str, Any] | None = None) -> dict[str, Any]:
         """Portfolio valuation: equity = cash + sum(quantity x own mark).
 
         Fails closed on a missing mark: equity and total P&L are None and the
@@ -744,11 +790,11 @@ class PaperExecutionLedger:
         """
         if not self.is_portfolio_scoped():
             raise ValueError("PORTFOLIO_VALUATION_REQUIRES_PORTFOLIO_ACCOUNT")
-        projection = self._project_ledger()
-        positions = self.project_positions()
+        projection = self._project_ledger() if projection is None else projection
+        positions = self.project_positions(projection=projection) if positions is None else positions
         initial = int(self.policy["initial_cash_minor"])
         cash = int(projection["cash_minor"])
-        reserved = self.reserved_cash_minor()
+        reserved = self.reserved_cash_minor(orders=orders)
         marked = [row for row in positions if row["mark_minor"] is not None]
         missing = [row["instrument_id"] for row in positions if row["mark_minor"] is None]
         degraded = [
@@ -778,12 +824,14 @@ class PaperExecutionLedger:
             magnitude = (abs(total_pnl) * 10_000) // initial
             return_bps = magnitude if total_pnl >= 0 else -magnitude
         mark_times = [int(row["mark_as_of_ns"]) for row in marked if row["mark_as_of_ns"]]
+        event_times = [int(row["mark_event_time_ns"]) for row in marked if row.get("mark_event_time_ns")]
+        receive_times = [int(row["mark_receive_time_ns"]) for row in marked if row.get("mark_receive_time_ns")]
         buying_power_basis = "CASH_LESS_WORKING_ORDER_RESERVATIONS_NO_LEVERAGE"
         buying_power = max(0, cash - reserved)
         short_terms: dict[str, Any] = {}
         if self.allows_short():
             # Longs stay cash-only; a short holds back its proceeds plus the initial margin.
-            margin = self.short_margin_status()
+            margin = self.short_margin_status(positions=positions, orders=orders, projection=projection)
             buying_power_basis = "CASH_LESS_WORKING_ORDER_RESERVATIONS_SHORT_MARGIN_RESERVED"
             buying_power = max(0, buying_power - margin["short_margin_reserved_minor"])
             short_terms = {
@@ -810,6 +858,8 @@ class PaperExecutionLedger:
                     "freshness_ms": row["mark_freshness_ms"],
                     "instrument_id": row["instrument_id"],
                     "mark_as_of_ns": row["mark_as_of_ns"],
+                    "mark_event_time_ns": row.get("mark_event_time_ns"),
+                    "mark_receive_time_ns": row.get("mark_receive_time_ns"),
                     "mark_minor": row["mark_minor"],
                     "provider": row["mark_provider"],
                     "quality": row["mark_quality"],
@@ -820,6 +870,10 @@ class PaperExecutionLedger:
             "missing_mark_instruments": missing,
             "newest_mark_as_of_ns": max(mark_times) if mark_times else None,
             "oldest_mark_as_of_ns": min(mark_times) if mark_times else None,
+            "newest_mark_event_time_ns": max(event_times) if event_times else None,
+            "oldest_mark_event_time_ns": min(event_times) if event_times else None,
+            "newest_mark_receive_time_ns": max(receive_times) if receive_times else None,
+            "oldest_mark_receive_time_ns": min(receive_times) if receive_times else None,
             "open_position_count": len(positions),
             "position_value_minor": marked_value if complete else None,
             "quality": quality,
@@ -854,12 +908,13 @@ class PaperExecutionLedger:
         entries: dict[str, dict[str, Any]] = {}
         applied: set[str] = set()
         realized_native = Decimal(0)
+        intents = self.intents_by_order()
         for event in self.events:
             if event["event_type"] != "FillRecorded":
                 continue
             payload = event.get("payload") or {}
             fill = payload.get("fill") or {}
-            intent = self._lookup_intent_for_fill(fill, {"order_id": payload.get("order_id")})
+            intent = self._intent_for_fill(fill, {"order_id": payload.get("order_id")}, intents)
             if not self._is_derivative_fill(fill, intent):
                 continue
             if str(fill.get("fill_id")) in applied:
@@ -884,7 +939,8 @@ class PaperExecutionLedger:
                 realized_pnl_delta_minor=int(realized_native * Decimal(scale)) - realized_before_minor)
         return entries
 
-    def project_trades(self) -> list[dict[str, Any]]:
+    def project_trades(self, *, orders: list[dict[str, Any]] | None = None,
+                       projection: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """Fill-level trade history: one row per position-changing fill.
 
         Rejected and cancelled orders never appear here; they stay in order
@@ -892,11 +948,12 @@ class PaperExecutionLedger:
         """
         if not self.is_portfolio_scoped():
             raise ValueError("TRADE_HISTORY_REQUIRES_PORTFOLIO_ACCOUNT")
-        projection = self._project_ledger()
+        projection = self._project_ledger() if projection is None else projection
         entries = {str(entry["fill_id"]): entry for entry in projection["entries"]}
         entries.update(self._project_crypto_trade_entries())
-        orders = {str(order.get("order_id")): order for order in self.project_orders()}
+        orders = {str(order.get("order_id")): order for order in (self.project_orders() if orders is None else orders)}
         intents = self.intents_by_order()  # one pass; a per-fill lookup rescans every event (report timed out on 11-18)
+        symbols = self._symbols_by_instrument()
         scale = int(self.policy["price_scale"])
         trades: list[dict[str, Any]] = []
         emitted_crypto_fills: set[str] = set()
@@ -976,19 +1033,19 @@ class PaperExecutionLedger:
                     "side": "BUY" if str(fill.get("direction")) == "long" else "SELL",
                     "simulator_version": fill.get("simulator_version"),
                     "submit_time_ns": fill.get("submit_time_ns"),
-                    "symbol": self._symbol_for_instrument(instrument_id),
+                    "symbol": symbols.get(instrument_id, instrument_id),
                 }
             )
         return trades
 
-    def project_positions(self) -> list[dict[str, Any]]:
+    def project_positions(self, *, projection: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         positions: list[dict[str, Any]] = []
         if self._uses_canonical_authority():
             positions.extend(self._project_canonical_positions())
         if self.is_portfolio_scoped():
-            positions.extend(self._project_portfolio_positions())
+            positions.extend(self._project_portfolio_positions(projection=projection))
             return positions
-        projection = self._project_ledger()
+        projection = self._project_ledger() if projection is None else projection
         position_shares = int(projection["position_shares"])
         if position_shares == 0:
             return positions
@@ -1078,6 +1135,8 @@ class PaperExecutionLedger:
                     "mark_minor": mark,
                     "mark_display": decimal_minor_to_display(mark, scale=price_scale) if mark is not None else None,
                     "mark_as_of_ns": (own_mark or {}).get("mark_as_of_ns"),
+                    "mark_event_time_ns": (own_mark or {}).get("mark_event_time_ns"),
+                    "mark_receive_time_ns": (own_mark or {}).get("mark_receive_time_ns"),
                     "mark_freshness_ms": (own_mark or {}).get("freshness_ms"),
                     "mark_quality": (own_mark or {}).get("mark_quality", "UNAVAILABLE"),
                     "mark_provider": (own_mark or {}).get("mark_provider", "MARK_UNAVAILABLE"),
@@ -1098,6 +1157,7 @@ class PaperExecutionLedger:
     def project_orders(self) -> list[dict[str, Any]]:
         orders_by_id: dict[str, dict[str, Any]] = {}
         intent_meta: dict[str, dict[str, Any]] = {}
+        bound_intents: dict[str, dict[str, Any]] = {}
         for event in self.events:
             if event["event_type"] == "OrderSubmitted":
                 payload = event["payload"]
@@ -1111,6 +1171,8 @@ class PaperExecutionLedger:
                 enriched["client_order_id"] = payload.get("client_order_id")
                 enriched["idempotency_key"] = payload.get("idempotency_key")
                 enriched["intent_id"] = payload.get("intent_id")
+                if isinstance(payload.get("intent_id"), str) and payload["intent_id"] in intent_meta:
+                    bound_intents.setdefault(order_id, intent_meta[payload["intent_id"]])
                 enriched["execution_source"] = self.execution_provider
                 enriched["submitted_sequence"] = event.get("sequence")
                 orders_by_id[order_id] = enriched
@@ -1200,7 +1262,7 @@ class PaperExecutionLedger:
                         if key in instrument:
                             order[key] = instrument[key]
                 order["intent_digest"] = build_semantic_intent_digest(intent)
-        fills_by_order = self._fills_by_order()
+        fills_by_order = self._fills_by_order(bound_intents)
         for order in orders_by_id.values():
             order_id = str(order.get("order_id", ""))
             totals = fills_by_order.get(order_id)
@@ -1271,7 +1333,7 @@ class PaperExecutionLedger:
             return {}
         return {str(trade["fill_id"]): trade["position_lifecycle"] for trade in self.project_trades()}
 
-    def _fills_by_order(self) -> dict[str, dict[str, Any]]:
+    def _fills_by_order(self, intents: dict[str, dict[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
         """Aggregate cumulative fill totals per order (G3 §36–38).
 
         Cumulative filled quantity, fill count, and notional-weighted average
@@ -1279,7 +1341,7 @@ class PaperExecutionLedger:
         mutable counter, so replay/restart reproduces identical totals.
         """
         totals: dict[str, dict[str, Any]] = {}
-        intents = self.intents_by_order()  # once: this runs inside every project_orders() call
+        intents = self.intents_by_order() if intents is None else intents
         for event in self.events:
             if event["event_type"] != "FillRecorded":
                 continue
@@ -1928,6 +1990,15 @@ class PaperExecutionLedger:
                 },
             )
 
+    def project_ledger_state(self) -> dict[str, Any]:
+        """One immutable event replay shared by a single read snapshot.
+
+        Reports pass this value to their position, trade and valuation
+        projections so one HTTP request never replays the same fills once per
+        section. It carries no cache and is invalidated by the next event append.
+        """
+        return self._project_ledger()
+
     def _project_ledger(self, *, instrument_id: str | None = None) -> dict[str, Any]:
         """Replay fills into the account projection.
 
@@ -1939,6 +2010,7 @@ class PaperExecutionLedger:
         if self.is_portfolio_scoped():
             return self._project_portfolio_ledger(instrument_id=instrument_id)
         state = build_ledger_state(initial_cash_minor=int(self.policy["initial_cash_minor"]))
+        intents = self.intents_by_order()
         for event in self.events:
             if event["event_type"] != "FillRecorded":
                 continue
@@ -1948,7 +2020,7 @@ class PaperExecutionLedger:
             fill = payload.get("fill")
             if not isinstance(fill, dict):
                 continue
-            intent = self._lookup_intent_for_fill(fill, {"order_id": payload.get("order_id")})
+            intent = self._intent_for_fill(fill, {"order_id": payload.get("order_id")}, intents)
             if self._is_derivative_fill(fill, intent):
                 continue
             state = apply_fill(state, fill=fill, policy=self.policy)
@@ -1959,6 +2031,7 @@ class PaperExecutionLedger:
     def _project_portfolio_ledger(self, *, instrument_id: str | None) -> dict[str, Any]:
         state = build_portfolio_state(initial_cash_minor=int(self.policy["initial_cash_minor"]))
         borrow_fees = 0
+        intents = self.intents_by_order()
         for event in self.events:
             if event["event_type"] == "ShortBorrowFeeAccrued":
                 borrow_fees += int((event.get("payload") or {}).get("fee_minor", 0))
@@ -1971,7 +2044,7 @@ class PaperExecutionLedger:
             fill = payload.get("fill")
             if not isinstance(fill, dict):
                 continue
-            intent = self._lookup_intent_for_fill(fill, {"order_id": payload.get("order_id")})
+            intent = self._intent_for_fill(fill, {"order_id": payload.get("order_id")}, intents)
             if self._is_derivative_fill(fill, intent):
                 continue
             state = apply_portfolio_fill(state, fill=fill, policy=self.policy)
@@ -2010,12 +2083,13 @@ class PaperExecutionLedger:
         state["realized_pnl_minor"] += int(realized_native * scale)
         from .cost_friction import resolve_paper_cost_friction
         cost_fill_ids: set[str] = set()
+        intents = self.intents_by_order()
         for event in self.events:
             if event["event_type"] != "FillRecorded":
                 continue
             payload = event.get("payload") or {}
             fill = payload.get("fill") or {}
-            intent = self._lookup_intent_for_fill(fill, {"order_id": payload.get("order_id")})
+            intent = self._intent_for_fill(fill, {"order_id": payload.get("order_id")}, intents)
             if self._is_derivative_fill(fill, intent):
                 fill_id = str(fill["fill_id"])
                 if fill_id in cost_fill_ids:

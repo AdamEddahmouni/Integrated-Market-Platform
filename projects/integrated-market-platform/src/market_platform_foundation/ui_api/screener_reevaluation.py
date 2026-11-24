@@ -132,11 +132,17 @@ class ReevaluationService:
             return dict(state='NOT_CONFIGURED', reason='MODEL_UNAVAILABLE', provider_id=None, model_id=None, runtime=None, budget=None)
         reader = getattr(provider, 'budget_status', None)
         budget = reader() if callable(reader) else None
+        readiness_reader = getattr(provider, 'readiness_status', None)
+        readiness = readiness_reader() if callable(readiness_reader) else None
+        if readiness and readiness.get('state') != 'AVAILABLE':
+            return dict(state=readiness['state'], reason=readiness.get('reason'),
+                        provider_id=getattr(provider, 'provider_id', None), model_id=getattr(provider, 'model_id', None),
+                        runtime=getattr(provider, 'runtime', None) or 'PAID_API', budget=budget, readiness=readiness)
         exhausted = bool(budget and (budget['requests'] >= budget['max_requests'] or budget['tokens'] >= budget['max_tokens']))
         return dict(state='UNAVAILABLE' if exhausted else 'AVAILABLE',
                     reason='SYNTHESIS_DAILY_BUDGET_EXHAUSTED' if exhausted else None,
                     provider_id=getattr(provider, 'provider_id', None), model_id=getattr(provider, 'model_id', None),
-                    runtime=getattr(provider, 'runtime', None) or 'PAID_API', budget=budget)
+                    runtime=getattr(provider, 'runtime', None) or 'PAID_API', budget=budget, readiness=readiness)
 
     def session_state(self, scope, epoch):
         if scope.get('universe') in ('US_EQUITIES', 'US_ETFS'):

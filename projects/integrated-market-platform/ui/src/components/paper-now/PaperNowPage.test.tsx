@@ -3,14 +3,21 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../../api/errors";
 import type { PaperOrderPreviewResponse } from "../../api/schemas";
+import type { PaperAutomationReport, PaperAutomationStatus } from "../../api/paperAutomation";
 import paperNowCss from "../../styles/paper-now.css?raw";
 import { PaperNowPage, type PaperNowPageProps } from "./PaperNowPage";
 import { attentionItem, paperPortfolio } from "./paperNowTestFixtures";
 
-const mocks = vi.hoisted(() => ({ previewPaperOrder: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  previewPaperOrder: vi.fn(),
+  automationStatus: { data: undefined as unknown, isLoading: false, isError: false },
+  automationReport: { data: undefined as unknown, isLoading: false, isError: false },
+}));
 
 vi.mock("../../api/hooks", () => ({
   usePreviewPaperOrderMutation: () => ({ mutateAsync: mocks.previewPaperOrder, isPending: false }),
+  usePaperAutomationStatusQuery: () => mocks.automationStatus,
+  usePaperAutomationReportQuery: () => mocks.automationReport,
 }));
 
 vi.mock("../../api/opportunityClient", () => ({
@@ -84,6 +91,10 @@ function completeDraft(quantity = "10") {
 describe("PaperNowPage", () => {
   beforeEach(() => {
     mocks.previewPaperOrder.mockReset();
+    mocks.automationStatus.data = undefined;
+    mocks.automationReport.data = undefined;
+    mocks.automationStatus.isError = false;
+    mocks.automationReport.isError = false;
   });
 
   it("composes one Paper Command heading and four named decision regions", () => {
@@ -99,6 +110,35 @@ describe("PaperNowPage", () => {
     expect(screen.getByRole("region", { name: "Candidate queue" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Order preview" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Active exceptions" })).toBeInTheDocument();
+  });
+
+  it("leads with autonomous trader readiness and precise blockers", () => {
+    mocks.automationStatus.data = {
+      status: "BLOCKED_BY_AUTHORITY", status_label: "Blocked — Paper authority or account check failed",
+      blockers: [{ category: "AUTHORITY", code: "PAPER_EXECUTION_ENVIRONMENT_DISABLED" }],
+      authority: { allowed: false, blockers: ["PAPER_EXECUTION_ENVIRONMENT_DISABLED"], execution_mode: "INTERNAL_SIMULATION",
+        execution_authority: "BLOCKED", execution_deferred: true, data_mode: "LIVE_OBSERVATIONAL" },
+      session: { label: "REGULAR", trading_day: true, session_date: "2026-11-24", minutes_to_close: 96 },
+      provider: { state: "CONNECTED_DEGRADED", reasons: [] },
+      risk: { valuation_quality: "CURRENT", equity_minor: 10025850, day_pnl_minor: 40, exposure_minor: 1241,
+        max_aggregate_exposure_minor: 2500000, open_positions: 0, max_open_positions: 16 },
+      engine: { state: "UNAVAILABLE", reason: "LOCAL_RUNTIME_ARCHIVE_NOT_FOUND" },
+      armed: true, desired_state: "RUNNING", liveness: { worker_alive: true }, positions: [], universe: null,
+    } as unknown as PaperAutomationStatus;
+    mocks.automationReport.data = {
+      fills: { count: 2 }, outcomes: { realized_pnl_minor: 125 }, portfolio: { total_pnl_minor: 250 },
+      generated_at: "2026-11-24T19:30:00Z",
+      time_context: { market_event_time_ns: { oldest: 1, newest: 1 }, market_receive_time_ns: { oldest: 2, newest: 2 },
+        market_available_time_ns: { oldest: 3, newest: 3 }, portfolio_valuation_time_ns: 4,
+        controller_last_cycle_completed_at: "2026-11-24T19:29:00Z", report_generated_at: "2026-11-24T19:30:00Z",
+        ui_refresh_time_ns: null, semantics: "TEST" },
+    } as unknown as PaperAutomationReport;
+    renderPage();
+    expect(screen.getByRole("heading", { name: "Trader status" })).toBeInTheDocument();
+    expect(screen.getByText("PAPER_EXECUTION_ENVIRONMENT_DISABLED")).toBeInTheDocument();
+    expect(screen.getByText("LOCAL_RUNTIME_ARCHIVE_NOT_FOUND")).toBeInTheDocument();
+    expect(screen.getByText("Not authorized")).toBeInTheDocument();
+    expect(screen.getByText("No open simulated positions.")).toBeInTheDocument();
   });
 
   it("selects the highest-priority instrument candidate and keeps research-only items available", () => {

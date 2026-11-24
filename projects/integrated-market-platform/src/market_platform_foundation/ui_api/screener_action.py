@@ -206,11 +206,32 @@ class ScreenerActionService:
             self.risk_control = risk_control_service(self.store)
         return self.risk_control.decision_facts(instrument)
 
-    def _authority(self):
+    def authority_status(self):
+        """Explain every independent Paper-admission gate without granting authority.
+
+        The boolean remains the only mutation gate. This read-only projection
+        names the failed gate so an armed controller never reports a generic
+        authority loss when the cause is configuration, ledger authority, or a
+        restored session still awaiting fresh runtime health.
+        """
         ledger = self.store.paper_ledger
         from ..operating_modes import paper_execution_env_enabled, PAPER_EXECUTION_AUTHORITIES
-        return bool(paper_execution_env_enabled() and ledger.execution_authority in PAPER_EXECUTION_AUTHORITIES
-                    and ledger.execution_mode=='INTERNAL_SIMULATION' and not getattr(self.store,'execution_deferred',False))
+        reasons = []
+        if not paper_execution_env_enabled():
+            reasons.append('PAPER_EXECUTION_ENVIRONMENT_DISABLED')
+        authority = str(ledger.execution_authority)
+        if authority not in PAPER_EXECUTION_AUTHORITIES:
+            reasons.append('EXECUTION_AUTHORITY_BLOCKED' if authority == 'BLOCKED' else 'EXECUTION_AUTHORITY_NOT_PAPER')
+        if str(ledger.execution_mode) != 'INTERNAL_SIMULATION':
+            reasons.append('EXECUTION_MODE_NOT_INTERNAL_SIMULATION')
+        if getattr(self.store, 'execution_deferred', False):
+            reasons.append('RESTORED_SESSION_EXECUTION_DEFERRED')
+        return dict(allowed=not reasons, blockers=reasons, execution_mode=str(ledger.execution_mode),
+                    execution_authority=authority, execution_deferred=bool(getattr(self.store, 'execution_deferred', False)),
+                    data_mode=str(getattr(self.store, 'data_mode', ledger.data_mode)))
+
+    def _authority(self):
+        return bool(self.authority_status()['allowed'])
 
     def _opportunity(self, candidate, cutoff, requested=None, *, admission=None):
         """Require shared immutable evidence lineage AND exact instrument identity.

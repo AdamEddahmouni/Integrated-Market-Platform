@@ -140,9 +140,15 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
   const [unread, setUnread] = useState({ history: false, report: false });
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const refresh = async () => {
+  const refresh = async (includeDetails = true) => {
     const next = await paperAutomationStatus();
     const configured = next.status !== "NOT_CONFIGURED";
+    if (!includeDetails) {
+      if (!mounted.current) return;
+      setStatus(next);
+      if (!configured) { setEvents([]); setReport(null); setUnread({ history: false, report: false }); }
+      return;
+    }
     let history: { events: PaperAutomationEvent[] } | null = null;
     let summary: PaperAutomationReport | null = null;
     let historyFailed = false;
@@ -161,12 +167,14 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
   };
   const request = (task: () => Promise<unknown>) => {
     setBusy(true); setError(null);
-    void task().then(refresh).catch((cause: unknown) => { if (mounted.current) setError(cause instanceof Error ? cause.message : "Request failed"); })
+    void task().then(() => refresh()).catch((cause: unknown) => { if (mounted.current) setError(cause instanceof Error ? cause.message : "Request failed"); })
       .finally(() => { if (mounted.current) setBusy(false); });
   };
   const scheduled = status?.desired_state === "RUNNING" || status?.desired_state === "PAUSED";
-  // Display refresh only: reads status, history and the report. It never evaluates, previews or submits.
-  useEffect(() => { if (!open || !scheduled) return; const timer = setInterval(() => { void refresh().catch(() => undefined); }, 5_000); return () => clearInterval(timer); }, [open, scheduled]);
+  // Display refresh only: status polls; history/report load on open and after controls. It never evaluates, previews or submits.
+  // Status is cheap and operational; history/report are detail reads. Polling all three every five seconds
+  // repeatedly rebuilt the full ledger report while no operator was looking at it.
+  useEffect(() => { if (!open || !scheduled) return; const timer = setInterval(() => { void refresh(false).catch(() => undefined); }, 5_000); return () => clearInterval(timer); }, [open, scheduled]);
   const policy = policyFrom(draft, adaptive, scope.universe, overnight);
   const configured = Boolean(status?.policy);
   const armed = Boolean(status?.armed);

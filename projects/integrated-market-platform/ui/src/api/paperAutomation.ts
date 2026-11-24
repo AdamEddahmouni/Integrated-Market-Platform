@@ -61,7 +61,10 @@ export const PaperAutomationStatusSchema = z.object({ schema_version: z.literal(
   required_configuration: z.array(z.string()), arm_acknowledgement: z.string(), session: Session, durability: z.string(),
   boundary: z.object({ execution: z.literal("INTERNAL_PAPER_SIMULATION_ONLY"), live_capital: z.literal(false), real_money_order_routes: z.string(),
     execution_mode: z.string(), execution_provider: z.string() }).passthrough(),
-  identity_blockers: z.array(z.string()).optional(), blockers: z.array(Blocker).optional(), policy: Policy.optional(), armed: z.boolean().optional(),
+  identity_blockers: z.array(z.string()).optional(), blockers: z.array(Blocker).optional(),
+  authority: z.object({ allowed: z.boolean(), blockers: z.array(z.string()), execution_mode: z.string(),
+    execution_authority: z.string(), execution_deferred: z.boolean(), data_mode: z.string() }).passthrough().optional(),
+  policy: Policy.optional(), armed: z.boolean().optional(),
   arming: z.object({ arming_id: z.string(), policy_id: z.string(), armed_at: z.string(), operator: z.string().nullable() }).passthrough().nullable().optional(),
   emergency: z.object({ at: z.string(), reason: z.string(), source: z.string() }).passthrough().nullable().optional(), desired_state: z.string().optional(),
   liveness: z.object({ owner: z.string().nullable(), worker_alive: z.boolean(), heartbeat_at: z.string().nullable(), cycle_count: z.number().nullable(),
@@ -96,7 +99,13 @@ const Report = z.object({ schema_version: z.literal("paper-automation-report/1.0
   decisions: z.object({ intents: z.number(), submitted: z.number(), refused_or_deferred: z.number(), refusal_reasons: z.record(z.string(), z.number()),
     by_origin: z.record(z.string(), z.number()) }),
   ai: z.object({ universe_runs: z.number(), complete_runs: z.number(), incomplete_runs: z.number(), tokens_input: z.number(), tokens_output: z.number(),
-    models: z.array(z.string()), reevaluation_model_calls_last_day: z.number() }), generated_at: z.string() }).passthrough();
+    models: z.array(z.string()), reevaluation_model_calls_last_day: z.number() }),
+  time_context: z.object({ market_event_time_ns: z.object({ oldest: z.number().nullable(), newest: z.number().nullable() }),
+    market_receive_time_ns: z.object({ oldest: z.number().nullable(), newest: z.number().nullable() }),
+    market_available_time_ns: z.object({ oldest: z.number().nullable(), newest: z.number().nullable() }),
+    portfolio_valuation_time_ns: z.number().nullable(), controller_last_cycle_completed_at: z.string().nullable(),
+    report_generated_at: z.string(), ui_refresh_time_ns: z.number().nullable(), semantics: z.string() }).passthrough().optional(),
+  generated_at: z.string() }).passthrough();
 export type PaperAutomationReport = z.infer<typeof Report>;
 
 /** Every field is an owner decision: the form sends exactly what was entered and the server refuses an incomplete policy. */

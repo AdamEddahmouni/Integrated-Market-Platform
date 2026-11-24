@@ -760,6 +760,8 @@ class LiveObservationalRuntime:
         return {
             "instrument_id": instrument_id.upper(),
             "mark_as_of_ns": quote.available_time_ns,
+            "mark_event_time_ns": quote.event_time_ns,
+            "mark_receive_time_ns": quote.received_ns,
             "mark_display": f"{price:.4f}",
             "mark_minor": mark_minor,
             "mark_provider": "MOOMOO",

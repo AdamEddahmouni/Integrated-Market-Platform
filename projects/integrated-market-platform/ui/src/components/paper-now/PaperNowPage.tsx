@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { AttentionItem, PaperPortfolioResponse } from "../../api/client";
 import { ApiRequestError, formatApiRequestError } from "../../api/errors";
-import { usePreviewPaperOrderMutation } from "../../api/hooks";
+import { usePaperAutomationReportQuery, usePaperAutomationStatusQuery, usePreviewPaperOrderMutation } from "../../api/hooks";
 import { useOpportunitiesSummaryQuery, useOpportunityAckMutation } from "../../api/opportunityClient";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
 import type { PaperOrderPreviewResponse } from "../../api/schemas";
@@ -13,6 +13,7 @@ import { PaperCandidateQueue } from "./PaperCandidateQueue";
 import { PaperExceptionsPanel } from "./PaperExceptionsPanel";
 import { PaperPreviewComposer } from "./PaperPreviewComposer";
 import { PaperRiskRibbon } from "./PaperRiskRibbon";
+import { PaperTraderOverview } from "./PaperTraderOverview";
 import { nextPaperCandidateId } from "./paperDashboardViewModel";
 import { ImpOverviewBoard } from "../imp-product/ImpOverviewBoard";
 import { overviewDecisionKpis } from "../imp-product/impOverviewMetrics";
@@ -38,6 +39,13 @@ type ConfirmedPreview = { fingerprint: string; value: PaperOrderPreviewResponse[
 export function PaperNowPage({ items, attentionState, portfolio, portfolioState, paperActionsPermitted, onWhy, onExplain, onInspect, onAttentionRetry, desk = "overview" }: PaperNowPageProps) {
   const navigate = useNavigate();
   const opportunitiesQuery = useOpportunitiesSummaryQuery(true);
+  const automationStatusQuery = usePaperAutomationStatusQuery(true, 5_000);
+  const automationConfigured = Boolean(automationStatusQuery.data && automationStatusQuery.data.status !== "NOT_CONFIGURED");
+  const automationReportQuery = usePaperAutomationReportQuery(automationConfigured);
+  const automationStatusState = automationStatusQuery.isLoading ? "loading" : automationStatusQuery.isError ? "error" : "ready";
+  const automationReportState = automationConfigured
+    ? automationReportQuery.isLoading ? "loading" : automationReportQuery.isError ? "error" : "ready"
+    : "ready";
   const opportunityState = opportunitiesQuery.isLoading
     ? "loading"
     : opportunitiesQuery.isError || !opportunitiesQuery.data
@@ -261,6 +269,8 @@ export function PaperNowPage({ items, attentionState, portfolio, portfolioState,
   return (
     <section className={`page paper-now-page${signalsDesk ? " paper-signals-desk" : ""}`}>
       {header}
+      {!signalsDesk && <PaperTraderOverview status={automationStatusQuery.data} statusState={automationStatusState}
+        report={automationReportQuery.data} reportState={automationReportState} />}
       {signalsDesk ? (
         <>
           <PaperRiskRibbon portfolio={portfolio} state={portfolioState} />

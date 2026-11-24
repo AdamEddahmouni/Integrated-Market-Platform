@@ -32,6 +32,31 @@
    ribbon below). */
 .paper-now-header dd, .paper-risk-ribbon dd, .paper-order-fixed dd { margin: 5px 0 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
 
+.paper-trader-overview { min-width: 0; padding: 18px; border: 1px solid var(--paper-line); background: var(--paper-panel); }
+.paper-trader-overview-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+.paper-trader-overview-header h2 { margin: 4px 0 0; font-size: 1.35rem; }
+.paper-trader-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--paper-line); }
+.paper-trader-fact { min-width: 0; padding: 12px; background: #101923; }
+.paper-trader-fact dt, .paper-trader-summary-grid dt, .paper-trader-clocks dt { color: var(--text-muted); font: 0.64rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.paper-trader-fact dd { margin: 6px 0 0; overflow-wrap: anywhere; }
+.paper-trader-detail { display: block; margin-top: 6px; color: var(--text-secondary); font-size: 0.76rem; }
+.paper-trader-explanation { margin-top: 16px; padding: 14px; border-left: 3px solid var(--warning, #e1b85b); background: rgba(0, 0, 0, 0.2); }
+.paper-trader-explanation h3, .paper-trader-summary-grid h3 { margin: 0 0 8px; font-size: 0.92rem; }
+.paper-trader-explanation ul { margin: 0; padding-left: 20px; }
+.paper-trader-explanation li + li { margin-top: 5px; }
+.paper-trader-explanation p:last-child { margin-bottom: 0; }
+.paper-trader-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.paper-trader-summary-grid section { min-width: 0; padding: 14px; border: 1px solid var(--paper-line); }
+.paper-trader-summary-grid ul { margin: 0; padding-left: 18px; }
+.paper-trader-summary-grid li + li { margin-top: 6px; }
+.paper-trader-summary-grid dl, .paper-trader-clocks dl { display: grid; gap: 8px; margin: 0; }
+.paper-trader-summary-grid dl > div, .paper-trader-clocks dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.paper-trader-summary-grid dd, .paper-trader-clocks dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.paper-trader-clocks { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--paper-line); }
+.paper-trader-clocks summary { cursor: pointer; min-height: 44px; }
+.paper-trader-clocks dl { margin-top: 12px; }
+.paper-trader-clocks p { color: var(--text-secondary); }
+
 .paper-risk-ribbon { padding: 16px 18px; border: 1px solid rgba(72, 214, 196, 0.28); background: linear-gradient(120deg, rgba(72, 214, 196, 0.08), rgba(15, 23, 33, 0.96)); }
 .paper-risk-ribbon h2 { margin: 0 0 12px; font-size: 0.92rem; }
 .paper-risk-ribbon dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--paper-line); }
@@ -93,6 +118,8 @@
 @media (max-width: 1024px) {
   .paper-now-header { flex-direction: column; align-items: stretch; }
   .paper-risk-ribbon dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .paper-trader-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .paper-trader-summary-grid { grid-template-columns: 1fr; }
   .paper-decision-grid { grid-template-columns: minmax(260px, 0.85fr) minmax(360px, 1.15fr); }
   .paper-exceptions-panel { grid-column: 1 / -1; }
 }
@@ -102,7 +129,8 @@
   /* stretch (not start): shrink-to-fit children size to their max-content
      (unwrapped sentences/hex IDs) and force page-level horizontal overflow */
   .paper-now-header { align-items: stretch; flex-direction: column; }
-  .paper-now-header dl, .paper-risk-ribbon dl, .paper-decision-grid { grid-template-columns: 1fr; }
+  .paper-now-header dl, .paper-risk-ribbon dl, .paper-decision-grid, .paper-trader-facts { grid-template-columns: 1fr; }
+  .paper-trader-overview-header { align-items: flex-start; flex-direction: column; }
   .paper-exceptions-panel { grid-column: auto; }
   .paper-panel, .paper-risk-ribbon { border-radius: 6px; }
   .paper-candidate .card-actions { grid-template-columns: 1fr; }
@@ -114,7 +142,7 @@
 }
 
 @media (forced-colors: active) {
-  .paper-panel, .paper-risk-ribbon, .paper-candidate, .paper-preview-result, .paper-exceptions-panel li, .paper-now-page button, .paper-now-page input { border: 2px solid CanvasText; }
+  .paper-panel, .paper-risk-ribbon, .paper-trader-overview, .paper-trader-fact, .paper-trader-summary-grid section, .paper-candidate, .paper-preview-result, .paper-exceptions-panel li, .paper-now-page button, .paper-now-page input { border: 2px solid CanvasText; }
   .paper-candidate.selected, .paper-preview-result.pass { border-color: Highlight; }
   .paper-risk-meter > span, .paper-now-page button.primary { background: Highlight; color: HighlightText; }
   .paper-now-page button:focus-visible, .paper-now-page a:focus-visible, .paper-now-page input:focus-visible { outline-color: Highlight; }

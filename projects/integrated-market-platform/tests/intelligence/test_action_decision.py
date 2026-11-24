@@ -436,6 +436,7 @@ class ActionServiceTests(unittest.TestCase):
         from market_platform_foundation.intelligence.inference.errors import InferenceErrorCode
         for reason,want in [('LOCAL_API_KEY_SECRET123',None),('LOCAL_CONTEXT_EXCEEDED','LOCAL_CONTEXT_EXCEEDED'),
                 ('LOCAL_RESOURCE_COMMIT_HEADROOM','LOCAL_RESOURCE_COMMIT_HEADROOM'),
+                ('LOCAL_RUNTIME_ARCHIVE_NOT_FOUND','LOCAL_RUNTIME_ARCHIVE_NOT_FOUND'),
                 ('LOCAL_MODEL_HTTP_503','LOCAL_MODEL_HTTP_503'),('LOCAL_MODEL_HTTP_503_SECRET',None)]:
             with self.subTest(reason=reason):
                 response=replace(self.response,error_code=InferenceErrorCode.PROVIDER_UNAVAILABLE,error_message=reason)

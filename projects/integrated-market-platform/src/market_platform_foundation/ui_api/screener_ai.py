@@ -102,7 +102,13 @@ def observations_for_row(row: dict[str, Any], *, now: str) -> list[tuple[str, di
 
 
 def flow_observation(row: dict, universe: str, *, now: str) -> list[tuple]:
-    """Read only already-owned specialist state; never request subscriptions."""
+    """Read already-owned trade/depth state; never request subscriptions.
+
+    CVD is derived from the same classified tape as ORDER_FLOW, so both carry
+    one correlation group. The autonomous fallback counts independent evidence
+    groups, not correlated labels. LEVEL2 is admitted only from a fresh, valid,
+    two-sided canonical book.
+    """
     if universe not in ('US_EQUITIES', 'US_ETFS', 'CRYPTO'):
         return []
     if universe == 'CRYPTO':
@@ -114,21 +120,58 @@ def flow_observation(row: dict, universe: str, *, now: str) -> list[tuple]:
     if service is None:
         return []
     identifier = row.get('market_data_id') or row['instrument']['instrument_id']
-    payload = service.order_flow(identifier)
-    projected = project_screener_response('/screener/order-flow', payload, now=now)
-    summary, window = payload.get('summary') or {}, payload.get('window') or {}
-    count = summary.get('trade_count', 0)
-    # Conservative observation: complete exchange-native classification only.
-    native = bool(count and summary.get('native_count') == count and not summary.get('unknown_count')
-                  and not summary.get('inferred_count') and not window.get('truncated'))
     from ..market_data.freshness_contract import timestamp
-    cutoff, start, end = timestamp(now), timestamp(window.get('start')), timestamp(window.get('end'))
-    compatible = bool(start and end and cutoff and start <= end <= cutoff and (cutoff-start).total_seconds() <= 4*3600)
-    facts = {key: summary.get(key) for key in ('net_signed_volume','native_count','inferred_count','unknown_count','classified_volume_pct')}
-    facts['window'] = window
-    usable = native and compatible and _finite(summary.get('net_signed_volume'))
-    return [('ORDER_FLOW', status, facts if usable else {}, [] if usable else ['FLOW_QUALITY_OR_WINDOW_INSUFFICIENT'])
-            for status in projected['decision_inputs']]
+    cutoff = timestamp(now)
+
+    def compatible(window):
+        start, end = timestamp((window or {}).get('start')), timestamp((window or {}).get('end'))
+        return bool(start and end and cutoff and start <= end <= cutoff and (cutoff-start).total_seconds() <= 4*3600
+                    and not (window or {}).get('truncated'))
+
+    def observations(capability, payload, path, facts, usable, reason):
+        statuses = project_screener_response(path, payload, now=now).get('decision_inputs') or []
+        return [(capability, status, facts if usable else {}, [] if usable else [reason]) for status in statuses]
+
+    result = []
+    order_flow = getattr(service, 'order_flow', None)
+    if callable(order_flow):
+        payload = order_flow(identifier)
+        summary, window = payload.get('summary') or {}, payload.get('window') or {}
+        count = summary.get('trade_count', 0)
+        native = bool(count and summary.get('native_count') == count and not summary.get('unknown_count')
+                      and not summary.get('inferred_count'))
+        facts = {key: summary.get(key) for key in ('net_signed_volume','native_count','inferred_count','unknown_count','classified_volume_pct')}
+        facts.update(window=window, correlation_group='TRADE_TAPE')
+        usable = native and compatible(window) and _finite(summary.get('net_signed_volume'))
+        result.extend(observations('ORDER_FLOW', payload, '/screener/order-flow', facts, usable,
+                                   'FLOW_QUALITY_OR_WINDOW_INSUFFICIENT'))
+
+    cvd_reader = getattr(service, 'cvd', None)
+    if callable(cvd_reader):
+        payload = cvd_reader(identifier)
+        summary, window = payload.get('summary') or {}, payload.get('window') or {}
+        states = summary.get('aggressor_states') or {}
+        count = summary.get('trade_count', 0)
+        native = bool(count and states.get('NATIVE') == count and not states.get('UNKNOWN') and not states.get('INFERRED'))
+        facts = dict(cvd=summary.get('cvd'), cvd_change=summary.get('recent_delta'),
+                     classified_volume_pct=summary.get('classified_volume_pct'), unknown_count=states.get('UNKNOWN'),
+                     window=window, correlation_group='TRADE_TAPE')
+        usable = native and compatible(window) and payload.get('state') == 'CURRENT' and _finite(summary.get('recent_delta'))
+        result.extend(observations('CVD', payload, '/screener/cvd', facts, usable, 'CVD_QUALITY_OR_WINDOW_INSUFFICIENT'))
+
+    depth_reader = getattr(service, 'depth', None)
+    if callable(depth_reader):
+        payload = depth_reader(identifier)
+        freshness = payload.get('freshness') or {}
+        completeness = payload.get('completeness') or {}
+        levels = [row for row in payload.get('imbalance') or [] if row.get('complete') and _finite(row.get('signed'))]
+        best = max(levels, key=lambda row: row.get('levels', 0)) if levels else None
+        facts = dict(book_imbalance=(best or {}).get('signed'), depth_levels=(best or {}).get('levels'),
+                     venue_scope=completeness.get('venue_scope'), update_semantics=completeness.get('update_semantics'),
+                     freshness=freshness, correlation_group='DEPTH')
+        usable = bool(payload.get('state') == 'CURRENT' and freshness.get('status') == 'FRESH' and best)
+        result.extend(observations('LEVEL2', payload, '/screener/depth', facts, usable, 'DEPTH_STALE_INVALID_OR_INCOMPLETE'))
+    return result
 
 
 class ScreenerAiService:

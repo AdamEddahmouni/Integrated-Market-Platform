@@ -111,11 +111,24 @@ def _digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def _required_artifact(path, missing_reason):
+    """Stat one required artifact without confusing absence from inaccessible storage."""
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return missing_reason
+    except OSError:
+        return 'LOCAL_ARTIFACT_VERIFICATION_UNAVAILABLE'
+    return None
+
+
 def verify_artifacts(manifest):
     """Trust anchored in pinned archive, including adjacent executables and DLLs.
 
     Success is cached only for unchanged file identities. Failures are not cached.
-    Never executes or downloads an artifact to verify it.
+    Never executes or downloads an artifact to verify it. Required paths are
+    checked before any weights are read, so a missing trust archive is reported
+    precisely and cannot trigger a needless multi-gigabyte model hash.
     """
     pin = model_pin(manifest)
     if not pin:
@@ -126,6 +139,12 @@ def verify_artifacts(manifest):
         return 'LOCAL_RUNTIME_FILE_SET_MISMATCH'
     from ...local_state.external_cache import imp_cache_dir
     archive = imp_cache_dir() / 'downloads' / ARCHIVE_NAME
+    for path, reason in ((manifest.model_path, 'LOCAL_MODEL_FILE_NOT_FOUND'),
+                         (manifest.runtime_path, 'LOCAL_RUNTIME_NOT_FOUND'),
+                         (archive, 'LOCAL_RUNTIME_ARCHIVE_NOT_FOUND')):
+        unavailable = _required_artifact(path, reason)
+        if unavailable:
+            return unavailable
     try:
         files = sorted(p for p in manifest.runtime_path.parent.iterdir()
                        if p.suffix.lower() in ('.dll', '.exe'))
@@ -203,6 +222,10 @@ def readiness(manifest, *, sample=None, process=None):
         'quantization':pin.quantization if pin else None,
         'model_weight_bytes':pin.weight_bytes if pin else None,
         'artifact_verified':not bool(artifact_reason),
+        'artifact_verification':dict(status='VERIFIED' if not artifact_reason else 'REFUSED', reason=artifact_reason,
+            expected=dict(model_id=pin.model_id if pin else None, model_revision=pin.revision if pin else None,
+                          model_sha256=pin.sha256 if pin else None, model_weight_bytes=pin.weight_bytes if pin else None,
+                          runtime_version=RUNTIME_VERSION, archive_name=ARCHIVE_NAME, archive_sha256=ARCHIVE_HASH)),
         'runtime_version':manifest.runtime_version if manifest else None,
         'execution_profile':manifest.execution_profile if manifest else None,
         'profile_validation':'CANDIDATE_NOT_EMPIRICALLY_VALIDATED',

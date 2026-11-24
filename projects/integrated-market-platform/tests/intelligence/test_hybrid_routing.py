@@ -357,6 +357,34 @@ class RoutedRunTests(unittest.TestCase):
         self.assertEqual(fallback_quantity(9, strict), 4)
         self.assertEqual(ledger.status()["spent_today_usd"], 0)
 
+    def test_correlated_trade_tape_lanes_count_once(self):
+        c = candidate(flow=(('ORDER_FLOW', 'net_signed_volume', 500), ('CVD', 'cvd_change', 40),
+                           ('LEVEL2', 'book_imbalance', 0.3)))
+        for evidence in c['current_market_evidence']:
+            if evidence['capability'] in {'ORDER_FLOW', 'CVD'}:
+                evidence['facts']['correlation_group'] = 'TRADE_TAPE'
+            elif evidence['capability'] == 'LEVEL2':
+                evidence['facts']['correlation_group'] = 'DEPTH'
+        self.assertEqual(order_flow_agreement(c, 'LONG', NOW), ['ORDER_FLOW', 'LEVEL2'])
+        for evidence in c['current_market_evidence']:
+            if evidence['capability'] == 'LEVEL2':
+                evidence['facts']['book_imbalance'] = -0.3
+        self.assertEqual(order_flow_agreement(c, 'LONG', NOW), ['ORDER_FLOW'])
+
+    def test_fallback_requires_two_independent_flow_groups(self):
+        c = candidate(flow=(('ORDER_FLOW', 'net_signed_volume', 500), ('CVD', 'cvd_change', 40)))
+        for evidence in c['current_market_evidence']:
+            if evidence['capability'] in {'ORDER_FLOW', 'CVD'}:
+                evidence['facts']['correlation_group'] = 'TRADE_TAPE'
+        down = FakeMessages(proposal(c))
+        router, engines, _, _ = self.router({'claude-sonnet-5-5': down})
+        engines['claude-sonnet-5-5'].state = lambda: dict(state='UNAVAILABLE', runtime='PAID_API', reason='MODEL_UNAVAILABLE',
+                                                           budget=dict(requests=0, tokens=0, max_requests=30, max_tokens=200_000))
+        decision = router.evaluate({}, [c], {'EQ:A': context()}, NOW)['decisions'][0]['decision']
+        self.assertEqual(decision['action_state'], 'CONSIDER_ENTRY')
+        self.assertEqual(decision['fallback']['order_flow_lanes'], ['ORDER_FLOW'])
+        self.assertIn('FALLBACK_ORDER_FLOW_AGREEMENT_REQUIRED', decision['blocker_codes'])
+
     def test_api_unavailable_falls_back_and_disagreeing_lane_does_not_count(self):
         c = candidate(flow=(('ORDER_FLOW', 'net_signed_volume', 500), ('CVD', 'cvd_change', -40)))
         self.assertEqual(order_flow_agreement(c, 'LONG', NOW), ['ORDER_FLOW'])

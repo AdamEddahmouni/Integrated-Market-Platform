@@ -113,9 +113,97 @@ class RuntimeAdmissionTests(unittest.TestCase):
         from market_platform_foundation.intelligence.inference import local_runtime as runtime
         self.assertEqual(runtime.verify_artifacts(replace(self.manifest(), revision='wrong')), 'PINNED_LOCAL_MODEL_REQUIRED')
 
+    def artifact_fixture(self):
+        import hashlib
+        import tempfile
+        import zipfile
+        from types import SimpleNamespace
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        root=Path(self.enterContext(tempfile.TemporaryDirectory()));(root/'downloads').mkdir();(root/'runtime').mkdir()
+        archive=root/'downloads'/runtime.ARCHIVE_NAME
+        exe=root/'runtime'/'llama-server.exe';dll=root/'runtime'/'llama.dll';model=root/'model.gguf'
+        exe.write_bytes(b'trusted exe');dll.write_bytes(b'trusted dll');model.write_bytes(b'trusted model')
+        with zipfile.ZipFile(archive,'w') as bundle:
+            bundle.write(exe,exe.name);bundle.write(dll,dll.name)
+        manifest=replace(self.manifest(),runtime_path=exe,model_path=model)
+        digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+        self.enterContext(patch.object(runtime,'os',SimpleNamespace(name='nt')))
+        self.enterContext(patch.object(runtime,'MODEL_BYTES',model.stat().st_size))
+        self.enterContext(patch.object(runtime,'MODEL_HASH',digest(model)))
+        self.enterContext(patch.object(runtime,'ARCHIVE_HASH',digest(archive)))
+        self.enterContext(patch('market_platform_foundation.local_state.external_cache.imp_cache_dir',return_value=root))
+        runtime._VERIFIED.clear();self.addCleanup(runtime._VERIFIED.clear)
+        return root,archive,exe,dll,model,manifest
+
+    def test_missing_archive_is_named_before_the_model_is_hashed(self):
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        _root,archive,_exe,_dll,_model,manifest=self.artifact_fixture()
+        archive.unlink()
+        with patch.object(runtime,'_digest',side_effect=AssertionError('model hashing must not precede archive preflight')):
+            self.assertEqual(runtime.verify_artifacts(manifest),'LOCAL_RUNTIME_ARCHIVE_NOT_FOUND')
+
+    def test_missing_model_and_runtime_have_distinct_fail_closed_reasons(self):
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        _root,_archive,_exe,_dll,model,manifest=self.artifact_fixture()
+        model.unlink()
+        self.assertEqual(runtime.verify_artifacts(manifest),'LOCAL_MODEL_FILE_NOT_FOUND')
+        model.write_bytes(b'trusted model');manifest.runtime_path.unlink()
+        self.assertEqual(runtime.verify_artifacts(manifest),'LOCAL_RUNTIME_NOT_FOUND')
+
+    def test_unreadable_archive_remains_verification_unavailable(self):
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        _root,archive,_exe,_dll,_model,manifest=self.artifact_fixture()
+        original=runtime._digest
+        def denied(path):
+            if path==archive:raise PermissionError('denied')
+            return original(path)
+        with patch.object(runtime,'_digest',side_effect=denied):
+            self.assertEqual(runtime.verify_artifacts(manifest),'LOCAL_ARTIFACT_VERIFICATION_UNAVAILABLE')
+
+    def test_corrupt_archive_is_not_treated_as_a_missing_archive(self):
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        _root,archive,_exe,_dll,_model,manifest=self.artifact_fixture()
+        archive.write_bytes(b'not the pinned archive')
+        self.assertEqual(runtime.verify_artifacts(manifest),'LOCAL_RUNTIME_ARCHIVE_CHECKSUM_FAILED')
+
+    def test_readiness_carries_safe_expected_artifact_identity(self):
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        _root,archive,_exe,_dll,_model,manifest=self.artifact_fixture()
+        archive.unlink()
+        value=runtime.readiness(manifest,sample={'available_bytes':12*resources.GIB,'commit_available_bytes':12*resources.GIB})
+        self.assertEqual(value['rejection_reason'],'LOCAL_RUNTIME_ARCHIVE_NOT_FOUND')
+        self.assertEqual(value['artifact_verification']['expected']['archive_name'],runtime.ARCHIVE_NAME)
+        self.assertEqual(value['artifact_verification']['expected']['archive_sha256'],runtime.ARCHIVE_HASH)
+        self.assertEqual(value['artifact_verification']['expected']['model_id'],runtime.MODEL_ID)
+        self.assertNotIn('model_path',value['artifact_verification']['expected'])
+        self.assertNotIn('runtime_path',value['artifact_verification']['expected'])
+
     def test_pinned_runtime_is_always_bounded_including_synthesis(self):
         from market_platform_foundation.intelligence.inference.local_provider import LocalLlamaServer
         self.assertTrue(LocalLlamaServer(self.manifest()).enforce_admission)
+
+    def test_provider_readiness_uses_last_receipt_without_rehashing(self):
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        from market_platform_foundation.intelligence.inference.local_provider import LocalChatInferenceProvider, LocalLlamaServer
+        server = LocalLlamaServer(self.manifest())
+        provider = LocalChatInferenceProvider(base_url='http://127.0.0.1:18089', model_id=runtime.MODEL_ID, server=server)
+        self.assertEqual(provider.readiness_status(),
+                         dict(state='UNVERIFIED', reason='LOCAL_RUNTIME_READINESS_NOT_OBSERVED'))
+        server.last_readiness = dict(readiness_status='LOCAL_RUNTIME_UNAVAILABLE',
+                                     rejection_reason='LOCAL_RUNTIME_ARCHIVE_NOT_FOUND')
+        self.assertEqual(provider.readiness_status(), dict(state='UNAVAILABLE', reason='LOCAL_RUNTIME_ARCHIVE_NOT_FOUND'))
+        server.last_readiness = dict(readiness_status='LOCAL_RUNTIME_READY', rejection_reason=None)
+        self.assertEqual(provider.readiness_status(), dict(state='AVAILABLE', reason=None))
+
+    def test_reevaluation_engine_surfaces_local_artifact_refusal(self):
+        from types import SimpleNamespace
+        from market_platform_foundation.intelligence.inference import local_runtime as runtime
+        from market_platform_foundation.ui_api.screener_reevaluation import ReevaluationService
+        provider = SimpleNamespace(provider_id='local.openai_compatible', model_id=runtime.MODEL_ID, runtime='LOCAL_MODEL',
+            readiness_status=lambda: dict(state='UNAVAILABLE', reason='LOCAL_RUNTIME_ARCHIVE_NOT_FOUND'))
+        service = SimpleNamespace(actions=SimpleNamespace(_provider=lambda: provider))
+        state = ReevaluationService.engine_state(service)
+        self.assertEqual((state['state'], state['reason']), ('UNAVAILABLE', 'LOCAL_RUNTIME_ARCHIVE_NOT_FOUND'))
 
     def test_monitor_checks_commit_even_when_resident_is_small(self):
         from types import SimpleNamespace

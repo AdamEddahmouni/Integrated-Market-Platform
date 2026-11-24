@@ -46,6 +46,7 @@ export type StateDomain =
   | "portfolio"
   | "research"
   | "platform"
+  | "paperAutomation"
   | "action"
   | "error";
 
@@ -347,6 +348,24 @@ const PLATFORM_TABLE: Record<string, Entry> = {
   QUEUED: { tone: "neutral", label: "Queued" },
 };
 
+const PAPER_AUTOMATION_TABLE: Record<string, Entry> = {
+  NOT_CONFIGURED: { tone: "neutral", label: "Not configured" },
+  DISARMED: { tone: "neutral", label: "Configured — not armed" },
+  STOPPED: { tone: "neutral", label: "Stopped" },
+  PAUSED: { tone: "caution", label: "Paused" },
+  EMERGENCY_STOPPED: { tone: "critical", label: "Emergency stopped" },
+  WAITING_FOR_MARKET: { tone: "neutral", label: "Waiting for the configured market session" },
+  BLOCKED_BY_AUTHORITY: { tone: "critical", label: "Blocked — Paper authority unavailable" },
+  BLOCKED_BY_DATA: { tone: "critical", label: "Blocked — market data unusable" },
+  BLOCKED_BY_RISK: { tone: "critical", label: "Blocked — risk limit reached" },
+  BLOCKED_BY_BUDGET: { tone: "caution", label: "Blocked — AI spending not authorized" },
+  RUNNING: { tone: "live", label: "Running — evaluating and able to submit simulated orders" },
+  ERROR: { tone: "critical", label: "Controller error" },
+  AVAILABLE: { tone: "live", label: "Available" },
+  UNAVAILABLE: { tone: "critical", label: "Unavailable" },
+  UNVERIFIED: { tone: "caution", label: "Configured — not yet verified" },
+};
+
 /**
  * Operator-action availability. This translates presentation availability only.
  * Domain reason codes stay on the action descriptor; they are not folded into
@@ -552,6 +571,7 @@ const DOMAIN_TABLES: Record<StateDomain, Record<string, Entry>> = {
   portfolio: PORTFOLIO_TABLE,
   research: RESEARCH_TABLE,
   platform: PLATFORM_TABLE,
+  paperAutomation: PAPER_AUTOMATION_TABLE,
   action: ACTION_TABLE,
   error: ERROR_TABLE,
 };

@@ -543,6 +543,24 @@ class LocalChatInferenceProvider:
         self._request_model = request_model or model_id
         self._post = poster
 
+    def readiness_status(self) -> dict[str, Any] | None:
+        """Last managed-runtime admission receipt, without rehashing on a status read.
+
+        No receipt means configured but unverified, not available. A failed
+        artifact check remains visible until a later managed admission succeeds.
+        """
+        if not isinstance(self._server, LocalLlamaServer) or not self._server.enforce_admission:
+            return None
+        receipt = self._server.last_readiness
+        if not isinstance(receipt, dict):
+            return dict(state='UNVERIFIED', reason='LOCAL_RUNTIME_READINESS_NOT_OBSERVED')
+        reason = receipt.get('rejection_reason')
+        if reason:
+            return dict(state='UNAVAILABLE', reason=str(reason))
+        if receipt.get('readiness_status') == 'LOCAL_RUNTIME_READY':
+            return dict(state='AVAILABLE', reason=None)
+        return dict(state='UNVERIFIED', reason='LOCAL_RUNTIME_READINESS_NOT_OBSERVED')
+
     def request_settings(self, body: dict[str, Any]) -> dict[str, Any]:
         """The generation settings of the body about to be sent, for the decision record (Sprint 02, DUR-2).
 

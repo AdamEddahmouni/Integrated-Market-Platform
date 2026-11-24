@@ -408,6 +408,38 @@ class NewsCandidateEvidenceTests(unittest.TestCase):
             c=build_candidate({'instrument_id':'EQ:AAPL'},flow_observation(ROWS['US_EQUITIES'][0],'US_EQUITIES',now=NEWS_ISO),now=NEWS_ISO)
             self.assertFalse(c['current_market_evidence'])
 
+    def test_qualified_cvd_and_depth_reach_candidate_with_correlation_groups(self):
+        from market_platform_foundation.ui_api.screener_ai import flow_observation
+        from market_platform_foundation.ui_api import screener_specialist
+        window={'start':'2026-09-28T13:59:00Z','end':NEWS_ISO,'truncated':False}
+        flow={'provider':'CONTROLLED','state':'CURRENT','window':window,'latest_event_at':NEWS_ISO,'latest_received_at':NEWS_ISO,
+              'summary':{'trade_count':3,'native_count':3,'inferred_count':0,'unknown_count':0,'net_signed_volume':42}}
+        cvd={'provider':'CONTROLLED','state':'CURRENT','window':window,'points':[],'latest_event_at':NEWS_ISO,'latest_received_at':NEWS_ISO,
+             'summary':{'trade_count':3,'cvd':120,'recent_delta':42,'classified_volume_pct':100,
+                        'aggressor_states':{'NATIVE':3,'INFERRED':0,'UNKNOWN':0}}}
+        depth={'provider':'CONTROLLED','state':'CURRENT','latest_event_at':NEWS_ISO,'latest_received_at':NEWS_ISO,
+               'freshness':{'status':'FRESH','age_ms':0,'ttl_ms':5000},
+               'completeness':{'venue_scope':'CONTROLLED_VENUE','update_semantics':'SNAPSHOT'},
+               'imbalance':[{'levels':5,'signed':0.25,'complete':True}], 'bids':[], 'asks':[],
+               'best_bid':123,'best_ask':124,'spread':1,'mid':123.5,'spread_bps':80,'quality_flags':[]}
+        class Flow:
+            def order_flow(self, identifier): return copy.deepcopy(flow)
+            def cvd(self, identifier): return copy.deepcopy(cvd)
+            def depth(self, identifier): return copy.deepcopy(depth)
+        with patch.object(screener_specialist,'_SERVICE',Flow()):
+            candidate=build_candidate({'instrument_id':'EQ:AAPL'},flow_observation(ROWS['US_EQUITIES'][0],'US_EQUITIES',now=NEWS_ISO),now=NEWS_ISO)
+        evidence={row['capability']:row for row in candidate['current_market_evidence']}
+        self.assertEqual(set(evidence), {'ORDER_FLOW','CVD','LEVEL2'})
+        self.assertEqual(evidence['ORDER_FLOW']['facts']['correlation_group'],'TRADE_TAPE')
+        self.assertEqual(evidence['CVD']['facts']['correlation_group'],'TRADE_TAPE')
+        self.assertEqual(evidence['CVD']['facts']['cvd_change'],42)
+        self.assertEqual(evidence['LEVEL2']['facts']['correlation_group'],'DEPTH')
+        self.assertEqual(evidence['LEVEL2']['facts']['book_imbalance'],0.25)
+        cvd['state']='STALE';depth['freshness']['status']='STALE'
+        with patch.object(screener_specialist,'_SERVICE',Flow()):
+            stale=build_candidate({'instrument_id':'EQ:AAPL'},flow_observation(ROWS['US_EQUITIES'][0],'US_EQUITIES',now=NEWS_ISO),now=NEWS_ISO)
+        self.assertFalse(any(row['capability'] in {'CVD','LEVEL2'} for row in stale['current_market_evidence']))
+
     def test_inference_error_remains_unscored(self):
         with tempfile.TemporaryDirectory() as folder:
             def fail_load(path):

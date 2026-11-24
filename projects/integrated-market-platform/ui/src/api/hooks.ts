@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./endpoints";
-import { paperAutomationStatus } from "./paperAutomation";
+import { paperAutomationReport, paperAutomationStatus } from "./paperAutomation";
 import { fetchLiveCanaryReconciliation, fetchLiveCanarySnapshot } from "./liveCanary";
 import type { PaperOrderRequest } from "./schemas";
 import type { Mode } from "../components/mode-session/types";
@@ -38,6 +38,7 @@ export const queryKeys = {
   assistantMessages: (conversationId: string) => ["assistant", conversationId, "messages"] as const,
   paperPortfolio: ["paper", "portfolio"] as const,
   paperAutomationStatus: ["paper", "automation", "status"] as const,
+  paperAutomationReport: ["paper", "automation", "report"] as const,
   paperExperimentCurrent: ["paper", "experiment", "current"] as const,
   paperTrades: (experimentId?: string) => ["paper", "experiment", "trades", experimentId ?? "none"] as const,
   paperEquityHistory: (experimentId?: string) =>
@@ -72,8 +73,14 @@ export const queryKeys = {
   marketState: (instrumentId: string) => ["market-state", instrumentId] as const,
 };
 
-export function usePaperAutomationStatusQuery(enabled: boolean) {
-  return useQuery({ queryKey: queryKeys.paperAutomationStatus, queryFn: ({ signal }) => paperAutomationStatus(signal), enabled });
+export function usePaperAutomationStatusQuery(enabled: boolean, refetchInterval: number | false = false) {
+  return useQuery({ queryKey: queryKeys.paperAutomationStatus, queryFn: ({ signal }) => paperAutomationStatus(signal), enabled,
+    ...(refetchInterval ? { refetchInterval } : {}) });
+}
+
+export function usePaperAutomationReportQuery(enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.paperAutomationReport, queryFn: ({ signal }) => paperAutomationReport(signal), enabled,
+    staleTime: 15_000, refetchInterval: 30_000 });
 }
 
 export function useContextQuery(options: { refetchInterval?: number } = {}) {

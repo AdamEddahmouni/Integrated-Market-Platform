@@ -594,9 +594,14 @@ class PaperAutomationService:
             policy = self._armed_policy(controller)
             if self.worker and self.worker.alive():
                 raise ValueError('AUTOMATION_ALREADY_RUNNING')
+            from . import paper_projections
+            paper_projections.maybe_release_execution_gate(self.store)
             reasons = self.paper_identity(policy)
             if reasons:
                 raise ValueError(reasons[0])
+            authority = self.actions.authority_status()
+            if not authority['allowed']:
+                raise ValueError(authority['blockers'][0])
             now = self.clock()
             self.repository.acquire_lease(controller['account_id'], self.owner_id, now=now, lease_seconds=LEASE_SECONDS)
             try:
@@ -1108,8 +1113,11 @@ class PaperAutomationService:
             return
         from . import paper_projections
         paper_projections.maybe_release_execution_gate(self.store)  # the existing live-health gate; grants nothing on its own
-        if not self.actions._authority():
-            self._block(summary, 'AUTHORITY', 'PAPER_AUTHORITY_UNAVAILABLE')
+        authority = self.actions.authority_status()
+        summary['authority'] = authority
+        if not authority['allowed']:
+            for code in authority['blockers']:
+                self._block(summary, 'AUTHORITY', code)
         health = self.provider_health(policy['scope'])
         summary['provider'] = health
         for code in health.get('reasons') or []:
@@ -1762,8 +1770,9 @@ class PaperAutomationService:
             return finish(IntentState.SUBMITTED, ['RECOVERED_EXISTING_ORDER'], order_id=recorded, order_state=order.get('state'),
                           filled_quantity=quantity_wire(order.get('cumulative_filled_quantity') or 0))
         identity = self.paper_identity(policy)
-        if identity or not self.actions._authority():
-            return finish(IntentState.BLOCKED, identity or ['PAPER_AUTHORITY_UNAVAILABLE'])
+        authority = self.actions.authority_status()
+        if identity or not authority['allowed']:
+            return finish(IntentState.BLOCKED, (identity or authority['blockers'] or ['PAPER_AUTHORITY_UNAVAILABLE'])[:8])
         refusal = decision_permitted(policy, decision)
         if refusal:
             return finish(IntentState.BLOCKED, [refusal])
@@ -2416,7 +2425,9 @@ class PaperAutomationService:
         mine = leased and controller['owner_id'] == self.owner_id
         alive = bool(self.worker and self.worker.alive())
         last = controller.get('last_cycle') or {}
+        authority = self.actions.authority_status()
         blockers = [dict(category='AUTHORITY', code=code) for code in self.paper_identity(policy)]
+        blockers.extend(dict(category='AUTHORITY', code=code) for code in authority['blockers'])
         eligible = any(self._scope_session(item['scope'], now)['label'] in item['sessions']
                        for item in universe_scopes(policy))
         cadence = policy['schedule']['cadence_seconds']
@@ -2467,7 +2478,7 @@ class PaperAutomationService:
             provider=last.get('provider'),
             engine=self.reevaluation.engine_state(), spending=spending_gate(policy, self.reevaluation.engine_state()),
             required_configuration=required_fields(), arm_acknowledgement=ARM_ACKNOWLEDGEMENT, boundary=boundary,
-            durability=self.repository.durability, evaluated_at=_iso(now))
+            authority=authority, durability=self.repository.durability, evaluated_at=_iso(now))
 
     def scheduling(self, policy, controller):
         """The adaptive scheduler's own state, as the operator has to see it. Reads only; decides nothing.
@@ -2507,9 +2518,14 @@ class PaperAutomationService:
         """
         controller = self._controller()
         ledger, account = self.store.paper_ledger, controller['account_id']
-        # One order projection for all trades: a per-trade lookup_order rebuilds it each time (report timed out on 11-18).
-        orders = {str(o.get('order_id')): o for o in ledger.project_orders()}
-        trades = [t for t in ledger.project_trades() if str(t.get('order_id') or '') and str((orders.get(str(t['order_id'])) or {}).get('client_order_id') or '').startswith('PAI-')]
+        # One immutable order/position projection shared by every report section. A per-trade or per-valuation
+        # rebuild rescans the whole event log and was the remaining amplification behind the 11-18 timeout.
+        order_rows = ledger.project_orders()
+        orders = {str(o.get('order_id')): o for o in order_rows}
+        projection = ledger.project_ledger_state()
+        positions = [p for p in ledger.project_positions(projection=projection) if p.get('quantity')]
+        trades = [t for t in ledger.project_trades(orders=order_rows, projection=projection)
+                  if str(t.get('order_id') or '') and str((orders.get(str(t['order_id'])) or {}).get('client_order_id') or '').startswith('PAI-')]
         closing = [t for t in trades if t['realized_pnl_minor'] is not None]
         wins = [t['realized_pnl_minor'] for t in closing if t['realized_pnl_minor'] > 0]
         losses = [t['realized_pnl_minor'] for t in closing if t['realized_pnl_minor'] < 0]
@@ -2528,10 +2544,20 @@ class PaperAutomationService:
                 continue
             peak = equity if peak is None else max(peak, equity)
             drawdown = max(drawdown, peak - equity)
-        valuation = ledger.project_valuation()
-        positions = [p for p in ledger.project_positions() if p.get('quantity')]
+        valuation = ledger.project_valuation(orders=order_rows, positions=positions, projection=projection)
         counts = self.repository.event_counts(account)
         universe = self.repository.events(account, limit=200, kinds=['UNIVERSE_RUN_FINISHED'])
+        generated_at = _iso(self.clock())
+        time_context = dict(
+            market_event_time_ns=dict(oldest=valuation.get('oldest_mark_event_time_ns'), newest=valuation.get('newest_mark_event_time_ns')),
+            market_receive_time_ns=dict(oldest=valuation.get('oldest_mark_receive_time_ns'), newest=valuation.get('newest_mark_receive_time_ns')),
+            market_available_time_ns=dict(oldest=valuation.get('oldest_mark_as_of_ns'), newest=valuation.get('newest_mark_as_of_ns')),
+            portfolio_valuation_time_ns=valuation.get('valuation_cutoff_ns'),
+            controller_last_cycle_completed_at=(controller.get('last_cycle') or {}).get('completed_at'),
+            report_generated_at=generated_at,
+            ui_refresh_time_ns=None,
+            semantics='MARK_CLOCKS_ARE_MARKET_DATA__VALUATION_AND_REPORT_CLOCKS_ARE_LOCAL__UI_REFRESH_IS_CLIENT_OWNED',
+        )
         return dict(
             schema_version=REPORT_SCHEMA, account_id=account, experiment_id=controller.get('experiment_id'), policy_id=controller['policy_id'],
             evidence_class='SIMULATED_PAPER_FILLS_NOT_MARKET_TRUTH',
@@ -2557,7 +2583,7 @@ class PaperAutomationService:
                     tokens_output=sum(int(u.get('tokens_output') or 0) for u in universe),
                     models=sorted({str((u.get('model') or {}).get('model_id')) for u in universe if (u.get('model') or {}).get('model_id')}),
                     reevaluation_model_calls_last_day=self.reevaluation.repository.model_calls_since(account, self.clock() - 86400)),
-            activity=counts, decision_day=self._decision_day(), generated_at=_iso(self.clock()))
+            activity=counts, decision_day=self._decision_day(), generated_at=generated_at, time_context=time_context)
 
     def _decision_day(self):
         """This ET session day's decision totals from the indexed action records; never a whole-store scan."""

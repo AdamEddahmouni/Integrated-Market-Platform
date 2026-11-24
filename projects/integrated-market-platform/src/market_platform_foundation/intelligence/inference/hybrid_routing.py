@@ -80,13 +80,22 @@ def order_flow_agreement(candidate: dict, direction: str | None, now: str) -> li
     if direction not in ('LONG', 'SHORT'):
         return []
     seen: dict[str, set[str]] = {}
+    groups: dict[str, str] = {}
     for evidence in (*candidate.get('current_market_evidence', ()), *candidate.get('reference_evidence', ())):
         lane = evidence.get('capability')
         if lane in ORDER_FLOW_LANES and _current(evidence, now):
             found = _lane_direction(evidence)
             if found:
                 seen.setdefault(lane, set()).add(found)
-    return [lane for lane in ORDER_FLOW_LANES if seen.get(lane) == {direction}]
+                group = str((evidence.get('facts') or {}).get('correlation_group') or lane)
+                groups[lane] = group
+    selected, independent = [], set()
+    for lane in ORDER_FLOW_LANES:
+        group = groups.get(lane, lane)
+        if seen.get(lane) == {direction} and group not in independent:
+            selected.append(lane)
+            independent.add(group)
+    return selected
 
 
 def apply_fallback(gated: dict, candidate: dict, *, reason: str, now: str, stage: str) -> dict:
