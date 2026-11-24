@@ -141,6 +141,18 @@ describe("PaperNowPage", () => {
     expect(screen.getByText("No open simulated positions.")).toBeInTheDocument();
   });
 
+  it("does not present retained query data as current after a refetch error", () => {
+    mocks.automationStatus.data = { status: "RUNNING", status_label: "Stale running status" } as unknown as PaperAutomationStatus;
+    mocks.automationStatus.isError = true;
+    mocks.automationReport.data = { generated_at: "2026-11-24T19:30:00Z" } as unknown as PaperAutomationReport;
+    mocks.automationReport.isError = true;
+    renderPage();
+    expect(screen.getAllByRole("alert").map((node) => node.textContent).join(" ")).toContain("Trader status is unavailable");
+    expect(screen.queryByText("Stale running status")).not.toBeInTheDocument();
+    expect(screen.getByText("Positions unavailable.")).toBeInTheDocument();
+    expect(screen.getByText(/Report unavailable/)).toBeInTheDocument();
+  });
+
   it("selects the highest-priority instrument candidate and keeps research-only items available", () => {
     renderPage();
     expect(screen.getByRole("radio", { name: /BIYA candidate/ })).toBeChecked();

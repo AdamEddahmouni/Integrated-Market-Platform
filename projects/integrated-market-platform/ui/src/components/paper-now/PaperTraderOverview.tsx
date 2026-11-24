@@ -21,7 +21,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Primary Paper overview: operational truth first, diagnostics behind a disclosure. */
-export function PaperTraderOverview({ status, statusState, report, reportState }: PaperTraderOverviewProps) {
+export function PaperTraderOverview({ status: observedStatus, statusState, report: observedReport, reportState }: PaperTraderOverviewProps) {
+  // React Query may retain the last successful body after a refetch error. It is evidence of the failed read, not current truth.
+  const status = statusState === "error" ? undefined : observedStatus;
+  const report = reportState === "error" ? undefined : observedReport;
   const primary = status ? resolveSemanticState("paperAutomation", status.status) : resolveSemanticState("paperAutomation", "UNAVAILABLE");
   const authority = status?.authority;
   const authorityState = authority ? resolveSemanticState("executionAuthority", authority.allowed ? "PAPER_ONLY" : "BLOCKED") : resolveSemanticState("executionAuthority", "BLOCKED");
