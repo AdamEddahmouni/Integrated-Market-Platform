@@ -20,6 +20,7 @@ All commands ran from `projects/integrated-market-platform` with `IMP_PYTHON` se
 
 | Command / selector | Result |
 |---|---|
+| `tools/imp.py validate fast --workers 2` | 23 passed, 0 skipped, 0 failures/errors; performance comparison `INSUFFICIENT_DATA` (23 vs reference 21) |
 | `tools/imp.py test focused ...RiskTests::test_eod_flatten_trade_is_attributed_to_automation_not_manual` | RED before fix (`MANUAL_TEST`), GREEN after |
 | Same + existing EOD idempotency + governed/manual lineage | 3 passed |
 | Same + deterministic reason matrix | 4 passed |
