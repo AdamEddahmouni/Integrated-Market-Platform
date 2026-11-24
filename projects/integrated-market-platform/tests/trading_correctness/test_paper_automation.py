@@ -1992,6 +1992,15 @@ class IsolationTests(AutoBase):
             disabled = a.service.status()['authority']
             self.assertFalse(disabled['allowed'])
             self.assertIn('PAPER_EXECUTION_ENVIRONMENT_DISABLED', disabled['blockers'])
+        previous_mode = getattr(self.store, 'data_mode', None)
+        try:
+            self.store.data_mode = 'LIVE_OBSERVATIONAL'
+            with unittest.mock.patch('market_platform_foundation.market_data.live_config.live_internal_simulation_enabled', return_value=False):
+                live_disabled = a.service.status()['authority']
+                self.assertFalse(live_disabled['allowed'])
+                self.assertIn('LIVE_INTERNAL_SIMULATION_ENVIRONMENT_DISABLED', live_disabled['blockers'])
+        finally:
+            self.store.data_mode = previous_mode
         a.service.stop()
         with unittest.mock.patch.dict(os.environ, {'IMP_PAPER_EXECUTION': '0'}):
             with self.assertRaisesRegex(ValueError, 'PAPER_EXECUTION_ENVIRONMENT_DISABLED'):

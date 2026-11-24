@@ -224,11 +224,16 @@ class ScreenerActionService:
             reasons.append('EXECUTION_AUTHORITY_BLOCKED' if authority == 'BLOCKED' else 'EXECUTION_AUTHORITY_NOT_PAPER')
         if str(ledger.execution_mode) != 'INTERNAL_SIMULATION':
             reasons.append('EXECUTION_MODE_NOT_INTERNAL_SIMULATION')
+        data_mode = str(getattr(self.store, 'data_mode', ledger.data_mode))
+        if data_mode == 'LIVE_OBSERVATIONAL':
+            from ..market_data.live_config import live_internal_simulation_enabled
+            if not live_internal_simulation_enabled():
+                reasons.append('LIVE_INTERNAL_SIMULATION_ENVIRONMENT_DISABLED')
         if getattr(self.store, 'execution_deferred', False):
             reasons.append('RESTORED_SESSION_EXECUTION_DEFERRED')
         return dict(allowed=not reasons, blockers=reasons, execution_mode=str(ledger.execution_mode),
                     execution_authority=authority, execution_deferred=bool(getattr(self.store, 'execution_deferred', False)),
-                    data_mode=str(getattr(self.store, 'data_mode', ledger.data_mode)))
+                    data_mode=data_mode)
 
     def _authority(self):
         return bool(self.authority_status()['allowed'])
