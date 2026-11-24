@@ -7,6 +7,7 @@ import math
 import os
 import threading
 import time
+from datetime import UTC, datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -118,7 +119,7 @@ class UiApiHandler(BaseHTTPRequestHandler):
                         route = urlparse(self.path).path[:160]
                     except ValueError:
                         route = "INVALID_PATH"
-                    log_server_event("ui_api.request_completed", method=self.command[:16], route=route,
+                    log_server_event("ui_api.request_completed", at=datetime.now(UTC).isoformat(), method=self.command[:16], route=route,
                                      status=self._request_status, duration_ms=round(seconds * 1000, 3))
 
     def parse_request(self) -> bool:
@@ -1736,7 +1737,7 @@ class UiApiHandler(BaseHTTPRequestHandler):
         except KeyError:
             self._send_error_json("UI_ASSISTANT_NOT_FOUND", "conversation not found", status=HTTPStatus.NOT_FOUND)
         except Exception as exc:
-            log_server_event("ui_api.internal_error", path=path, error=repr(exc))
+            log_server_event("ui_api.internal_error", at=datetime.now(UTC).isoformat(), path=path, error=repr(exc))
             self._send_error_json("UI_INTERNAL_ERROR", str(exc), status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def do_PUT(self) -> None:

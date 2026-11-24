@@ -8,6 +8,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from datetime import datetime
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
@@ -67,6 +68,7 @@ class RequestDurationTests(unittest.TestCase):
         self.assertEqual(events[0]["status"], 200)
         self.assertEqual(events[0]["method"], "GET")
         self.assertGreaterEqual(events[0]["duration_ms"], 0)
+        self.assertIsNotNone(datetime.fromisoformat(events[0]["at"]))
         self.assertNotIn("PRIVATE", json.dumps(events))
 
     def test_slow_handler_is_measured(self):
