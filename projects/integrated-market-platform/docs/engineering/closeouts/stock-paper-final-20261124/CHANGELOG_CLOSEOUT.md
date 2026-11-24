@@ -6,5 +6,6 @@
 | `938e0e45` | Enforce canonical stock-only autonomous admission | pure policy, UI automation adapter, policy/automation tests, automation doc, work log | 7 negative subtests; forged entry + legacy close blocked; stock E2E and multi-asset crypto green |
 | `15ea913f` | Allow public reason-count maps through leak audit | `leak_audit.py`, leak-audit tests, HTTP regression, work log | HTTP RED 500 -> GREEN 200; 5 tests + 7 subtests passed |
 | `031d132d` | Timestamp slow request/internal-error logs | `ui_api/server.py`, duration test, work log | Focused duration/privacy test passed |
+| `8eaeedc0` | Diagnose local AI/authority blockers; share report projections; separate clocks; integrate qualified CVD/L2; add Paper trader overview | local runtime/provider, authority/status/start, ledger/report, Screener flow/hybrid routing, Paper UI, focused tests | FAST 23/23; focused backend 404 passed + 41 subtests; report regression green; isolated 5,000-fill median 1,034.99 -> 284.96 ms; UI/changed/FULL queued |
 
 No push, merge, deploy, restart, stop, pause, re-arm, policy/sizing change, credential change, paid service, or production-state mutation was performed.

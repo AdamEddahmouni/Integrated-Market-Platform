@@ -18,6 +18,14 @@ and observed peaks, timestamp and precise refusal. Unknown telemetry refuses
 experimental execution. Windows uses only its two existing audited read-only
 native APIs. The pinned Windows artifact is unavailable on other platforms.
 
+Required model, runtime and trust-archive paths are checked before any weights
+are read. Missing paths have distinct reasons, including
+`LOCAL_RUNTIME_ARCHIVE_NOT_FOUND`; unreadable or corrupt artifacts still refuse.
+Readiness exposes the expected public model/archive identity and hashes without
+local paths. A configured managed provider is `UNVERIFIED` until an admission
+receipt exists, and a failed receipt remains visible; configuration alone is not
+reported as available inference.
+
 The **4 GiB available physical-memory floor** and **6 GiB process ceiling** are
 unchanged. Process committed memory also has a 6 GiB ceiling. Startup reserves
 estimated allocation plus the 4 GiB floor in physical and commit headroom.

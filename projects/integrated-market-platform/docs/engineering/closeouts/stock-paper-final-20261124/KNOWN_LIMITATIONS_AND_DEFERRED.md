@@ -2,37 +2,47 @@
 
 ## Safety and deployment
 
-- Local candidate only; not installed, deployed, merged, pushed, or released.
+- Local candidate `8eaeedc0` only; not installed, deployed, merged, pushed, or released.
 - H-1a remains ACTIVE. The November 20 `RESULT.md` exception covers only PR #518 merge approval.
-- No runtime process or active experiment was mutated.
+- No runtime process, active experiment, credential, policy, or protected state was mutated.
 - Live-money and broker execution remain prohibited and unreachable from automation.
 
 ## Runtime and data
 
-- Installed source predates PR #518 and all four closeout commits.
-- Controller is blocked by `PAPER_AUTHORITY_UNAVAILABLE`.
-- Stock universe runs currently fail local model artifact verification; autonomous candidate discovery is not healthy.
-- Moomoo/OpenD is connected-degraded; current entitlements and coverage are not fully verified.
+- Installed source predates PR #518 and all closeout commits.
+- Controller remains blocked by disabled Paper/live-simulation environment gates and restored execution deferral. Candidate diagnostics name the cause; they do not grant authority.
+- The pinned Qwen model and llama runtime exist, but the required `llama-b11269-bin-win-vulkan-x64.zip` trust archive is absent. Autonomous discovery remains blocked until an approved archive restore and real inference receipt.
+- Moomoo/OpenD is connected-degraded; entitlements, freshness and venue coverage are not fully verified.
 - Two legacy crypto shorts remain and need owner-approved resolution.
-- Live report/status latency remains unresolved; a 95-second report 500 is retained in logs.
+- Candidate report projection is substantially faster in isolation; the installed endpoint has no post-change latency/HTTP acceptance yet.
 
 ## Evidence and validation
 
-- Focused regressions pass, but changed/FULL validation is queued for off-hours.
-- No live-session acceptance, restart rehearsal, rollback rehearsal, or deployed-build proof exists for this candidate.
-- No profitability claim is made. Historical small paper P&L is not an edge estimate.
+- FAST 23/23 and focused backend evidence are green. UI related tests/typecheck/build/budget, changed validation and FULL are queued off-hours.
+- No candidate CI exists because nothing was pushed.
+- No live-session acceptance, restart/deploy rehearsal, rollback rehearsal, or installed-build proof exists.
+- No profitability claim is made. Simulated historical P&L is not an edge estimate.
 
 ## Trading realism
 
 - Existing simulator/cost policy is unchanged.
 - Zero/optimistic historical costs and slippage are not rewritten or presented as realistic.
-- Changing the active experiment's cost/risk methodology requires separate owner approval.
+- Changing active-experiment cost/risk methodology requires separate owner approval.
 
 ## Conditional features
 
-- CVD formulas, replay fixtures, and UI panels exist.
-- Live CVD/L2 entitlement, sequence/gap handling, freshness, and actual autonomous decision consumption are not proven.
-- Missing CVD/L2 must remain an explicit abstention/blocked state, not a fabricated live signal.
+- Canonical CVD/order-book producers, freshness, sequence-gap and replay tests exist.
+- Qualified ORDER_FLOW, CVD and LEVEL2 fixture evidence now reaches the autonomous candidate path.
+- CVD and ORDER_FLOW share a `TRADE_TAPE` correlation group; fallback routing counts independent groups so one tape cannot satisfy two lanes.
+- Live CVD/L2 entitlement, venue coverage, regular-session freshness and decision effect remain unverified.
+- Missing CVD/L2 remains explicit unavailable/blocked evidence, never a fabricated signal.
+
+## UI
+
+- The primary Paper view now leads with trader status, authority, market/data/AI/controller readiness, blockers, positions, simulated risk and recorded results.
+- Detailed clocks distinguish event, receive, available, valuation, controller and report time; UI refresh remains client-owned.
+- Report polling in the automation detail panel no longer fetches the full report every five seconds.
+- UI automated gates and browser accessibility/visual acceptance are still pending.
 
 ## Deferred product scope
 

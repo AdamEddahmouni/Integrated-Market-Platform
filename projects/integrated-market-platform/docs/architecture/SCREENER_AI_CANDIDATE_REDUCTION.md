@@ -33,8 +33,12 @@ The server owns the scope and evidence boundary:
    acquires allowlisted observations through the existing OpenD snapshot
    adapter; Preview reads its bounded cache without acquisition.
 3. Project only allowlisted numeric quote, technical and dated rates/reference
-   row facts into an isolated evidence packet. Other specialist capabilities
-   remain explicitly missing; whole specialist payloads are not consumed.
+   row facts into an isolated evidence packet. Already-owned ORDER_FLOW, CVD and
+   LEVEL2 specialist state may add bounded current evidence when its quality,
+   window and freshness gates pass; whole specialist payloads are not consumed.
+   ORDER_FLOW and CVD share a `TRADE_TAPE` correlation group, and LEVEL2 carries
+   a separate `DEPTH` group with venue/update semantics. Missing, stale, invalid
+   or incomplete flow/depth remains explicit blocked or missing evidence.
 4. Re-evaluate current/reference eligibility at one final UTC decision cutoff.
 5. Send the bounded packet to the selected existing News provider and validate
    the response before it reaches the panel.

@@ -44,6 +44,20 @@ EOD flatten, unplanned-carry close, and maintenance-margin cover use the same ca
 
 The stock-only gate prevents automation from opening or closing ETFs, crypto, options, futures, bonds, unknown identities, or wrong-venue aliases. Existing non-stock positions remain readable in status/accounting. Resolution requires a separate owner-approved procedure; the controller never silently disposes of them.
 
+## Authority and runtime diagnostics
+
+Arming is intent, not execution authority. Controller start re-evaluates the existing execution gate, then checks the independent Paper environment, ledger authority, execution-mode, and restored-session conditions. Status/cycle/intent receipts name the failed gate; none grants authority. A configured local engine is `UNVERIFIED` until a managed admission receipt exists, and a failed artifact receipt remains visible.
+
+Local artifact trust is anchored in the pinned runtime archive and adjacent executable/DLL hashes. Required paths are checked before weights are read. A missing archive is reported as `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND`; integrity enforcement is unchanged.
+
+## Reporting read snapshot and clocks
+
+One report request builds one order projection, one position projection, and one immutable ledger replay, then shares them across trade filtering, valuation, exposure, and short-margin accounting. There is no cross-request cache. Order intents and symbols are indexed once rather than resolved per fill/order.
+
+Report clocks are explicit: market event, market receive, market available, portfolio valuation, controller cycle, report generation, and client-owned UI refresh. A newly generated report never changes the source time of its marks.
+
 ## Conditional CVD/L2
 
-Existing producers, formulas, replay fixtures, and UI panels remain. Live entitlement, gap-safe depth reconstruction, freshness, and actual consumption by the autonomous decision gate are not established by this closeout. No dashboard label is treated as proof of decision integration.
+Canonical producers, formulas, freshness, sequence-gap handling, replay fixtures, and UI panels remain. The Screener now forwards qualified ORDER_FLOW, CVD, and LEVEL2 observations into candidate evidence without creating subscriptions. ORDER_FLOW and CVD carry the same `TRADE_TAPE` correlation group; fallback routing counts independent groups, preventing one classified tape from satisfying two lanes. LEVEL2 requires a fresh, valid, two-sided canonical book and carries its venue/update semantics.
+
+Fixture tests prove candidate transport and fallback behavior. Live entitlement, venue coverage, regular-session freshness, and actual live decision effect remain unverified. No dashboard label is treated as proof of live integration.

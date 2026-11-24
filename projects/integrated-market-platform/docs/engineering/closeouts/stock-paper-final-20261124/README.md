@@ -13,4 +13,4 @@ This folder is the single index for the single-agent stock-paper closeout candid
 | `KNOWN_LIMITATIONS_AND_DEFERRED.md` | Honest product/evidence boundaries |
 | `FINAL_CLOSEOUT.md` | Executive summary, G00-G18 matrix, conditional RC disposition |
 
-Candidate: `closeout/stock-paper-final-20261124` @ `031d132d` (before this documentation commit). Nothing in this folder authorizes deployment, restart, re-arm, policy change, or live/broker execution.
+Code candidate: `closeout/stock-paper-final-20261124` @ `8eaeedc0`. The documentation commit records the exact final HEAD in the handoff. Dated operational and performance evidence is under `D:\IMP\_move-logs\stock-paper-closeout-20261124\` (`LOCAL-AI-AUTHORITY-DIAGNOSIS.md`, `REPORT-PERFORMANCE.md`, raw benchmark JSON, and the reproducible benchmark script). Nothing in this folder authorizes deployment, restart, re-arm, policy change, or live/broker execution.

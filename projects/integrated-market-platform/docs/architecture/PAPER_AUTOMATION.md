@@ -220,6 +220,13 @@ controller re-checks Paper authority, provider data, risk and budget only inside
 a cycle, and it is conservative in the safe direction. Read the state and the
 blockers together; the state label alone is not a complete readiness answer.
 
+The status also carries an `authority` projection with `allowed`, independent
+`blockers`, execution mode/authority, restored-session deferral and data mode.
+Start re-evaluates the existing execution gate and then these same conditions;
+a persisted arming record never substitutes for authority. A local engine is
+`UNVERIFIED` until a managed admission receipt exists, and a failed artifact
+receipt remains visible with its stable reason.
+
 ## Schedule, lease and restart
 
 - Slots are `anchor + n × cadence`. A cycle that overruns skips the slots it
@@ -415,6 +422,12 @@ fills, costs, realized and unrealized P&L, win and loss counts, drawdown over
 persisted snapshots, refusals by reason, decision origin and AI usage. It is
 accounting of simulated fills, not evidence of a profitable strategy or a
 durable edge.
+
+One request shares a single immutable order projection, position projection and
+ledger replay across report sections; there is no cross-request cache. Its
+`time_context` separates market event, receive and available times from portfolio
+valuation, controller activity, report generation and client-owned UI refresh.
+A new report never changes the source time of its marks.
 
 ## Governed live forecast admission
 
