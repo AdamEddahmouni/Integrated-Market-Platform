@@ -11,7 +11,7 @@
 | SP-004 | P1 | FIXED | Slow-request/internal-error logs lacked timestamps | `031d132d`; UTC duration/privacy regression |
 | SP-005 | P0 | IMPROVED | Report repeatedly rebuilt orders, positions and ledger state | `8eaeedc0`; one shared read snapshot; 5,000-fill median 1,034.99 -> 284.96 ms; installed HTTP acceptance pending |
 | SP-006 | P0 | DIAGNOSED | Controller `BLOCKED_BY_AUTHORITY` / `PAPER_AUTHORITY_UNAVAILABLE` | `8eaeedc0` names environment/authority/mode/restore gates; start refuses precisely; owner-controlled config remains blocked |
-| SP-007 | P0 | DIAGNOSED | Stock universe fails local artifact verification | Required `cache\downloads\llama-b11269-bin-win-vulkan-x64.zip` absent; `8eaeedc0` adds precise `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND` and safe identity diagnostics; restore still owner-controlled |
+| SP-007 | P0 | DIAGNOSED | Stock universe fails local artifact verification | Required `cache\downloads\llama-b11269-bin-win-vulkan-x64.zip` absent; hash-matching 33,093,265-byte backup copy verified; `8eaeedc0` adds precise `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND` and safe identity diagnostics; copy/restart still owner-controlled |
 | SP-008 | P0 | BLOCKED | Two legacy ETH/SOL simulated shorts remain | Owner-approved audited resolution required; procedure documented; stock-only gate will not close them |
 | SP-009 | P0 | BLOCKED | Installed build predates remote and candidate | Deploy/restart prohibited; H-1a scoped exception is not deploy authority |
 | SP-010 | P0 | QUEUED | Required changed/FULL/UI validation not complete | FAST 23/23 and focused backend green; off-hours queue has changed, UI related/typecheck/build/budget, FULL |

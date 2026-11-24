@@ -42,7 +42,13 @@ Expected SHA-256:
 
 The model and `llama-server.exe` exist. The archive does not. Verification must stay fail-closed. The candidate now reports `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND` before any multi-gigabyte model hash.
 
-Owner-approved repair: obtain that exact archive from the approved original source or trusted backup, verify the hash, place it at the path above, and let the next admitted inference attempt verify it. Do not substitute another build, edit the manifest, download through the agent, or restart under H-1a without separate approval. A real completed managed inference receipt—not merely a configured provider—is the success evidence.
+A hash-matching copy is already preserved at:
+
+`D:\IMP\IMP-MIGRATION-BACKUP-20261009-191132-da825e16\payload\localappdata-IMP\downloads\llama-b11269-bin-win-vulkan-x64.zip`
+
+Verified 2026-11-24: `33,093,265` bytes and the expected SHA-256 above. The backup remains gated by IMP-282/IMP-283.
+
+Owner-approved repair: copy that exact verified archive to the expected path, verify source/destination hashes, and let the next admitted inference attempt verify it. Do not substitute another build, edit the manifest, download through the agent, or restart under H-1a without separate approval. A real completed managed inference receipt—not merely a configured provider—is the success evidence.
 
 ### 2. Paper execution authority is disabled
 

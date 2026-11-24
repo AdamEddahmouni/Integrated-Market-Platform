@@ -16,7 +16,7 @@
 | Authority cause | Paper execution and live internal-simulation environment gates disabled; restored execution deferred | OBSERVED config + source diagnosis |
 | Active experiment | `PPE-83027EB312EB6F188E6515A8AF9814CD`, policy `PAP-a819ba36…`, arming `PAA-18f3d881…` | OBSERVED |
 | Positions | Two legacy simulated crypto shorts remain (`XA01:337377D84F125F8C`, `XA01:0E22980FF7DD1901`) | OBSERVED |
-| Local AI | Pinned model/runtime files exist; required trust archive is absent from `cache\downloads`; verification fails closed | OBSERVED metadata + isolated reproduction |
+| Local AI | Pinned model/runtime files exist; required trust archive is absent from `cache\downloads`; verification fails closed. A 33,093,265-byte hash-matching copy is preserved in `IMP-MIGRATION-BACKUP-20261009-191132-da825e16\payload\localappdata-IMP\downloads` | OBSERVED metadata/hash + isolated reproduction |
 | Provider | Moomoo/OpenD `CONNECTED_DEGRADED`, `LIVE_OBSERVATIONAL`, execution deferred | OBSERVED |
 | Candidate report projection | 5,000-fill/20,002-event isolated median 284.96 ms; prior code 1,034.99 ms; zero errors | MEASURED candidate-only |
 | Installed report health | Historical 60 s timeout and 95.4 s HTTP 500 remain installed-runtime incidents | OBSERVED historical; not re-proven fixed |

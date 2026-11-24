@@ -11,7 +11,7 @@
 
 - Installed source predates PR #518 and all closeout commits.
 - Controller remains blocked by disabled Paper/live-simulation environment gates and restored execution deferral. Candidate diagnostics name the cause; they do not grant authority.
-- The pinned Qwen model and llama runtime exist, but the required `llama-b11269-bin-win-vulkan-x64.zip` trust archive is absent. Autonomous discovery remains blocked until an approved archive restore and real inference receipt.
+- The pinned Qwen model and llama runtime exist, but the required `llama-b11269-bin-win-vulkan-x64.zip` trust archive is absent from the active cache. A hash-matching 33,093,265-byte copy is verified in the preserved migration backup; autonomous discovery remains blocked until an owner-approved restore and real inference receipt.
 - Moomoo/OpenD is connected-degraded; entitlements, freshness and venue coverage are not fully verified.
 - Two legacy crypto shorts remain and need owner-approved resolution.
 - Candidate report projection is substantially faster in isolation; the installed endpoint has no post-change latency/HTTP acceptance yet.

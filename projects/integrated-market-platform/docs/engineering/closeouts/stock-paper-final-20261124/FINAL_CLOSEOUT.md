@@ -12,7 +12,7 @@
 
 1. One agent, one existing worktree, one implementation branch; no subagent, swarm, delegation, push, merge, deploy, restart, re-arm, or protected-state mutation.
 2. The four prior fixes remain intact: deterministic close attribution, canonical stock-only admission, reason-count leak false-positive repair, and UTC request/error timestamps.
-3. Local AI failure is now precisely diagnosed: the pinned model/runtime exist, but the required trust archive is missing. Verification still fails closed; no model availability is fabricated.
+3. Local AI failure is now precisely diagnosed: the pinned model/runtime exist, but the required trust archive is missing from the active cache. A hash-matching 33,093,265-byte backup copy is verified and available for an owner-approved restore. Verification still fails closed; no model availability is fabricated.
 4. Paper authority failure is now precisely diagnosed: environment gates are disabled and restored execution is deferred. Start/status/intent receipts name the cause and cannot grant authority.
 5. Report projection amplification is repaired. On 5,000 isolated fills, median time fell from 1,034.99 ms to 284.96 ms with zero errors; installed HTTP acceptance remains pending.
 6. Report clocks now distinguish market event/receive/available, valuation, controller, report generation, and client refresh time.
