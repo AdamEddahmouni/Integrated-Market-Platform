@@ -286,6 +286,7 @@ export default function PaperAutomationPanel({ scope }: { scope: AiScreenerScope
           {unread.report && <p role="alert">Simulated results are unavailable: the report read failed. This says nothing about the account itself; reopen the panel to retry.</p>}
           {report && <>
             <h4>Simulated results</h4>
+            <p>Report generated {stampText(report.generated_at)} · portfolio valuation {text(report.portfolio.valuation_quality)}. A new report does not make old market data fresh.</p>
             <p>{report.statement}</p>
             <p>Fills {report.fills.count} ({report.fills.opening} opening, {report.fills.closing} closing) · costs {money(report.fills.costs_minor)} · realized {money(report.outcomes.realized_pnl_minor)} · wins {report.outcomes.wins} · losses {report.outcomes.losses} · equity {money(report.portfolio.equity_minor)} · total P&amp;L {money(report.portfolio.total_pnl_minor)} · drawdown over recent snapshots {money(report.portfolio.max_drawdown_minor_last_snapshots)}</p>
             <p>Decisions {report.decisions.intents}: {report.decisions.submitted} submitted, {report.decisions.refused_or_deferred} refused or deferred{Object.keys(report.decisions.refusal_reasons).length ? ` (${Object.entries(report.decisions.refusal_reasons).map(([code, count]) => `${code} ×${count}`).join(", ")})` : ""} · AI universe runs {report.ai.universe_runs} ({report.ai.incomplete_runs} incomplete) · tokens in {report.ai.tokens_input} / out {report.ai.tokens_output}</p>

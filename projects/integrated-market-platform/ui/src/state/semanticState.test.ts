@@ -298,6 +298,12 @@ describe("resolveSemanticState", () => {
       expect(resolveSemanticState("platform", "STOPPED").tone).toBe("neutral");
     });
 
+    it("maps Paper automation readiness without inventing authority", () => {
+      expect(resolveSemanticState("paperAutomation", "RUNNING")).toMatchObject({ tone: "live", raw: "RUNNING" });
+      expect(resolveSemanticState("paperAutomation", "BLOCKED_BY_AUTHORITY")).toMatchObject({ tone: "critical", raw: "BLOCKED_BY_AUTHORITY" });
+      expect(resolveSemanticState("paperAutomation", "UNVERIFIED")).toMatchObject({ tone: "caution", label: "Configured — not yet verified" });
+    });
+
     it("maps setup readiness and check states", () => {
       expect(resolveSemanticState("platform", "ACTION_REQUIRED")).toMatchObject({
         tone: "caution",

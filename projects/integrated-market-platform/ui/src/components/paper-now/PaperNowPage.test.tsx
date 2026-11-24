@@ -135,7 +135,7 @@ describe("PaperNowPage", () => {
     } as unknown as PaperAutomationReport;
     renderPage();
     expect(screen.getByRole("heading", { name: "Trader status" })).toBeInTheDocument();
-    expect(screen.getByText("PAPER_EXECUTION_ENVIRONMENT_DISABLED")).toBeInTheDocument();
+    expect(screen.getAllByText("PAPER_EXECUTION_ENVIRONMENT_DISABLED").length).toBeGreaterThan(0);
     expect(screen.getByText("LOCAL_RUNTIME_ARCHIVE_NOT_FOUND")).toBeInTheDocument();
     expect(screen.getByText("Not authorized")).toBeInTheDocument();
     expect(screen.getByText("No open simulated positions.")).toBeInTheDocument();
