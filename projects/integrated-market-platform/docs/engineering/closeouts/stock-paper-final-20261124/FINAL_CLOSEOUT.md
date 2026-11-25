@@ -4,7 +4,7 @@
 **Branch:** `closeout/stock-paper-final-20261124`
 **Starting HEAD:** `2006b0a10fe33b41e2216e32cd7cdf2543356c30`
 **Previous checkpoint HEAD:** `666b2a23c0de9c5d87170362e5c235db803e590d`
-**Code candidate:** `cdb936515418ca49454488e5c01d77f8fd965f5f`
+**Code candidate:** session 03 branch HEAD after the exact-HEAD validation repairs; exact SHA is recorded in the external `SESSION-03-CANDIDATE.json` manifest
 **Remote main:** `82486a9298956b4278d896b9c6b971886f19305f`
 **Installed:** `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac`
 **Disposition:** `CONDITIONAL_LOCAL_RC`
@@ -19,9 +19,9 @@
 6. Report clocks still separate market event/receive/available, valuation, controller, report generation, and client refresh time.
 7. CVD/L2 fixture coverage now includes absent, single-source, combined, conflict, stale, missing-depth, unknown-aggressor, and sequence-gap scenarios. Live entitlement, venue coverage, and decision lift remain unverified.
 8. The Paper overview is now mounted in Paper mode above the existing Screener, with plain-language blockers, honest availability/freshness, stale-read handling, and a working stock-discovery link.
-9. Browser Lighthouse accessibility and best-practices scores are 1.00. Automated Vitest/typecheck/build/budget gates remain pending.
+9. Browser Lighthouse accessibility and best-practices scores are 1.00. The first exact-HEAD queue found two stale Python fixtures, one TypeScript annotation error and two Vitest worker-start timeouts; build/budget passed. The deterministic repairs are focused-green, and final automated gates remain pending.
 10. A stocks-only automation policy does not block a separately authorized canonical manual legacy cover; the full crypto short suite passes.
-11. Session 03 FAST is 23/23; focused backend is 262 passed + 33 subtests; crypto short suite is 30 passed + 7 subtests. Changed/UI/FULL receipts remain exact-candidate off-hours work.
+11. Session 03 FAST is 23/23; focused backend is 262 passed + 33 subtests; crypto short suite is 30 passed + 7 subtests. The first `5aa9a75d` changed queue recorded 8,978 passed, 39 skipped and two stale-fixture failures; its UI queue recorded 844 passes with two worker timeouts and typecheck recorded one annotation error. Repair selectors and the three affected UI files pass (151/151). Final changed/UI/FULL receipts remain exact-candidate off-hours work.
 12. The trader is not operational: installed code is older, active authority and local trust material remain blocked, two legacy crypto shorts remain, H-1a is active, and live acceptance is incomplete.
 
 ## Acceptance matrix
@@ -44,7 +44,7 @@
 | G13 | L2 qualified depth | PARTIAL | Fresh valid two-sided fixture reaches candidate; live entitlement/sequence evidence unverified |
 | G14 | CVD/L2 decision effect | PARTIAL | Independent-group fallback and conflict/absence matrix proven; live decision effect unverified |
 | G15 | Daily-driver UI | IMPLEMENTED_PENDING_GATES | Overview mounted, workflows linked, stale reads hidden, Lighthouse 1.00; automated UI gates pending |
-| G16 | Tests/closure | BLOCKED | FAST/focused/browser evidence green; changed/UI/FULL pending |
+| G16 | Tests/closure | BLOCKED | FAST/focused/browser and repair selectors green; first exact-HEAD queue failures reconciled; final changed/UI/FULL pending |
 | G17 | No unapproved external changes | PASS | Local commits/tests/docs only; no runtime or external mutation |
 | G18 | Operator handoff | PARTIAL | Recovery packet, H-1a disposition, benchmarks, quickstart and browser evidence complete; final validation/install rehearsal pending |
 
@@ -77,6 +77,9 @@
 | `c80d0c53` | Hide retained trader status/report after refetch errors | Targeted TS syntax; UI gates queued |
 | `c47a0c8f` | Archive-first verification, provider health, exact report totals, Paper shell integration, stale controls, plain-language status, accessibility, CVD/L2 matrix, legacy manual-cover proof | FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; TS syntax; Lighthouse accessibility/best-practices 1.00; changed/UI/FULL pending |
 | `cdb93651` | Lazy-load only `PaperNowPage` from the Screener bridge | TypeScript syntax; candidate browser mount/console check; exact-HEAD UI/build gates pending |
+| `0c1af693` | Bind closeout evidence to the lazy Paper bridge candidate | Closeout docs; docs links/tracking green |
+| `0ad63448` | Await the lazy Paper command probe in UI regression | Focused UI regression |
+| `5aa9a75d` | Match blocker explanation within its list item | Focused UI regression; first exact-HEAD queue reconciled, repairs focused-green |
 
 ## Owner approval packet
 
@@ -101,4 +104,4 @@ The latest stream receipt passes at `2026-11-24T07:41:25Z`; keeper logged `VERIF
 
 ## Release-candidate justification
 
-`cdb93651` is a stable, reproducible local engineering candidate with focused backend proof, request-boundary measurements, archive recovery rehearsal, legacy manual-cover proof, and browser accessibility evidence. It is not `PASS_LOCAL_RC`, not deployment-ready, not operationally accepted, and not installed. Exact-HEAD changed/UI/FULL receipts and all owner-gated operational prerequisites remain open.
+The final session 03 branch HEAD is a local engineering candidate with focused backend proof, request-boundary measurements, archive recovery rehearsal, legacy manual-cover proof, browser accessibility evidence, and focused-green repairs from the first exact-HEAD queue. It is not `PASS_LOCAL_RC`, not deployment-ready, not operationally accepted, and not installed. Final exact-HEAD changed/UI/FULL receipts and all owner-gated operational prerequisites remain open.

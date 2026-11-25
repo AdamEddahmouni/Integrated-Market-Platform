@@ -19,6 +19,7 @@ from tests.trading_correctness import test_paper_crypto_exit_completion_stress a
 
 TRIMMED = 'SIM_CRYPTO_CLOSE_TRIMMED_TO_LEGAL_RESIDUAL'
 BUFFERED_MINIMUM = Decimal('0.5') * Decimal('1.02')
+STOCK = dict(asset_class='EQUITY', instrument_kind='TRADABLE_SECURITY', venue='US_EQUITY')
 
 
 class TrimmedCloseTests(stress.StressBase):
@@ -108,6 +109,7 @@ class CarryScopeTests(unittest.TestCase):
 class CloseSizingFaultTests(unittest.TestCase):
     def test_bad_instrument_field_blocks_only_that_close(self):
         from types import SimpleNamespace
+        from unittest.mock import patch
 
         class Ledger:
             def instrument_for(self, iid):
@@ -118,9 +120,10 @@ class CloseSizingFaultTests(unittest.TestCase):
         events = []
         service._event = lambda kind, **payload: events.append((kind, payload))
         summary = dict(actions=[])
-        outcome = service._close_position(dict(arming=dict(arming_id='A')), dict(policy_id='P'), summary, 1.0, iid='XA01:BAD',
-                                          held=Decimal('1.5'), key='PAI-EOD-x-1', action='EOD_FLATTEN',
-                                          event='PAPER_EOD_FLATTEN', headline='h', reason=dict(code='C', label='L'))
+        with patch('market_platform_foundation.ui_api.paper_projections._admit_focus_instrument', return_value=STOCK):
+            outcome = service._close_position(dict(arming=dict(arming_id='A')), dict(policy_id='P'), summary, 1.0, iid='XA01:BAD',
+                                              held=Decimal('1.5'), key='PAI-EOD-x-1', action='EOD_FLATTEN',
+                                              event='PAPER_EOD_FLATTEN', headline='h', reason=dict(code='C', label='L'))
         self.assertEqual(outcome['outcome'], 'BLOCKED')
         self.assertEqual(outcome['reason_codes'], ['PAPER_CLOSE_SIZING_KeyError'])
         self.assertEqual(summary['actions'], [outcome])
@@ -135,7 +138,7 @@ class CloseEventReasonCodeTests(unittest.TestCase):
 
         class Ledger:
             def instrument_for(self, iid):
-                return dict(instrument_kind='TRADABLE_SECURITY')
+                return STOCK
 
             def lookup_order(self, order_id):
                 return dict(state='PARTIALLY_FILLED', reason_codes=[TRIMMED], cumulative_filled_quantity='1.345')
@@ -148,8 +151,9 @@ class CloseEventReasonCodeTests(unittest.TestCase):
         service._cancel_order = lambda order_id, reason: True
         service._event = lambda kind, **payload: None
         summary = dict(actions=[])
-        with patch('market_platform_foundation.ui_api.paper_projections.preview_paper_order',
-                   return_value=dict(preview=dict(risk_status='PASS', preview_id='P-1'))):
+        with patch('market_platform_foundation.ui_api.paper_projections._admit_focus_instrument', return_value=STOCK), \
+                patch('market_platform_foundation.ui_api.paper_projections.preview_paper_order',
+                      return_value=dict(preview=dict(risk_status='PASS', preview_id='P-1'))):
             outcome = service._close_position(dict(arming=dict(arming_id='A')), dict(policy_id='P'), summary, 1.0, iid='RCL',
                                               held=Decimal(-1), key='PAI-COVER-x-1', action='MARGIN_COVER',
                                               event='PAPER_MARGIN_COVER', headline='h', reason=dict(code='C', label='L'))

@@ -1151,7 +1151,9 @@ describe("ScreenerPage", () => {
     mockS5();
     mocks.fetch.mockImplementation(() => new Promise(() => undefined));
     mount();
-    expect(await screen.findByRole("status", { name: "Loading rows" })).toBeInTheDocument();
+    const loading = await screen.findByText(/Loading current US Equities universe/);
+    expect(loading).toHaveAttribute("role", "status");
+    expect(screen.getByRole("grid", { name: "US equity screener" })).toHaveAttribute("aria-busy", "false");
     expect(document.querySelectorAll(".screener-skeleton-row").length).toBeGreaterThan(0);
   });
 

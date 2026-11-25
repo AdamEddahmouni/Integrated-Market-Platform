@@ -112,9 +112,25 @@ Evidence: `D:\IMP\_move-logs\stock-paper-closeout-20261124\REPORT-PERFORMANCE.md
 
 No p95 is claimed from five samples. This excludes HTTP, SQLite, leak audit, providers and model inference; it is not an installed endpoint SLO.
 
-## Queued / not yet run
+## First exact-HEAD queue — failures reconciled
 
-The original six jobs were still pending at session start and no validator was running. Session 03 replaces them at freeze with exact-HEAD-guarded jobs for:
+The session 03 queue ran from 20:05 to 20:37 ET on 2026-11-24 against `5aa9a75d16714fdce8315d1c5173c46e85010bdc`. Every wrapper refused a dirty tree or a different HEAD and rechecked HEAD after completion. Authoritative receipts are in `D:\IMP\_move-logs\offhours-20261124\`; the frozen queue is `OFFHOURS-QUEUE-SESSION03.json`.
+
+| Job | Receipt | Result |
+|---|---|---|
+| changed | `s03-5aa9a75d-changed.json` | FAILED — 8,978 passed, 39 skipped, 2 failed, 0 errors; 1,718.1 s |
+| UI related | `s03-5aa9a75d-ui-related.json` | FAILED — 844 tests passed, but two fork workers timed out before starting `News.test.tsx` and `ScreenerPage.test.tsx`; 214.9 s |
+| UI typecheck | `s03-5aa9a75d-ui-typecheck.json` | FAILED — TS7023 on recursive `explainCode`; 36.6 s |
+| UI build | `s03-5aa9a75d-ui-build.json` | PASSED — exit 0; 4.3 s |
+| UI budget | `s03-5aa9a75d-ui-budget.json` | PASSED — exit 0; 0.4 s |
+
+The two changed-validation failures were stale close-sizing fixtures that did not provide the canonical instrument now required by the stock-only admission boundary. They now use the same canonical admission stub as the crypto cover-split regression; production fail-closed behavior is unchanged. `explainCode` now declares its recursive `string` return type. The Screener loading regression follows the accessible status text and asserts that the grid is not prematurely `aria-busy`.
+
+Focused repair evidence on the edited tree: Python selectors 2/2; TypeScript typecheck exit 0; Screener loading selector 1/1; `News.test.tsx`, `ScreenerPage.test.tsx` and `ScreenerPanels.test.tsx` 151/151 with `--maxWorkers=2`. The two earlier worker-start timeouts did not recur. The `5aa9a75d` receipts do not validate the repaired candidate.
+
+## Final exact-HEAD queue / FULL
+
+The repaired candidate must run the same five exact-HEAD-guarded jobs again:
 
 1. changed validation — `tools/imp.py validate changed --since origin/main --workers 2 --json .local/developer-workflow/changed.json`;
 2. Vitest related tests for every changed UI source/test;
@@ -122,12 +138,12 @@ The original six jobs were still pending at session start and no validator was r
 4. Vite production build;
 5. bundle-budget check.
 
-FULL is deliberately deferred until those five receipts are reconciled, so a UI regression cannot waste a FULL run on an obsolete candidate. Each wrapper refuses a dirty tree or a HEAD other than the frozen SHA and rechecks HEAD after completion. The authoritative queue snapshot is `OFFHOURS-QUEUE-SESSION03.json`; no result is described as passed before its receipt exists.
+FULL remains deliberately deferred until all five final receipts are reconciled, so a UI regression cannot waste a FULL run on an obsolete candidate. No result is described as passed before its exact-SHA receipt exists.
 
 ## Still not established
 
-- UI Vitest/typecheck/build/budget results (browser interaction and Lighthouse accessibility are recorded above).
-- Changed and FULL validation on the final applicable candidate.
+- Final repaired-candidate UI Vitest/typecheck/build/budget receipts (browser interaction, Lighthouse accessibility and focused repair results are recorded above).
+- Changed and FULL validation on the final repaired candidate SHA.
 - Candidate CI on a pushed SHA (nothing pushed).
 - Installed-runtime report latency or HTTP acceptance.
 - Real managed local-model inference after archive restoration.

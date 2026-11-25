@@ -13,5 +13,9 @@
 | `c80d0c53` | Hide retained trader status/report after refetch errors | Paper overview and regression | Targeted TS syntax; full UI gates queued |
 | `c47a0c8f` | Stabilize local-artifact verification, provider health, exact report totals, Paper shell mounting, stale controls, blocker explanations, accessibility, CVD/L2 matrix and legacy manual-cover proof | runtime/provider/report/UI/tests/docs | FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; TS syntax; Lighthouse accessibility/best-practices 1.00; exact-HEAD changed/UI/FULL pending |
 | `cdb93651` | Lazy-load only PaperNowPage from the Screener bridge | Screener entry and shell regression | TypeScript syntax; candidate browser mount/console check; exact-HEAD UI/build gates pending |
+| `0c1af693` | Bind closeout evidence to the lazy Paper bridge candidate | Closeout docs | Docs links and tracking green |
+| `0ad63448` | Await the lazy Paper command probe | Paper shell UI regression | Focused UI regression |
+| `5aa9a75d` | Match blocker explanation within its list item | Paper overview UI regression | Focused UI regression; first exact-HEAD queue reconciled |
+| branch HEAD (exact SHA in candidate manifest) | Repair stale close fixtures, recursive return annotation and accessible loading assertion found by the first exact-HEAD queue | Python fixtures, Paper overview type, Screener loading regression, closeout evidence | Python 2/2; typecheck; loading selector 1/1; affected UI files 151/151; final exact-HEAD queue/FULL pending |
 
 No push, merge, deploy, restart, stop, pause, re-arm, policy/sizing change, credential change, paid service, or production-state mutation was performed.

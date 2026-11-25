@@ -1,6 +1,6 @@
 # CURRENT_TRUTH — IMP stock Paper closeout
 
-**Observed:** 2026-11-24, bounded read-only checks between 14:00 and 16:53 ET; live status GET at 19:24Z; session 03 archive/browser/receipt checks through 21:53Z.
+**Observed:** 2026-11-24, bounded read-only checks between 14:00 and 16:53 ET; live status GET at 19:24Z; session 03 archive/browser/receipt checks through 2026-11-25 01:53Z.
 **Method:** Git identity, installed identity, status GETs, targeted file metadata, source inspection, isolated tests and benchmark. No runtime mutation.
 
 | Dimension | Observed truth | Confidence |
@@ -8,7 +8,7 @@
 | Source repo | `AdamEddahmouni/market-trading-platform`, root `D:\IMP\w-swarm-storage` | OBSERVED |
 | Remote `main` | `82486a9298956b4278d896b9c6b971886f19305f` | OBSERVED |
 | Local branch | `closeout/stock-paper-final-20261124` | OBSERVED |
-| Local code candidate | `cdb93651` on `closeout/stock-paper-final-20261124` | OBSERVED after local commit; documentation commit follows |
+| Local code candidate | Session 03 branch HEAD after exact-HEAD validation repairs; exact SHA in external `SESSION-03-CANDIDATE.json` | OBSERVED local branch; final validation pending |
 | Installed build | `BUILD-813d02dcdf9285b7b406565f` @ `dbc0822f8ce1db296498faabb9e26904980b32ac` | OBSERVED |
 | Main CI | IMP Validation success, run `44824380363`, on `82486a92` | OBSERVED (session brief) |
 | Runtime | UI/API/control listeners up | OBSERVED |
@@ -23,11 +23,11 @@
 | Paper UI | Existing overview mounted above Screener; browser Lighthouse accessibility 1.00 / best practices 1.00; automated UI gates pending | OBSERVED candidate browser + syntax only |
 | Installed report health | Historical 60 s timeout and 95.4 s HTTP 500 remain installed-runtime incidents | OBSERVED historical; not re-proven fixed |
 | H-1a | `HOLD-RECORD.md` ACTIVE; November 24 stream receipt passes; `RESULT.md` still records the PR #518-only exception and no general founder release authorization exists | OBSERVED |
-| Validation | Session 03 FAST 23/23; focused backend 262 passed + 33 subtests; crypto short suite 30 passed + 7 subtests; UI syntax and browser accessibility pass; exact-HEAD changed/UI/FULL pending | OBSERVED / QUEUED |
+| Validation | FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; first `5aa9a75d` queue: changed 8,978 passed/39 skipped/2 failed, UI 844 passed with two worker timeouts, typecheck one error, build/budget passed; repairs focused green; final exact-HEAD changed/UI/FULL pending | OBSERVED / QUEUED |
 
 ## Discrepancies that matter
 
-1. Remote source includes PR #518; the installed workstation does not. The final code candidate `cdb93651` is also not installed.
+1. Remote source includes PR #518; the installed workstation does not. The final session 03 branch HEAD is also not installed.
 2. The active policy already says `US_EQUITIES`; the candidate closes the canonical non-stock admission gap and now has a real canonical ETF metadata regression.
 3. The controller is safely blocked. Local AI artifact failure is separate and remains an external-material blocker.
 4. Candidate report improvements are measured only on an isolated synthetic ledger. They do not prove the installed HTTP endpoint is responsive.

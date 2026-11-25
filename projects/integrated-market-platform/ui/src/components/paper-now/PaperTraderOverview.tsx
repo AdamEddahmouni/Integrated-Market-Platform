@@ -47,7 +47,7 @@ const BLOCKER_EXPLANATIONS: Record<string, string> = {
   LOCAL_ARTIFACT_VERIFICATION_UNAVAILABLE: "The local AI artifacts could not be verified.",
 };
 
-function explainCode(code: string) {
+function explainCode(code: string): string {
   if (code.startsWith("BATCH_FAILED:")) {
     return `The local AI evaluation failed. ${explainCode(code.slice("BATCH_FAILED:".length))}`;
   }

@@ -1,7 +1,7 @@
 # ISSUE_REGISTER — stock Paper closeout
 
 **Source base:** `82486a92`
-**Code candidate:** `cdb93651`
+**Code candidate:** session 03 branch HEAD after the exact-HEAD validation repairs; exact SHA is recorded in the external `SESSION-03-CANDIDATE.json` manifest
 
 | ID | Priority | Status | Finding / reproduction | Proof / blocker |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@
 | SP-007 | P0 | DIAGNOSED | Stock universe fails local artifact verification | Required `cache\downloads\llama-b11269-bin-win-vulkan-x64.zip` absent; hash-matching 33,093,265-byte backup copy verified; `8eaeedc0` adds precise `LOCAL_RUNTIME_ARCHIVE_NOT_FOUND` and safe identity diagnostics; copy/restart still owner-controlled |
 | SP-008 | P0 | BLOCKED | Two legacy ETH/SOL simulated shorts remain | Owner-approved audited resolution required; procedure documented; stock-only gate will not close them |
 | SP-009 | P0 | BLOCKED | Installed build predates remote and candidate | Deploy/restart prohibited; H-1a scoped exception is not deploy authority |
-| SP-010 | P0 | QUEUED | Required changed/FULL/UI validation not complete | Session 03 FAST 23/23; focused backend 262 + 33 subtests; crypto 30 + 7 subtests; exact-HEAD off-hours queue reconciliation pending |
+| SP-010 | P0 | QUEUED | Required changed/FULL/UI validation not complete | First `5aa9a75d` queue reconciled: changed 8,978 passed/39 skipped/2 stale-fixture failures; UI 844 passed with two worker timeouts; typecheck one annotation error; build/budget passed. Repairs focused green; final exact-HEAD five-job queue and FULL pending |
 | SP-011 | P1 | FIXED | Paper report blurred market, valuation, controller and report clocks | `8eaeedc0`; explicit event/receive/available/valuation/controller/report/client-owned clocks; regression passed |
 | SP-012 | P1 | PARTIAL | CVD/L2 did not reach autonomous candidate evidence | `8eaeedc0` plus session 03 A–I scenario matrix; qualified transport, conflict, stale, missing-depth, unknown-aggressor and sequence-gap behavior proven; live entitlement/coverage unverified |
 | SP-013 | P1 | IMPLEMENTED_PENDING_UI_GATES | Primary Paper view did not explain trader readiness | Now mounted in Paper mode; plain-language blockers, honest clocks, stale-read handling and stock-discovery link; Lighthouse accessibility 1.00; automated UI gates queued |
@@ -31,7 +31,7 @@
 
 ## Ordered remaining queue
 
-1. Reconcile exact-HEAD off-hours changed/UI receipts, then run one FULL on the unchanged final candidate.
+1. Re-run the five exact-HEAD off-hours jobs on the repaired candidate, reconcile every receipt, then run one FULL on that unchanged SHA.
 2. Restore the pinned local trust archive through an owner-approved source and prove a real managed inference receipt.
 3. Obtain separate owner rulings for Paper authority/session activation and legacy crypto resolution.
 4. Record the November 24 passing stream receipt in H-1a and obtain the separate founder release authorization; complete M5 rehearsal/rollback evidence.
