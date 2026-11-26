@@ -23,7 +23,21 @@ those routes comes from the controlled fixture above. The browser's mode chip
 therefore shows the observational posture; the panel payloads carry their own
 honest source labels.
 
-## Start (four terminals)
+## Start (preferred — detached launcher)
+
+The four processes are started detached from the host shell, so they do not die
+when a shell command times out:
+
+```powershell
+$APP = 'D:\IMP\w-product-demo\projects\integrated-market-platform'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$APP\tools\demo_session12\start_demo.ps1"
+# stop only these demo ports:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$APP\tools\demo_session12\stop_demo.ps1"
+```
+
+Logs are written to `E:\IMP\Closeout\stock-paper-20261125\product-demo-final\logs`.
+
+## Start manually (four terminals, fallback)
 
 ```powershell
 $APP = 'D:\IMP\w-product-demo\projects\integrated-market-platform'
