@@ -1,0 +1,2299 @@
+{
+  "schema_version": "imp-autonomous-demo-session12/1.0.0",
+  "evidence_class": "SOFTWARE_CONTROLLED_FIXTURE_AUTONOMOUS_PAPER",
+  "controller": "production PaperAutomationService with AUTO-01 controlled fixtures",
+  "statement": "Paper P&L is accounting of simulated fills against observed prices. It is not evidence of a profitable strategy or a durable edge, and this report changes no policy, limit, model or method.",
+  "entry_position": {
+    "average_fill_display": "150",
+    "average_fill_minor": 15000,
+    "cost_basis_minor": 90000,
+    "first_entry_time_ns": 1795661128067502704,
+    "instrument": {
+      "asset_class": "EQUITY",
+      "contract_multiplier": "1",
+      "currency": "USD",
+      "instrument_id": "AAPL",
+      "lot_size": 1,
+      "symbol": "AAPL",
+      "tick_size": "0.01",
+      "venue": "US_EQUITY"
+    },
+    "instrument_id": "AAPL",
+    "latest_fill_time_ns": 1795661128067502704,
+    "mark_as_of_ns": null,
+    "mark_event_time_ns": null,
+    "mark_receive_time_ns": null,
+    "mark_display": null,
+    "mark_freshness_ms": null,
+    "mark_minor": null,
+    "mark_provider": "MARK_UNAVAILABLE",
+    "mark_quality": "UNAVAILABLE",
+    "mark_source": "MARK_UNAVAILABLE",
+    "market_value_minor": null,
+    "notional_minor": null,
+    "quantity": 6,
+    "realized_pnl_minor": 0,
+    "side": "LONG",
+    "symbol": "AAPL",
+    "unrealized_pnl_display": null,
+    "unrealized_pnl_minor": null
+  },
+  "final_position": null,
+  "orders": [
+    {
+      "allocation_model": "phase7.bar-conservative/1.1.0",
+      "created_time": 1795661128067499704,
+      "direction": "long",
+      "instrument_id": "AAPL",
+      "intent_id": "3E94766DC279BC46CA1ED946304790E03F307B6C5055AA4F8313A8932F5022BE",
+      "quantity": 6,
+      "risk_decision": "APPROVE",
+      "source_capability": "BAR_OHLCV_1M",
+      "activation_time": 1795661128067502704,
+      "order_id": "A5334CE8E218D8870091AE72EE8686E42F416B26E40B15BE7D094A20BE04FCDD",
+      "state": "FILLED",
+      "participation_evidence": {
+        "bar_available_time": 1795661128067502704,
+        "bar_volume": 1000000,
+        "eligible_quantity": 10000,
+        "participation_cap": "1/100",
+        "previously_allocated": 0,
+        "volume_basis": null,
+        "volume_window_ns": null
+      },
+      "filled_quantity": 6,
+      "simulator_version": "phase7.bar-conservative/1.1.0",
+      "fill_model_registry_id": "simulation.bar_conservative",
+      "evidence_layer": "IMP_EXECUTION_SIMULATION",
+      "is_market_truth": false,
+      "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+      "execution_mode": "INTERNAL_SIMULATION",
+      "fill_clock_kind": "bar_available_time",
+      "order_created_clock_kind": "intent_created_time",
+      "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+      "build_id": "UNAVAILABLE",
+      "revision_source": "GIT_CHECKOUT",
+      "lineage_refs": [
+        {
+          "kind": "ACTION_DECISION",
+          "id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+          "schema_version": "1"
+        },
+        {
+          "kind": "ACTION_SNAPSHOT",
+          "id": "AS-970a621ecd51d8267126457c7a973bec982c35c4b8340edb9e5e8a7040bdb64f",
+          "schema_version": "1"
+        },
+        {
+          "kind": "CANDIDATE_RUN",
+          "id": "RR-86b953ec8456f540985fef699a54000b49ec2058",
+          "schema_version": "1"
+        },
+        {
+          "kind": "OPPORTUNITY",
+          "id": "auto-opportunity-AAPL-1795660948096503700",
+          "schema_version": "1"
+        },
+        {
+          "kind": "DECISION_TRACE",
+          "id": "EDTR-CEB0E20CDE8127DD2A2F138C20E29FE64EF3CB33CE8E046CB3DCF9A8F79BE6E2",
+          "schema_version": "1"
+        },
+        {
+          "kind": "PAPER_PREVIEW",
+          "id": "33CECDEBE60EC0FB57EA9F8CCAA6299308AADF1D6E6BDADF0705E8B1F7EDBC8F",
+          "schema_version": "1"
+        },
+        {
+          "kind": "PAPER_EXPERIMENT",
+          "id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+          "schema_version": "1"
+        }
+      ],
+      "risk_decision_id": "RISK-a7c2e5257c4410fb9c24f506d10ed11a8331f45f23f7730bb8bf7ee0090b4cd8",
+      "submitted_quantity": 6,
+      "client_order_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+      "idempotency_key": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+      "execution_source": "INTERNAL",
+      "submitted_sequence": 4,
+      "side": "BUY",
+      "order_type": "MARKET",
+      "correlation_id": "opportunity:auto-opportunity-AAPL-1795660948096503700",
+      "decision_source_snapshot": {
+        "source_type": "watched_opportunity",
+        "source_id": "auto-opportunity-AAPL-1795660948096503700",
+        "headline": "Observed positive price change supports this assessment.",
+        "reasons": [
+          {
+            "code": "ACTION_DECISION",
+            "label": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa"
+          },
+          {
+            "code": "ACTION_SNAPSHOT",
+            "label": "AS-970a621ecd51d8267126457c7a973bec982c35c4b8340edb9e5e8a7040bdb64f"
+          },
+          {
+            "code": "PAPER_AUTOMATION_POLICY",
+            "label": "PAP-7d844a0aef41d9d81eb0a990cbde325d"
+          },
+          {
+            "code": "PAPER_AUTOMATION_ARMING",
+            "label": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb"
+          }
+        ],
+        "source_time": 1795661068067496960
+      },
+      "desired_quantity": 6,
+      "symbol": "AAPL",
+      "instrument_kind": "TRADABLE_SECURITY",
+      "contract_multiplier": "1",
+      "currency": "USD",
+      "intent_digest": "B236D0C05123961DE3CA4B7902C5CDA07EE844AD87E77719B5647A2E8E3357BE",
+      "cumulative_filled_quantity": 6,
+      "working_remaining": 0,
+      "fill_count": 1,
+      "average_fill_minor": 15000
+    },
+    {
+      "allocation_model": "phase7.bar-conservative/1.1.0",
+      "created_time": 1795661928067499704,
+      "direction": "short",
+      "instrument_id": "AAPL",
+      "intent_id": "7D510B84269910BFDC990D335F0493DD114E2AF19677823F5FA652A5BC6CC36E",
+      "quantity": 6,
+      "risk_decision": "APPROVE",
+      "source_capability": "BAR_OHLCV_1M",
+      "activation_time": 1795661928067502704,
+      "order_id": "5B8E13C4D9111363DB6BF749D830616B7814A1095225CC244ADF939B837262AB",
+      "state": "FILLED",
+      "participation_evidence": {
+        "bar_available_time": 1795661928067502704,
+        "bar_volume": 1000000,
+        "eligible_quantity": 10000,
+        "participation_cap": "1/100",
+        "previously_allocated": 0,
+        "volume_basis": null,
+        "volume_window_ns": null
+      },
+      "filled_quantity": 6,
+      "simulator_version": "phase7.bar-conservative/1.1.0",
+      "fill_model_registry_id": "simulation.bar_conservative",
+      "evidence_layer": "IMP_EXECUTION_SIMULATION",
+      "is_market_truth": false,
+      "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+      "execution_mode": "INTERNAL_SIMULATION",
+      "fill_clock_kind": "bar_available_time",
+      "order_created_clock_kind": "intent_created_time",
+      "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+      "build_id": "UNAVAILABLE",
+      "revision_source": "GIT_CHECKOUT",
+      "lineage_refs": [
+        {
+          "kind": "ACTION_DECISION",
+          "id": "AD-b36fc5ba8a7d2a881fb8e7a245a60d22b95bc29d63975449b1a96289a29f9885",
+          "schema_version": "1"
+        },
+        {
+          "kind": "ACTION_SNAPSHOT",
+          "id": "AS-5781c53b16b4ca442c5fd6ec0d59cb170ad6a641efb744328d4c5b8441232b5e",
+          "schema_version": "1"
+        },
+        {
+          "kind": "CANDIDATE_RUN",
+          "id": "RR-2a83a3a2a79b0be0d4d03f23c11c328b7ba927b9",
+          "schema_version": "1"
+        },
+        {
+          "kind": "OPPORTUNITY",
+          "id": "auto-opportunity-AAPL-1795660948096503700",
+          "schema_version": "1"
+        },
+        {
+          "kind": "DECISION_TRACE",
+          "id": "EDTR-12A04CADFC339E4506E25B71A9EC17436962F1307CD9F44DA92E862A306B17CC",
+          "schema_version": "1"
+        },
+        {
+          "kind": "PAPER_PREVIEW",
+          "id": "09AC266DF514E59D7517F7694C535AD04D179B9E0BD90B8D9013A52E09ECA7BE",
+          "schema_version": "1"
+        },
+        {
+          "kind": "PAPER_EXPERIMENT",
+          "id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+          "schema_version": "1"
+        }
+      ],
+      "submitted_quantity": 6,
+      "client_order_id": "PAI-63dc9ca6c0552576eb46140862712d177b53e9e9",
+      "idempotency_key": "PAI-63dc9ca6c0552576eb46140862712d177b53e9e9",
+      "execution_source": "INTERNAL",
+      "submitted_sequence": 10,
+      "side": "SELL",
+      "order_type": "MARKET",
+      "correlation_id": "opportunity:auto-opportunity-AAPL-1795660948096503700",
+      "decision_source_snapshot": {
+        "source_type": "watched_opportunity",
+        "source_id": "auto-opportunity-AAPL-1795660948096503700",
+        "headline": "Observed positive price change supports this assessment.",
+        "reasons": [
+          {
+            "code": "ACTION_DECISION",
+            "label": "AD-b36fc5ba8a7d2a881fb8e7a245a60d22b95bc29d63975449b1a96289a29f9885"
+          },
+          {
+            "code": "ACTION_SNAPSHOT",
+            "label": "AS-5781c53b16b4ca442c5fd6ec0d59cb170ad6a641efb744328d4c5b8441232b5e"
+          },
+          {
+            "code": "PAPER_AUTOMATION_POLICY",
+            "label": "PAP-7d844a0aef41d9d81eb0a990cbde325d"
+          },
+          {
+            "code": "PAPER_AUTOMATION_ARMING",
+            "label": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb"
+          }
+        ],
+        "source_time": 1795661928067496960
+      },
+      "desired_quantity": 6,
+      "symbol": "AAPL",
+      "instrument_kind": "TRADABLE_SECURITY",
+      "contract_multiplier": "1",
+      "currency": "USD",
+      "intent_digest": "C132502112F06173165667D4F2CEEC1C576612DE26D9F09BBE675FBA7CA3A80F",
+      "cumulative_filled_quantity": 6,
+      "working_remaining": 0,
+      "fill_count": 1,
+      "average_fill_minor": 15300
+    }
+  ],
+  "events": [
+    {
+      "sequence": 14,
+      "at": 1795661928.0674968,
+      "kind": "CYCLE",
+      "actions": [
+        {
+          "action": "EXIT",
+          "decision_id": "AD-b36fc5ba8a7d2a881fb8e7a245a60d22b95bc29d63975449b1a96289a29f9885",
+          "fill_price_minor": 15300,
+          "filled_quantity": 6,
+          "instrument_id": "AAPL",
+          "intent_id": "PAI-63dc9ca6c0552576eb46140862712d177b53e9e9",
+          "order_id": "5B8E13C4D9111363DB6BF749D830616B7814A1095225CC244ADF939B837262AB",
+          "order_state": "FILLED",
+          "outcome": "SUBMITTED",
+          "quantity": 6,
+          "reason_codes": [
+            "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+          ],
+          "side": "SELL",
+          "sizing": null
+        }
+      ],
+      "at_iso": "2026-11-26T02:58:48.067497Z",
+      "blockers": [],
+      "cycle_id": "PAC-f3cde0ef0fa89e236a10bdfc1eff7df1",
+      "error": null,
+      "missed_cycles_before": 0,
+      "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+      "scheduled_for": "2026-11-26T02:58:48.067497Z",
+      "session": {
+        "early_close_metadata": "UNAVAILABLE",
+        "label": "REGULAR",
+        "minutes_to_close": 300,
+        "session_date": "2026-10-05",
+        "trading_day": true
+      },
+      "status": "RUNNING",
+      "trigger": "SCHEDULED_CADENCE"
+    },
+    {
+      "sequence": 13,
+      "at": 1795661928.0674968,
+      "kind": "PAPER_INTENT_SUBMITTED",
+      "action": "EXIT",
+      "at_iso": "2026-11-26T02:58:48.067497Z",
+      "decision_id": "AD-b36fc5ba8a7d2a881fb8e7a245a60d22b95bc29d63975449b1a96289a29f9885",
+      "fill_price_minor": 15300,
+      "filled_quantity": 6,
+      "instrument_id": "AAPL",
+      "intent_id": "PAI-63dc9ca6c0552576eb46140862712d177b53e9e9",
+      "order_id": "5B8E13C4D9111363DB6BF749D830616B7814A1095225CC244ADF939B837262AB",
+      "order_state": "FILLED",
+      "outcome": "SUBMITTED",
+      "quantity": 6,
+      "reason_codes": [
+        "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+      ],
+      "side": "SELL",
+      "sizing": null
+    },
+    {
+      "sequence": 12,
+      "at": 1795661128.0674968,
+      "kind": "CYCLE",
+      "actions": [
+        {
+          "action": "ENTER",
+          "decision_id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+          "fill_price_minor": 15000,
+          "filled_quantity": 6,
+          "instrument_id": "AAPL",
+          "intent_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+          "order_id": "A5334CE8E218D8870091AE72EE8686E42F416B26E40B15BE7D094A20BE04FCDD",
+          "order_state": "FILLED",
+          "outcome": "SUBMITTED",
+          "quantity": 6,
+          "reason_codes": [
+            "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+          ],
+          "side": "BUY",
+          "sizing": {
+            "binding": "PRETRADE_RISK_ENGINE",
+            "bounds": {
+              "BUYING_POWER": 666,
+              "MAX_AGGREGATE_EXPOSURE": 66,
+              "MAX_PER_TRADE_RISK": 33,
+              "MAX_POSITION_NOTIONAL": 33,
+              "PAPER_ACCOUNT_MAX_ORDER_SHARES": 100,
+              "PAPER_ACCOUNT_MAX_POSITION_SHARES": 500
+            },
+            "pretrade_reduced_from": 33,
+            "quantity": 33
+          }
+        }
+      ],
+      "at_iso": "2026-11-26T02:45:28.067497Z",
+      "blockers": [],
+      "cycle_id": "PAC-d04350f27646554d31c28f829609b4e4",
+      "error": null,
+      "missed_cycles_before": 0,
+      "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+      "scheduled_for": "2026-11-26T02:45:28.067497Z",
+      "session": {
+        "early_close_metadata": "UNAVAILABLE",
+        "label": "REGULAR",
+        "minutes_to_close": 300,
+        "session_date": "2026-10-05",
+        "trading_day": true
+      },
+      "status": "RUNNING",
+      "trigger": "SCHEDULED_CADENCE"
+    },
+    {
+      "sequence": 11,
+      "at": 1795661128.0674968,
+      "kind": "PAPER_INTENT_SUBMITTED",
+      "action": "ENTER",
+      "at_iso": "2026-11-26T02:45:28.067497Z",
+      "decision_id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+      "fill_price_minor": 15000,
+      "filled_quantity": 6,
+      "instrument_id": "AAPL",
+      "intent_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+      "order_id": "A5334CE8E218D8870091AE72EE8686E42F416B26E40B15BE7D094A20BE04FCDD",
+      "order_state": "FILLED",
+      "outcome": "SUBMITTED",
+      "quantity": 6,
+      "reason_codes": [
+        "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+      ],
+      "side": "BUY",
+      "sizing": {
+        "binding": "PRETRADE_RISK_ENGINE",
+        "bounds": {
+          "BUYING_POWER": 666,
+          "MAX_AGGREGATE_EXPOSURE": 66,
+          "MAX_PER_TRADE_RISK": 33,
+          "MAX_POSITION_NOTIONAL": 33,
+          "PAPER_ACCOUNT_MAX_ORDER_SHARES": 100,
+          "PAPER_ACCOUNT_MAX_POSITION_SHARES": 500
+        },
+        "pretrade_reduced_from": 33,
+        "quantity": 33
+      }
+    },
+    {
+      "sequence": 10,
+      "at": 1795661068.0674968,
+      "kind": "CYCLE",
+      "actions": [
+        {
+          "action": "ENTER",
+          "decision_id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+          "instrument_id": "AAPL",
+          "intent_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+          "outcome": "DEFERRED",
+          "quantity": 6,
+          "reason_codes": [
+            "PRETRADE_REDUCED_REPREVIEW_NEXT_CYCLE"
+          ],
+          "side": "BUY",
+          "sizing": {
+            "binding": "PRETRADE_RISK_ENGINE",
+            "bounds": {
+              "BUYING_POWER": 666,
+              "MAX_AGGREGATE_EXPOSURE": 66,
+              "MAX_PER_TRADE_RISK": 33,
+              "MAX_POSITION_NOTIONAL": 33,
+              "PAPER_ACCOUNT_MAX_ORDER_SHARES": 100,
+              "PAPER_ACCOUNT_MAX_POSITION_SHARES": 500
+            },
+            "pretrade_reduced_from": 33,
+            "quantity": 33
+          }
+        }
+      ],
+      "at_iso": "2026-11-26T02:44:28.067497Z",
+      "blockers": [],
+      "cycle_id": "PAC-332cab9a01ea431444d27ec1f98141b3",
+      "error": null,
+      "missed_cycles_before": 0,
+      "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+      "scheduled_for": "2026-11-26T02:44:28.067497Z",
+      "session": {
+        "early_close_metadata": "UNAVAILABLE",
+        "label": "REGULAR",
+        "minutes_to_close": 300,
+        "session_date": "2026-10-05",
+        "trading_day": true
+      },
+      "status": "RUNNING",
+      "trigger": "SCHEDULED_CADENCE"
+    },
+    {
+      "sequence": 9,
+      "at": 1795661068.0674968,
+      "kind": "PAPER_INTENT_DEFERRED",
+      "action": "ENTER",
+      "at_iso": "2026-11-26T02:44:28.067497Z",
+      "decision_id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+      "instrument_id": "AAPL",
+      "intent_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+      "outcome": "DEFERRED",
+      "quantity": 6,
+      "reason_codes": [
+        "PRETRADE_REDUCED_REPREVIEW_NEXT_CYCLE"
+      ],
+      "side": "BUY",
+      "sizing": {
+        "binding": "PRETRADE_RISK_ENGINE",
+        "bounds": {
+          "BUYING_POWER": 666,
+          "MAX_AGGREGATE_EXPOSURE": 66,
+          "MAX_PER_TRADE_RISK": 33,
+          "MAX_POSITION_NOTIONAL": 33,
+          "PAPER_ACCOUNT_MAX_ORDER_SHARES": 100,
+          "PAPER_ACCOUNT_MAX_POSITION_SHARES": 500
+        },
+        "pretrade_reduced_from": 33,
+        "quantity": 33
+      }
+    },
+    {
+      "sequence": 8,
+      "at": 1795661068.0674968,
+      "kind": "UNIVERSE_RUN_DEFERRED",
+      "at_iso": "2026-11-26T02:44:28.067497Z",
+      "decision": "DEFER",
+      "minimum_separation_seconds": 1800,
+      "next_eligible_epoch": 1795662808.0674968,
+      "next_eligible_iso": "2026-11-26T03:13:28.067497Z",
+      "reason_codes": [
+        "UNIVERSE_MIN_SEPARATION"
+      ],
+      "remaining_seconds": 1740
+    },
+    {
+      "sequence": 7,
+      "at": 1795661068.0674968,
+      "kind": "UNIVERSE_RUN_FINISHED",
+      "adopted": true,
+      "ai_coverage_pct": 100.0,
+      "ai_evaluated_count": 7000,
+      "ai_rejected_count": null,
+      "at_iso": "2026-11-26T02:44:28.067497Z",
+      "candidate_run_id": "CU-AIR-1",
+      "coverage_complete": true,
+      "eligible_count": 7000,
+      "epoch": {
+        "completed": 0,
+        "eligible": 0,
+        "evaluated_in_epoch": 0,
+        "number": 1,
+        "turns_in_epoch": 0
+      },
+      "finished_at": "2026-10-05T14:05:00Z",
+      "model": {
+        "model_id": "controlled",
+        "provider_id": "fixture",
+        "runtime": "LOCAL_MODEL"
+      },
+      "model_calls": 3,
+      "provisional_count": 0,
+      "reason": null,
+      "required": null,
+      "run_id": "AIR-1",
+      "selected": [
+        "AAPL"
+      ],
+      "selection_complete": true,
+      "slice": null,
+      "slice_complete": false,
+      "status": "GLOBAL_SELECTION_COMPLETE",
+      "tokens_input": 1200,
+      "tokens_output": 300,
+      "universe_count": 7000
+    },
+    {
+      "sequence": 6,
+      "at": 1795661008.0674968,
+      "kind": "CYCLE",
+      "actions": [],
+      "at_iso": "2026-11-26T02:43:28.067497Z",
+      "blockers": [],
+      "cycle_id": "PAC-b0705427da73c9df0d52ede4232973bd",
+      "error": null,
+      "missed_cycles_before": 0,
+      "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+      "scheduled_for": "2026-11-26T02:43:28.067497Z",
+      "session": {
+        "early_close_metadata": "UNAVAILABLE",
+        "label": "REGULAR",
+        "minutes_to_close": 300,
+        "session_date": "2026-10-05",
+        "trading_day": true
+      },
+      "status": "RUNNING",
+      "trigger": "SCHEDULED_CADENCE"
+    },
+    {
+      "sequence": 5,
+      "at": 1795661008.0674968,
+      "kind": "UNIVERSE_RUN_STARTED",
+      "at_iso": "2026-11-26T02:43:28.067497Z",
+      "decision": "RUN",
+      "engine": {
+        "runtime": "LOCAL_MODEL"
+      },
+      "joined": false,
+      "reason_codes": [
+        "UNIVERSE_NO_COMPLETE_SELECTION"
+      ],
+      "run_id": "AIR-1",
+      "slice": {
+        "deadline": "2026-11-26T02:55:28.067497Z",
+        "epoch": 1,
+        "rows_with_prior_evaluation": 0
+      },
+      "spend_limit": null
+    },
+    {
+      "sequence": 4,
+      "at": 1795661008.0674968,
+      "kind": "SESSION_ACTIVATED",
+      "at_iso": "2026-11-26T02:43:28.067497Z",
+      "equity_basis": "SESSION_FIRST_VALUATION",
+      "session": "REGULAR",
+      "session_date": "2026-10-05",
+      "start_equity_minor": 10000000,
+      "valuation_quality": "CURRENT"
+    },
+    {
+      "sequence": 3,
+      "at": 1795660948.0674968,
+      "kind": "STARTED",
+      "at_iso": "2026-11-26T02:42:28.067497Z",
+      "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+      "run_id": "PAR-5cc1a0dc44c844c78117e2a7"
+    },
+    {
+      "sequence": 2,
+      "at": 1795660948.0674968,
+      "kind": "ARMED",
+      "arming_id": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb",
+      "at_iso": "2026-11-26T02:42:28.067497Z",
+      "operator": "test-owner",
+      "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d"
+    },
+    {
+      "sequence": 1,
+      "at": 1795660948.0674968,
+      "kind": "POLICY_CONFIGURED",
+      "at_iso": "2026-11-26T02:42:28.067497Z",
+      "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d"
+    }
+  ],
+  "report": {
+    "schema_version": "paper-automation-report/1.0.0",
+    "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+    "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+    "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+    "evidence_class": "SIMULATED_PAPER_FILLS_NOT_MARKET_TRUTH",
+    "statement": "Paper P&L is accounting of simulated fills against observed prices. It is not evidence of a profitable strategy or a durable edge, and this report changes no policy, limit, model or method.",
+    "fills": {
+      "count": 2,
+      "opening": 1,
+      "closing": 1,
+      "costs_minor": 0,
+      "slippage_model": "NOT_SEPARATELY_MODELED"
+    },
+    "outcomes": {
+      "closed_fills": 1,
+      "wins": 1,
+      "losses": 0,
+      "flat": 0,
+      "realized_pnl_minor": 1800,
+      "gross_win_minor": 1800,
+      "gross_loss_minor": 0,
+      "largest_win_minor": 1800,
+      "largest_loss_minor": null,
+      "sample_note": "Counts are fill-level and small samples say nothing about expectancy."
+    },
+    "portfolio": {
+      "equity_minor": 10001800,
+      "realized_pnl_minor": 1800,
+      "unrealized_pnl_minor": 0,
+      "total_pnl_minor": 1800,
+      "valuation_quality": "CURRENT",
+      "exposure_minor": 0,
+      "open_positions": 0,
+      "max_drawdown_minor_last_snapshots": 0,
+      "drawdown_basis": "PERSISTED_EQUITY_SNAPSHOTS_NEWEST_100"
+    },
+    "decisions": {
+      "intents": 2,
+      "submitted": 2,
+      "refused_or_deferred": 0,
+      "refusal_reasons": {},
+      "by_origin": {
+        "MODEL_PROPOSAL_GATED": 2,
+        "DETERMINISTIC_RISK_CONTROL": 0
+      },
+      "breakdown_scope": "LATEST_200_INTENTS",
+      "breakdown_count": 2
+    },
+    "ai": {
+      "universe_runs": 1,
+      "complete_runs": 1,
+      "incomplete_runs": 0,
+      "tokens_input": 1200,
+      "tokens_output": 300,
+      "models": [
+        "controlled"
+      ],
+      "breakdown_scope": "LATEST_200_UNIVERSE_RUN_EVENTS",
+      "breakdown_count": 1,
+      "reevaluation_model_calls_last_day": 3
+    },
+    "activity": {
+      "ARMED": 1,
+      "CYCLE": 4,
+      "PAPER_INTENT_DEFERRED": 1,
+      "PAPER_INTENT_SUBMITTED": 2,
+      "POLICY_CONFIGURED": 1,
+      "SESSION_ACTIVATED": 1,
+      "STARTED": 1,
+      "UNIVERSE_RUN_DEFERRED": 1,
+      "UNIVERSE_RUN_FINISHED": 1,
+      "UNIVERSE_RUN_STARTED": 1
+    },
+    "decision_day": {
+      "decisions": 3,
+      "by_state": {
+        "ENTER": 1,
+        "HOLD": 1,
+        "EXIT": 1
+      },
+      "blocker_occurrences": {},
+      "model_errors": {},
+      "window": {
+        "start": "2026-11-25T05:00:00Z",
+        "end": "2026-11-26T05:00:00Z"
+      },
+      "basis": "ACTION_DECISION_TIME_INDEX",
+      "session_date": "2026-11-25",
+      "state": "AVAILABLE"
+    },
+    "generated_at": "2026-11-26T03:05:28.067497Z",
+    "time_context": {
+      "market_event_time_ns": {
+        "oldest": null,
+        "newest": null
+      },
+      "market_receive_time_ns": {
+        "oldest": null,
+        "newest": null
+      },
+      "market_available_time_ns": {
+        "oldest": null,
+        "newest": null
+      },
+      "portfolio_valuation_time_ns": 1795660948231534400,
+      "controller_last_cycle_completed_at": "2026-11-26T03:05:28.067497Z",
+      "report_generated_at": "2026-11-26T03:05:28.067497Z",
+      "ui_refresh_time_ns": null,
+      "semantics": "MARK_CLOCKS_ARE_MARKET_DATA__VALUATION_AND_REPORT_CLOCKS_ARE_LOCAL__UI_REFRESH_IS_CLIENT_OWNED"
+    }
+  },
+  "status": {
+    "schema_version": "paper-automation-status/1.0.0",
+    "status": "RUNNING",
+    "status_label": "Running \u2014 evaluating and able to submit Paper orders",
+    "blockers": [],
+    "carry": {
+      "approved": {},
+      "blocked": [],
+      "closing": [],
+      "pending": {},
+      "reviewed": {},
+      "session_date": "2026-10-05"
+    },
+    "carry_ledger": {
+      "semantics": "LAST_CYCLE_CARRY_SNAPSHOT",
+      "current_holdings": "LEDGER_POSITIONS",
+      "pending_still_open": [],
+      "pending_absent_from_ledger": []
+    },
+    "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+    "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+    "policy": {
+      "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+      "ai": {
+        "allow_local_inference": true,
+        "allow_paid_inference": false,
+        "max_paid_requests_per_day": 0,
+        "max_paid_tokens_per_day": 0
+      },
+      "emergency_stop": {
+        "max_consecutive_failures": 3
+      },
+      "execution": {
+        "live_capital": false,
+        "mode": "INTERNAL_SIMULATION",
+        "provider": "INTERNAL"
+      },
+      "exits": {
+        "on_stop_breach": true,
+        "on_thesis_exit": true
+      },
+      "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+      "initial_capital_minor": 10000000,
+      "ledger_risk_policy_id": "D510ACD0DEADFC816EC474B75D685E66A95353BCF7EF35E4BEDA100BB2065792",
+      "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+      "risk": {
+        "allow_entries": true,
+        "allow_exits": true,
+        "allow_long": true,
+        "allow_short": false,
+        "allowed_universes": [
+          "US_EQUITIES"
+        ],
+        "assumed_adverse_move_bps": 200,
+        "max_aggregate_exposure_minor": 1000000,
+        "max_daily_loss_minor": 100000,
+        "max_open_positions": 2,
+        "max_per_trade_risk_minor": 10000,
+        "max_position_notional_minor": 500000,
+        "order_types": [
+          "MARKET"
+        ]
+      },
+      "schedule": {
+        "cadence_seconds": 60,
+        "no_new_entries_minutes_before_close": 15,
+        "sessions": [
+          "REGULAR"
+        ],
+        "universe_evaluation_interval_seconds": 1800
+      },
+      "schema_version": "paper-automation-policy/1.0.0",
+      "scope": {
+        "descending": false,
+        "filters": [],
+        "result_set": null,
+        "screen": "",
+        "search": "",
+        "sort": "symbol",
+        "universe": "US_EQUITIES",
+        "view": "Overview"
+      }
+    },
+    "armed": true,
+    "arming": {
+      "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+      "acknowledgement": "ARM_PAPER_ONLY_AUTOMATION",
+      "armed_at": "2026-11-26T02:42:28.067497Z",
+      "arming_id": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb",
+      "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+      "operator": "test-owner",
+      "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+      "scope": "INTERNAL_PAPER_SIMULATION_ONLY"
+    },
+    "emergency": null,
+    "desired_state": "RUNNING",
+    "run": {
+      "arming_id": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb",
+      "build_provenance": {
+        "build_id": "UNAVAILABLE",
+        "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+        "revision_source": "GIT_CHECKOUT",
+        "schema": "imp.record-provenance/1"
+      },
+      "owner_id": "process-a",
+      "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+      "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+      "started_at": "2026-11-26T02:42:28.067497Z"
+    },
+    "session": {
+      "label": "REGULAR",
+      "trading_day": true,
+      "session_date": "2026-10-05",
+      "minutes_to_close": 300,
+      "early_close_metadata": "UNAVAILABLE"
+    },
+    "session_eligible": true,
+    "liveness": {
+      "owner": "THIS_PROCESS",
+      "worker_alive": true,
+      "heartbeat_at": "2026-11-26T03:05:28.067497Z",
+      "lease_until": "2026-11-26T03:08:28.067497Z",
+      "cycle_count": 6,
+      "consecutive_failures": 0,
+      "last_error": null,
+      "last_scheduled": "2026-11-26T03:05:28.067497Z"
+    },
+    "last_cycle": {
+      "actions": [],
+      "authority": {
+        "allowed": true,
+        "blockers": [],
+        "data_mode": "FIXTURE_REPLAY",
+        "execution_authority": "AUTHORIZED",
+        "execution_deferred": false,
+        "execution_mode": "INTERNAL_SIMULATION"
+      },
+      "blockers": [],
+      "completed_at": "2026-11-26T03:05:28.067497Z",
+      "cycle_id": "PAC-aa8bc2af8a894abf2eba98451fb4f5bc",
+      "duration_ms": 0,
+      "error": null,
+      "missed_cycles_before": 0,
+      "provider": {
+        "data_mode": "CONTROLLED_FIXTURE",
+        "reasons": [],
+        "state": "CONNECTED"
+      },
+      "reevaluation": {
+        "candidate_count": 1,
+        "candidate_source": "FULL_UNIVERSE_SELECTION",
+        "cycle_id": "RC-145c56d7725f3e496f0a25770f3c1d04",
+        "cycle_status": "MATERIAL_CHANGE",
+        "model_call_count": 0,
+        "position_count": 0,
+        "readiness": "REEVALUATION_READY",
+        "reason_codes": []
+      },
+      "risk": {
+        "buying_power_minor": 10001800,
+        "cash_minor": 10001800,
+        "day_pnl_minor": 1800,
+        "equity_minor": 10001800,
+        "exposure_minor": 0,
+        "max_aggregate_exposure_minor": 1000000,
+        "max_daily_loss_minor": 100000,
+        "max_open_positions": 2,
+        "open_positions": 0,
+        "realized_pnl_minor": 1800,
+        "total_pnl_minor": 1800,
+        "unrealized_pnl_minor": 0,
+        "valuation_quality": "CURRENT"
+      },
+      "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+      "scheduled_for": "2026-11-26T03:05:28.067497Z",
+      "session": {
+        "early_close_metadata": "UNAVAILABLE",
+        "label": "REGULAR",
+        "minutes_to_close": 300,
+        "session_date": "2026-10-05",
+        "trading_day": true
+      },
+      "started_at": "2026-11-26T03:05:28.067497Z",
+      "status": "RUNNING",
+      "trigger": "SCHEDULED_CADENCE",
+      "universe": {
+        "decision": {
+          "decision": "DEFER",
+          "detail": {
+            "minimum_separation_seconds": 1800,
+            "remaining_seconds": 480
+          },
+          "next_eligible_epoch": 1795662808.0674968,
+          "reason_codes": [
+            "UNIVERSE_MIN_SEPARATION"
+          ]
+        },
+        "last_result": {
+          "adopted": true,
+          "ai_coverage_pct": 100.0,
+          "ai_evaluated_count": 7000,
+          "ai_rejected_count": null,
+          "candidate_run_id": "CU-AIR-1",
+          "coverage_complete": true,
+          "eligible_count": 7000,
+          "epoch": {
+            "completed": 0,
+            "eligible": 0,
+            "evaluated_in_epoch": 0,
+            "number": 1,
+            "turns_in_epoch": 0
+          },
+          "finished_at": "2026-10-05T14:05:00Z",
+          "model": {
+            "model_id": "controlled",
+            "provider_id": "fixture",
+            "runtime": "LOCAL_MODEL"
+          },
+          "model_calls": 3,
+          "provisional_count": 0,
+          "reason": null,
+          "required": null,
+          "run_id": "AIR-1",
+          "selected": [
+            "AAPL"
+          ],
+          "selection_complete": true,
+          "slice": null,
+          "slice_complete": false,
+          "status": "GLOBAL_SELECTION_COMPLETE",
+          "tokens_input": 1200,
+          "tokens_output": 300,
+          "universe_count": 7000
+        },
+        "next_due": "2026-11-26T03:13:28.067497Z",
+        "state": "IDLE",
+        "withheld": null
+      }
+    },
+    "universe": {
+      "active_run_id": null,
+      "adopted_at": "2026-10-05T14:05:00Z",
+      "adopted_run_id": "CU-AIR-1",
+      "epoch": {
+        "completed": 0,
+        "number": 1,
+        "runs": [
+          {
+            "evaluated_epoch": 1795661008.0674968,
+            "run_id": "AIR-1"
+          }
+        ],
+        "started_at": "2026-11-26T02:43:28.067497Z",
+        "started_epoch": 1795661008.0674968,
+        "prior_turns_count": 0,
+        "prior_evaluated_count": 0
+      },
+      "last_complete": {
+        "candidate_run_id": "CU-AIR-1",
+        "finished_at": "2026-10-05T14:05:00Z",
+        "finished_at_epoch": 1791209100.0,
+        "run_id": "AIR-1",
+        "universe_count": 7000
+      },
+      "last_complete_fingerprint": {
+        "schema": "universe-fingerprint/1.0.0",
+        "scope": "d9c7fa32c770995f1a797183beb463f542f717e7cb552e59e5f8a3f05cf867ab",
+        "session_date": "2026-10-05",
+        "universe_count": null
+      },
+      "last_decision": {
+        "at_iso": "2026-11-26T03:05:28.067497Z",
+        "decision": "DEFER",
+        "detail": {
+          "minimum_separation_seconds": 1800,
+          "remaining_seconds": 480
+        },
+        "next_eligible_epoch": 1795662808.0674968,
+        "next_eligible_iso": "2026-11-26T03:13:28.067497Z",
+        "reason_codes": [
+          "UNIVERSE_MIN_SEPARATION"
+        ]
+      },
+      "last_result": {
+        "adopted": true,
+        "ai_coverage_pct": 100.0,
+        "ai_evaluated_count": 7000,
+        "ai_rejected_count": null,
+        "candidate_run_id": "CU-AIR-1",
+        "coverage_complete": true,
+        "eligible_count": 7000,
+        "epoch": {
+          "completed": 0,
+          "eligible": 0,
+          "evaluated_in_epoch": 0,
+          "number": 1,
+          "turns_in_epoch": 0
+        },
+        "finished_at": "2026-10-05T14:05:00Z",
+        "model": {
+          "model_id": "controlled",
+          "provider_id": "fixture",
+          "runtime": "LOCAL_MODEL"
+        },
+        "model_calls": 3,
+        "provisional_count": 0,
+        "reason": null,
+        "required": null,
+        "run_id": "AIR-1",
+        "selected": [
+          "AAPL"
+        ],
+        "selection_complete": true,
+        "slice": null,
+        "slice_complete": false,
+        "status": "GLOBAL_SELECTION_COMPLETE",
+        "tokens_input": 1200,
+        "tokens_output": 300,
+        "universe_count": 7000
+      },
+      "last_started_epoch": 1795661008.0674968,
+      "origin": "AUTOMATION",
+      "run_fingerprint": {
+        "schema": "universe-fingerprint/1.0.0",
+        "scope": "d9c7fa32c770995f1a797183beb463f542f717e7cb552e59e5f8a3f05cf867ab",
+        "session_date": "2026-10-05",
+        "universe_count": null
+      },
+      "withheld": null
+    },
+    "candidate_quotes": [],
+    "risk": {
+      "open_positions": 0,
+      "max_open_positions": 2,
+      "exposure_minor": 0,
+      "max_aggregate_exposure_minor": 1000000,
+      "day_pnl_minor": 1800,
+      "max_daily_loss_minor": 100000,
+      "valuation_quality": "CURRENT",
+      "equity_minor": 10001800,
+      "cash_minor": 10001800,
+      "buying_power_minor": 10001800,
+      "realized_pnl_minor": 1800,
+      "unrealized_pnl_minor": 0,
+      "total_pnl_minor": 1800
+    },
+    "scheduling": {
+      "policy": {
+        "min_separation_seconds": 1800,
+        "max_age_seconds": null,
+        "material_change_trigger": null,
+        "max_runs_per_day": null,
+        "optional_fields": [
+          "scopes",
+          "schedule.universe_material_change_trigger",
+          "schedule.universe_max_age_seconds",
+          "schedule.universe_max_runs_per_day",
+          "risk.max_hold_sessions",
+          "risk.max_overnight_exposure_minor",
+          "risk.max_overnight_positions",
+          "ai.decision_engine",
+          "ai.max_paid_finalists",
+          "ai.paid_triggers",
+          "ai.ranking_engine",
+          "ai.review_engine"
+        ]
+      },
+      "adaptive": false,
+      "last_decision": {
+        "at_iso": "2026-11-26T03:05:28.067497Z",
+        "decision": "DEFER",
+        "detail": {
+          "minimum_separation_seconds": 1800,
+          "remaining_seconds": 480
+        },
+        "next_eligible_epoch": 1795662808.0674968,
+        "next_eligible_iso": "2026-11-26T03:13:28.067497Z",
+        "reason_codes": [
+          "UNIVERSE_MIN_SEPARATION"
+        ]
+      },
+      "next_eligible_epoch": 1795662808.0674968,
+      "next_eligible": "2026-11-26T03:13:28.067497Z",
+      "last_complete": {
+        "candidate_run_id": "CU-AIR-1",
+        "finished_at": "2026-10-05T14:05:00Z",
+        "finished_at_epoch": 1791209100.0,
+        "run_id": "AIR-1",
+        "universe_count": 7000
+      },
+      "last_complete_fingerprint": {
+        "schema": "universe-fingerprint/1.0.0",
+        "scope": "d9c7fa32c770995f1a797183beb463f542f717e7cb552e59e5f8a3f05cf867ab",
+        "session_date": "2026-10-05",
+        "universe_count": null
+      },
+      "active_run_id": null,
+      "withheld": null,
+      "failure": null,
+      "runs_today": {
+        "started": 1,
+        "limit": null
+      }
+    },
+    "day": {
+      "basis": "SESSION_FIRST_VALUATION",
+      "captured_at": "2026-11-26T02:43:28.067497Z",
+      "last_equity_minor": 10001800,
+      "session_date": "2026-10-05",
+      "start_equity_minor": 10000000
+    },
+    "positions": [],
+    "working_orders": [],
+    "recent_intents": [
+      {
+        "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+        "action": "EXIT",
+        "arming_id": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb",
+        "attempts": 1,
+        "build_provenance": {
+          "build_id": "UNAVAILABLE",
+          "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+          "revision_source": "GIT_CHECKOUT",
+          "schema": "imp.record-provenance/1"
+        },
+        "created_at": "2026-11-26T02:58:48.067497Z",
+        "created_build_provenance": {
+          "build_id": "UNAVAILABLE",
+          "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+          "revision_source": "GIT_CHECKOUT",
+          "schema": "imp.record-provenance/1"
+        },
+        "decision_id": "AD-b36fc5ba8a7d2a881fb8e7a245a60d22b95bc29d63975449b1a96289a29f9885",
+        "decision_origin": "MODEL_PROPOSAL_GATED",
+        "evidence_snapshot_id": "AS-5781c53b16b4ca442c5fd6ec0d59cb170ad6a641efb744328d4c5b8441232b5e",
+        "fill_kind": "SIMULATED_FILL",
+        "fill_price_minor": 15300,
+        "filled_quantity": 6,
+        "instrument_id": "AAPL",
+        "intent_id": "PAI-63dc9ca6c0552576eb46140862712d177b53e9e9",
+        "is_market_truth": false,
+        "model": {
+          "model_id": "controlled",
+          "provider_id": "fixture"
+        },
+        "order_id": "5B8E13C4D9111363DB6BF749D830616B7814A1095225CC244ADF939B837262AB",
+        "order_state": "FILLED",
+        "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+        "preview_id": "09AC266DF514E59D7517F7694C535AD04D179B9E0BD90B8D9013A52E09ECA7BE",
+        "quantity": 6,
+        "reason_codes": [
+          "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+        ],
+        "risk_decision_id": null,
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "side": "SELL",
+        "sizing": null,
+        "state": "SUBMITTED",
+        "updated_at": "2026-11-26T02:58:48.067497Z",
+        "updated_epoch": 1795661928.0674968,
+        "latest_order_state": "FILLED"
+      },
+      {
+        "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+        "action": "ENTER",
+        "arming_id": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb",
+        "attempts": 2,
+        "build_provenance": {
+          "build_id": "UNAVAILABLE",
+          "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+          "revision_source": "GIT_CHECKOUT",
+          "schema": "imp.record-provenance/1"
+        },
+        "created_at": "2026-11-26T02:44:28.067497Z",
+        "created_build_provenance": {
+          "build_id": "UNAVAILABLE",
+          "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+          "revision_source": "GIT_CHECKOUT",
+          "schema": "imp.record-provenance/1"
+        },
+        "decision_id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+        "decision_origin": "MODEL_PROPOSAL_GATED",
+        "evidence_snapshot_id": "AS-970a621ecd51d8267126457c7a973bec982c35c4b8340edb9e5e8a7040bdb64f",
+        "fill_kind": "SIMULATED_FILL",
+        "fill_price_minor": 15000,
+        "filled_quantity": 6,
+        "instrument_id": "AAPL",
+        "intent_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+        "is_market_truth": false,
+        "model": {
+          "model_id": "controlled",
+          "provider_id": "fixture"
+        },
+        "order_id": "A5334CE8E218D8870091AE72EE8686E42F416B26E40B15BE7D094A20BE04FCDD",
+        "order_state": "FILLED",
+        "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+        "pretrade_approved_quantity": 6,
+        "preview_id": "33CECDEBE60EC0FB57EA9F8CCAA6299308AADF1D6E6BDADF0705E8B1F7EDBC8F",
+        "quantity": 6,
+        "reason_codes": [
+          "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+        ],
+        "risk_decision_id": "RISK-a7c2e5257c4410fb9c24f506d10ed11a8331f45f23f7730bb8bf7ee0090b4cd8",
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "side": "BUY",
+        "sizing": {
+          "binding": "PRETRADE_RISK_ENGINE",
+          "bounds": {
+            "BUYING_POWER": 666,
+            "MAX_AGGREGATE_EXPOSURE": 66,
+            "MAX_PER_TRADE_RISK": 33,
+            "MAX_POSITION_NOTIONAL": 33,
+            "PAPER_ACCOUNT_MAX_ORDER_SHARES": 100,
+            "PAPER_ACCOUNT_MAX_POSITION_SHARES": 500
+          },
+          "pretrade_reduced_from": 33,
+          "quantity": 33
+        },
+        "state": "SUBMITTED",
+        "updated_at": "2026-11-26T02:45:28.067497Z",
+        "updated_epoch": 1795661128.0674968,
+        "latest_order_state": "FILLED"
+      }
+    ],
+    "provider": {
+      "data_mode": "CONTROLLED_FIXTURE",
+      "reasons": [],
+      "state": "CONNECTED"
+    },
+    "engine": {
+      "state": "AVAILABLE",
+      "reason": null,
+      "provider_id": "fixture",
+      "model_id": "controlled",
+      "runtime": "LOCAL_MODEL",
+      "budget": null,
+      "readiness": null
+    },
+    "spending": {
+      "allowed": true,
+      "reason": null
+    },
+    "required_configuration": [
+      "scope",
+      "schedule.sessions",
+      "schedule.cadence_seconds",
+      "schedule.universe_evaluation_interval_seconds",
+      "schedule.no_new_entries_minutes_before_close",
+      "risk.max_position_notional_minor",
+      "risk.max_aggregate_exposure_minor",
+      "risk.max_open_positions",
+      "risk.max_daily_loss_minor",
+      "risk.max_per_trade_risk_minor",
+      "risk.assumed_adverse_move_bps",
+      "risk.allowed_universes",
+      "risk.order_types",
+      "risk.allow_long",
+      "risk.allow_short",
+      "risk.allow_entries",
+      "risk.allow_exits",
+      "exits.on_stop_breach",
+      "exits.on_thesis_exit",
+      "ai.allow_local_inference",
+      "ai.allow_paid_inference",
+      "ai.max_paid_requests_per_day",
+      "ai.max_paid_tokens_per_day",
+      "emergency_stop.max_consecutive_failures"
+    ],
+    "arm_acknowledgement": "ARM_PAPER_ONLY_AUTOMATION",
+    "boundary": {
+      "execution": "INTERNAL_PAPER_SIMULATION_ONLY",
+      "live_capital": false,
+      "real_money_order_routes": "NOT_REACHABLE_FROM_AUTOMATION",
+      "execution_mode": "INTERNAL_SIMULATION",
+      "execution_provider": "INTERNAL",
+      "execution_authority": "AUTHORIZED"
+    },
+    "authority": {
+      "allowed": true,
+      "blockers": [],
+      "execution_mode": "INTERNAL_SIMULATION",
+      "execution_authority": "AUTHORIZED",
+      "execution_deferred": false,
+      "data_mode": "FIXTURE_REPLAY"
+    },
+    "durability": "SQLITE_LOCAL_STATE",
+    "evaluated_at": "2026-11-26T03:05:28.067497Z"
+  },
+  "steps": [
+    {
+      "stage": "start",
+      "result": {
+        "schema_version": "paper-automation-status/1.0.0",
+        "status": "RUNNING",
+        "status_label": "Running \u2014 evaluating and able to submit Paper orders",
+        "blockers": [],
+        "carry": {},
+        "carry_ledger": {
+          "semantics": "LAST_CYCLE_CARRY_SNAPSHOT",
+          "current_holdings": "LEDGER_POSITIONS",
+          "pending_still_open": [],
+          "pending_absent_from_ledger": []
+        },
+        "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+        "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+        "policy": {
+          "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+          "ai": {
+            "allow_local_inference": true,
+            "allow_paid_inference": false,
+            "max_paid_requests_per_day": 0,
+            "max_paid_tokens_per_day": 0
+          },
+          "emergency_stop": {
+            "max_consecutive_failures": 3
+          },
+          "execution": {
+            "live_capital": false,
+            "mode": "INTERNAL_SIMULATION",
+            "provider": "INTERNAL"
+          },
+          "exits": {
+            "on_stop_breach": true,
+            "on_thesis_exit": true
+          },
+          "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+          "initial_capital_minor": 10000000,
+          "ledger_risk_policy_id": "D510ACD0DEADFC816EC474B75D685E66A95353BCF7EF35E4BEDA100BB2065792",
+          "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+          "risk": {
+            "allow_entries": true,
+            "allow_exits": true,
+            "allow_long": true,
+            "allow_short": false,
+            "allowed_universes": [
+              "US_EQUITIES"
+            ],
+            "assumed_adverse_move_bps": 200,
+            "max_aggregate_exposure_minor": 1000000,
+            "max_daily_loss_minor": 100000,
+            "max_open_positions": 2,
+            "max_per_trade_risk_minor": 10000,
+            "max_position_notional_minor": 500000,
+            "order_types": [
+              "MARKET"
+            ]
+          },
+          "schedule": {
+            "cadence_seconds": 60,
+            "no_new_entries_minutes_before_close": 15,
+            "sessions": [
+              "REGULAR"
+            ],
+            "universe_evaluation_interval_seconds": 1800
+          },
+          "schema_version": "paper-automation-policy/1.0.0",
+          "scope": {
+            "descending": false,
+            "filters": [],
+            "result_set": null,
+            "screen": "",
+            "search": "",
+            "sort": "symbol",
+            "universe": "US_EQUITIES",
+            "view": "Overview"
+          }
+        },
+        "armed": true,
+        "arming": {
+          "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+          "acknowledgement": "ARM_PAPER_ONLY_AUTOMATION",
+          "armed_at": "2026-11-26T02:42:28.067497Z",
+          "arming_id": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb",
+          "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+          "operator": "test-owner",
+          "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+          "scope": "INTERNAL_PAPER_SIMULATION_ONLY"
+        },
+        "emergency": null,
+        "desired_state": "RUNNING",
+        "run": {
+          "arming_id": "PAA-26faec6eda9d868bc1d5193d8e9b6fdb",
+          "build_provenance": {
+            "build_id": "UNAVAILABLE",
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "revision_source": "GIT_CHECKOUT",
+            "schema": "imp.record-provenance/1"
+          },
+          "owner_id": "process-a",
+          "policy_id": "PAP-7d844a0aef41d9d81eb0a990cbde325d",
+          "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+          "started_at": "2026-11-26T02:42:28.067497Z"
+        },
+        "session": {
+          "label": "REGULAR",
+          "trading_day": true,
+          "session_date": "2026-10-05",
+          "minutes_to_close": 300,
+          "early_close_metadata": "UNAVAILABLE"
+        },
+        "session_eligible": true,
+        "liveness": {
+          "owner": "THIS_PROCESS",
+          "worker_alive": true,
+          "heartbeat_at": "2026-11-26T02:42:28.067497Z",
+          "lease_until": "2026-11-26T02:45:28.067497Z",
+          "cycle_count": 0,
+          "consecutive_failures": 0,
+          "last_error": null,
+          "last_scheduled": null
+        },
+        "last_cycle": null,
+        "universe": {
+          "active_run_id": null,
+          "adopted_at": null,
+          "adopted_run_id": null,
+          "last_result": null,
+          "last_started_epoch": null
+        },
+        "candidate_quotes": [],
+        "risk": {
+          "open_positions": 0,
+          "max_open_positions": 2,
+          "exposure_minor": 0,
+          "max_aggregate_exposure_minor": 1000000,
+          "day_pnl_minor": null,
+          "max_daily_loss_minor": 100000,
+          "valuation_quality": "CURRENT",
+          "equity_minor": 10000000,
+          "cash_minor": 10000000,
+          "buying_power_minor": 10000000,
+          "realized_pnl_minor": 0,
+          "unrealized_pnl_minor": 0,
+          "total_pnl_minor": 0
+        },
+        "scheduling": {
+          "policy": {
+            "min_separation_seconds": 1800,
+            "max_age_seconds": null,
+            "material_change_trigger": null,
+            "max_runs_per_day": null,
+            "optional_fields": [
+              "scopes",
+              "schedule.universe_material_change_trigger",
+              "schedule.universe_max_age_seconds",
+              "schedule.universe_max_runs_per_day",
+              "risk.max_hold_sessions",
+              "risk.max_overnight_exposure_minor",
+              "risk.max_overnight_positions",
+              "ai.decision_engine",
+              "ai.max_paid_finalists",
+              "ai.paid_triggers",
+              "ai.ranking_engine",
+              "ai.review_engine"
+            ]
+          },
+          "adaptive": false,
+          "last_decision": null,
+          "next_eligible_epoch": null,
+          "next_eligible": null,
+          "last_complete": null,
+          "last_complete_fingerprint": null,
+          "active_run_id": null,
+          "withheld": null,
+          "failure": null,
+          "runs_today": {
+            "started": 0,
+            "limit": null
+          }
+        },
+        "day": null,
+        "positions": [],
+        "working_orders": [],
+        "recent_intents": [],
+        "provider": null,
+        "engine": {
+          "state": "AVAILABLE",
+          "reason": null,
+          "provider_id": "fixture",
+          "model_id": "controlled",
+          "runtime": "LOCAL_MODEL",
+          "budget": null,
+          "readiness": null
+        },
+        "spending": {
+          "allowed": true,
+          "reason": null
+        },
+        "required_configuration": [
+          "scope",
+          "schedule.sessions",
+          "schedule.cadence_seconds",
+          "schedule.universe_evaluation_interval_seconds",
+          "schedule.no_new_entries_minutes_before_close",
+          "risk.max_position_notional_minor",
+          "risk.max_aggregate_exposure_minor",
+          "risk.max_open_positions",
+          "risk.max_daily_loss_minor",
+          "risk.max_per_trade_risk_minor",
+          "risk.assumed_adverse_move_bps",
+          "risk.allowed_universes",
+          "risk.order_types",
+          "risk.allow_long",
+          "risk.allow_short",
+          "risk.allow_entries",
+          "risk.allow_exits",
+          "exits.on_stop_breach",
+          "exits.on_thesis_exit",
+          "ai.allow_local_inference",
+          "ai.allow_paid_inference",
+          "ai.max_paid_requests_per_day",
+          "ai.max_paid_tokens_per_day",
+          "emergency_stop.max_consecutive_failures"
+        ],
+        "arm_acknowledgement": "ARM_PAPER_ONLY_AUTOMATION",
+        "boundary": {
+          "execution": "INTERNAL_PAPER_SIMULATION_ONLY",
+          "live_capital": false,
+          "real_money_order_routes": "NOT_REACHABLE_FROM_AUTOMATION",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "execution_authority": "AUTHORIZED"
+        },
+        "authority": {
+          "allowed": true,
+          "blockers": [],
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_authority": "AUTHORIZED",
+          "execution_deferred": false,
+          "data_mode": "FIXTURE_REPLAY"
+        },
+        "durability": "SQLITE_LOCAL_STATE",
+        "evaluated_at": "2026-11-26T02:42:28.067497Z"
+      }
+    },
+    {
+      "stage": "cycle-1-intake",
+      "result": {
+        "cycle_id": "PAC-b0705427da73c9df0d52ede4232973bd",
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "trigger": "SCHEDULED_CADENCE",
+        "scheduled_for": "2026-11-26T02:43:28.067497Z",
+        "started_at": "2026-11-26T02:43:28.067497Z",
+        "missed_cycles_before": 0,
+        "blockers": [],
+        "actions": [],
+        "session": {
+          "label": "REGULAR",
+          "trading_day": true,
+          "session_date": "2026-10-05",
+          "minutes_to_close": 300,
+          "early_close_metadata": "UNAVAILABLE"
+        },
+        "provider": {
+          "state": "CONNECTED",
+          "data_mode": "CONTROLLED_FIXTURE",
+          "reasons": []
+        },
+        "reevaluation": {
+          "cycle_id": "RC-a8d3f78311949e37f50840c211a795bf",
+          "cycle_status": "NO_MATERIAL_CHANGE",
+          "reason_codes": [],
+          "position_count": 0,
+          "candidate_count": 0,
+          "model_call_count": 0,
+          "candidate_source": "FULL_UNIVERSE_SELECTION",
+          "readiness": "REEVALUATION_READY"
+        },
+        "universe": {
+          "state": "STARTED",
+          "run_id": "AIR-1"
+        },
+        "risk": {
+          "open_positions": 0,
+          "max_open_positions": 2,
+          "exposure_minor": 0,
+          "max_aggregate_exposure_minor": 1000000,
+          "day_pnl_minor": 0,
+          "max_daily_loss_minor": 100000,
+          "valuation_quality": "CURRENT",
+          "equity_minor": 10000000,
+          "cash_minor": 10000000,
+          "buying_power_minor": 10000000,
+          "realized_pnl_minor": 0,
+          "unrealized_pnl_minor": 0,
+          "total_pnl_minor": 0
+        },
+        "error": null,
+        "authority": {
+          "allowed": true,
+          "blockers": [],
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_authority": "AUTHORIZED",
+          "execution_deferred": false,
+          "data_mode": "FIXTURE_REPLAY"
+        },
+        "status": "RUNNING",
+        "completed_at": "2026-11-26T02:43:28.067497Z",
+        "duration_ms": 0
+      }
+    },
+    {
+      "stage": "select",
+      "result": {
+        "run_id": "AIR-1"
+      }
+    },
+    {
+      "stage": "cycle-2-defer",
+      "result": {
+        "cycle_id": "PAC-332cab9a01ea431444d27ec1f98141b3",
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "trigger": "SCHEDULED_CADENCE",
+        "scheduled_for": "2026-11-26T02:44:28.067497Z",
+        "started_at": "2026-11-26T02:44:28.067497Z",
+        "missed_cycles_before": 0,
+        "blockers": [],
+        "actions": [
+          {
+            "decision_id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+            "instrument_id": "AAPL",
+            "action": "ENTER",
+            "intent_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+            "outcome": "DEFERRED",
+            "reason_codes": [
+              "PRETRADE_REDUCED_REPREVIEW_NEXT_CYCLE"
+            ],
+            "quantity": 6,
+            "side": "BUY",
+            "sizing": {
+              "quantity": 33,
+              "binding": "PRETRADE_RISK_ENGINE",
+              "bounds": {
+                "MAX_POSITION_NOTIONAL": 33,
+                "MAX_PER_TRADE_RISK": 33,
+                "MAX_AGGREGATE_EXPOSURE": 66,
+                "BUYING_POWER": 666,
+                "PAPER_ACCOUNT_MAX_ORDER_SHARES": 100,
+                "PAPER_ACCOUNT_MAX_POSITION_SHARES": 500
+              },
+              "pretrade_reduced_from": 33
+            }
+          }
+        ],
+        "session": {
+          "label": "REGULAR",
+          "trading_day": true,
+          "session_date": "2026-10-05",
+          "minutes_to_close": 300,
+          "early_close_metadata": "UNAVAILABLE"
+        },
+        "provider": {
+          "state": "CONNECTED",
+          "data_mode": "CONTROLLED_FIXTURE",
+          "reasons": []
+        },
+        "reevaluation": {
+          "cycle_id": "RC-adbd24d5cf58ea9775e0643e53b8949f",
+          "cycle_status": "MATERIAL_CHANGE",
+          "reason_codes": [],
+          "position_count": 0,
+          "candidate_count": 1,
+          "model_call_count": 1,
+          "candidate_source": "FULL_UNIVERSE_SELECTION",
+          "readiness": "REEVALUATION_READY"
+        },
+        "universe": {
+          "state": "IDLE",
+          "last_result": {
+            "run_id": "AIR-1",
+            "status": "GLOBAL_SELECTION_COMPLETE",
+            "reason": null,
+            "finished_at": "2026-10-05T14:05:00Z",
+            "universe_count": 7000,
+            "eligible_count": 7000,
+            "ai_evaluated_count": 7000,
+            "ai_coverage_pct": 100.0,
+            "coverage_complete": true,
+            "selection_complete": true,
+            "selected": [
+              "AAPL"
+            ],
+            "provisional_count": 0,
+            "model": {
+              "provider_id": "fixture",
+              "model_id": "controlled",
+              "runtime": "LOCAL_MODEL"
+            },
+            "tokens_input": 1200,
+            "tokens_output": 300,
+            "model_calls": 3,
+            "candidate_run_id": "CU-AIR-1",
+            "required": null,
+            "adopted": true,
+            "slice_complete": false,
+            "slice": null,
+            "ai_rejected_count": null,
+            "epoch": {
+              "number": 1,
+              "eligible": 0,
+              "evaluated_in_epoch": 0,
+              "turns_in_epoch": 0,
+              "completed": 0
+            }
+          },
+          "withheld": null,
+          "decision": {
+            "decision": "DEFER",
+            "reason_codes": [
+              "UNIVERSE_MIN_SEPARATION"
+            ],
+            "next_eligible_epoch": 1795662808.0674968,
+            "detail": {
+              "remaining_seconds": 1740,
+              "minimum_separation_seconds": 1800
+            }
+          },
+          "next_due": "2026-11-26T03:13:28.067497Z"
+        },
+        "risk": {
+          "open_positions": 0,
+          "max_open_positions": 2,
+          "exposure_minor": 0,
+          "max_aggregate_exposure_minor": 1000000,
+          "day_pnl_minor": 0,
+          "max_daily_loss_minor": 100000,
+          "valuation_quality": "CURRENT",
+          "equity_minor": 10000000,
+          "cash_minor": 10000000,
+          "buying_power_minor": 10000000,
+          "realized_pnl_minor": 0,
+          "unrealized_pnl_minor": 0,
+          "total_pnl_minor": 0
+        },
+        "error": null,
+        "authority": {
+          "allowed": true,
+          "blockers": [],
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_authority": "AUTHORIZED",
+          "execution_deferred": false,
+          "data_mode": "FIXTURE_REPLAY"
+        },
+        "status": "RUNNING",
+        "completed_at": "2026-11-26T02:44:28.067497Z",
+        "duration_ms": 0
+      }
+    },
+    {
+      "stage": "cycle-3-submit",
+      "result": {
+        "cycle_id": "PAC-d04350f27646554d31c28f829609b4e4",
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "trigger": "SCHEDULED_CADENCE",
+        "scheduled_for": "2026-11-26T02:45:28.067497Z",
+        "started_at": "2026-11-26T02:45:28.067497Z",
+        "missed_cycles_before": 0,
+        "blockers": [],
+        "actions": [
+          {
+            "decision_id": "AD-99a0b57b4301f9e031bf5f0059287ebe298ad5ea573931452a54fd47808600fa",
+            "instrument_id": "AAPL",
+            "action": "ENTER",
+            "intent_id": "PAI-125d831e4bd12dd9bb23f9c606f268e16045bdd6",
+            "outcome": "SUBMITTED",
+            "reason_codes": [
+              "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+            ],
+            "quantity": 6,
+            "side": "BUY",
+            "order_id": "A5334CE8E218D8870091AE72EE8686E42F416B26E40B15BE7D094A20BE04FCDD",
+            "order_state": "FILLED",
+            "filled_quantity": 6,
+            "fill_price_minor": 15000,
+            "sizing": {
+              "quantity": 33,
+              "binding": "PRETRADE_RISK_ENGINE",
+              "bounds": {
+                "MAX_POSITION_NOTIONAL": 33,
+                "MAX_PER_TRADE_RISK": 33,
+                "MAX_AGGREGATE_EXPOSURE": 66,
+                "BUYING_POWER": 666,
+                "PAPER_ACCOUNT_MAX_ORDER_SHARES": 100,
+                "PAPER_ACCOUNT_MAX_POSITION_SHARES": 500
+              },
+              "pretrade_reduced_from": 33
+            }
+          }
+        ],
+        "session": {
+          "label": "REGULAR",
+          "trading_day": true,
+          "session_date": "2026-10-05",
+          "minutes_to_close": 300,
+          "early_close_metadata": "UNAVAILABLE"
+        },
+        "provider": {
+          "state": "CONNECTED",
+          "data_mode": "CONTROLLED_FIXTURE",
+          "reasons": []
+        },
+        "reevaluation": {
+          "cycle_id": "RC-ac1c151d0ac665ffb5c83121a2334815",
+          "cycle_status": "NO_MATERIAL_CHANGE",
+          "reason_codes": [],
+          "position_count": 0,
+          "candidate_count": 1,
+          "model_call_count": 0,
+          "candidate_source": "FULL_UNIVERSE_SELECTION",
+          "readiness": "REEVALUATION_READY"
+        },
+        "universe": {
+          "state": "IDLE",
+          "last_result": {
+            "adopted": true,
+            "ai_coverage_pct": 100.0,
+            "ai_evaluated_count": 7000,
+            "ai_rejected_count": null,
+            "candidate_run_id": "CU-AIR-1",
+            "coverage_complete": true,
+            "eligible_count": 7000,
+            "epoch": {
+              "completed": 0,
+              "eligible": 0,
+              "evaluated_in_epoch": 0,
+              "number": 1,
+              "turns_in_epoch": 0
+            },
+            "finished_at": "2026-10-05T14:05:00Z",
+            "model": {
+              "model_id": "controlled",
+              "provider_id": "fixture",
+              "runtime": "LOCAL_MODEL"
+            },
+            "model_calls": 3,
+            "provisional_count": 0,
+            "reason": null,
+            "required": null,
+            "run_id": "AIR-1",
+            "selected": [
+              "AAPL"
+            ],
+            "selection_complete": true,
+            "slice": null,
+            "slice_complete": false,
+            "status": "GLOBAL_SELECTION_COMPLETE",
+            "tokens_input": 1200,
+            "tokens_output": 300,
+            "universe_count": 7000
+          },
+          "withheld": null,
+          "decision": {
+            "decision": "DEFER",
+            "reason_codes": [
+              "UNIVERSE_MIN_SEPARATION"
+            ],
+            "next_eligible_epoch": 1795662808.0674968,
+            "detail": {
+              "remaining_seconds": 1680,
+              "minimum_separation_seconds": 1800
+            }
+          },
+          "next_due": "2026-11-26T03:13:28.067497Z"
+        },
+        "risk": {
+          "open_positions": 0,
+          "max_open_positions": 2,
+          "exposure_minor": 0,
+          "max_aggregate_exposure_minor": 1000000,
+          "day_pnl_minor": 0,
+          "max_daily_loss_minor": 100000,
+          "valuation_quality": "CURRENT",
+          "equity_minor": 10000000,
+          "cash_minor": 10000000,
+          "buying_power_minor": 10000000,
+          "realized_pnl_minor": 0,
+          "unrealized_pnl_minor": 0,
+          "total_pnl_minor": 0
+        },
+        "error": null,
+        "authority": {
+          "allowed": true,
+          "blockers": [],
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_authority": "AUTHORIZED",
+          "execution_deferred": false,
+          "data_mode": "FIXTURE_REPLAY"
+        },
+        "status": "RUNNING",
+        "completed_at": "2026-11-26T02:45:28.067497Z",
+        "duration_ms": 0
+      }
+    },
+    {
+      "stage": "cycle-4-hold",
+      "result": {
+        "cycle_id": "PAC-7131e22d7e86bf32052bb3e93dd3ee3c",
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "trigger": "SCHEDULED_CADENCE",
+        "scheduled_for": "2026-11-26T02:52:08.067497Z",
+        "started_at": "2026-11-26T02:52:08.067497Z",
+        "missed_cycles_before": 0,
+        "blockers": [],
+        "actions": [],
+        "session": {
+          "label": "REGULAR",
+          "trading_day": true,
+          "session_date": "2026-10-05",
+          "minutes_to_close": 300,
+          "early_close_metadata": "UNAVAILABLE"
+        },
+        "provider": {
+          "state": "CONNECTED",
+          "data_mode": "CONTROLLED_FIXTURE",
+          "reasons": []
+        },
+        "reevaluation": {
+          "cycle_id": "RC-c35639a3c3cc5c46969d3160f753ee5a",
+          "cycle_status": "MATERIAL_CHANGE",
+          "reason_codes": [],
+          "position_count": 1,
+          "candidate_count": 1,
+          "model_call_count": 1,
+          "candidate_source": "FULL_UNIVERSE_SELECTION",
+          "readiness": "REEVALUATION_READY"
+        },
+        "universe": {
+          "state": "IDLE",
+          "last_result": {
+            "adopted": true,
+            "ai_coverage_pct": 100.0,
+            "ai_evaluated_count": 7000,
+            "ai_rejected_count": null,
+            "candidate_run_id": "CU-AIR-1",
+            "coverage_complete": true,
+            "eligible_count": 7000,
+            "epoch": {
+              "completed": 0,
+              "eligible": 0,
+              "evaluated_in_epoch": 0,
+              "number": 1,
+              "turns_in_epoch": 0
+            },
+            "finished_at": "2026-10-05T14:05:00Z",
+            "model": {
+              "model_id": "controlled",
+              "provider_id": "fixture",
+              "runtime": "LOCAL_MODEL"
+            },
+            "model_calls": 3,
+            "provisional_count": 0,
+            "reason": null,
+            "required": null,
+            "run_id": "AIR-1",
+            "selected": [
+              "AAPL"
+            ],
+            "selection_complete": true,
+            "slice": null,
+            "slice_complete": false,
+            "status": "GLOBAL_SELECTION_COMPLETE",
+            "tokens_input": 1200,
+            "tokens_output": 300,
+            "universe_count": 7000
+          },
+          "withheld": null,
+          "decision": {
+            "decision": "DEFER",
+            "reason_codes": [
+              "UNIVERSE_MIN_SEPARATION"
+            ],
+            "next_eligible_epoch": 1795662808.0674968,
+            "detail": {
+              "remaining_seconds": 1280,
+              "minimum_separation_seconds": 1800
+            }
+          },
+          "next_due": "2026-11-26T03:13:28.067497Z"
+        },
+        "risk": {
+          "open_positions": 1,
+          "max_open_positions": 2,
+          "exposure_minor": 90600,
+          "max_aggregate_exposure_minor": 1000000,
+          "day_pnl_minor": 600,
+          "max_daily_loss_minor": 100000,
+          "valuation_quality": "CURRENT",
+          "equity_minor": 10000600,
+          "cash_minor": 9910000,
+          "buying_power_minor": 9910000,
+          "realized_pnl_minor": 0,
+          "unrealized_pnl_minor": 600,
+          "total_pnl_minor": 600
+        },
+        "error": null,
+        "authority": {
+          "allowed": true,
+          "blockers": [],
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_authority": "AUTHORIZED",
+          "execution_deferred": false,
+          "data_mode": "FIXTURE_REPLAY"
+        },
+        "status": "RUNNING",
+        "completed_at": "2026-11-26T02:52:08.067497Z",
+        "duration_ms": 0
+      }
+    },
+    {
+      "stage": "cycle-5-exit",
+      "result": {
+        "cycle_id": "PAC-f3cde0ef0fa89e236a10bdfc1eff7df1",
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "trigger": "SCHEDULED_CADENCE",
+        "scheduled_for": "2026-11-26T02:58:48.067497Z",
+        "started_at": "2026-11-26T02:58:48.067497Z",
+        "missed_cycles_before": 0,
+        "blockers": [],
+        "actions": [
+          {
+            "decision_id": "AD-b36fc5ba8a7d2a881fb8e7a245a60d22b95bc29d63975449b1a96289a29f9885",
+            "instrument_id": "AAPL",
+            "action": "EXIT",
+            "intent_id": "PAI-63dc9ca6c0552576eb46140862712d177b53e9e9",
+            "outcome": "SUBMITTED",
+            "reason_codes": [
+              "PAPER_ORDER_SUBMITTED_INTERNAL_SIMULATION"
+            ],
+            "quantity": 6,
+            "side": "SELL",
+            "order_id": "5B8E13C4D9111363DB6BF749D830616B7814A1095225CC244ADF939B837262AB",
+            "order_state": "FILLED",
+            "filled_quantity": 6,
+            "fill_price_minor": 15300,
+            "sizing": null
+          }
+        ],
+        "session": {
+          "label": "REGULAR",
+          "trading_day": true,
+          "session_date": "2026-10-05",
+          "minutes_to_close": 300,
+          "early_close_metadata": "UNAVAILABLE"
+        },
+        "provider": {
+          "state": "CONNECTED",
+          "data_mode": "CONTROLLED_FIXTURE",
+          "reasons": []
+        },
+        "reevaluation": {
+          "cycle_id": "RC-a118d5e66c9edf6ec76cdec5810a3087",
+          "cycle_status": "MATERIAL_CHANGE",
+          "reason_codes": [],
+          "position_count": 1,
+          "candidate_count": 1,
+          "model_call_count": 1,
+          "candidate_source": "FULL_UNIVERSE_SELECTION",
+          "readiness": "REEVALUATION_READY"
+        },
+        "universe": {
+          "state": "IDLE",
+          "last_result": {
+            "adopted": true,
+            "ai_coverage_pct": 100.0,
+            "ai_evaluated_count": 7000,
+            "ai_rejected_count": null,
+            "candidate_run_id": "CU-AIR-1",
+            "coverage_complete": true,
+            "eligible_count": 7000,
+            "epoch": {
+              "completed": 0,
+              "eligible": 0,
+              "evaluated_in_epoch": 0,
+              "number": 1,
+              "turns_in_epoch": 0
+            },
+            "finished_at": "2026-10-05T14:05:00Z",
+            "model": {
+              "model_id": "controlled",
+              "provider_id": "fixture",
+              "runtime": "LOCAL_MODEL"
+            },
+            "model_calls": 3,
+            "provisional_count": 0,
+            "reason": null,
+            "required": null,
+            "run_id": "AIR-1",
+            "selected": [
+              "AAPL"
+            ],
+            "selection_complete": true,
+            "slice": null,
+            "slice_complete": false,
+            "status": "GLOBAL_SELECTION_COMPLETE",
+            "tokens_input": 1200,
+            "tokens_output": 300,
+            "universe_count": 7000
+          },
+          "withheld": null,
+          "decision": {
+            "decision": "DEFER",
+            "reason_codes": [
+              "UNIVERSE_MIN_SEPARATION"
+            ],
+            "next_eligible_epoch": 1795662808.0674968,
+            "detail": {
+              "remaining_seconds": 880,
+              "minimum_separation_seconds": 1800
+            }
+          },
+          "next_due": "2026-11-26T03:13:28.067497Z"
+        },
+        "risk": {
+          "open_positions": 1,
+          "max_open_positions": 2,
+          "exposure_minor": 91800,
+          "max_aggregate_exposure_minor": 1000000,
+          "day_pnl_minor": 1800,
+          "max_daily_loss_minor": 100000,
+          "valuation_quality": "CURRENT",
+          "equity_minor": 10001800,
+          "cash_minor": 9910000,
+          "buying_power_minor": 9910000,
+          "realized_pnl_minor": 0,
+          "unrealized_pnl_minor": 1800,
+          "total_pnl_minor": 1800
+        },
+        "error": null,
+        "authority": {
+          "allowed": true,
+          "blockers": [],
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_authority": "AUTHORIZED",
+          "execution_deferred": false,
+          "data_mode": "FIXTURE_REPLAY"
+        },
+        "status": "RUNNING",
+        "completed_at": "2026-11-26T02:58:48.067497Z",
+        "duration_ms": 0
+      }
+    },
+    {
+      "stage": "cycle-6-idle",
+      "result": {
+        "cycle_id": "PAC-aa8bc2af8a894abf2eba98451fb4f5bc",
+        "run_id": "PAR-5cc1a0dc44c844c78117e2a7",
+        "trigger": "SCHEDULED_CADENCE",
+        "scheduled_for": "2026-11-26T03:05:28.067497Z",
+        "started_at": "2026-11-26T03:05:28.067497Z",
+        "missed_cycles_before": 0,
+        "blockers": [],
+        "actions": [],
+        "session": {
+          "label": "REGULAR",
+          "trading_day": true,
+          "session_date": "2026-10-05",
+          "minutes_to_close": 300,
+          "early_close_metadata": "UNAVAILABLE"
+        },
+        "provider": {
+          "state": "CONNECTED",
+          "data_mode": "CONTROLLED_FIXTURE",
+          "reasons": []
+        },
+        "reevaluation": {
+          "cycle_id": "RC-145c56d7725f3e496f0a25770f3c1d04",
+          "cycle_status": "MATERIAL_CHANGE",
+          "reason_codes": [],
+          "position_count": 0,
+          "candidate_count": 1,
+          "model_call_count": 0,
+          "candidate_source": "FULL_UNIVERSE_SELECTION",
+          "readiness": "REEVALUATION_READY"
+        },
+        "universe": {
+          "state": "IDLE",
+          "last_result": {
+            "adopted": true,
+            "ai_coverage_pct": 100.0,
+            "ai_evaluated_count": 7000,
+            "ai_rejected_count": null,
+            "candidate_run_id": "CU-AIR-1",
+            "coverage_complete": true,
+            "eligible_count": 7000,
+            "epoch": {
+              "completed": 0,
+              "eligible": 0,
+              "evaluated_in_epoch": 0,
+              "number": 1,
+              "turns_in_epoch": 0
+            },
+            "finished_at": "2026-10-05T14:05:00Z",
+            "model": {
+              "model_id": "controlled",
+              "provider_id": "fixture",
+              "runtime": "LOCAL_MODEL"
+            },
+            "model_calls": 3,
+            "provisional_count": 0,
+            "reason": null,
+            "required": null,
+            "run_id": "AIR-1",
+            "selected": [
+              "AAPL"
+            ],
+            "selection_complete": true,
+            "slice": null,
+            "slice_complete": false,
+            "status": "GLOBAL_SELECTION_COMPLETE",
+            "tokens_input": 1200,
+            "tokens_output": 300,
+            "universe_count": 7000
+          },
+          "withheld": null,
+          "decision": {
+            "decision": "DEFER",
+            "reason_codes": [
+              "UNIVERSE_MIN_SEPARATION"
+            ],
+            "next_eligible_epoch": 1795662808.0674968,
+            "detail": {
+              "remaining_seconds": 480,
+              "minimum_separation_seconds": 1800
+            }
+          },
+          "next_due": "2026-11-26T03:13:28.067497Z"
+        },
+        "risk": {
+          "open_positions": 0,
+          "max_open_positions": 2,
+          "exposure_minor": 0,
+          "max_aggregate_exposure_minor": 1000000,
+          "day_pnl_minor": 1800,
+          "max_daily_loss_minor": 100000,
+          "valuation_quality": "CURRENT",
+          "equity_minor": 10001800,
+          "cash_minor": 10001800,
+          "buying_power_minor": 10001800,
+          "realized_pnl_minor": 1800,
+          "unrealized_pnl_minor": 0,
+          "total_pnl_minor": 1800
+        },
+        "error": null,
+        "authority": {
+          "allowed": true,
+          "blockers": [],
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_authority": "AUTHORIZED",
+          "execution_deferred": false,
+          "data_mode": "FIXTURE_REPLAY"
+        },
+        "status": "RUNNING",
+        "completed_at": "2026-11-26T03:05:28.067497Z",
+        "duration_ms": 0
+      }
+    }
+  ],
+  "state_dir": "E:\\IMP\\Closeout\\stock-paper-20261125\\product-demo-final\\state\\paper\\state"
+}

@@ -130,7 +130,7 @@
 .screener-replay-scope small{color:var(--scr-blue-164);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .screener-replay-scope strong{color:var(--scr-blue-265);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
 .screener-replay-grid{flex:1;min-height:0;overflow:auto;padding:12px 16px 16px;background:var(--data-surface,var(--scr-blue-4))}
-.screener-replay-table{width:100%;border-collapse:collapse;table-layout:fixed;color:var(--scr-blue-253)}
+.screener-replay-table{width:100%;margin-bottom:12px;border-collapse:collapse;table-layout:fixed;color:var(--scr-blue-253)}
 .screener-replay-table th{padding:8px 10px;border-bottom:1px solid var(--scr-blue-86);background:var(--scr-blue-26);color:var(--scr-blue-186);text-align:right;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .screener-replay-table th:first-child,.screener-replay-table th:nth-child(2){text-align:left}
 .screener-replay-table td{padding:0;border-bottom:1px solid var(--scr-blue-55);background:var(--scr-blue-3)}
@@ -395,7 +395,8 @@
 .screener-replay-body{display:flex;flex:1;min-height:0}
 .screener-replay-body>.screener-replay-grid{flex:1 1 auto;min-width:0}
 .screener-replay-table:focus-visible{outline:2px solid var(--border-focus,var(--scr-amber-12));outline-offset:-2px}
-.screener-replay-sort{display:inline-flex;align-items:center;gap:4px;border:0;padding:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+/* WCAG 2.2 AA target size (2.5.8): a header sort control must be at least 24x24. */
+.screener-replay-sort{display:inline-flex;align-items:center;gap:4px;border:0;padding:4px 0;min-height:24px;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
 .screener-replay-sort:hover{color:var(--scr-blue-265)}
 .screener-replay-sort:focus-visible{outline:2px solid var(--scr-blue-162);outline-offset:2px}
 .screener-replay-table th[aria-sort=ascending] .screener-sort,.screener-replay-table th[aria-sort=descending] .screener-sort{color:var(--scr-blue-227)}

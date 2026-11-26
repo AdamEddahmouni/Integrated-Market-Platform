@@ -1,0 +1,206 @@
+{
+  "schema_version": "imp-risk-refusal-demo/1.0.0",
+  "evidence_class": "HTTP_CAPTURE_OF_BACKEND_RISK_REFUSAL",
+  "captured_at": "2026-11-26T02:49:55.358083+00:00",
+  "request": {
+    "client_order_id": "demo-risk-refusal-100000",
+    "idempotency_key": "demo-risk-refusal-100000",
+    "instrument_id": "AAPL",
+    "order_type": "MARKET",
+    "quantity": 100000,
+    "side": "BUY"
+  },
+  "preview": {
+    "http_status": 200,
+    "payload": {
+      "as_of_context": {
+        "as_of_time": "2026-07-21T21:01:09.000000000Z",
+        "data_mode": "FIXTURE_REPLAY",
+        "data_provider": "INTERNAL",
+        "execution_authority": "AUTHORIZED",
+        "execution_mode": "INTERNAL_SIMULATION",
+        "execution_provider": "INTERNAL",
+        "mode": "SIMULATION",
+        "replay_session_id": "4943A416A1DFFC42BD20BE3F69E8E43B861C2BCF34B64B8B2287C2E409B58BB0",
+        "timezone": "America/New_York"
+      },
+      "capability_states": [
+        {
+          "capability_id": "paper.execution",
+          "reason": "INTERNAL_SIMULATION",
+          "state": "AVAILABLE"
+        }
+      ],
+      "data_health": {
+        "data_mode": "FIXTURE_REPLAY",
+        "data_provider": "INTERNAL",
+        "detail": "Execution uses forward bars from replay cursor (no look-ahead)",
+        "execution_authority": "AUTHORIZED",
+        "execution_mode": "INTERNAL_SIMULATION",
+        "execution_provider": "INTERNAL",
+        "quality_state": "PASS",
+        "simulation_model": "phase7.bar-conservative/1.1.0"
+      },
+      "preview": {
+        "client_command_id": "demo-risk-refusal-100000",
+        "client_order_id": "demo-risk-refusal-100000",
+        "correlation_id": "demo-risk-refusal-100000",
+        "current_gross_exposure_shares": 0,
+        "current_net_exposure_shares": 0,
+        "current_position_shares": 0,
+        "data_mode": "FIXTURE_REPLAY",
+        "data_provider": "INTERNAL",
+        "decision": "REJECT",
+        "estimated_gross_exposure_shares": 0,
+        "estimated_net_exposure_shares": 0,
+        "estimated_notional_minor": 0,
+        "execution_authority": "AUTHORIZED",
+        "execution_mode": "INTERNAL_SIMULATION",
+        "execution_model": "BarConservativeSimulator",
+        "execution_model_version": "phase7.bar-conservative/1.1.0",
+        "execution_provider": "INTERNAL",
+        "experiment_context": {
+          "buying_power_minor": 10001800,
+          "capital_kind": "SIMULATED",
+          "cash_minor": 10001800,
+          "current_position_quantity": 0,
+          "experiment_id": "PPE-8C932C66D3A8A147B4FCF18B882FC4BB",
+          "initial_capital_minor": 10000000,
+          "paper_account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+          "reserved_cash_minor": 0
+        },
+        "fill_preview": null,
+        "fill_preview_available": false,
+        "idempotency_key": "demo-risk-refusal-100000",
+        "instrument": {
+          "asset_class": "EQUITY",
+          "contract_multiplier": "1",
+          "currency": "USD",
+          "instrument_id": "AAPL",
+          "instrument_kind": "TRADABLE_SECURITY",
+          "lot_size": 1,
+          "symbol": "AAPL",
+          "tick_size": "0.01",
+          "tradability": "TRADABLE",
+          "venue": "US_EQUITY"
+        },
+        "intent": {
+          "action": "OPEN",
+          "client_order_id": "demo-risk-refusal-100000",
+          "correlation_id": "demo-risk-refusal-100000",
+          "created_time": 1784667669000000000,
+          "desired_quantity": 100000,
+          "direction": "long",
+          "idempotency_key": "demo-risk-refusal-100000",
+          "instrument": {
+            "asset_class": "EQUITY",
+            "contract_multiplier": "1",
+            "currency": "USD",
+            "instrument_id": "AAPL",
+            "instrument_kind": "TRADABLE_SECURITY",
+            "lot_size": 1,
+            "symbol": "AAPL",
+            "tick_size": "0.01",
+            "tradability": "TRADABLE",
+            "venue": "US_EQUITY"
+          },
+          "instrument_id": "AAPL",
+          "intent_id": "C29C1E96D86B004C052875CA510980C1184CE985B4583A0F551A33FB12015D1C",
+          "order_type": "MARKET",
+          "side": "BUY",
+          "source": "USER_ORDER_TICKET"
+        },
+        "limit_price_minor": null,
+        "market_data_available_time": 1784667669000000000,
+        "order_preview": {
+          "activation_time": null,
+          "allocation_model": "phase7.bar-conservative/1.1.0",
+          "build_id": "UNAVAILABLE",
+          "created_time": 1784667669000000000,
+          "direction": "long",
+          "evidence_layer": "IMP_EXECUTION_SIMULATION",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "fill_clock_kind": "bar_available_time",
+          "fill_model_registry_id": "simulation.bar_conservative",
+          "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+          "instrument_id": "AAPL",
+          "intent_id": "C29C1E96D86B004C052875CA510980C1184CE985B4583A0F551A33FB12015D1C",
+          "is_market_truth": false,
+          "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+          "order_created_clock_kind": "intent_created_time",
+          "order_id": "D2A6E0707AFF222B6AC80D4B196B17FBC6B09D58393305D04D615110623CA924",
+          "quantity": 0,
+          "reason_codes": [
+            "SIM_RISK_NOT_APPROVED"
+          ],
+          "revision_source": "GIT_CHECKOUT",
+          "risk_decision": "REJECT",
+          "simulator_version": "phase7.bar-conservative/1.1.0",
+          "source_capability": "BAR_OHLCV_1M",
+          "state": "REJECTED",
+          "submitted_quantity": 0
+        },
+        "order_type": "MARKET",
+        "preview_binding": {
+          "account_id": "DCA2C635E475D8EC0726D2B496EF6E3FC570BE542792E72F37B8AE8BDE74D7E2",
+          "expires_at_ns": 1795661455354083300,
+          "intent_digest": "B568525917F14767E9485A6C3C14116A55E7C012832AC725F15573E50FC12F7E",
+          "issued_at_ns": 1795661395354083300,
+          "margin_facts_revision": "",
+          "mode": "PAPER",
+          "portfolio_revision": "9A35C7A69CF1BB953B28C12011F5627157D9191FB6E4B734B1ACFDD0F6AAED6C",
+          "preview_id": "6F60D72B57019A84B530441E567219EE37B7D112CCB6D795D117D84A4726EDD7",
+          "risk_policy_revision": "D510ACD0DEADFC816EC474B75D685E66A95353BCF7EF35E4BEDA100BB2065792"
+        },
+        "preview_id": "6F60D72B57019A84B530441E567219EE37B7D112CCB6D795D117D84A4726EDD7",
+        "projected_position_shares": 0,
+        "quality_state": "NO_EXECUTABLE_BAR",
+        "quantity": 100000,
+        "reason_codes": [
+          "RISK_MAX_ORDER_EXCEEDED",
+          "RISK_MAX_POSITION_EXCEEDED"
+        ],
+        "risk_limits": {
+          "max_open_orders": 3,
+          "max_order_shares": 100,
+          "max_position_shares": 500
+        },
+        "risk_status": "BLOCKED",
+        "risk_utilization": {
+          "open_order_count": 0,
+          "open_order_headroom": 3,
+          "order_headroom_shares": 0,
+          "position_headroom_shares": 500
+        },
+        "side": "BUY",
+        "simulation_model": "phase7.bar-conservative/1.1.0"
+      }
+    }
+  },
+  "submit": {
+    "http_status": 400,
+    "payload": {
+      "error": "INSUFFICIENT_CASH: {'required_cash_minor': 30100000, 'available_cash_minor': 10001800}",
+      "error_category": "PROVIDER_REJECTED",
+      "reason_code": "PAPER_ORDER_SUBMIT_FAILED"
+    }
+  },
+  "findings": {
+    "preview_decision": "REJECT",
+    "risk_status": "BLOCKED",
+    "reason_codes": [
+      "RISK_MAX_ORDER_EXCEEDED",
+      "RISK_MAX_POSITION_EXCEEDED"
+    ],
+    "simulation_reason_codes": [
+      "SIM_RISK_NOT_APPROVED"
+    ],
+    "order_preview_state": "REJECTED",
+    "limits": {
+      "max_open_orders": 3,
+      "max_order_shares": 100,
+      "max_position_shares": 500
+    }
+  },
+  "statement": "No order was filled; the authoritative backend preview and submit both refused the oversized order."
+}

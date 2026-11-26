@@ -1,0 +1,2571 @@
+{
+  "backend": "http://127.0.0.1:8791",
+  "endpoints": {
+    "context": {
+      "request": "/context",
+      "http_status": 200,
+      "payload": {
+        "active_instrument": null,
+        "active_instrument_source": "NONE",
+        "as_of_context": {
+          "as_of_provenance": "UNAVAILABLE",
+          "as_of_time": "UNAVAILABLE",
+          "data_mode": "LIVE_OBSERVATIONAL",
+          "data_provider": "INTERNAL",
+          "execution_authority": "BLOCKED",
+          "execution_mode": "NONE",
+          "mode": "LIVE",
+          "timezone": "America/New_York"
+        },
+        "capability_states": [
+          {
+            "capability_id": "bars.intraday_1m",
+            "explanation_ref": "cap:bars.intraday_1m",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "depth.L2",
+            "explanation_ref": "cap:depth.L2",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "live.quotes",
+            "explanation_ref": "cap:live.quotes",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "options.chain",
+            "explanation_ref": "cap:options.chain",
+            "reason": "Options chain not authorized in UI-001 V1",
+            "state": "UNSUPPORTED"
+          },
+          {
+            "capability_id": "paper.execution",
+            "explanation_ref": "cap:paper.execution",
+            "reason": "Paper execution requires IMP_PAPER_EXECUTION=1",
+            "state": "UNSUPPORTED"
+          },
+          {
+            "capability_id": "whale.disclosure",
+            "explanation_ref": "cap:whale.disclosure",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.fund_etf_cross_asset",
+            "explanation_ref": "cap:whale.fund_etf_cross_asset",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.futures_depth",
+            "explanation_ref": "cap:whale.futures_depth",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.futures_positioning",
+            "explanation_ref": "cap:whale.futures_positioning",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.large_transactions",
+            "explanation_ref": "cap:whale.large_transactions",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.options",
+            "explanation_ref": "cap:whale.options",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.order_book",
+            "explanation_ref": "cap:whale.order_book",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.order_flow",
+            "explanation_ref": "cap:whale.order_flow",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.public_catalyst",
+            "explanation_ref": "cap:whale.public_catalyst",
+            "state": "AVAILABLE"
+          },
+          {
+            "capability_id": "whale.regulatory_disclosure",
+            "explanation_ref": "cap:whale.regulatory_disclosure",
+            "state": "AVAILABLE"
+          }
+        ],
+        "quality_summary": {
+          "affected_symbols": [],
+          "detail": "DISABLED \u00b7 probe stale \u00b7 SELECT AN INSTRUMENT",
+          "state": "UNAVAILABLE"
+        },
+        "scope_symbols": []
+      }
+    },
+    "discovery": {
+      "request": "/screener?universe=US_EQUITIES&limit=50",
+      "http_status": 200,
+      "payload": {
+        "admission": {
+          "accepted": 8,
+          "accepted_categories": {
+            "UNCLASSIFIED": 8
+          },
+          "ambiguous": 8,
+          "duplicates": 0,
+          "provider_raw_count": 8,
+          "reference": {
+            "as_of": "2026-11-26T02:40:30Z",
+            "error": null,
+            "source": "FINVIZ_ELITE"
+          },
+          "rejected": 0,
+          "rejection_reasons": {},
+          "source": "FINVIZ_ELITE",
+          "universe": "US_EQUITIES"
+        },
+        "decision_inputs": [],
+        "evaluation": "SNAPSHOT",
+        "generated_at": "2026-11-26T02:41:13.417468Z",
+        "has_more": false,
+        "limit": 50,
+        "market_session": "OVERNIGHT",
+        "offset": 0,
+        "provider_health": [
+          {
+            "provider": "FINVIZ_ELITE",
+            "reason": null,
+            "state": "HEALTHY"
+          }
+        ],
+        "query_id": "[\"US_EQUITIES\",[],\"\",\"volume\",true]",
+        "result_count": 8,
+        "result_set_id": "2026-11-26T02:40:30Z",
+        "returned": 8,
+        "rows": [
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "NVDA"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "NVIDIA Corporation",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 4.12
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2447738907.849829
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 4590000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 187.52
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.1
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 1.04
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 268400000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "NVDA",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "NVDA"
+          },
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "TSLA"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "Tesla, Inc.",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": -1.76
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 317886202.5722535
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 1090000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 342.89
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.3
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 3.21
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 91700000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "TSLA",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "TSLA"
+          },
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "AMD"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "Advanced Micro Devices, Inc.",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 3.05
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 161330049.26108375
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 262000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 162.4
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.4
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.07
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 61300000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "AMD",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "AMD"
+          },
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "AAPL"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "Apple Inc.",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.31
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 1507717013.1144614
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 3380000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 224.18
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.0
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 0.68
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 52100000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "AAPL",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "AAPL"
+          },
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "INTC"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "Intel Corporation",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": -0.62
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 431738623.10385066
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 111000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 25.71
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.5
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 4.13
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 48200000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "INTC",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "INTC"
+          },
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "AMZN"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "Amazon.com, Inc.",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 0.57
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 1050811991.0840194
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2310000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 219.83
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.7
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 0.89
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 39800000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "AMZN",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "AMZN"
+          },
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "MSFT"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "Microsoft Corporation",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 0.84
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 744173305.6360856
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 3260000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 438.07
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.2
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 0.51
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 18900000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "MSFT",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "MSFT"
+          },
+          {
+            "classification": {
+              "basis": "REFERENCE_INDUSTRY",
+              "category": "UNCLASSIFIED",
+              "provider": null,
+              "reason": null,
+              "reference": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "country": null,
+                "industry": null,
+                "sector": null,
+                "source": "FINVIZ_ELITE",
+                "symbol": "META"
+              },
+              "status": "ADMITTED",
+              "universe": "US_EQUITIES"
+            },
+            "company": "Meta Platforms, Inc.",
+            "country": null,
+            "decision_inputs": [
+              {
+                "age_ms": null,
+                "as_of": null,
+                "basis": "PROVIDER_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "price",
+                  "change_pct",
+                  "volume",
+                  "rel_volume"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "SNAPSHOT_REFRESH_V1",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "NO_OBSERVATION_TIME"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": 60000,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "float_shares",
+                  "market_cap",
+                  "short_float_pct"
+                ],
+                "decision_admissibility": "DEGRADED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": true,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNKNOWN",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNKNOWN_FRESHNESS_POLICY"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "SNAPSHOT",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "market_snapshot",
+                "covered_fields": [
+                  "rsi_14"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "CURRENT_MARKET",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              },
+              {
+                "age_ms": 43417,
+                "as_of": "2026-11-26T02:40:30Z",
+                "basis": "SCREENER_PAGE_AS_OF",
+                "capability": "reference_fields",
+                "covered_fields": [
+                  "avg_volume",
+                  "shares_outstanding",
+                  "short_ratio",
+                  "eps_ttm",
+                  "pe",
+                  "fwd_pe",
+                  "perf_week"
+                ],
+                "decision_admissibility": "BLOCKED",
+                "decision_role": "REFERENCE_CONTEXT",
+                "delivery_mode": "SNAPSHOT",
+                "eligible_for_current_decision": false,
+                "eligible_for_reference": false,
+                "evaluated_at": "2026-11-26T02:41:13.417468Z",
+                "fetched_at": "2026-11-26T02:40:30Z",
+                "freshness_status": "UNAVAILABLE",
+                "policy": "UNKNOWN_POLICY",
+                "policy_version": "decision-freshness/1.0.0",
+                "reason_codes": [
+                  "UNAVAILABLE"
+                ],
+                "received_at": null,
+                "schema_version": "decision-freshness/1.0.0",
+                "source": "FINVIZ_ELITE",
+                "source_state": "UNAVAILABLE",
+                "stale_after_ms": null,
+                "valid_until": null
+              }
+            ],
+            "earnings_date": null,
+            "fields": {
+              "avg_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "change_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 1.19
+              },
+              "eps_ttm": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "float_shares": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 253123213.84828934
+              },
+              "fwd_pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "market_cap": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 1550000000000
+              },
+              "pe": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "perf_week": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "price": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 612.35
+              },
+              "rel_volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 2.6
+              },
+              "rsi_14": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "shares_outstanding": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "short_float_pct": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 0.74
+              },
+              "short_ratio": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "UNAVAILABLE",
+                "value": null
+              },
+              "volume": {
+                "as_of": "2026-11-26T02:40:30Z",
+                "source": "FINVIZ_ELITE",
+                "state": "SNAPSHOT",
+                "value": 14600000
+              }
+            },
+            "industry": null,
+            "instrument": {
+              "asset_class": "EQUITY",
+              "instrument_id": "META",
+              "instrument_kind": "TRADABLE_SECURITY",
+              "venue_id": "US_EQUITY"
+            },
+            "recommendation": null,
+            "sector": null,
+            "symbol": "META"
+          }
+        ],
+        "schema_version": "screener/1.0.0",
+        "screener_as_of": "2026-11-26T02:40:30Z",
+        "selected_id": null,
+        "selected_index": null,
+        "snapshot": null,
+        "source_error": null,
+        "unfiltered_count": 8,
+        "universe": "US_EQUITIES",
+        "universe_as_of": "2026-11-26T02:40:30Z"
+      }
+    },
+    "provider-health": {
+      "request": "/provider/health",
+      "http_status": 200,
+      "payload": {
+        "available": true,
+        "capability_registry": {
+          "capabilities": {
+            "CRYPTO_SPOT_DEPTH": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "CRYPTO_SPOT_DEPTH",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "CRYPTO_SPOT_QUOTE": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "CRYPTO_SPOT_QUOTE",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "Characterization only; PI14+ remains unauthorized.",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "CRYPTO_SPOT_TICKS": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "CRYPTO_SPOT_TICKS",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_EQUITY_BARS": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_EQUITY_BARS",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_EQUITY_DEPTH": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_EQUITY_DEPTH",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "depth=10 push_count=5 detailed_orderbook=not_requested",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_EQUITY_EXTENDED_HOURS": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_EQUITY_EXTENDED_HOURS",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "pre_present=True after_present=True",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_EQUITY_L1": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_EQUITY_L1",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "subscribe_ret=0 cache_ret=0 push_count=1",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_EQUITY_OVERNIGHT": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_EQUITY_OVERNIGHT",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "overnight_* snapshot fields present",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_EQUITY_SNAPSHOT": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_EQUITY_SNAPSHOT",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "Snapshot inventory stored separately; raw rows not dumped.",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_EQUITY_TICKS": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_EQUITY_TICKS",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "cache_rows=20 push_count=1",
+              "provider_supports": true,
+              "reason_code": "PROBE_STALE",
+              "runtime_tested": true
+            },
+            "US_FUTURES_QUOTE": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_FUTURES_QUOTE",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "Insufficient quote permission. Please go to the Quote Store to purchase a quote card.",
+              "provider_supports": true,
+              "reason_code": "ACCOUNT_NOT_ENTITLED_OR_NO_LISTING",
+              "runtime_tested": true
+            },
+            "US_OPTIONS_QUOTE": {
+              "account_entitled": false,
+              "adapter_implemented": true,
+              "capability": "US_OPTIONS_QUOTE",
+              "data_currently_fresh": false,
+              "evidence_class": "OBSERVED",
+              "notes": "No permission to get quotes for US.AAPL. Please check US MarketOptions quote permissions.",
+              "provider_supports": true,
+              "reason_code": "ACCOUNT_NOT_ENTITLED",
+              "runtime_tested": true
+            }
+          },
+          "connection": "CONNECTED",
+          "dimensions": {
+            "configured": false,
+            "connected": true,
+            "entitled": false,
+            "healthy": false,
+            "receiving": false,
+            "subscribed": false
+          },
+          "is_stale": true,
+          "load_error": null,
+          "opend_version": "1010",
+          "probe_path": "D:\\IMP\\w-product-demo\\projects\\integrated-market-platform\\evidence\\market_data\\moomoo\\capability-report.json",
+          "sdk_version": "10.10.7008",
+          "staleness_seconds": 6217115,
+          "subscription_quota": 100,
+          "verified_at": "2026-09-15T03:42:37.839192Z"
+        },
+        "collection_supervision": {
+          "enabled": false,
+          "state": "DISABLED"
+        },
+        "data_mode": "LIVE_OBSERVATIONAL",
+        "execution_buffer": {
+          "event_count": 0,
+          "instruments": [],
+          "max_events": 2000,
+          "provider_generation": 0
+        },
+        "execution_gate": {
+          "blocking": [
+            "REAL_FEED_VERIFIED",
+            "CAPABILITY_VERIFIED",
+            "QUALITY_GATE",
+            "FRESHNESS_GATE",
+            "PAPER_EXECUTION_GATE"
+          ],
+          "gates": {
+            "AVAILABLE_TIME_VERIFIED": "PASS",
+            "BOUNDED_BUFFER": "PASS",
+            "CAPABILITY_VERIFIED": "DEFERRED_FOR_SAFETY",
+            "CLOCK_GATE": "PASS",
+            "DUPLICATE_HANDLED": "PASS",
+            "FIRST_PUSH_HANDLED": "PASS",
+            "FRESHNESS_GATE": "FAIL",
+            "IDEMPOTENCY": "PASS",
+            "NO_AUTOMATIC_TRADING": "PASS",
+            "NO_EXTERNAL_EXECUTION_PATH": "PASS",
+            "PAPER_EXECUTION_GATE": "FAIL",
+            "PIT_ADVERSARIAL": "ATTESTED",
+            "QUALITY_GATE": "FAIL",
+            "READ_ONLY_PROVIDER": "PASS",
+            "REAL_FEED_VERIFIED": "DEFERRED_FOR_SAFETY",
+            "RECONNECT_HANDLED": "PASS",
+            "RISK_GATE": "PASS",
+            "SEQUENCE_HANDLED": "PASS"
+          },
+          "status": "DEFERRED_FOR_SAFETY"
+        },
+        "finviz": {
+          "auth_recoveries": 0,
+          "authentication": "UNCONFIGURED",
+          "authority": {
+            "finviz_execution_role": "NONE",
+            "matrix": {
+              "analyst_events": {
+                "authority": "FINVIZ_ELITE",
+                "role": "CONTEXT"
+              },
+              "broad_screening": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY"
+              },
+              "candidate_discovery": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY"
+              },
+              "cvd": {
+                "authority": "IMP_DERIVED",
+                "role": "DERIVED"
+              },
+              "etf_holdings": {
+                "authority": "FINVIZ_ELITE",
+                "role": "CONTEXT"
+              },
+              "execution": {
+                "authority": "INTERNAL",
+                "role": "EXECUTION"
+              },
+              "fail_to_deliver": {
+                "authority": "SEC",
+                "role": "REGULATORY"
+              },
+              "filing_discovery_alert": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY_TRIGGER"
+              },
+              "fundamental_snapshot": {
+                "authority": "FINVIZ_ELITE",
+                "role": "CONTEXT"
+              },
+              "insider_discovery": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY"
+              },
+              "insider_filing_truth": {
+                "authority": "SEC",
+                "role": "REGULATORY"
+              },
+              "internal_fill": {
+                "authority": "EXECUTION_ADMITTED",
+                "role": "EXECUTION_EVIDENCE"
+              },
+              "l2_depth": {
+                "authority": "MOOMOO",
+                "role": "MARKET_DATA"
+              },
+              "live_bbo": {
+                "authority": "MOOMOO",
+                "role": "MARKET_DATA"
+              },
+              "live_trades": {
+                "authority": "MOOMOO",
+                "role": "MARKET_DATA"
+              },
+              "news_discovery": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY"
+              },
+              "official_short_interest": {
+                "authority": "FINRA",
+                "role": "REGULATORY"
+              },
+              "original_news": {
+                "authority": "ORIGINAL_PUBLISHER",
+                "role": "EVIDENCE"
+              },
+              "relative_volume": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY"
+              },
+              "sec_filings": {
+                "authority": "SEC_EDGAR",
+                "role": "REGULATORY"
+              },
+              "sector_industry_breadth": {
+                "authority": "FINVIZ_ELITE",
+                "role": "CONTEXT"
+              },
+              "short_float_discovery": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY"
+              },
+              "technical_screening": {
+                "authority": "FINVIZ_ELITE",
+                "role": "DISCOVERY"
+              },
+              "threshold_status": {
+                "authority": "OFFICIAL_REGSHO",
+                "role": "REGULATORY"
+              }
+            }
+          },
+          "automatic_recovery": "MANUAL",
+          "cache_hits": 0,
+          "cache_misses": 0,
+          "configured": false,
+          "connection": "AUTH_REQUIRED",
+          "credential_source": "NONE",
+          "execution_role": "NONE",
+          "feeds": {
+            "news": "LIVE_DISABLED",
+            "options": "LIVE_DISABLED",
+            "screener": "LIVE_DISABLED"
+          },
+          "finviz_credential_generation": 0,
+          "last_auth_error": null,
+          "last_rotation": null,
+          "last_validated": null,
+          "live_enabled": false,
+          "news": "UNAVAILABLE",
+          "options": "NOT_CONFIGURED",
+          "provider": "FINVIZ_ELITE",
+          "rate": "PASS",
+          "recovery_mode": "MANUAL",
+          "requests": 0,
+          "role": "DISCOVERY / CONTEXT",
+          "screener": "UNAVAILABLE"
+        },
+        "lifecycle": {
+          "active_subscriptions": [],
+          "connection_state": "DISABLED",
+          "entitlement_state": "PROBE_STALE",
+          "execution_use": "DISPLAY_ONLY",
+          "feed_metrics": {},
+          "last_error": "IMP_MOOMOO_LIVE, IMP_IBKR_LIVE+TWS, or IMP_LIVE_FIXTURE_FEED required",
+          "last_received_ns": null,
+          "last_successful_event_ns": null,
+          "opend_version": null,
+          "provider_generation_id": 0,
+          "provider_id": "moomoo.opend.observational",
+          "provider_role": "MARKET_DATA",
+          "quota_available": 100,
+          "quota_used": 0,
+          "reconnect_count": 0,
+          "sdk_version": null
+        },
+        "market_persistence": {
+          "enabled": false,
+          "state": "DISABLED"
+        },
+        "market_supply": {
+          "enabled": false,
+          "state": "DISABLED"
+        },
+        "metrics": {
+          "classified_trades": 0,
+          "duplicates": 0,
+          "events_admitted": 0,
+          "events_dropped": 0,
+          "events_received": 0,
+          "inferred": 0,
+          "provider_directed": 0,
+          "quality_rejected": 0,
+          "unknown_aggressor": 0
+        },
+        "provider_summary": {
+          "book_lag_ms_p50": null,
+          "book_lag_ms_p95": null,
+          "dropped": null,
+          "duplicates": null,
+          "event_lag_ms_p50": null,
+          "event_lag_ms_p95": null,
+          "execution_eligibility": "DISPLAY ONLY",
+          "execution_use": "DISPLAY_ONLY",
+          "last_book_depth": null,
+          "last_quote": null,
+          "last_trade": null,
+          "opend": "DISABLED",
+          "opend_version": null,
+          "provider": "MOOMOO",
+          "provider_generation": 0,
+          "provider_role": "MARKET_DATA",
+          "queue_depth": null,
+          "queue_high_water": null,
+          "quote_entitlement": false,
+          "quote_lag_ms_p50": null,
+          "quote_lag_ms_p95": null,
+          "reconnects": 0,
+          "sdk": null,
+          "sequence_anomalies": null,
+          "trade_api_counters": null,
+          "trade_lag_ms_p50": null,
+          "trade_lag_ms_p95": null
+        },
+        "quota": {
+          "active_count": 0,
+          "imp_calculated_usage": 0,
+          "max_quota": 100,
+          "provider_quota": 100,
+          "reconciliation": "IMP_USAGE_VS_CONFIGURED_OR_PROVIDER_QUOTA",
+          "remaining": 100
+        },
+        "raw_collection": {
+          "enabled": false,
+          "state": "DISABLED"
+        },
+        "scope_symbols": [],
+        "service_liveness": {
+          "application_progress": false,
+          "expected_cycle": "CAPABILITY_PROBE",
+          "healthy": false,
+          "last_successful_event_ns": null,
+          "process_id": 3956,
+          "provider_id": "moomoo.opend.observational",
+          "provider_role": "MARKET_DATA",
+          "quote_stale_threshold_ms": 5000,
+          "reason": "PROBE_STALE",
+          "status": "PROBE_STALE",
+          "transport_up": false
+        },
+        "shadow": {
+          "shadow_recording_enabled": false
+        }
+      }
+    }
+  }
+}

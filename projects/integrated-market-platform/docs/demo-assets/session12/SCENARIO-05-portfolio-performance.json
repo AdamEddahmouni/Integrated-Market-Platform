@@ -1,0 +1,1482 @@
+{
+  "backend": "http://127.0.0.1:8792",
+  "endpoints": {
+    "portfolio": {
+      "request": "/paper/portfolio?view_mode=PAPER",
+      "http_status": 200,
+      "payload": {
+        "account": {
+          "account_identity_version": 2,
+          "account_scope": "PORTFOLIO",
+          "authority_boundary": "PAPER_EXECUTION_OBSERVABILITY",
+          "buying_power_minor": 10001800,
+          "cash_display": "100018",
+          "cash_minor": 10001800,
+          "currency": "USD",
+          "data_mode": "FIXTURE_REPLAY",
+          "data_provider": "INTERNAL",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "experiment_id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+          "initial_cash_minor": 10000000,
+          "paper_account_id": "BA82E4CFAC6100C13FCFFF48B28E72443D4346D602065B8E4142DDFC95AA090B",
+          "realized_pnl_display": "18",
+          "realized_pnl_minor": 1800,
+          "reserved_cash_minor": 0,
+          "session_id": "B04986B8CB1981492C677A978993C489161C00905561D8C6931D76B24BB44D9E",
+          "total_commission_minor": 0,
+          "total_fees_minor": 0
+        },
+        "active_instrument": null,
+        "active_instrument_source": "NONE",
+        "as_of_context": {
+          "as_of_time": "2026-07-21T21:01:09.000000000Z",
+          "data_mode": "FIXTURE_REPLAY",
+          "data_provider": "INTERNAL",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "mode": "SIMULATION",
+          "replay_session_id": "4943A416A1DFFC42BD20BE3F69E8E43B861C2BCF34B64B8B2287C2E409B58BB0",
+          "timezone": "America/New_York"
+        },
+        "assumptions": {
+          "commission_minor_per_share": 0,
+          "cost_policy_id": "PCP-603C4016331746BC380E46F908977379",
+          "execution": "INTERNAL_PAPER_SIMULATION",
+          "fee_minor_per_order": 0,
+          "fill_is_market_truth": false,
+          "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+          "fill_model_registry_id": "simulation.bar_conservative",
+          "fill_model_version": "phase7.bar-conservative/1.1.0",
+          "fill_source_capability": "BAR_OHLCV_1M",
+          "participation_cap": "1/100",
+          "pnl_statement": "Paper P&L is accounting of simulated fills against observed prices. It is not evidence of a profitable strategy or a predictive edge.",
+          "slippage_model": "NOT_SEPARATELY_MODELED",
+          "slippage_statement": "No separate slippage term. Adverse execution is embedded in the conservative bar fill: buys fill at the bar high and sells at the bar low of the first bar strictly after the order, capped by a share of that bar's volume."
+        },
+        "authority_boundary": "PAPER_OBSERVABILITY",
+        "boundary": {
+          "capital": {
+            "kind": "SIMULATED",
+            "live_capital": false
+          },
+          "execution": {
+            "execution_authority": "AUTHORIZED",
+            "fill_kind": "SIMULATED_FILL",
+            "mode": "INTERNAL_SIMULATION",
+            "provider": "INTERNAL"
+          },
+          "market_data": {
+            "mode": "FIXTURE_REPLAY",
+            "provider": "INTERNAL",
+            "running_mode": "FIXTURE_REPLAY",
+            "state": "AVAILABLE"
+          }
+        },
+        "capability_states": [
+          {
+            "capability_id": "paper.execution",
+            "reason": "INTERNAL_SIMULATION",
+            "state": "AVAILABLE"
+          }
+        ],
+        "data_health": {
+          "data_mode": "FIXTURE_REPLAY",
+          "data_provider": "INTERNAL",
+          "detail": "Marks derived from internal fixture fills when present",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "state": "CURRENT"
+        },
+        "experiment": {
+          "bound_to_running_account": true,
+          "capital_kind": "SIMULATED",
+          "closing": null,
+          "cost_policy": {
+            "commission_minor_per_share": 0,
+            "cost_policy_id": "PCP-603C4016331746BC380E46F908977379",
+            "fee_minor_per_order": 0,
+            "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+            "participation_cap_denominator": 100,
+            "participation_cap_numerator": 1,
+            "slippage_model": "NOT_SEPARATELY_MODELED"
+          },
+          "cost_policy_id": "PCP-603C4016331746BC380E46F908977379",
+          "created_at_ns": 1795660181864193000,
+          "currency": "USD",
+          "data_mode": "FIXTURE_REPLAY",
+          "data_providers": [
+            "INTERNAL"
+          ],
+          "ended_at_ns": null,
+          "evidence_class": "SOFTWARE_CONTROLLED",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "experiment_id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+          "fill_model": {
+            "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+            "registry_id": "simulation.bar_conservative",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M"
+          },
+          "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+          "initial_capital_minor": 10000000,
+          "live_capital": false,
+          "name": "OCT1-09 live-market Paper experiment",
+          "notes": "",
+          "paper_account_id": "BA82E4CFAC6100C13FCFFF48B28E72443D4346D602065B8E4142DDFC95AA090B",
+          "paper_session_id": "B04986B8CB1981492C677A978993C489161C00905561D8C6931D76B24BB44D9E",
+          "risk_limits": {
+            "allow_crypto_short": false,
+            "allow_short": false,
+            "entry_sizing": {
+              "crypto_sizing_price": "LEDGER_MINOR_UNIT_CEILING",
+              "crypto_sizing_price_version": null,
+              "entry_sizing_version": null,
+              "entry_target_nav_bps": 100,
+              "explicit": false,
+              "is_loss_limit": false,
+              "semantics": "TARGET_INITIAL_ENTRY_NOTIONAL_FRACTION_OF_EQUITY",
+              "source": "LEGACY_CODE_DEFAULT"
+            },
+            "max_open_orders": 3,
+            "max_order_shares": 100,
+            "max_position_shares": 500,
+            "policy_version": "phase7.bar-conservative/1.0.0"
+          },
+          "risk_policy_id": "D510ACD0DEADFC816EC474B75D685E66A95353BCF7EF35E4BEDA100BB2065792",
+          "schema_version": "paper-portfolio-experiment/1.0.0",
+          "slippage_model": "NOT_SEPARATELY_MODELED",
+          "slippage_statement": "No separate slippage term. Adverse execution is embedded in the conservative bar fill: buys fill at the bar high and sells at the bar low of the first bar strictly after the order, capped by a share of that bar's volume.",
+          "source_scope": "US_EQUITY_ETF",
+          "started_at_ns": 1795660181864193000,
+          "status": "ACTIVE"
+        },
+        "exposure": {
+          "gross_shares": 0,
+          "net_shares": 0
+        },
+        "fills": [
+          {
+            "activation_time": 1795660361865198960,
+            "build_id": "UNAVAILABLE",
+            "direction": "long",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "fill_clock_kind": "bar_available_time",
+            "fill_id": "F5336AD4059B58AA57B81026F2D137CD7616AFFCDF7FB9BC00567A04A28DEB40",
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "fill_price_minor": 15000,
+            "fill_quantity": 6,
+            "fill_time": 1795660361865198960,
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "instrument_id": "AAPL",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-4b5fff42db047954ece241e80cdf1c39efcc5f4530a94e612da191a5b5216797",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-ddb14eee8c43fc2e0547e30ab2e2c47b6a386ee2",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-40A6A9307E24A5570CDC967471937EF9DA4202CBB7758A41D72BAE588B5C8CF6",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "368C5951DE8A7CB51CF923D24278289EE0388D6ED55A1902A30DED2E122ABD79",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "normalized_event_id": null,
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "E8C1E1D3157AC902F428213860181A92A84D9A54042EFC524B65D2C300251D2F",
+            "participation_evidence": {
+              "bar_available_time": 1795660361865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "revision_source": "GIT_CHECKOUT",
+            "risk_decision_id": "RISK-be5a51bc42b99f03210b9feb2d53dbb48a48e9fb8b7ec666dd1c2fa64f031e30",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "submit_time_ns": 1795660361865195960,
+            "submitted_quantity": 6
+          },
+          {
+            "activation_time": 1795661161865198960,
+            "build_id": "UNAVAILABLE",
+            "direction": "short",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "fill_clock_kind": "bar_available_time",
+            "fill_id": "B52F21A02A3CFB595469A74810DE50A45B5E01ED841521B061C6401A5B8FF607",
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "fill_price_minor": 15300,
+            "fill_quantity": 6,
+            "fill_time": 1795661161865198960,
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "instrument_id": "AAPL",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-c758367b4f2f0668c785cae2a2a95cdda82145dc",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-CC24386F824AAAFBDB9E63A8670A4440E3B8DB15B9857889D9EEED2E91C18C7C",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDF4AA7FEB37AFC1BA70C1BA53BD174F645D8DB210549169C03C672C3CF217EA",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "normalized_event_id": null,
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "3F5D1176A40A6F042AC6BB79309CA9E73979D9B572972B0C35660F6808FD315A",
+            "participation_evidence": {
+              "bar_available_time": 1795661161865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "revision_source": "GIT_CHECKOUT",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "submit_time_ns": 1795661161865195960,
+            "submitted_quantity": 6
+          }
+        ],
+        "lane_provenance": {
+          "lane_id": "paper-portfolio",
+          "retrieved_at": 1795660873576216100,
+          "source_kind": "lane_payload",
+          "source_time": 1784667669000000000
+        },
+        "observation_time": 1784667669000000000,
+        "operational_identity": {
+          "account_id": "BA82E4CFAC6100C13FCFFF48B28E72443D4346D602065B8E4142DDFC95AA090B",
+          "broker": "internal.simulation",
+          "environment": "fixture",
+          "mode": "PAPER",
+          "portfolio_id": "BA82E4CFAC6100C13FCFFF48B28E72443D4346D602065B8E4142DDFC95AA090B"
+        },
+        "orders": [
+          {
+            "activation_time": 1795660361865198960,
+            "allocation_model": "phase7.bar-conservative/1.1.0",
+            "average_fill_minor": 15000,
+            "build_id": "UNAVAILABLE",
+            "client_order_id": "PAI-cb85f66500af0a466c2b2c0394b50cbf8019e8e4",
+            "contract_multiplier": "1",
+            "correlation_id": "opportunity:auto-opportunity-AAPL-1795660181893745200",
+            "created_time": 1795660361865195960,
+            "cumulative_filled_quantity": 6,
+            "currency": "USD",
+            "decision_source_snapshot": {
+              "headline": "Observed positive price change supports this assessment.",
+              "reasons": [
+                {
+                  "code": "ACTION_DECISION",
+                  "label": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441"
+                },
+                {
+                  "code": "ACTION_SNAPSHOT",
+                  "label": "AS-4b5fff42db047954ece241e80cdf1c39efcc5f4530a94e612da191a5b5216797"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_POLICY",
+                  "label": "PAP-809b9fd36d4689d37227612c16aad20b"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_ARMING",
+                  "label": "PAA-0f100e6df8ddedd43c5206c9ea88f2b0"
+                }
+              ],
+              "source_id": "auto-opportunity-AAPL-1795660181893745200",
+              "source_time": 1795660301865192960,
+              "source_type": "watched_opportunity"
+            },
+            "desired_quantity": 6,
+            "direction": "long",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "execution_source": "INTERNAL",
+            "fill_clock_kind": "bar_available_time",
+            "fill_count": 1,
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "idempotency_key": "PAI-cb85f66500af0a466c2b2c0394b50cbf8019e8e4",
+            "instrument_id": "AAPL",
+            "instrument_kind": "TRADABLE_SECURITY",
+            "intent_digest": "B236D0C05123961DE3CA4B7902C5CDA07EE844AD87E77719B5647A2E8E3357BE",
+            "intent_id": "154E591CC35330A45437DBD0EB809742473634039598FA25A5A1B611EEE01E1A",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-4b5fff42db047954ece241e80cdf1c39efcc5f4530a94e612da191a5b5216797",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-ddb14eee8c43fc2e0547e30ab2e2c47b6a386ee2",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-40A6A9307E24A5570CDC967471937EF9DA4202CBB7758A41D72BAE588B5C8CF6",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "368C5951DE8A7CB51CF923D24278289EE0388D6ED55A1902A30DED2E122ABD79",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "E8C1E1D3157AC902F428213860181A92A84D9A54042EFC524B65D2C300251D2F",
+            "order_type": "MARKET",
+            "participation_evidence": {
+              "bar_available_time": 1795660361865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "quantity": 6,
+            "revision_source": "GIT_CHECKOUT",
+            "risk_decision": "APPROVE",
+            "risk_decision_id": "RISK-be5a51bc42b99f03210b9feb2d53dbb48a48e9fb8b7ec666dd1c2fa64f031e30",
+            "side": "BUY",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "state": "FILLED",
+            "submitted_quantity": 6,
+            "submitted_sequence": 4,
+            "symbol": "AAPL",
+            "working_remaining": 0
+          },
+          {
+            "activation_time": 1795661161865198960,
+            "allocation_model": "phase7.bar-conservative/1.1.0",
+            "average_fill_minor": 15300,
+            "build_id": "UNAVAILABLE",
+            "client_order_id": "PAI-d72bee80343e64cc189ccbf6115722a057620d32",
+            "contract_multiplier": "1",
+            "correlation_id": "opportunity:auto-opportunity-AAPL-1795660181893745200",
+            "created_time": 1795661161865195960,
+            "cumulative_filled_quantity": 6,
+            "currency": "USD",
+            "decision_source_snapshot": {
+              "headline": "Observed positive price change supports this assessment.",
+              "reasons": [
+                {
+                  "code": "ACTION_DECISION",
+                  "label": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc"
+                },
+                {
+                  "code": "ACTION_SNAPSHOT",
+                  "label": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_POLICY",
+                  "label": "PAP-809b9fd36d4689d37227612c16aad20b"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_ARMING",
+                  "label": "PAA-0f100e6df8ddedd43c5206c9ea88f2b0"
+                }
+              ],
+              "source_id": "auto-opportunity-AAPL-1795660181893745200",
+              "source_time": 1795661161865192960,
+              "source_type": "watched_opportunity"
+            },
+            "desired_quantity": 6,
+            "direction": "short",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "execution_source": "INTERNAL",
+            "fill_clock_kind": "bar_available_time",
+            "fill_count": 1,
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "idempotency_key": "PAI-d72bee80343e64cc189ccbf6115722a057620d32",
+            "instrument_id": "AAPL",
+            "instrument_kind": "TRADABLE_SECURITY",
+            "intent_digest": "C132502112F06173165667D4F2CEEC1C576612DE26D9F09BBE675FBA7CA3A80F",
+            "intent_id": "DB3FD19AF004570CDC29350F2927F1940D2B3CC1B0D4C1ECE88240AB72686CF7",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-c758367b4f2f0668c785cae2a2a95cdda82145dc",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-CC24386F824AAAFBDB9E63A8670A4440E3B8DB15B9857889D9EEED2E91C18C7C",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDF4AA7FEB37AFC1BA70C1BA53BD174F645D8DB210549169C03C672C3CF217EA",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "3F5D1176A40A6F042AC6BB79309CA9E73979D9B572972B0C35660F6808FD315A",
+            "order_type": "MARKET",
+            "participation_evidence": {
+              "bar_available_time": 1795661161865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "quantity": 6,
+            "revision_source": "GIT_CHECKOUT",
+            "risk_decision": "APPROVE",
+            "side": "SELL",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "state": "FILLED",
+            "submitted_quantity": 6,
+            "submitted_sequence": 10,
+            "symbol": "AAPL",
+            "working_remaining": 0
+          }
+        ],
+        "pnl": {
+          "realized_display": "18",
+          "realized_minor": 1800,
+          "total_display": "18",
+          "total_minor": 1800,
+          "unrealized_display": null,
+          "unrealized_minor": 0
+        },
+        "positions": [],
+        "reconciliation_status": "INTERNAL_AUTHORITATIVE",
+        "risk": {
+          "authority_boundary": "PAPER_RISK_OBSERVABILITY",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "kill_switch_active": false,
+          "last_decision": {
+            "decision": {
+              "approved_quantity": 6,
+              "decision": "APPROVE",
+              "direction": "short",
+              "instrument_id": "AAPL",
+              "intent_id": "DB3FD19AF004570CDC29350F2927F1940D2B3CC1B0D4C1ECE88240AB72686CF7",
+              "lineage_refs": [
+                {
+                  "id": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc",
+                  "kind": "ACTION_DECISION",
+                  "schema_version": "1"
+                },
+                {
+                  "id": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447",
+                  "kind": "ACTION_SNAPSHOT",
+                  "schema_version": "1"
+                },
+                {
+                  "id": "RR-c758367b4f2f0668c785cae2a2a95cdda82145dc",
+                  "kind": "CANDIDATE_RUN",
+                  "schema_version": "1"
+                },
+                {
+                  "id": "auto-opportunity-AAPL-1795660181893745200",
+                  "kind": "OPPORTUNITY",
+                  "schema_version": "1"
+                },
+                {
+                  "id": "EDTR-CC24386F824AAAFBDB9E63A8670A4440E3B8DB15B9857889D9EEED2E91C18C7C",
+                  "kind": "DECISION_TRACE",
+                  "schema_version": "1"
+                },
+                {
+                  "id": "EDF4AA7FEB37AFC1BA70C1BA53BD174F645D8DB210549169C03C672C3CF217EA",
+                  "kind": "PAPER_PREVIEW",
+                  "schema_version": "1"
+                },
+                {
+                  "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                  "kind": "PAPER_EXPERIMENT",
+                  "schema_version": "1"
+                }
+              ],
+              "policy_version": "phase7.bar-conservative/1.0.0",
+              "reason_codes": [],
+              "risk_policy_identity_hash": "D510ACD0DEADFC816EC474B75D685E66A95353BCF7EF35E4BEDA100BB2065792",
+              "signal_prediction_cutoff": null
+            }
+          },
+          "last_reconciliation": null,
+          "limits": {
+            "max_open_orders": 3,
+            "max_order_shares": 100,
+            "max_position_shares": 500
+          },
+          "open_order_count": 0,
+          "policy_version": "phase7.bar-conservative/1.0.0",
+          "reconciliation_status": "INTERNAL_AUTHORITATIVE"
+        },
+        "session": {
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "paper_account_id": "BA82E4CFAC6100C13FCFFF48B28E72443D4346D602065B8E4142DDFC95AA090B",
+          "session_id": "B04986B8CB1981492C677A978993C489161C00905561D8C6931D76B24BB44D9E",
+          "starting_cash_minor": 10000000
+        },
+        "valuation": {
+          "buying_power_basis": "CASH_LESS_WORKING_ORDER_RESERVATIONS_NO_LEVERAGE",
+          "buying_power_minor": 10001800,
+          "cash_minor": 10001800,
+          "currency": "USD",
+          "degraded_instruments": [],
+          "equity_minor": 10001800,
+          "initial_capital_minor": 10000000,
+          "marked_position_value_minor": 0,
+          "marked_unrealized_pnl_minor": 0,
+          "marks": [],
+          "missing_mark_instruments": [],
+          "newest_mark_as_of_ns": null,
+          "newest_mark_event_time_ns": null,
+          "newest_mark_receive_time_ns": null,
+          "oldest_mark_as_of_ns": null,
+          "oldest_mark_event_time_ns": null,
+          "oldest_mark_receive_time_ns": null,
+          "open_position_count": 0,
+          "position_value_minor": 0,
+          "quality": "CURRENT",
+          "realized_pnl_minor": 1800,
+          "reserved_cash_minor": 0,
+          "return_bps": 1,
+          "total_commission_minor": 0,
+          "total_fees_minor": 0,
+          "total_pnl_minor": 1800,
+          "total_transaction_costs_minor": 0,
+          "unrealized_pnl_minor": 0,
+          "valuation_cutoff_ns": 1795660873576216100
+        }
+      }
+    },
+    "experiment": {
+      "request": "/paper/experiments/current",
+      "http_status": 200,
+      "payload": {
+        "assumptions": {
+          "commission_minor_per_share": 0,
+          "cost_policy_id": "PCP-603C4016331746BC380E46F908977379",
+          "execution": "INTERNAL_PAPER_SIMULATION",
+          "fee_minor_per_order": 0,
+          "fill_is_market_truth": false,
+          "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+          "fill_model_registry_id": "simulation.bar_conservative",
+          "fill_model_version": "phase7.bar-conservative/1.1.0",
+          "fill_source_capability": "BAR_OHLCV_1M",
+          "participation_cap": "1/100",
+          "pnl_statement": "Paper P&L is accounting of simulated fills against observed prices. It is not evidence of a profitable strategy or a predictive edge.",
+          "slippage_model": "NOT_SEPARATELY_MODELED",
+          "slippage_statement": "No separate slippage term. Adverse execution is embedded in the conservative bar fill: buys fill at the bar high and sells at the bar low of the first bar strictly after the order, capped by a share of that bar's volume."
+        },
+        "boundary": {
+          "capital": {
+            "kind": "SIMULATED",
+            "live_capital": false
+          },
+          "execution": {
+            "execution_authority": "AUTHORIZED",
+            "fill_kind": "SIMULATED_FILL",
+            "mode": "INTERNAL_SIMULATION",
+            "provider": "INTERNAL"
+          },
+          "market_data": {
+            "mode": "FIXTURE_REPLAY",
+            "provider": "INTERNAL",
+            "running_mode": "FIXTURE_REPLAY",
+            "state": "AVAILABLE"
+          }
+        },
+        "experiment": {
+          "bound_to_running_account": true,
+          "capital_kind": "SIMULATED",
+          "closing": null,
+          "cost_policy": {
+            "commission_minor_per_share": 0,
+            "cost_policy_id": "PCP-603C4016331746BC380E46F908977379",
+            "fee_minor_per_order": 0,
+            "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+            "participation_cap_denominator": 100,
+            "participation_cap_numerator": 1,
+            "slippage_model": "NOT_SEPARATELY_MODELED"
+          },
+          "cost_policy_id": "PCP-603C4016331746BC380E46F908977379",
+          "created_at_ns": 1795660181864193000,
+          "currency": "USD",
+          "data_mode": "FIXTURE_REPLAY",
+          "data_providers": [
+            "INTERNAL"
+          ],
+          "ended_at_ns": null,
+          "evidence_class": "SOFTWARE_CONTROLLED",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "experiment_id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+          "fill_model": {
+            "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+            "registry_id": "simulation.bar_conservative",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M"
+          },
+          "fill_model_id": "simulation.bar_conservative@phase7.bar-conservative/1.1.0",
+          "initial_capital_minor": 10000000,
+          "live_capital": false,
+          "name": "OCT1-09 live-market Paper experiment",
+          "notes": "",
+          "paper_account_id": "BA82E4CFAC6100C13FCFFF48B28E72443D4346D602065B8E4142DDFC95AA090B",
+          "paper_session_id": "B04986B8CB1981492C677A978993C489161C00905561D8C6931D76B24BB44D9E",
+          "risk_limits": {
+            "allow_crypto_short": false,
+            "allow_short": false,
+            "entry_sizing": {
+              "crypto_sizing_price": "LEDGER_MINOR_UNIT_CEILING",
+              "crypto_sizing_price_version": null,
+              "entry_sizing_version": null,
+              "entry_target_nav_bps": 100,
+              "explicit": false,
+              "is_loss_limit": false,
+              "semantics": "TARGET_INITIAL_ENTRY_NOTIONAL_FRACTION_OF_EQUITY",
+              "source": "LEGACY_CODE_DEFAULT"
+            },
+            "max_open_orders": 3,
+            "max_order_shares": 100,
+            "max_position_shares": 500,
+            "policy_version": "phase7.bar-conservative/1.0.0"
+          },
+          "risk_policy_id": "D510ACD0DEADFC816EC474B75D685E66A95353BCF7EF35E4BEDA100BB2065792",
+          "schema_version": "paper-portfolio-experiment/1.0.0",
+          "slippage_model": "NOT_SEPARATELY_MODELED",
+          "slippage_statement": "No separate slippage term. Adverse execution is embedded in the conservative bar fill: buys fill at the bar high and sells at the bar low of the first bar strictly after the order, capped by a share of that bar's volume.",
+          "source_scope": "US_EQUITY_ETF",
+          "started_at_ns": 1795660181864193000,
+          "status": "ACTIVE"
+        },
+        "state": "ACTIVE",
+        "valuation": {
+          "buying_power_basis": "CASH_LESS_WORKING_ORDER_RESERVATIONS_NO_LEVERAGE",
+          "buying_power_minor": 10001800,
+          "cash_minor": 10001800,
+          "currency": "USD",
+          "degraded_instruments": [],
+          "equity_minor": 10001800,
+          "initial_capital_minor": 10000000,
+          "marked_position_value_minor": 0,
+          "marked_unrealized_pnl_minor": 0,
+          "marks": [],
+          "missing_mark_instruments": [],
+          "newest_mark_as_of_ns": null,
+          "newest_mark_event_time_ns": null,
+          "newest_mark_receive_time_ns": null,
+          "oldest_mark_as_of_ns": null,
+          "oldest_mark_event_time_ns": null,
+          "oldest_mark_receive_time_ns": null,
+          "open_position_count": 0,
+          "position_value_minor": 0,
+          "quality": "CURRENT",
+          "realized_pnl_minor": 1800,
+          "reserved_cash_minor": 0,
+          "return_bps": 1,
+          "total_commission_minor": 0,
+          "total_fees_minor": 0,
+          "total_pnl_minor": 1800,
+          "total_transaction_costs_minor": 0,
+          "unrealized_pnl_minor": 0,
+          "valuation_cutoff_ns": 1795660873579216200
+        }
+      }
+    },
+    "trades": {
+      "request": "/paper/trades?limit=25",
+      "http_status": 200,
+      "payload": {
+        "experiment_id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+        "next_cursor": null,
+        "page_size": 25,
+        "total_count": 2,
+        "trades": [
+          {
+            "approved_quantity": 6,
+            "commission_minor": 0,
+            "costs_minor": 0,
+            "decision_id": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc",
+            "decision_source": "AI_DECISION_GOVERNED",
+            "decision_time_ns": 1795661161865195960,
+            "fees_minor": 0,
+            "fill_id": "B52F21A02A3CFB595469A74810DE50A45B5E01ED841521B061C6401A5B8FF607",
+            "fill_kind": "SIMULATED_FILL",
+            "fill_price_display": "153",
+            "fill_price_minor": 15300,
+            "fill_time_ns": 1795661161865198960,
+            "filled_quantity": 6,
+            "instrument_id": "AAPL",
+            "intent_id": "DB3FD19AF004570CDC29350F2927F1940D2B3CC1B0D4C1ECE88240AB72686CF7",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-c758367b4f2f0668c785cae2a2a95cdda82145dc",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-CC24386F824AAAFBDB9E63A8670A4440E3B8DB15B9857889D9EEED2E91C18C7C",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDF4AA7FEB37AFC1BA70C1BA53BD174F645D8DB210549169C03C672C3CF217EA",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "order_id": "3F5D1176A40A6F042AC6BB79309CA9E73979D9B572972B0C35660F6808FD315A",
+            "order_type": "MARKET",
+            "position_after": 0,
+            "position_before": 6,
+            "position_effect": "CLOSE",
+            "position_lifecycle": {
+              "ambiguity": null,
+              "basis": "LEDGER_REPLAY",
+              "closed_quantity": 6,
+              "execution_side": "SELL",
+              "exposure_after": "FLAT",
+              "exposure_before": "LONG",
+              "lifecycle": "SELL_TO_CLOSE_LONG",
+              "opened_quantity": 0,
+              "position_effect": "CLOSE",
+              "schema": "paper-position-lifecycle/1"
+            },
+            "realized_pnl_delta_minor": 1800,
+            "realized_pnl_minor": 1800,
+            "requested_quantity": 6,
+            "risk_decision_id": null,
+            "sequence": 12,
+            "side": "SELL",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "submit_time_ns": 1795661161865195960,
+            "symbol": "AAPL"
+          },
+          {
+            "approved_quantity": 6,
+            "commission_minor": 0,
+            "costs_minor": 0,
+            "decision_id": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441",
+            "decision_source": "AI_DECISION_GOVERNED",
+            "decision_time_ns": 1795660361865195960,
+            "fees_minor": 0,
+            "fill_id": "F5336AD4059B58AA57B81026F2D137CD7616AFFCDF7FB9BC00567A04A28DEB40",
+            "fill_kind": "SIMULATED_FILL",
+            "fill_price_display": "150",
+            "fill_price_minor": 15000,
+            "fill_time_ns": 1795660361865198960,
+            "filled_quantity": 6,
+            "instrument_id": "AAPL",
+            "intent_id": "154E591CC35330A45437DBD0EB809742473634039598FA25A5A1B611EEE01E1A",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-4b5fff42db047954ece241e80cdf1c39efcc5f4530a94e612da191a5b5216797",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-ddb14eee8c43fc2e0547e30ab2e2c47b6a386ee2",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-40A6A9307E24A5570CDC967471937EF9DA4202CBB7758A41D72BAE588B5C8CF6",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "368C5951DE8A7CB51CF923D24278289EE0388D6ED55A1902A30DED2E122ABD79",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "order_id": "E8C1E1D3157AC902F428213860181A92A84D9A54042EFC524B65D2C300251D2F",
+            "order_type": "MARKET",
+            "position_after": 6,
+            "position_before": 0,
+            "position_effect": "OPEN",
+            "position_lifecycle": {
+              "ambiguity": null,
+              "basis": "LEDGER_REPLAY",
+              "closed_quantity": 0,
+              "execution_side": "BUY",
+              "exposure_after": "LONG",
+              "exposure_before": "FLAT",
+              "lifecycle": "BUY_TO_OPEN_LONG",
+              "opened_quantity": 6,
+              "position_effect": "OPEN",
+              "schema": "paper-position-lifecycle/1"
+            },
+            "realized_pnl_delta_minor": 0,
+            "realized_pnl_minor": null,
+            "requested_quantity": 6,
+            "risk_decision_id": "RISK-be5a51bc42b99f03210b9feb2d53dbb48a48e9fb8b7ec666dd1c2fa64f031e30",
+            "sequence": 6,
+            "side": "BUY",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "submit_time_ns": 1795660361865195960,
+            "symbol": "AAPL"
+          }
+        ]
+      }
+    },
+    "order-history": {
+      "request": "/paper/order-history?limit=25",
+      "http_status": 200,
+      "payload": {
+        "as_of_context": {
+          "as_of_time": "2026-07-21T21:01:09.000000000Z",
+          "data_mode": "FIXTURE_REPLAY",
+          "data_provider": "INTERNAL",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "mode": "SIMULATION",
+          "replay_session_id": "4943A416A1DFFC42BD20BE3F69E8E43B861C2BCF34B64B8B2287C2E409B58BB0",
+          "timezone": "America/New_York"
+        },
+        "capability_states": [
+          {
+            "capability_id": "paper.execution",
+            "reason": "INTERNAL_SIMULATION",
+            "state": "AVAILABLE"
+          }
+        ],
+        "data_health": {
+          "data_mode": "FIXTURE_REPLAY",
+          "data_provider": "INTERNAL",
+          "detail": "Execution uses forward bars from replay cursor (no look-ahead)",
+          "execution_authority": "AUTHORIZED",
+          "execution_mode": "INTERNAL_SIMULATION",
+          "execution_provider": "INTERNAL",
+          "quality_state": "PASS",
+          "simulation_model": "phase7.bar-conservative/1.1.0"
+        },
+        "fills": [
+          {
+            "activation_time": 1795660361865198960,
+            "build_id": "UNAVAILABLE",
+            "direction": "long",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "fill_clock_kind": "bar_available_time",
+            "fill_id": "F5336AD4059B58AA57B81026F2D137CD7616AFFCDF7FB9BC00567A04A28DEB40",
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "fill_price_minor": 15000,
+            "fill_quantity": 6,
+            "fill_time": 1795660361865198960,
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "instrument_id": "AAPL",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-4b5fff42db047954ece241e80cdf1c39efcc5f4530a94e612da191a5b5216797",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-ddb14eee8c43fc2e0547e30ab2e2c47b6a386ee2",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-40A6A9307E24A5570CDC967471937EF9DA4202CBB7758A41D72BAE588B5C8CF6",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "368C5951DE8A7CB51CF923D24278289EE0388D6ED55A1902A30DED2E122ABD79",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "normalized_event_id": null,
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "E8C1E1D3157AC902F428213860181A92A84D9A54042EFC524B65D2C300251D2F",
+            "participation_evidence": {
+              "bar_available_time": 1795660361865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "revision_source": "GIT_CHECKOUT",
+            "risk_decision_id": "RISK-be5a51bc42b99f03210b9feb2d53dbb48a48e9fb8b7ec666dd1c2fa64f031e30",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "submit_time_ns": 1795660361865195960,
+            "submitted_quantity": 6
+          },
+          {
+            "activation_time": 1795661161865198960,
+            "build_id": "UNAVAILABLE",
+            "direction": "short",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "fill_clock_kind": "bar_available_time",
+            "fill_id": "B52F21A02A3CFB595469A74810DE50A45B5E01ED841521B061C6401A5B8FF607",
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "fill_price_minor": 15300,
+            "fill_quantity": 6,
+            "fill_time": 1795661161865198960,
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "instrument_id": "AAPL",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-c758367b4f2f0668c785cae2a2a95cdda82145dc",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-CC24386F824AAAFBDB9E63A8670A4440E3B8DB15B9857889D9EEED2E91C18C7C",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDF4AA7FEB37AFC1BA70C1BA53BD174F645D8DB210549169C03C672C3CF217EA",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "normalized_event_id": null,
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "3F5D1176A40A6F042AC6BB79309CA9E73979D9B572972B0C35660F6808FD315A",
+            "participation_evidence": {
+              "bar_available_time": 1795661161865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "revision_source": "GIT_CHECKOUT",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "submit_time_ns": 1795661161865195960,
+            "submitted_quantity": 6
+          }
+        ],
+        "next_cursor": null,
+        "orders": [
+          {
+            "activation_time": 1795661161865198960,
+            "allocation_model": "phase7.bar-conservative/1.1.0",
+            "average_fill_minor": 15300,
+            "build_id": "UNAVAILABLE",
+            "client_order_id": "PAI-d72bee80343e64cc189ccbf6115722a057620d32",
+            "contract_multiplier": "1",
+            "correlation_id": "opportunity:auto-opportunity-AAPL-1795660181893745200",
+            "created_time": 1795661161865195960,
+            "cumulative_filled_quantity": 6,
+            "currency": "USD",
+            "decision_source_snapshot": {
+              "headline": "Observed positive price change supports this assessment.",
+              "reasons": [
+                {
+                  "code": "ACTION_DECISION",
+                  "label": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc"
+                },
+                {
+                  "code": "ACTION_SNAPSHOT",
+                  "label": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_POLICY",
+                  "label": "PAP-809b9fd36d4689d37227612c16aad20b"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_ARMING",
+                  "label": "PAA-0f100e6df8ddedd43c5206c9ea88f2b0"
+                }
+              ],
+              "source_id": "auto-opportunity-AAPL-1795660181893745200",
+              "source_time": 1795661161865192960,
+              "source_type": "watched_opportunity"
+            },
+            "desired_quantity": 6,
+            "direction": "short",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "execution_source": "INTERNAL",
+            "fill_clock_kind": "bar_available_time",
+            "fill_count": 1,
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "idempotency_key": "PAI-d72bee80343e64cc189ccbf6115722a057620d32",
+            "instrument_id": "AAPL",
+            "instrument_kind": "TRADABLE_SECURITY",
+            "intent_digest": "C132502112F06173165667D4F2CEEC1C576612DE26D9F09BBE675FBA7CA3A80F",
+            "intent_id": "DB3FD19AF004570CDC29350F2927F1940D2B3CC1B0D4C1ECE88240AB72686CF7",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-93009d106be2350b8903c3695621744971c502ba846432dacb0bfaaca912f2cc",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-b442f9660bcc3d84686750661e61ce244daf75840d7f06abf98d67d019f61447",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-c758367b4f2f0668c785cae2a2a95cdda82145dc",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-CC24386F824AAAFBDB9E63A8670A4440E3B8DB15B9857889D9EEED2E91C18C7C",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDF4AA7FEB37AFC1BA70C1BA53BD174F645D8DB210549169C03C672C3CF217EA",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "3F5D1176A40A6F042AC6BB79309CA9E73979D9B572972B0C35660F6808FD315A",
+            "order_type": "MARKET",
+            "participation_evidence": {
+              "bar_available_time": 1795661161865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "quantity": 6,
+            "revision_source": "GIT_CHECKOUT",
+            "risk_decision": "APPROVE",
+            "side": "SELL",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "state": "FILLED",
+            "submitted_quantity": 6,
+            "submitted_sequence": 10,
+            "symbol": "AAPL",
+            "working_remaining": 0
+          },
+          {
+            "activation_time": 1795660361865198960,
+            "allocation_model": "phase7.bar-conservative/1.1.0",
+            "average_fill_minor": 15000,
+            "build_id": "UNAVAILABLE",
+            "client_order_id": "PAI-cb85f66500af0a466c2b2c0394b50cbf8019e8e4",
+            "contract_multiplier": "1",
+            "correlation_id": "opportunity:auto-opportunity-AAPL-1795660181893745200",
+            "created_time": 1795660361865195960,
+            "cumulative_filled_quantity": 6,
+            "currency": "USD",
+            "decision_source_snapshot": {
+              "headline": "Observed positive price change supports this assessment.",
+              "reasons": [
+                {
+                  "code": "ACTION_DECISION",
+                  "label": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441"
+                },
+                {
+                  "code": "ACTION_SNAPSHOT",
+                  "label": "AS-4b5fff42db047954ece241e80cdf1c39efcc5f4530a94e612da191a5b5216797"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_POLICY",
+                  "label": "PAP-809b9fd36d4689d37227612c16aad20b"
+                },
+                {
+                  "code": "PAPER_AUTOMATION_ARMING",
+                  "label": "PAA-0f100e6df8ddedd43c5206c9ea88f2b0"
+                }
+              ],
+              "source_id": "auto-opportunity-AAPL-1795660181893745200",
+              "source_time": 1795660301865192960,
+              "source_type": "watched_opportunity"
+            },
+            "desired_quantity": 6,
+            "direction": "long",
+            "evidence_layer": "IMP_EXECUTION_SIMULATION",
+            "execution_mode": "INTERNAL_SIMULATION",
+            "execution_source": "INTERNAL",
+            "fill_clock_kind": "bar_available_time",
+            "fill_count": 1,
+            "fill_model_registry_id": "simulation.bar_conservative",
+            "filled_quantity": 6,
+            "git_sha": "5c72d750e768bb0d475bd7851fef8b1ca7374969",
+            "idempotency_key": "PAI-cb85f66500af0a466c2b2c0394b50cbf8019e8e4",
+            "instrument_id": "AAPL",
+            "instrument_kind": "TRADABLE_SECURITY",
+            "intent_digest": "B236D0C05123961DE3CA4B7902C5CDA07EE844AD87E77719B5647A2E8E3357BE",
+            "intent_id": "154E591CC35330A45437DBD0EB809742473634039598FA25A5A1B611EEE01E1A",
+            "is_market_truth": false,
+            "lineage_refs": [
+              {
+                "id": "AD-bc0194c0f05dbf3b262b3ef90b7ae3187c0635fbf03416e80749945ef190a441",
+                "kind": "ACTION_DECISION",
+                "schema_version": "1"
+              },
+              {
+                "id": "AS-4b5fff42db047954ece241e80cdf1c39efcc5f4530a94e612da191a5b5216797",
+                "kind": "ACTION_SNAPSHOT",
+                "schema_version": "1"
+              },
+              {
+                "id": "RR-ddb14eee8c43fc2e0547e30ab2e2c47b6a386ee2",
+                "kind": "CANDIDATE_RUN",
+                "schema_version": "1"
+              },
+              {
+                "id": "auto-opportunity-AAPL-1795660181893745200",
+                "kind": "OPPORTUNITY",
+                "schema_version": "1"
+              },
+              {
+                "id": "EDTR-40A6A9307E24A5570CDC967471937EF9DA4202CBB7758A41D72BAE588B5C8CF6",
+                "kind": "DECISION_TRACE",
+                "schema_version": "1"
+              },
+              {
+                "id": "368C5951DE8A7CB51CF923D24278289EE0388D6ED55A1902A30DED2E122ABD79",
+                "kind": "PAPER_PREVIEW",
+                "schema_version": "1"
+              },
+              {
+                "id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+                "kind": "PAPER_EXPERIMENT",
+                "schema_version": "1"
+              }
+            ],
+            "not_market_truth_statement": "IMP internal simulation fills, rejects, and P&L are hypothetical. They are not market ground truth and must not be labeled calibrated or validated from software tests alone.",
+            "order_created_clock_kind": "intent_created_time",
+            "order_id": "E8C1E1D3157AC902F428213860181A92A84D9A54042EFC524B65D2C300251D2F",
+            "order_type": "MARKET",
+            "participation_evidence": {
+              "bar_available_time": 1795660361865198960,
+              "bar_volume": 1000000,
+              "eligible_quantity": 10000,
+              "participation_cap": "1/100",
+              "previously_allocated": 0,
+              "volume_basis": null,
+              "volume_window_ns": null
+            },
+            "quantity": 6,
+            "revision_source": "GIT_CHECKOUT",
+            "risk_decision": "APPROVE",
+            "risk_decision_id": "RISK-be5a51bc42b99f03210b9feb2d53dbb48a48e9fb8b7ec666dd1c2fa64f031e30",
+            "side": "BUY",
+            "simulator_version": "phase7.bar-conservative/1.1.0",
+            "source_capability": "BAR_OHLCV_1M",
+            "state": "FILLED",
+            "submitted_quantity": 6,
+            "submitted_sequence": 4,
+            "symbol": "AAPL",
+            "working_remaining": 0
+          }
+        ],
+        "page_size": 25,
+        "total_count": 2
+      }
+    },
+    "equity-history": {
+      "request": "/paper/equity-history?limit=25",
+      "http_status": 200,
+      "payload": {
+        "experiment_id": "PPE-D8C878B8CA32CC2FC063004DFAA0452A",
+        "initial_capital_minor": 10000000,
+        "next_before": null,
+        "page_size": 25,
+        "snapshots": [
+          {
+            "captured_at_ns": 1795660182023358502,
+            "cash_minor": 10001800,
+            "equity_minor": 10001800,
+            "last_event_sequence": 13,
+            "marked_position_value_minor": 0,
+            "position_value_minor": 0,
+            "quality": "CURRENT",
+            "realized_pnl_minor": 1800,
+            "snapshot_id": 3,
+            "state_hash": "D0F9A0B38B30DF256C411B58E6268A1850DC46521F4A1D6755D7C6DBDDD69EB8",
+            "total_pnl_minor": 1800,
+            "trigger": "FILL",
+            "unrealized_pnl_minor": 0
+          },
+          {
+            "captured_at_ns": 1795660181984354802,
+            "cash_minor": 9910000,
+            "equity_minor": null,
+            "last_event_sequence": 7,
+            "marked_position_value_minor": 0,
+            "position_value_minor": null,
+            "quality": "UNAVAILABLE",
+            "realized_pnl_minor": 0,
+            "snapshot_id": 2,
+            "state_hash": "E0521D07B9A2EC14951C89A8442F4000EADE9B2B851671FF4F9BA8C77DFCEF7B",
+            "total_pnl_minor": null,
+            "trigger": "FILL",
+            "unrealized_pnl_minor": null
+          },
+          {
+            "captured_at_ns": 1795660181865192900,
+            "cash_minor": 10000000,
+            "equity_minor": 10000000,
+            "last_event_sequence": 1,
+            "marked_position_value_minor": 0,
+            "position_value_minor": 0,
+            "quality": "CURRENT",
+            "realized_pnl_minor": 0,
+            "snapshot_id": 1,
+            "state_hash": "D7EE179A1BA87657B4597B2C666607184CAAE7C18DD099870D1C9D5AD84B4C18",
+            "total_pnl_minor": 0,
+            "trigger": "EXPERIMENT_CREATED",
+            "unrealized_pnl_minor": 0
+          }
+        ],
+        "total_count": 3
+      }
+    },
+    "strategy-profitability": {
+      "request": "/paper/strategy-profitability?limit=25",
+      "http_status": 200,
+      "payload": {
+        "account_id": "BA82E4CFAC6100C13FCFFF48B28E72443D4346D602065B8E4142DDFC95AA090B",
+        "account_ledger_pnl": {
+          "currency": "USD",
+          "realized_pnl_minor": 1800,
+          "unrealized_pnl_minor": 0
+        },
+        "as_of_context": {
+          "as_of_ns": 1795661161865198960,
+          "point_in_time": false
+        },
+        "attribution_semantics": {
+          "aggregation": "LATEST_COMPLETE_SNAPSHOT_ONLY",
+          "materialization": "CUMULATIVE",
+          "pnl_source": "StrategyAttributionV1.trading_outcome",
+          "portfolio_ledger_is_authoritative": true
+        },
+        "authority_boundary": "PAPER_OBSERVABILITY_READ_ONLY",
+        "data_health": {
+          "detail": "No strategy-linked Paper allocations are available.",
+          "state": "EMPTY"
+        },
+        "disclaimer": "Strategy attribution is a P&L sidecar, not the authoritative Paper portfolio ledger. This endpoint never settles outcomes or submits orders.",
+        "items": [],
+        "mode": "PAPER",
+        "schema_version": "ui/paper-strategy-profitability/1.0.0",
+        "total_count": 0
+      }
+    }
+  }
+}

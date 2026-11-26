@@ -544,6 +544,9 @@
 .platform-shell-root:has(.imp-screener-entry--paper) .imp-app-body,
 .platform-shell-root:has(.imp-screener-entry--paper) .imp-workspace,
 .platform-shell-root:has(.imp-screener-entry--paper) .imp-screener-surface { flex: none; height: auto; min-height: 0; overflow: visible; }
+/* An auto-height, flex-none surface otherwise sizes itself from the replay
+   table's percentage width and overflows to ~1e6 px. Keep it in the viewport. */
+.platform-shell-root:has(.imp-screener-entry--paper) .imp-screener-surface { width: 100%; max-width: 100%; }
 .imp-screener-entry--paper { display: block; height: auto; overflow: visible; }
 .imp-screener-entry--paper .paper-now-page { min-height: 0; }
 .imp-stock-discovery { height: 72vh; min-height: 640px; scroll-margin-top: 16px; }

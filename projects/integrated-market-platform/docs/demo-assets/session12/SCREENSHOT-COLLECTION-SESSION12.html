@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IMP Session 12 product demonstration — screenshots</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #08111f; color: #e6edf3; font: 15px/1.5 system-ui, sans-serif; }
+  header { padding: 22px 28px; border-bottom: 1px solid #1b3252; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  p { margin: 4px 0; color: #9fb3c8; }
+  main { padding: 22px 28px 60px; display: grid; gap: 26px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  figure { margin: 0; border: 1px solid #1b3252; border-radius: 10px; overflow: hidden; background: #0d1b2e; }
+  figure img { width: 100%; display: block; }
+  figcaption { padding: 12px 14px; }
+  strong { display: block; margin-bottom: 4px; }
+  small { color: #8fa8c2; }
+  a { color: #79b8ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IMP — Session 12 product demonstration</h1>
+  <p>Isolated backend/UI pair on the frozen candidate base <code>5c72d750</code>. Every image is an actual browser capture, not a mock.</p>
+  <p>Stock discovery / CVD / Level 2 use labelled <code>CONTROLLED_FIXTURE</code> inputs through production services. Paper portfolio / autonomous status use the real controller with AUTO-01 controlled fixtures. No broker, live order, production service or authority was touched.</p>
+</header>
+<main>
+  <figure><img src="DEMO-STOCK-DISCOVERY-SESSION12.jpeg" alt="US equity stock discovery"/><figcaption><strong>Stock discovery</strong><small>Eight controlled US-equity rows, with honest unavailable L1 quotes.</small></figcaption></figure>
+  <figure><img src="DEMO-CVD-ORDERFLOW-SESSION12.jpeg" alt="CVD and order flow panels"/><figcaption><strong>CVD and order flow</strong><small>CURRENT state, derived from controlled classified ticks; source labelled CONTROLLED_FIXTURE.</small></figcaption></figure>
+  <figure><img src="DEMO-LEVEL2-SESSION12.jpeg" alt="Level 2 order book"/><figcaption><strong>Level 2</strong><small>6×6 displayed book, spread and imbalance from controlled depth snapshots.</small></figcaption></figure>
+  <figure><img src="DEMO-PAPER-COMMAND-SESSION12.jpeg" alt="Paper Command overview"/><figcaption><strong>Paper Command overview</strong><small>Account, session, execution and authority posture for the internal Paper experiment.</small></figcaption></figure>
+  <figure><img src="DEMO-AUTONOMOUS-STATUS-SESSION12.jpeg" alt="Autonomous trader status"/><figcaption><strong>Autonomous activity</strong><small>Armed, desired RUNNING, worker alive; flat positions and recorded simulated results.</small></figcaption></figure>
+  <figure><img src="DEMO-PORTFOLIO-SESSION12.jpeg" alt="Paper portfolio"/><figcaption><strong>Paper portfolio</strong><small>Simulated $100,000.00 capital, $18.00 realised P&amp;L, two fills, no open positions.</small></figcaption></figure>
+  <figure><img src="DEMO-PERFORMANCE-EVALUATION-SESSION12.jpeg" alt="Portfolio evaluation"/><figcaption><strong>Performance / evaluation</strong><small>Enrolment is honestly unavailable for this untraded evaluation cohort; controller report and equity history are in the JSON evidence.</small></figcaption></figure>
+  <figure><img src="DEMO-SYMBOL-WORKSPACE-SESSION12.jpeg" alt="Symbol workspace"/><figcaption><strong>Symbol workspace</strong><small>AAPL lane surface with explicit read-only observational boundary and unavailable chart states.</small></figcaption></figure>
+</main>
+</body>
+</html>

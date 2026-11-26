@@ -1,0 +1,14 @@
+{
+  "backend": "http://127.0.0.1:8791",
+  "endpoints": {
+    "history-blocked-in-current-projection": {
+      "request": "/screener/history?universe=US_EQUITIES",
+      "http_status": 403,
+      "payload": {
+        "error": "Historical Screener is available only in replay.",
+        "error_category": "MODE_BLOCKED",
+        "reason_code": "MODE_BLOCKED"
+      }
+    }
+  }
+}

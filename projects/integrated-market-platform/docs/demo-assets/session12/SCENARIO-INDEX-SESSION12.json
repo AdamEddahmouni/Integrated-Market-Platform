@@ -1,0 +1,68 @@
+{
+  "schema_version": "imp-product-demo-scenarios/1.0.0",
+  "evidence_class": "HTTP_CAPTURE_OF_ISOLATED_DEMONSTRATION",
+  "captured_at": "2026-11-26T02:41:13.411463+00:00",
+  "backends": {
+    "replay": "http://127.0.0.1:8791",
+    "paper": "http://127.0.0.1:8792"
+  },
+  "scenarios": {
+    "01-market-discovery": {
+      "file": "SCENARIO-01-market-discovery.json",
+      "checks": {
+        "context": 200,
+        "discovery": 200,
+        "provider-health": 200
+      }
+    },
+    "02-squeeze-research": {
+      "file": "SCENARIO-02-squeeze-research.json",
+      "checks": {
+        "workspace-squeeze": 200,
+        "workspace-evidence": 200,
+        "research-analytics": 200
+      }
+    },
+    "03-cvd-level2": {
+      "file": "SCENARIO-03-cvd-level2.json",
+      "checks": {
+        "order-flow": 200,
+        "cvd": 200,
+        "level2": 200,
+        "flow-series": 200
+      }
+    },
+    "04-autonomous-controller": {
+      "file": "SCENARIO-04-autonomous-controller.json",
+      "checks": {
+        "controller-status": 200,
+        "controller-history": 200,
+        "controller-report": 200
+      }
+    },
+    "05-portfolio-performance": {
+      "file": "SCENARIO-05-portfolio-performance.json",
+      "checks": {
+        "portfolio": 200,
+        "experiment": 200,
+        "trades": 200,
+        "order-history": 200,
+        "equity-history": 200,
+        "strategy-profitability": 200
+      }
+    },
+    "06-risk-and-authority": {
+      "file": "SCENARIO-06-risk-and-authority.json",
+      "checks": {
+        "auth-status": 200,
+        "demo-view": 200
+      }
+    },
+    "07-gate-behavior": {
+      "file": "SCENARIO-07-gate-behavior.json",
+      "checks": {
+        "history-blocked-in-current-projection": 403
+      }
+    }
+  }
+}
