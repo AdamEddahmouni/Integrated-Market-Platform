@@ -112,4 +112,5 @@ describe("Paper lane authority and draft safety", () => {
 
 vi.mock("../../api/hooks", () => ({
   usePaperPortfolioQuery: () => ({ data: undefined }),
+  useContextQuery: () => ({ data: undefined }),
 }));

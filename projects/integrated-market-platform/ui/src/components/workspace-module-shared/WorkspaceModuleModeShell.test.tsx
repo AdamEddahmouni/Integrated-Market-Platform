@@ -1,7 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceModuleModeShell } from "./WorkspaceModuleModeShell";
+
+const mocks = vi.hoisted(() => ({ controlled: false }));
+vi.mock("../../api/hooks", () => ({
+  useContextQuery: () => ({ data: { controlled_projection: mocks.controlled } }),
+}));
 
 function renderShell(mode: "DEMO" | "PAPER" | "LIVE") {
   return render(
@@ -28,6 +33,10 @@ function renderShell(mode: "DEMO" | "PAPER" | "LIVE") {
 }
 
 describe("WorkspaceModuleModeShell", () => {
+  beforeEach(() => {
+    mocks.controlled = false;
+  });
+
   it("renders Demo restriction note and observational badge", () => {
     renderShell("DEMO");
     expect(screen.getByRole("heading", { name: /BIYA — Short Squeeze Workspace/i })).toBeInTheDocument();
@@ -56,5 +65,13 @@ describe("WorkspaceModuleModeShell", () => {
       "/live-canary",
     );
     expect(screen.getByText(/Live is read-only here/i)).toBeInTheDocument();
+  });
+
+  it("never labels a controlled Live lane as broker-observed market data", () => {
+    mocks.controlled = true;
+    renderShell("LIVE");
+    expect(screen.getByText("Controlled fixture · read-only analysis")).toBeInTheDocument();
+    expect(screen.getByText(/synthetic fixtures, not broker market data/i)).toBeInTheDocument();
+    expect(screen.queryByText("Live · Read-only observational")).not.toBeInTheDocument();
   });
 });

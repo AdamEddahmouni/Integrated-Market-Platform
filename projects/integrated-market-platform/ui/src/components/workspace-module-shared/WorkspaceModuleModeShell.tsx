@@ -3,6 +3,7 @@ import { PageTitle } from "../shared/PageTitle";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { workspacePathForInstrument } from "../../api/instrumentIdentity";
+import { useContextQuery } from "../../api/hooks";
 import type { Mode } from "../mode-session/types";
 import {
   WorkspaceModuleNav,
@@ -86,14 +87,15 @@ function LiveModuleHeader({
   moduleTitle,
   description,
   headerExtra,
+  controlledProjection,
 }: Pick<
   WorkspaceModuleModeShellProps,
   "instrumentId" | "moduleTitle" | "description" | "headerExtra"
->) {
+> & { controlledProjection: boolean }) {
   return (
     <header className="live-workspace-module-header">
       <div>
-        <span className="live-eyebrow">Live · Read-only observational</span>
+        <span className="live-eyebrow">{controlledProjection ? "Controlled fixture · read-only analysis" : "Live · Read-only observational"}</span>
         <PageTitle>
           {instrumentId} — {moduleTitle}
         </PageTitle>
@@ -122,17 +124,22 @@ export function WorkspaceModuleModeShell({
   squeezeQuery,
   children,
 }: WorkspaceModuleModeShellProps) {
+  const context = useContextQuery();
+  const controlledProjection = Boolean((context.data as { controlled_projection?: boolean } | undefined)?.controlled_projection);
   const headerProps = { instrumentId, moduleTitle, description, headerExtra };
+  const restriction = mode === "LIVE" && controlledProjection
+    ? "Controlled fixture · read-only analysis. These observations are synthetic fixtures, not broker market data."
+    : modeRestriction[mode];
 
   return (
     <section className={`page workspace-module-page ${pageClassName} ${modePageClass(mode)}`}>
       {mode === "DEMO" ? <DemoModuleHeader {...headerProps} /> : null}
       {mode === "PAPER" ? <PaperModuleHeader {...headerProps} moduleId={active} /> : null}
-      {mode === "LIVE" ? <LiveModuleHeader {...headerProps} /> : null}
+      {mode === "LIVE" ? <LiveModuleHeader {...headerProps} controlledProjection={controlledProjection} /> : null}
 
       <WorkspaceModuleNav instrumentId={instrumentId} active={active} squeezeQuery={squeezeQuery} />
 
-      <CompactModeNote key={mode} testId="workspace-mode-restriction-note">{modeRestriction[mode]}</CompactModeNote>
+      <CompactModeNote key={mode} testId="workspace-mode-restriction-note">{restriction}</CompactModeNote>
 
       {children}
     </section>

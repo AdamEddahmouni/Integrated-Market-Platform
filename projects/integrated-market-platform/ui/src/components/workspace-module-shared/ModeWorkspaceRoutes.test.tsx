@@ -19,6 +19,7 @@ vi.mock("./LiveLaneOperationalStrip", () => ({
 }));
 
 vi.mock("../../api/hooks", () => ({
+  useContextQuery: () => ({ data: undefined }),
   useWorkspaceSqueezeQuery: () => ({
     isLoading: false,
     data: {
