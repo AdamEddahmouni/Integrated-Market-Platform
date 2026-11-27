@@ -402,7 +402,7 @@ def reset(args: argparse.Namespace) -> int:
 def materialize_deps(args: argparse.Namespace) -> int:
     """Copy the shared junction target into a product-owned, hash-verified tree."""
     ui_modules = cfg.APP / "ui" / "node_modules"
-    if not cfg.verify_dependency_isolation()["shared_via_reparse_point"]:
+    if cfg.verify_dependency_isolation()["acceptable"]:
         print("DEPENDENCIES_ALREADY_OWNED")
         return 0
     if not args.confirm_controlled_restart:

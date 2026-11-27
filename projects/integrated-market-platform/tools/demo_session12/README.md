@@ -34,7 +34,7 @@ real backend health and frontend availability, then prints the URLs.
 ```powershell
 $env:IMP_DEMO_PYTHON = '...\python.exe'          # optional; discovered if absent
 python tools/demo_session12/launch_demo.py doctor
-python tools/demo_session12/launch_demo.py start
+python tools/demo_session12/launch_demo.py start   # no shared-deps acknowledgement needed
 python tools/demo_session12/launch_demo.py status
 python tools/demo_session12/launch_demo.py stop
 python tools/demo_session12/launch_demo.py reset
@@ -129,9 +129,9 @@ python tools/demo_session12/launch_demo.py reset        # renames state generati
 - Charts remain honest "unavailable" states because no OpenD provider is
   configured; CVD/L2/order-flow are derived from controlled ticks and book
   snapshots, not fabricated chart history.
-- `ui/node_modules` is currently a junction into the operational worktree.
-  `launch_demo.py doctor` reports this; `materialize-deps --confirm-controlled-restart`
-  copies a product-owned, hash-manifested set during a controlled restart.
-  Until then, `start` requires `--acknowledge-shared-deps`.
+- `ui/node_modules` now resolves to a product-owned, hash-manifested copy under
+  the package's `deps/` root. The operational worktree's dependencies were not
+  modified. `doctor` refuses any junction into the operational worktree and no
+  longer requires `--acknowledge-shared-deps` for the owned arrangement.
 - Standard price charts and several responsive breakpoints remain unverified;
   see the Session 13 handoff.

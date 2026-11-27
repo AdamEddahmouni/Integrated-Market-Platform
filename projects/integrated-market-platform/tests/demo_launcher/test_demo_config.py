@@ -1,6 +1,7 @@
 """Fail-closed network isolation and ownership-verified state reset tests."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -161,6 +162,19 @@ class DemoConfigTests(unittest.TestCase):
             report = cfg.verify_dependency_isolation()
             self.assertFalse(report["acceptable"])
             self.assertTrue(report["shared_via_reparse_point"])
+            # A junction to a hash-manifested copy under the package's own
+            # deps/ root is a separately owned arrangement and is accepted.
+            manifest = self.tmp / "deps" / "ui-node_modules.manifest.json"
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            manifest.write_text(json.dumps({
+                "schema": "imp-demo-owned-deps/1.0.0",
+                "destination": str(target), "files": 1,
+            }), encoding="utf-8")
+            self._patch(cfg, "PACKAGE_ROOT", self.tmp)
+            owned = cfg.verify_dependency_isolation()
+            self.assertTrue(owned["acceptable"])
+            self.assertTrue(owned["product_owned"])
+            self.assertTrue(owned["verified_copy"])
 
 
 if __name__ == "__main__":

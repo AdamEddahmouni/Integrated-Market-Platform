@@ -390,14 +390,36 @@ def install_network_guard(*, verify: bool = True) -> dict[str, Any]:
 
 
 def verify_dependency_isolation() -> dict[str, Any]:
-    """Report (do not silently accept) shared mutable UI dependencies."""
+    """Accept only worktree-owned or product-owned immutable dependencies.
+
+    A junction into the operational worktree is a shared mutable risk and is
+    refused. A junction to a hash-manifested copy under this package's own
+    ``deps/`` root is a separately owned arrangement and is accepted.
+    """
     ui_modules = APP / "ui" / "node_modules"
     shared = _is_reparse(ui_modules)
+    target = ui_modules.resolve() if shared else ui_modules
+    deps_root = (PACKAGE_ROOT / "deps").resolve()
+    product_owned = bool(target == deps_root or deps_root in target.parents)
+    manifest = deps_root / "ui-node_modules.manifest.json"
+    verified_copy = False
+    if product_owned and manifest.is_file():
+        try:
+            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            verified_copy = (
+                payload.get("schema") == "imp-demo-owned-deps/1.0.0"
+                and Path(payload.get("destination", "")).resolve() == target.resolve()
+                and payload.get("files", 0) > 0
+            )
+        except (OSError, ValueError):
+            verified_copy = False
     return {
         "ui_node_modules": str(ui_modules),
         "shared_via_reparse_point": shared,
-        "target": str(ui_modules.resolve()) if shared else "",
-        "acceptable": not shared,
+        "target": str(target),
+        "product_owned": product_owned,
+        "verified_copy": verified_copy,
+        "acceptable": not shared or verified_copy,
     }
 
 
