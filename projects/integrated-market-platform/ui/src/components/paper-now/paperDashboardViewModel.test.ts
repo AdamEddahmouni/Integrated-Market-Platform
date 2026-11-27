@@ -27,7 +27,7 @@ describe("Paper dashboard view model", () => {
     ] }));
     expect(summary.find((metric) => metric.id === "equity")).toMatchObject({ value: "$1,300.00", available: true });
     expect(summary.find((metric) => metric.id === "cash")).toMatchObject({ value: "$1,000.00", available: true });
-    expect(summary.find((metric) => metric.id === "realized")).toMatchObject({ value: "25.00", available: true });
+    expect(summary.find((metric) => metric.id === "realized")).toMatchObject({ value: "$25.00", available: true });
     expect(summary.find((metric) => metric.id === "unrealized")).toMatchObject({ value: "-$2.50", available: true });
     expect(summary.find((metric) => metric.id === "positions")?.value).toBe("1");
     const unmarked = paperFinancialSummary(paperPortfolio({ positions: [

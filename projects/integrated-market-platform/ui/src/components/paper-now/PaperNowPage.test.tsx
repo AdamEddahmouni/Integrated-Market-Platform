@@ -144,6 +144,23 @@ describe("PaperNowPage", () => {
     expect(screen.getByText("No open simulated positions.")).toBeInTheDocument();
   });
 
+  it("shows autonomous activity only from recorded controller intents", () => {
+    mocks.automationStatus.data = {
+      status: "RUNNING", status_label: "Running", armed: true, desired_state: "RUNNING",
+      liveness: { worker_alive: true }, positions: [],
+      recent_intents: [{
+        intent_id: "i-1", decision_id: "d-1", instrument_id: "AAPL", action: "ENTER", state: "FILLED",
+        reason_codes: ["THESIS_ACTIVE"], filled_quantity: 6, fill_price_minor: 15000,
+        updated_at: "2026-11-24T19:29:00Z",
+      }],
+    } as unknown as PaperAutomationStatus;
+    renderPage();
+    expect(screen.getByRole("heading", { name: "Autonomous activity" })).toBeInTheDocument();
+    expect(screen.getByText("AAPL", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText(/ENTER · FILLED/)).toBeInTheDocument();
+    expect(screen.getByText(/THESIS_ACTIVE/)).toBeInTheDocument();
+  });
+
   it("does not present retained query data as current after a refetch error", () => {
     mocks.automationStatus.data = { status: "RUNNING", status_label: "Stale running status" } as unknown as PaperAutomationStatus;
     mocks.automationStatus.isError = true;

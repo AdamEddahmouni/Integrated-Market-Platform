@@ -77,6 +77,8 @@ export function PaperTraderOverview({ status: observedStatus, statusState, repor
   const positions = status?.positions ?? [];
   const risk = status?.risk;
   const clocks = report?.time_context;
+  const recentIntents = status?.recent_intents ?? [];
+  const lastCycleActions = status?.last_cycle?.actions ?? [];
 
   return <section className="paper-trader-overview" aria-labelledby="paper-trader-heading">
     <header className="paper-trader-overview-header">
@@ -115,6 +117,22 @@ export function PaperTraderOverview({ status: observedStatus, statusState, repor
         {reportState === "error" ? <p role="alert">Report unavailable; last successful values are not presented as current.</p> : report ? <dl><div><dt>Fills</dt><dd>{count(report.fills.count)}</dd></div><div><dt>Realized P&amp;L</dt><dd>{money(report.outcomes.realized_pnl_minor)}</dd></div><div><dt>Total P&amp;L</dt><dd>{money(report.portfolio.total_pnl_minor)}</dd></div><div><dt>Report generated</dt><dd>{stamp(report.generated_at)}</dd></div></dl> : <p>Loading simulated results…</p>}
       </section>
     </div>
+
+    <section className="paper-trader-activity" aria-labelledby="paper-trader-activity-heading">
+      <h3 id="paper-trader-activity-heading">Autonomous activity</h3>
+      {recentIntents.length ? <ul>
+        {recentIntents.slice(0, 8).map((intent) => <li key={intent.intent_id}>
+          <strong>{intent.instrument_id}</strong> · {intent.action} · {intent.state}
+          <span className="paper-trader-detail">{intent.decision_origin ? `${intent.decision_origin} · ` : ""}{intent.reason_codes.join(", ") || "No reason codes recorded"}</span>
+          {intent.filled_quantity ? <span className="paper-trader-detail">Filled {intent.filled_quantity} at {intent.fill_price_minor == null ? "unavailable price" : money(intent.fill_price_minor)} · {stamp(intent.updated_at)}</span> : null}
+        </li>)}
+      </ul> : lastCycleActions.length ? <ul>
+        {lastCycleActions.slice(0, 8).map((action, index) => <li key={`${action.instrument_id}-${index}`}>
+          <strong>{action.instrument_id}</strong> · {action.action} · {action.outcome}
+          <span className="paper-trader-detail">{action.reason_codes.join(", ") || "No reason codes recorded"}</span>
+        </li>)}
+      </ul> : <p>No autonomous intents or last-cycle actions were recorded. Controller status alone does not imply a decision or fill.</p>}
+    </section>
 
     {clocks && <details className="paper-trader-clocks"><summary>Market and report clocks</summary><dl>
       <div><dt>Newest market event</dt><dd>{marketStamp(clocks.market_event_time_ns.newest)}</dd></div>

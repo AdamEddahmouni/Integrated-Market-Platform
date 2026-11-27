@@ -50,6 +50,10 @@
 .paper-trader-fact dt, .paper-trader-summary-grid dt, .paper-trader-clocks dt { color: var(--text-muted); font: 0.64rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .paper-trader-fact dd { margin: 6px 0 0; overflow-wrap: anywhere; }
 .paper-trader-detail { display: block; margin-top: 6px; color: var(--text-secondary); font-size: 0.76rem; }
+.paper-trader-activity { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--paper-line); }
+.paper-trader-activity h3 { margin: 0 0 8px; font-size: 1rem; }
+.paper-trader-activity ul { margin: 0; padding-left: 20px; }
+.paper-trader-activity li { margin-bottom: 8px; }
 .paper-trader-diagnostic { display: inline-block; margin: 4px 0 0 6px; font-size: 0.68rem; }
 .paper-trader-diagnostic summary { cursor: pointer; color: var(--text-muted); }
 .paper-trader-diagnostic code { overflow-wrap: anywhere; }
