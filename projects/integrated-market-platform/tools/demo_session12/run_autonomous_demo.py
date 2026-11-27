@@ -21,9 +21,11 @@ from demo_config import APP, REPO_EVIDENCE, bootstrap, install_network_guard, pa
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--keep-state", action="store_true")
+    parser.add_argument("--launch-session", default=None,
+                        help="unique launcher session token used for process-ownership verification")
     args = parser.parse_args()
-    paths = bootstrap("paper", fresh=not args.keep_state)
-    install_network_guard()
+    paths = bootstrap("paper", fresh=not args.keep_state, session=args.launch_session)
+    guard = install_network_guard()
 
     from market_platform_foundation.local_state.startup import reset_local_state_for_tests
     from market_platform_foundation.local_state.paper_experiments import reset_paper_experiment_repository_for_tests
@@ -83,6 +85,8 @@ def main() -> int:
             "status": status,
             "steps": steps,
             "state_dir": str(paths["state"]),
+            "network_guard": guard,
+            "launch_session": args.launch_session,
         }
         write_json(REPO_EVIDENCE / "AUTONOMOUS-DEMO-SESSION12.json", record)
         # Hand the stopped fixture process's lease back so the serving process

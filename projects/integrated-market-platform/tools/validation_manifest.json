@@ -178,6 +178,31 @@
   ],
   "suites": [
     {
+      "id": "demo_launcher",
+      "path": "tests/demo_launcher",
+      "classification": "offline",
+      "tiers": [
+        "full"
+      ],
+      "domains": [
+        "ui"
+      ],
+      "parallel_safety": "SERIAL_REQUIRED",
+      "resource_weight": 2,
+      "source_globs": [
+        "tools/demo_session12/**"
+      ],
+      "test_globs": [
+        "tests/demo_launcher/test_*.py"
+      ],
+      "neighbors": [
+        "ui1",
+        "platform"
+      ],
+      "concurrency_reason": "spawns short-lived loopback listeners and invokes PowerShell process introspection",
+      "resource_class": "NORMAL"
+    },
+    {
       "id": "postroot",
       "path": "tests/postroot",
       "classification": "offline",

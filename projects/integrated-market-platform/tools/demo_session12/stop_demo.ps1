@@ -1,13 +1,19 @@
-# Stop only the isolated Session 12 demo processes. No production service is touched.
-$ports = @(8791, 8792, 5181, 5182)
-foreach ($port in $ports) {
-  $listeners = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
-  foreach ($listener in $listeners) {
-    Write-Host "stopping demo listener on $port (pid $($listener.OwningProcess))"
-    Stop-Process -Id $listener.OwningProcess -Force -ErrorAction SilentlyContinue
-  }
-}
-Start-Sleep -Milliseconds 800
-foreach ($port in $ports) {
-  Write-Host "port $port -> $(@(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue).Count) listener(s)"
-}
+# Stop ONLY processes positively recorded by this launcher in this session.
+#
+# Port numbers are never used as an ownership signal. Every termination is
+# preceded by a re-verification of PID + creation FILETIME + executable path +
+# command-line session token. Unrelated listeners are reported and left running.
+#
+# Execution policy: see start_demo.ps1. The direct equivalent is:
+#   python tools/demo_session12/launch_demo.py stop
+[CmdletBinding()]
+param([string[]] $Extra = @())
+
+$ErrorActionPreference = 'Stop'
+$tools = Split-Path -Parent $MyInvocation.MyCommand.Path
+$py = $env:IMP_DEMO_PYTHON
+if (-not $py) { $py = (Get-Command python.exe -ErrorAction SilentlyContinue).Source }
+if (-not $py) { throw 'Set IMP_DEMO_PYTHON to the project interpreter (no global policy change required).' }
+
+& $py -B (Join-Path $tools 'launch_demo.py') stop @Extra
+exit $LASTEXITCODE

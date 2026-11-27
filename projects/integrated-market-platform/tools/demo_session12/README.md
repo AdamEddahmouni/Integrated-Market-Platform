@@ -1,10 +1,11 @@
-# Session 12 — durable product demonstration
+# Session 12/13 — durable product demonstration
 
 Authoritative scripts live in this folder on local branch
 `closeout/product-demo-polish-20261125` (base `5c72d750`). Runtime state,
-evidence and screenshots live in `E:\IMP\Closeout\stock-paper-20261125\
-product-demo-final`. Nothing here touches the frozen operational worktree,
-production services, positions, experiments, authority or risk policy.
+evidence and screenshots live under `IMP_DEMO_PACKAGE_ROOT` (discovered; default
+`E:\IMP\Closeout\stock-paper-20261125\product-demo-final`). Nothing here touches
+the frozen operational worktree, production services, positions, experiments,
+authority or risk policy.
 
 ## Evidence classes
 
@@ -18,50 +19,85 @@ production services, positions, experiments, authority or risk policy.
 
 The isolated replay backend sets `IMP_LIVE_OBSERVATIONAL=1` **only** so the
 current-market projection routes are reachable. All provider/Live/broker gates
-remain off, the outbound network guard is installed, and the data served by
-those routes comes from the controlled fixture above. The browser's mode chip
-therefore shows the observational posture; the panel payloads carry their own
-honest source labels.
+remain off, the outbound network guard is installed and *verified* (it must
+deny a TEST-NET-1 probe), and the data served by those routes comes from the
+controlled fixture. The browser's mode chip therefore shows the observational
+posture; the panel payloads carry their own honest source labels.
 
-## Start (preferred — detached launcher)
+## One-command launcher (preferred)
 
-The four processes are started detached from the host shell, so they do not die
-when a shell command times out:
+`launch_demo.py` is the single entry point. It discovers paths, checks source
+identity, proves the network guard works, verifies fixture and storage
+prerequisites, prepares state, starts **only** its own processes, waits for
+real backend health and frontend availability, then prints the URLs.
 
 ```powershell
-$APP = 'D:\IMP\w-product-demo\projects\integrated-market-platform'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$APP\tools\demo_session12\start_demo.ps1"
-# stop only these demo ports:
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$APP\tools\demo_session12\stop_demo.ps1"
+$env:IMP_DEMO_PYTHON = '...\python.exe'          # optional; discovered if absent
+python tools/demo_session12/launch_demo.py doctor
+python tools/demo_session12/launch_demo.py start
+python tools/demo_session12/launch_demo.py status
+python tools/demo_session12/launch_demo.py stop
+python tools/demo_session12/launch_demo.py reset
 ```
 
-Logs are written to `E:\IMP\Closeout\stock-paper-20261125\product-demo-final\logs`.
+The thin `start_demo.ps1` / `stop_demo.ps1` wrappers call the same orchestrator.
 
-## Start manually (four terminals, fallback)
+### Safety properties
+
+- **No port-based killing.** A listener is only treated as ours when its
+  command line contains the launcher's unique session token *and* the recorded
+  identity (PID + creation FILETIME + executable + command line) re-verifies.
+  PID reuse, stale records, already-stopped processes and unrelated listeners
+  are refused/reported, never terminated.
+- **Fail-closed network isolation.** A missing, corrupt or ineffective guard
+  blocks startup. Both Python backends install the guard in-process; no
+  provider/Live/broker gate is enabled. The guard is installed by both backend
+  processes, and the launcher verifies denial before declaring readiness.
+- **Non-destructive reset.** State roots carry an ownership marker. Reset
+  verifies a canonical dedicated path, rejects junctions/reparse points and
+  overlaps with protected roots, refuses while an owned process is using the
+  state, and *renames* the old generation to `.retired-<timestamp>-<id>` rather
+  than recursively deleting it.
+- **Readiness is application-level.** An open port or frontend 200 alone is
+  not enough: the launcher checks `/auth/status`, the mode-specific data route
+  (`/paper/portfolio` or `/screener` with `CONTROLLED_FIXTURE` labels), and the
+  frontend shell before reporting `READY`. Failed startup rolls back only
+  processes it started and returns a nonzero code with a readable explanation.
+
+### Configuration overrides (no machine-specific literals required)
+
+| Variable | Purpose |
+|---|---|
+| `IMP_DEMO_PACKAGE_ROOT` | Durable package root (state, evidence, logs, ownership) |
+| `IMP_DEMO_PYTHON` / `IMP_DEMO_NODE` | Explicit interpreter executables |
+| `IMP_DEMO_GUARD_PATH` | Verified network guard file |
+| `IMP_DEMO_PROTECTED_ROOTS` | `;`-separated paths reset must never target |
+| `IMP_DEMO_REPLAY_PORT` / `IMP_DEMO_PAPER_PORT` | Backend ports for conflict-free alternative launch |
+| `IMP_DEMO_REPLAY_UI_PORT` / `IMP_DEMO_PAPER_UI_PORT` | Frontend ports |
+
+### Execution policy
+
+Invoking a `.ps1` wrapper may need a process-scoped override, e.g.
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File start_demo.ps1`.
+That flag applies only to that single process; it never changes machine or
+user policy. The direct `python ... launch_demo.py` form needs no policy change.
+
+## Manual fallback (four terminals)
 
 ```powershell
 $APP = 'D:\IMP\w-product-demo\projects\integrated-market-platform'
-$PY  = 'D:\IMP\IMP-PORTABLE-20261010-112922-939c2b57\projects\integrated-market-platform\.venv\Scripts\python.exe'
-$NODE = 'C:\Program Files\nodejs\node.exe'
+$PY  = (discover via demo_config.discover_python)
+$NODE = (discover via demo_config.discover_node)
 
-# 1. Current-projection backend (stock discovery, CVD, Level 2, order flow)
 & $PY -B "$APP\tools\demo_session12\serve_demo_api.py" --mode replay --port 8791 --current-projection
-
-# 2. Paper backend (portfolio, performance, autonomous status/history/report)
-& $PY -B "$APP\tools\demo_session12\serve_demo_api.py" --mode paper --port 8792 --keep-state
-
-# 3. Controlled Paper controller lifecycle (run once, then leave backend running)
+& $PY -B "$APP\tools\demo_session12\serve_demo_api.py" --mode paper  --port 8792 --keep-state
 & $PY -B "$APP\tools\demo_session12\run_autonomous_demo.py"
-
-# 4. Two UIs with isolated Vite caches (never share a cacheDir)
 $env:IMP_E2E_API_PORT='8791'; $env:IMP_E2E_UI_PORT='5181'
-& $NODE "$APP\ui\node_modules\vite\bin\vite.js" --config "$APP\tools\demo_session12\vite.demo.config.ts"
-# second terminal:
-$env:IMP_E2E_API_PORT='8792'; $env:IMP_E2E_UI_PORT='5182'
-& $NODE "$APP\ui\node_modules\vite\bin\vite.js" --config "$APP\tools\demo_session12\vite.demo.config.ts"
+& $NODE "$APP\tools\demo_session12\demo_vite_launch.js" --launch-session manual --vite-bin "$APP\ui\node_modules\vite\bin\vite.js" --config "$APP\tools\demo_session12\vite.demo.config.ts"
+# second UI: API 8792 / UI 5182
 ```
 
-Order: run `run_autonomous_demo.py` **before** starting the Paper backend so the
+Run `run_autonomous_demo.py` **before** starting the Paper backend so the
 serving process can resume the recorded policy cleanly.
 
 URLs: `http://localhost:5181/screener`, `http://localhost:5182/`.
@@ -69,14 +105,8 @@ URLs: `http://localhost:5181/screener`, `http://localhost:5182/`.
 ## Capture and reset
 
 ```powershell
-& $PY -B "$APP\tools\demo_session12\capture_scenarios.py"   # HTTP evidence, both locations
-```
-
-Reset touches only this package's own state and caches:
-
-```powershell
-$root='E:\IMP\Closeout\stock-paper-20261125\product-demo-final'
-Remove-Item -Recurse -Force "$root\state\*", "$root\vite-cache-*" -ErrorAction SilentlyContinue
+& $PY -B "$APP\tools\demo_session12\capture_scenarios.py"
+python tools/demo_session12/launch_demo.py reset        # renames state generations
 ```
 
 ## Scenario map
@@ -99,3 +129,9 @@ Remove-Item -Recurse -Force "$root\state\*", "$root\vite-cache-*" -ErrorAction S
 - Charts remain honest "unavailable" states because no OpenD provider is
   configured; CVD/L2/order-flow are derived from controlled ticks and book
   snapshots, not fabricated chart history.
+- `ui/node_modules` is currently a junction into the operational worktree.
+  `launch_demo.py doctor` reports this; `materialize-deps --confirm-controlled-restart`
+  copies a product-owned, hash-manifested set during a controlled restart.
+  Until then, `start` requires `--acknowledge-shared-deps`.
+- Standard price charts and several responsive breakpoints remain unverified;
+  see the Session 13 handoff.

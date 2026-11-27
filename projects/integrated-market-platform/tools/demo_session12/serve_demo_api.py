@@ -27,13 +27,15 @@ def main() -> int:
     parser.add_argument("--keep-state", action="store_true", help="reuse the durable state directory")
     parser.add_argument("--current-projection", action="store_true",
                         help="admit current-market projection routes in this isolated backend; inputs remain controlled fixtures")
+    parser.add_argument("--launch-session", default=None,
+                        help="unique launcher session token used for process-ownership verification")
     args = parser.parse_args()
 
     default_port = "8791" if args.mode == "replay" else "8792"
     port = args.port or default_port
     paths = bootstrap(args.mode, fresh=not args.keep_state, ui_origin=args.ui_origin,
-                      current_projection=args.current_projection)
-    install_network_guard()
+                      current_projection=args.current_projection, session=args.launch_session)
+    guard = install_network_guard()
 
     from controlled_market import install as install_market
 
@@ -46,6 +48,7 @@ def main() -> int:
     module.COLLECTION_ROOT = PROJECTS
 
     print(json.dumps({"status": "DEMO_API_STARTING", "mode": args.mode, "port": port,
+                      "launch_session": args.launch_session, "network_guard": guard,
                       "state_dir": str(paths["state"]), "market": market}, indent=2), flush=True)
     sys.argv = [str(APP / "tools/ui1/run_ui_api.py"), "--serve", "--host", "127.0.0.1", "--port", port]
     import os
