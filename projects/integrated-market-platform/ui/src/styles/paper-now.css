@@ -21,7 +21,7 @@
   min-width: 0;
 }
 
-.paper-now-header h1 { margin: 4px 0 8px; font-size: clamp(2rem, 4vw, 3.4rem); line-height: 1; letter-spacing: -0.04em; }
+.paper-now-header h1 { margin: 4px 0 8px; font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1; letter-spacing: -0.035em; }
 .paper-now-header p { max-width: 760px; margin: 0; color: var(--text-secondary); }
 .paper-eyebrow { color: var(--paper-accent); font: 0.7rem var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .paper-now-header dl { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 8px; margin: 0; min-width: 0; }
@@ -31,6 +31,14 @@
    page-level horizontal overflow on narrow viewports (same rule as the risk
    ribbon below). */
 .paper-now-header dd, .paper-risk-ribbon dd, .paper-order-fixed dd { margin: 5px 0 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.paper-now-financials { display: grid; grid-template-columns: repeat(3, minmax(120px, 1fr)); gap: 8px; min-width: min(520px, 52%); margin: 0; }
+.paper-now-financials > div { min-width: 0; padding: 11px 12px; border: 1px solid var(--paper-line); background: rgba(255, 255, 255, 0.02); }
+.paper-now-financials dd { color: var(--text-primary); font-family: var(--font-mono); font-size: 1.08rem; font-weight: 700; }
+.paper-now-financials .unavailable dd { color: var(--text-muted); font-weight: 500; }
+.paper-now-technical { grid-column: 1 / -1; max-width: 520px; }
+.paper-now-technical summary { color: var(--text-muted); cursor: pointer; font: 0.72rem var(--font-mono); }
+.paper-now-technical[open] { margin-top: 4px; padding: 10px 0; border-top: 1px solid var(--paper-line); }
+.paper-now-technical dl { display: grid; grid-template-columns: repeat(2, minmax(140px, 1fr)); gap: 8px; margin: 10px 0 0; }
 
 .paper-trader-overview { min-width: 0; padding: 18px; border: 1px solid var(--paper-line); background: var(--paper-panel); }
 .paper-trader-overview-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
@@ -123,6 +131,7 @@
    cannot shrink below their content and would overflow squeezed tracks. */
 @media (max-width: 1024px) {
   .paper-now-header { flex-direction: column; align-items: stretch; }
+  .paper-now-financials { width: 100%; min-width: 0; }
   .paper-risk-ribbon dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .paper-trader-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .paper-trader-summary-grid { grid-template-columns: 1fr; }
@@ -136,6 +145,7 @@
      (unwrapped sentences/hex IDs) and force page-level horizontal overflow */
   .paper-now-header { align-items: stretch; flex-direction: column; }
   .paper-now-header dl, .paper-risk-ribbon dl, .paper-decision-grid, .paper-trader-facts { grid-template-columns: 1fr; }
+  .paper-now-financials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .paper-trader-overview-header { align-items: flex-start; flex-direction: column; }
   .paper-exceptions-panel { grid-column: auto; }
   .paper-panel, .paper-risk-ribbon { border-radius: 6px; }

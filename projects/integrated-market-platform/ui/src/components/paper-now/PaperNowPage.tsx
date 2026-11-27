@@ -14,7 +14,7 @@ import { PaperExceptionsPanel } from "./PaperExceptionsPanel";
 import { PaperPreviewComposer } from "./PaperPreviewComposer";
 import { PaperRiskRibbon } from "./PaperRiskRibbon";
 import { PaperTraderOverview } from "./PaperTraderOverview";
-import { nextPaperCandidateId } from "./paperDashboardViewModel";
+import { nextPaperCandidateId, paperFinancialSummary } from "./paperDashboardViewModel";
 import { ImpOverviewBoard } from "../imp-product/ImpOverviewBoard";
 import { overviewDecisionKpis } from "../imp-product/impOverviewMetrics";
 import { buildPaperOrderRequest, createAttentionPaperOrderDraft, createPaperOrderDraft, createPaperPreviewAttemptKey, paperOrderDraftFingerprint, type PaperOrderDraft, type PaperOrderSide, attentionSourceContextFromItem } from "./paperOrderDraft";
@@ -145,6 +145,7 @@ export function PaperNowPage({ items, attentionState, portfolio, portfolioState,
     openAttentionWorkspace(item);
   }
 
+  const financialMetrics = paperFinancialSummary(portfolio);
   const header = (
     <header className="paper-now-header">
       <div>
@@ -153,69 +154,42 @@ export function PaperNowPage({ items, attentionState, portfolio, portfolioState,
         <p>
           {signalsDesk
             ? "Attention queue and reason codes for Paper simulation. Ranked opportunities and drafting stay on Overview; submit only from workspace."
-            : "Review portfolio risk, draft intent, then revalidate in the instrument workspace before simulated submission."}
+            : "Autonomous stock intelligence and internal simulated execution. Financial figures below come from the current Paper ledger."}
         </p>
       </div>
-      <dl>
-        <div>
-          <dt>Account</dt>
-          <dd>
-            {portfolio?.account.paper_account_id ? (
-              <CopyableIdentifier value={portfolio.account.paper_account_id} />
-            ) : (
-              "Unavailable"
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Session</dt>
-          <dd>
-            {portfolio?.account.session_id ? (
-              <CopyableIdentifier value={portfolio.account.session_id} />
-            ) : (
-              "Unavailable"
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Execution</dt>
-          <dd>
-            {portfolio?.account.execution_mode
-              ? resolveSemanticState("executionAuthority", portfolio.account.execution_mode).label
-              : "Unavailable"}
-          </dd>
-        </div>
-        <div>
-          <dt>Authority</dt>
-          <dd>
-            {portfolio?.account.execution_authority ? (
-              <StatePill
-                tone={resolveSemanticState("executionAuthority", portfolio.account.execution_authority).tone}
-                label={resolveSemanticState("executionAuthority", portfolio.account.execution_authority).label}
-                raw={portfolio.account.execution_authority}
-                size="sm"
-              />
-            ) : (
-              "Unavailable"
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Data health</dt>
-          <dd>
-            {portfolio?.data_health.state ? (
-              <StatePill
-                tone={resolveSemanticState("dataHealth", portfolio.data_health.state, { dataMode: portfolio.account.data_mode }).tone}
-                label={resolveSemanticState("dataHealth", portfolio.data_health.state, { dataMode: portfolio.account.data_mode }).label}
-                raw={portfolio.data_health.state}
-                size="sm"
-              />
-            ) : (
-              "Unavailable"
-            )}
-          </dd>
-        </div>
+      <dl className="paper-now-financials" aria-label="Portfolio financial summary">
+        {financialMetrics.map((metric) => (
+          <div key={metric.id} className={metric.available ? "" : "unavailable"}>
+            <dt>{metric.label}</dt>
+            <dd>{metric.value}</dd>
+          </div>
+        ))}
       </dl>
+      <details className="paper-now-technical">
+        <summary>Account &amp; execution diagnostics</summary>
+        <dl>
+          <div>
+            <dt>Account</dt>
+            <dd>{portfolio?.account.paper_account_id ? <CopyableIdentifier value={portfolio.account.paper_account_id} /> : "Unavailable"}</dd>
+          </div>
+          <div>
+            <dt>Session</dt>
+            <dd>{portfolio?.account.session_id ? <CopyableIdentifier value={portfolio.account.session_id} /> : "Unavailable"}</dd>
+          </div>
+          <div>
+            <dt>Execution</dt>
+            <dd>{portfolio?.account.execution_mode ? resolveSemanticState("executionAuthority", portfolio.account.execution_mode).label : "Unavailable"}</dd>
+          </div>
+          <div>
+            <dt>Authority</dt>
+            <dd>{portfolio?.account.execution_authority ? <StatePill tone={resolveSemanticState("executionAuthority", portfolio.account.execution_authority).tone} label={resolveSemanticState("executionAuthority", portfolio.account.execution_authority).label} raw={portfolio.account.execution_authority} size="sm" /> : "Unavailable"}</dd>
+          </div>
+          <div>
+            <dt>Data health</dt>
+            <dd>{portfolio?.data_health.state ? <StatePill tone={resolveSemanticState("dataHealth", portfolio.data_health.state, { dataMode: portfolio.account.data_mode }).tone} label={resolveSemanticState("dataHealth", portfolio.data_health.state, { dataMode: portfolio.account.data_mode }).label} raw={portfolio.data_health.state} size="sm" /> : "Unavailable"}</dd>
+          </div>
+        </dl>
+      </details>
     </header>
   );
 

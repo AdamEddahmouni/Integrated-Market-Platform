@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { attentionItem, paperPortfolio } from "./paperNowTestFixtures";
 import {
   derivePaperExceptions, formatMinorCurrency, nextPaperCandidateId,
-  paperRiskMetrics, sortPaperCandidates,
+  paperFinancialSummary, paperRiskMetrics, sortPaperCandidates,
 } from "./paperDashboardViewModel";
 
 describe("Paper dashboard view model", () => {
@@ -19,6 +19,22 @@ describe("Paper dashboard view model", () => {
     expect(formatMinorCurrency(250000, "USD")).toBe("$2,500.00");
     expect(formatMinorCurrency(Number.NaN, "USD")).toBeNull();
     expect(formatMinorCurrency(100, "NOT_A_CURRENCY")).toBeNull();
+  });
+
+  it("derives financial header figures from ledger values and withholds unknown marks", () => {
+    const summary = paperFinancialSummary(paperPortfolio({ positions: [
+      { instrument_id: "AAPL", symbol: "AAPL", quantity: 2, side: "LONG", market_value_minor: 30000, unrealized_pnl_minor: -250 },
+    ] }));
+    expect(summary.find((metric) => metric.id === "equity")).toMatchObject({ value: "$1,300.00", available: true });
+    expect(summary.find((metric) => metric.id === "cash")).toMatchObject({ value: "$1,000.00", available: true });
+    expect(summary.find((metric) => metric.id === "realized")).toMatchObject({ value: "25.00", available: true });
+    expect(summary.find((metric) => metric.id === "unrealized")).toMatchObject({ value: "-$2.50", available: true });
+    expect(summary.find((metric) => metric.id === "positions")?.value).toBe("1");
+    const unmarked = paperFinancialSummary(paperPortfolio({ positions: [
+      { instrument_id: "AAPL", symbol: "AAPL", quantity: 2, side: "LONG" },
+    ] }));
+    expect(unmarked.find((metric) => metric.id === "equity")?.available).toBe(false);
+    expect(unmarked.find((metric) => metric.id === "unrealized")?.available).toBe(false);
   });
 
   it("keeps raw limit values while clamping only visual utilization", () => {

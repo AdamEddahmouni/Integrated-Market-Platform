@@ -77,6 +77,38 @@ export function totalPnlDisplay(data: PaperPortfolioResponse, realized: string):
   return stated === undefined ? realized : stated;
 }
 
+export type PaperFinancialMetric = { id: string; label: string; value: string; available: boolean };
+
+export function paperFinancialSummary(portfolio?: PaperPortfolioResponse): PaperFinancialMetric[] {
+  if (!portfolio) return [
+    { id: "equity", label: "Equity", value: "Unavailable", available: false },
+    { id: "cash", label: "Cash", value: "Unavailable", available: false },
+    { id: "realized", label: "Realized P&L", value: "Unavailable", available: false },
+    { id: "unrealized", label: "Unrealized P&L", value: "Unavailable", available: false },
+    { id: "positions", label: "Open positions", value: "Unavailable", available: false },
+    { id: "orders", label: "Working orders", value: "Unavailable", available: false },
+  ];
+  const currency = portfolio.account.currency;
+  const cash = formatMinorCurrency(portfolio.account.cash_minor, currency) ?? "Unavailable";
+  const realized = formatMinorCurrency(portfolio.account.realized_pnl_minor, currency) || portfolio.account.realized_pnl_display || "Unavailable";
+  const marksComplete = portfolio.positions.every((position) => position.market_value_minor != null);
+  const unrealizedComplete = portfolio.positions.every((position) => position.unrealized_pnl_minor != null);
+  const equityMinor = marksComplete
+    ? portfolio.account.cash_minor + portfolio.positions.reduce((sum, position) => sum + (position.market_value_minor ?? 0), 0)
+    : null;
+  const unrealizedMinor = unrealizedComplete
+    ? portfolio.positions.reduce((sum, position) => sum + (position.unrealized_pnl_minor ?? 0), 0)
+    : null;
+  return [
+    { id: "equity", label: "Equity", value: equityMinor == null ? "Unavailable" : (formatMinorCurrency(equityMinor, currency) ?? "Unavailable"), available: equityMinor != null },
+    { id: "cash", label: "Cash", value: cash, available: cash !== "Unavailable" },
+    { id: "realized", label: "Realized P&L", value: realized, available: realized !== "Unavailable" },
+    { id: "unrealized", label: "Unrealized P&L", value: unrealizedMinor == null ? "Unavailable" : (formatMinorCurrency(unrealizedMinor, currency) ?? "Unavailable"), available: unrealizedMinor != null },
+    { id: "positions", label: "Open positions", value: String(portfolio.positions.length), available: true },
+    { id: "orders", label: "Working orders", value: String(portfolio.risk.open_order_count), available: true },
+  ];
+}
+
 export function paperRiskMetrics(portfolio: PaperPortfolioResponse): PaperRiskMetric[] {
   const totalPnl = totalPnlDisplay(portfolio, portfolio.account.realized_pnl_display);
   const largest = Math.max(0, ...portfolio.positions.map((position) => Math.abs(position.quantity)));
