@@ -286,10 +286,14 @@ describe("S4 Screener dock", () => {
     // The wait clock (waitStart and the useNow interval) starts in passive effects that a loaded runner
     // may not have flushed when "Waiting" first shows, so one jump can land before the interval exists.
     await act(async () => { vi.advanceTimersByTime(BOOK_WAIT_MS + 1_000); });
-    await waitFor(async () => {
+    // Advance the fake clock in bounded steps instead of nesting a timer jump
+    // inside waitFor/act; that nesting recursed through the test library's
+    // promise callbacks. Assertions below are unchanged.
+    const waited = /No order book from Moomoo after \d+s · Provider subscription quota exhausted\./;
+    for (let step = 0; step < 3 && !within(panel).queryByText(waited); step += 1) {
       await act(async () => { vi.advanceTimersByTime(5_000); });
-      expect(within(panel).getByText(/No order book from Moomoo after \d+s · Provider subscription quota exhausted\./)).toBeInTheDocument();
-    }, { timeout: 5_000 });
+    }
+    expect(within(panel).getByText(waited)).toBeInTheDocument();
     const calls = mocks.depth.mock.calls.length;
     fireEvent.click(within(panel).getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(mocks.depth.mock.calls.length).toBeGreaterThan(calls));
