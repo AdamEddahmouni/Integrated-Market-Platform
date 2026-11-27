@@ -422,7 +422,8 @@ def materialize_deps(args: argparse.Namespace) -> int:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil_copy = __import__("shutil").copytree
     shutil_copy(ui_modules, target, symlinks=True)
-    manifest = {"source": str(ui_modules.resolve()), "destination": str(target),
+    manifest = {"schema": "imp-demo-owned-deps/1.0.0",
+                "source": str(ui_modules.resolve()), "destination": str(target),
                 "files": 0, "bytes": 0, "verified_utc": utc_now()}
     for path in target.rglob("*"):
         if path.is_file():
