@@ -17,8 +17,8 @@
 
 .paper-workspace-header :is(h1, h2) {
   margin: 4px 0 8px;
-  font-size: clamp(2rem, 4vw, 3.2rem);
-  letter-spacing: -0.04em;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  letter-spacing: -0.025em;
 }
 
 .paper-workspace-page .paper-eyebrow {
@@ -41,12 +41,10 @@
   }
 
   .paper-cockpit-action {
-    position: sticky;
-    top: calc(var(--imp-topbar-height) + var(--imp-statusbar-height) + 2rem);
-    max-height: calc(100vh - var(--imp-topbar-height) - var(--imp-statusbar-height) - 3rem);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding-right: 0.25rem;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
   }
 }
 

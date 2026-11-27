@@ -65,7 +65,6 @@ import {
 } from "./platform/windowBridge";
 import type { PrimaryNavId } from "./components/NavShell";
 import type { GlobalSearchTarget } from "./components/imp-product/ImpCommandSearch";
-import type { SessionStatus } from "./components/imp-product/ImpProductChrome";
 import type { LoadState, ScrubState } from "./components/demo-now/DemoNowPage";
 import { ResearchLabNav } from "./components/shell/ResearchLabNav";
 import "./styles/tokens.css";
@@ -162,50 +161,6 @@ const DetachedWindow = lazy(() =>
 );
 
 const queryClient = new QueryClient();
-
-type SessionFacts = {
-  data_mode?: string | null;
-  as_of_time?: string | null;
-  mode?: string | null;
-} | null | undefined;
-
-const SESSION_LABELS: Record<string, string> = {
-  LIVE_OBSERVATIONAL: "Live market data",
-  BROKER_DELAYED: "Delayed market data",
-  FIXTURE_REPLAY: "Replay session",
-  INTERNAL_SIMULATION: "Simulation context",
-};
-
-const etClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-});
-
-const etClockCompact = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-function buildSessionStatus(asOf: SessionFacts, controlledProjection = false): SessionStatus {
-  const dataMode = asOf?.data_mode ?? "";
-  const label = controlledProjection ? "Controlled fixture" : (SESSION_LABELS[dataMode] ?? (dataMode ? dataMode.replace(/_/g, " ").toLowerCase() : "Session unavailable"));
-  const tone: SessionStatus["tone"] =
-    controlledProjection ? "replay"
-      : dataMode === "LIVE_OBSERVATIONAL" ? "live"
-        : dataMode === "BROKER_DELAYED" ? "delayed"
-          : dataMode === "FIXTURE_REPLAY" ? "replay"
-            : dataMode ? "unknown" : "closed";
-  const time = asOf?.as_of_time ? new Date(asOf.as_of_time) : null;
-  const valid = time && !Number.isNaN(time.getTime()) ? time : null;
-  const detail = valid ? `NYSE ${etClock.format(valid)} ET` : null;
-  const compactDetail = valid ? `${etClockCompact.format(valid)} ET` : null;
-  return { label, tone, detail, compactDetail };
-}
 
 const PANEL_TITLES: Record<ShellPanelId, string> = {
   portfolio: "Portfolio",
@@ -315,7 +270,7 @@ function LegacyPathRedirect({ onUnknownPath }: { onUnknownPath: (message: string
       navigate(params.get("q") ? redirectLocation("/screener", params, location.hash) : "/radar", { replace: true });
       return;
     }
-    if (path === "/" || path === "/screener" || path === "/settings" || path === "/diagnostics/provider") return;
+    if (path === "/" || path === "/command" || path === "/screener" || path === "/settings" || path === "/diagnostics/provider") return;
     onUnknownPath("Page not found. The Main Screener is open.");
     navigate("/screener", { replace: true });
   }, [location.hash, location.pathname, location.search, navigate, onUnknownPath]);
@@ -351,7 +306,10 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const [assistantError, setAssistantError] = useState<string | null>(null);
   const [selectionRef, setSelectionRef] = useState<string | null>(null);
   const [shellState, setShellState] = useState<ShellCapabilities>(() => loadShellCapabilities());
-  const [maximizedPanel, setMaximizedPanel] = useState<ShellPanelId | null>(null);
+  const [maximizedPanel, setMaximizedPanel] = useState<ShellPanelId | null>(() => {
+    const initialPanel = panelForPath(window.location.pathname);
+    return initialPanel === "workspace" || initialPanel === "portfolio" ? initialPanel : null;
+  });
   const [shellMessage, setShellMessage] = useState("");
   const [blockedDetach, setBlockedDetach] = useState<DetachedWindowSpec | null>(null);
   const [restorableCount, setRestorableCount] = useState(() => pendingDetachedCount());
@@ -371,10 +329,23 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   const panelId = panelForPath(path);
   const maximized = panelId !== null && maximizedPanel === panelId;
   useEffect(() => {
-    setMaximizedPanel((current) => current === panelId ? current : null);
+    setMaximizedPanel((current) => panelId === "workspace" || panelId === "portfolio" ? panelId : current === panelId ? current : null);
   }, [panelId]);
   const utility: "settings" | "diagnostics" | null =
     path === "/settings" ? "settings" : path === "/diagnostics/provider" ? "diagnostics" : null;
+
+  useEffect(() => {
+    if (path === "/") navigate(mode === "PAPER" ? "/command" : "/screener", { replace: true });
+    else if (path === "/command" && mode !== "PAPER") navigate("/screener", { replace: true });
+  }, [mode, navigate, path]);
+
+  useEffect(() => {
+    if (path !== "/command" || location.hash !== "#autonomous-activity") return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("autonomous-activity")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.hash, path]);
 
   const contextState: LoadState = contextQuery.isLoading
     ? "loading"
@@ -387,9 +358,13 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     paperActionsPermitted && (auth?.permitsCapability("paper.order.submit") ?? true);
 
   const asOf = contextState === "ready" ? contextQuery.data?.as_of_context : undefined;
-  const session = buildSessionStatus(asOf as SessionFacts, Boolean(contextQuery.data?.controlled_projection));
+  const primarySurface: "command" | "screener" = mode === "PAPER" && !panelId && (path === "/command" || path === "/") ? "command" : "screener";
   const activeNav: PrimaryNavId =
-    panelId === "portfolio" || panelId === "evaluation" ? "portfolio" : panelId === "research" ? "research" : "screener";
+    panelId === "workspace" ? "workspace"
+      : panelId === "portfolio" || panelId === "evaluation" ? "portfolio"
+        : panelId === "research" ? "research"
+          : mode === "PAPER" && !panelId && (path === "/command" || path === "/") ? (location.hash === "#autonomous-activity" ? "activity" : "command")
+            : "screener";
 
   const pin = panelId === "workspace" ? platform.pinFor("workspace") : null;
   const workspaceMatch = path.match(/^\/workspace\/([^/]+)/);
@@ -408,8 +383,8 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   }, [shellState]);
 
   useEffect(() => {
-    if (panelId) returnPanelRef.current = `${path}${location.search}`;
-  }, [location.search, panelId, path]);
+    if (!panelId && !utility) returnPanelRef.current = `${path}${location.search}${location.hash}`;
+  }, [location.hash, location.search, panelId, path, utility]);
 
   useEffect(() => {
     if (panelId !== "research" || !isResearchSectionPath(path)) return;
@@ -553,7 +528,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     const trigger = dockTrigger.current;
     (trigger?.isConnected ? trigger : document.getElementById("imp-main-content"))?.focus();
     dockTrigger.current = null;
-    navigate("/screener");
+    navigate(returnPanelRef.current || (mode === "PAPER" ? "/command" : "/screener"));
   };
 
   const openSettings = () => navigate("/settings");
@@ -562,8 +537,11 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
 
   const selectNav = (id: PrimaryNavId) => {
     const active = document.activeElement;
-    dockTrigger.current = id !== "screener" && active instanceof HTMLElement && active.closest(".imp-app-header") ? active : null;
-    if (id === "screener") navigate("/screener");
+    dockTrigger.current = id !== "screener" && id !== "command" && active instanceof HTMLElement && active.closest(".imp-app-header") ? active : null;
+    if (id === "command") navigate("/command");
+    else if (id === "screener") navigate("/screener");
+    else if (id === "workspace") navigate(platform.instrumentId ? `/workspace/${encodeURIComponent(platform.instrumentId)}` : "/workspace");
+    else if (id === "activity") navigate("/command#autonomous-activity");
     else if (id === "portfolio") navigate("/portfolio");
     else navigate(shellState.researchPath ?? (shellState.researchView === "lab" ? "/lab" : "/research"));
   };
@@ -746,7 +724,6 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
         activeNav={activeNav}
         onSelectNav={selectNav}
         onOpenPanel={openSearchTarget}
-        session={session}
         restoration={{ count: restorableCount, onRestore: restoreWindows, onDismiss: dismissRestore }}
         utilityOpen={utility}
         onOpenSettings={openSettings}
@@ -761,7 +738,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
         topStack={
           <>
             <LazyBoundary>
-              <StatusBar mode={mode} context={contextQuery.data} contextState={contextState}
+              <StatusBar mode={mode} context={contextQuery.data} contextState={contextState} compact
                 connectionLost={readiness.state === "ERROR" && contextState !== "ready"}
                 onRetryConnection={() => {
                   readiness.retry();
@@ -834,6 +811,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 <ScreenerEntry
                   shellHandlesConnection
                   mode={mode}
+                  surface={primarySurface}
                   paperActionsPermitted={operatorPaperSubmitPermitted}
                   onWhy={openExplain}
                   onExplain={openExplain}
@@ -871,6 +849,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
                 timestamp={asOf?.as_of_time}
                 dataMode={asOf?.data_mode}
                 failed={contextState === "error"}
+                controlled={Boolean(contextQuery.data?.controlled_projection)}
               >
                 {panelId === "research" ? (
                   <div className="imp-research-capability">

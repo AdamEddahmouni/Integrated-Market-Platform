@@ -11,22 +11,24 @@ type Props = WorkspaceObservabilityProps;
 
 export function LiveWorkspacePage(props: Props) {
   const { instrumentId } = props;
-  const { dataLabel, healthState, evidence } = useWorkspaceContext(instrumentId);
+  const { dataLabel, healthState, evidence, controlledProjection } = useWorkspaceContext(instrumentId);
 
   return (
     <section className="page workspace-page live-workspace-page">
       <header className="live-workspace-header">
         <div>
-          <span className="live-eyebrow">Live · Read-only observational</span>
+          <span className="live-eyebrow">{controlledProjection ? "Controlled fixture · read-only analysis" : "Live · Read-only observational"}</span>
           <PageTitle>{instrumentId}</PageTitle>
           <p className="workspace-health-line">
-            {dataLabel} · {healthState}
+            {dataLabel}{controlledProjection ? "" : ` · ${healthState}`}
             {evidence?.evidence_mix_summary && evidence.evidence_mix_summary !== "UNKNOWN"
               ? ` · ${evidence.evidence_mix_summary.replace(/_/g, " ")} evidence`
               : ""}
           </p>
           <p>
-            Monitor broker-observed market context and lane evidence without execution authority.
+            {controlledProjection
+              ? "Review controlled market structure and lane evidence without execution authority. These observations are synthetic fixtures, not broker market data."
+              : "Monitor broker-observed market context and lane evidence without execution authority."}
           </p>
         </div>
         <Link to="/live-canary">Open live canary</Link>

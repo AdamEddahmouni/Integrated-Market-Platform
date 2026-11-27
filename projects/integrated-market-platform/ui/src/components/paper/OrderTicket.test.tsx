@@ -149,6 +149,14 @@ describe("OrderTicket workspace revalidation", () => {
     expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
   });
 
+  it("explains and blocks an oversized draft before preview", () => {
+    renderTicket();
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Quantity" }), { target: { value: "100000" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("exceeds the account limit of 100 shares");
+    expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
+    expect(mocks.previewPaperOrder).not.toHaveBeenCalled();
+  });
+
   it("invalidates a workspace PASS when the user edits the draft", async () => {
     mocks.previewPaperOrder.mockResolvedValueOnce(previewResponse({ risk_status: "PASS", decision: "ALLOW" }));
     renderTicket(validDraft);

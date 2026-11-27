@@ -135,7 +135,7 @@ describe("PaperNowPage", () => {
     } as unknown as PaperAutomationReport;
     renderPage();
     expect(screen.getByRole("heading", { name: "Trader status" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Stock discovery" })).toHaveAttribute("href", "#stock-discovery");
+    expect(screen.getByRole("link", { name: "Stock discovery" })).toHaveAttribute("href", "/screener");
     expect(screen.getAllByText("PAPER_EXECUTION_ENVIRONMENT_DISABLED").length).toBeGreaterThan(0);
     expect(screen.getByText(/Paper execution is disabled in the installed environment/)).toBeInTheDocument();
     expect(screen.getByText("LOCAL_RUNTIME_ARCHIVE_NOT_FOUND")).toBeInTheDocument();
@@ -144,21 +144,38 @@ describe("PaperNowPage", () => {
     expect(screen.getByText("No open simulated positions.")).toBeInTheDocument();
   });
 
-  it("shows autonomous activity only from recorded controller intents", () => {
+  it("shows autonomous activity only from recorded decisions linked to controller intents", () => {
     mocks.automationStatus.data = {
       status: "RUNNING", status_label: "Running", armed: true, desired_state: "RUNNING",
       liveness: { worker_alive: true }, positions: [],
       recent_intents: [{
         intent_id: "i-1", decision_id: "d-1", instrument_id: "AAPL", action: "ENTER", state: "FILLED",
         reason_codes: ["THESIS_ACTIVE"], filled_quantity: 6, fill_price_minor: 15000,
-        updated_at: "2026-11-24T19:29:00Z",
+        order_id: "o-1", order_state: "FILLED", latest_order_state: "FILLED", updated_at: "2026-11-24T19:29:00Z",
       }],
     } as unknown as PaperAutomationStatus;
+    mocks.automationReport.data = {
+      fills: { count: 1 }, outcomes: { realized_pnl_minor: 0 }, portfolio: { total_pnl_minor: 0 },
+      generated_at: "2026-11-24T19:29:00Z",
+      recent_decisions: [{
+        decision_id: "d-1", instrument_id: "AAPL", action_state: "ENTER", previous_state: null,
+        decision_time: "2026-11-24T19:29:00Z", evaluated_at: "2026-11-24T19:29:00Z", direction: "LONG",
+        rationale: "Recorded entry rationale.", reason_codes: ["BOUNDED_PROPOSAL_ACCEPTED"], blocker_codes: [],
+        execution_readiness: "PREVIEW_ALLOWED", risk_decision_ref: null, evidence_snapshot_id: "AS-1", opportunity_id: "OPP-1",
+        position: { state: "FLAT", quantity: 0, source: "PAPER_LEDGER", snapshot_at: "2026-11-24T19:29:00Z" },
+        inference: { provider_id: "fixture", model_id: "controlled", runtime: "LOCAL_MODEL", simulated: true,
+          error_code: null, error_message: null },
+        evidence: { sufficient: true, missing: [], current_market_evidence: [], reference_evidence: [] },
+        conditions: [],
+      }],
+      intent_trades: [],
+    } as unknown as PaperAutomationReport;
     renderPage();
     expect(screen.getByRole("heading", { name: "Autonomous activity" })).toBeInTheDocument();
     expect(screen.getByText("AAPL", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByText(/ENTER · FILLED/)).toBeInTheDocument();
+    expect(screen.getByText("FILLED · ENTER")).toBeInTheDocument();
     expect(screen.getByText(/THESIS_ACTIVE/)).toBeInTheDocument();
+    expect(screen.getByText("d-1")).toBeInTheDocument();
   });
 
   it("does not present retained query data as current after a refetch error", () => {

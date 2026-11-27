@@ -29,6 +29,7 @@ type Props = {
   dataMode?: string | null;
   quality?: string | null;
   failed?: boolean;
+  controlled?: boolean;
 };
 
 /**
@@ -36,7 +37,14 @@ type Props = {
  * price is invented. Recorded data modes show the recording time and never a
  * wall-clock age.
  */
-export function SourceFreshness({ source, timestamp, dataMode, quality, failed = false }: Props) {
+export function SourceFreshness({ source, timestamp, dataMode, quality, failed = false, controlled = false }: Props) {
+  if (controlled) {
+    return (
+      <span className="platform-freshness" title={timestamp ? `Controlled fixture · ${String(timestamp)}` : "Controlled fixture · source time unavailable"}>
+        <StatePill tone="replay" label="Controlled fixture" raw="CONTROLLED_FIXTURE" size="sm" />
+      </span>
+    );
+  }
   const availability = sourceAvailability({ dataMode: dataMode ?? source, quality, timestamp, failed });
   const tone = availability === "current" ? "live" : availability === "unavailable" ? "neutral" : "caution";
   return (

@@ -25,6 +25,8 @@ type Props = {
   replayControls?: ReactNode;
   /** Extra technical facts (capabilities, raw backend line) for the disclosure. */
   technicalDetails?: ReactNode;
+  /** Shell embedding keeps one short status row; replay and raw facts stay disclosed. */
+  compact?: boolean;
 };
 
 function formatAsOfTime(
@@ -63,6 +65,7 @@ export function StatusBar({
   onRetryConnection,
   replayControls,
   technicalDetails,
+  compact = false,
 }: Props) {
   const navigate = useNavigate();
   const verifiedContext = contextState === "ready" && !connectionLost ? context : undefined;
@@ -95,6 +98,8 @@ export function StatusBar({
   const healthState = resolveSemanticState("dataHealth", verifiedContext?.quality_summary.state, {
     dataMode: asOf?.data_mode,
   });
+  const healthLabel = controlledProjection && !verifiedContext?.scope_symbols?.length && asOf?.data_mode === "LIVE_OBSERVATIONAL"
+    && verifiedContext?.quality_summary.state === "UNAVAILABLE" ? "Select an instrument" : healthState.label;
   const dataState = resolveSemanticState("dataMode", asOf?.data_mode, {
     params: { provider: asOf?.data_provider, controlled: controlledProjection },
   });
@@ -113,7 +118,7 @@ export function StatusBar({
   return (
     <div className="imp-status-bar-stack">
       <section
-        className="imp-status-bar"
+        className={`imp-status-bar${compact ? " imp-status-bar--compact" : ""}`}
         aria-label="Session environment"
         data-mode={mode}
         data-testid="imp-status-bar"
@@ -122,7 +127,7 @@ export function StatusBar({
       >
         <span className="imp-status-bar-mode" data-testid="imp-status-bar-mode">
           <StatePill tone={ribbon.tone} label={ribbon.label} raw={mode} />
-          {ribbon.sentence ? (
+          {ribbon.sentence && !compact ? (
             <span className="imp-status-bar-mode-sentence">{ribbon.sentence}</span>
           ) : null}
         </span>
@@ -142,7 +147,7 @@ export function StatusBar({
         >
           <StatePill
             tone={healthState.tone}
-            label={healthState.label}
+            label={healthLabel}
             raw={verifiedContext?.quality_summary.state}
             size="sm"
           />
@@ -168,13 +173,14 @@ export function StatusBar({
             )}
           </span>
         ) : null}
-        <span className="imp-status-bar-item imp-status-bar-scope" title={scopeLabel}>
+        {!compact ? <span className="imp-status-bar-item imp-status-bar-scope" title={scopeLabel}>
           {scopeLabel}
-        </span>
-        {replayControls}
+        </span> : null}
+        {!compact && replayControls ? replayControls : null}
         <details className="imp-status-bar-details">
-          <summary>Technical details</summary>
+          <summary>{compact ? "Details" : "Technical details"}</summary>
           <div className="imp-status-bar-disclosure">
+          {compact && replayControls ? replayControls : null}
           <dl className="imp-status-bar-details-grid">
             <div>
               <dt>UI mode</dt>

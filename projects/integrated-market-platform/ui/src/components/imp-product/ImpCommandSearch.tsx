@@ -5,6 +5,7 @@ import { matchesInstrumentIdentity, workspacePathForInstrument } from "../../api
 import { ImpIcon, type ImpIconName } from "../../platform/ImpIcon";
 import { usePublishScreenerInstrument } from "../../platform/instrumentSelection";
 import type { PrimaryNavId } from "../NavShell";
+import type { Mode } from "../mode-session/types";
 
 export const IMP_COMMAND_SEARCH_INPUT_ID = "imp-command-search-input";
 
@@ -19,10 +20,14 @@ type Destination = {
   icon: ImpIconName;
   target?: GlobalSearchTarget;
   action?: "screen" | "workspace";
+  paperOnly?: boolean;
 };
 
 const PANEL_DESTINATIONS: Destination[] = [
+  { key: "command", label: "Command", hint: "Paper financials, trader status and current activity", icon: "monitor", target: "command", paperOnly: true },
   { key: "screener", label: "Screener", hint: "Focus the permanent Main Screener", icon: "screener", target: "screener" },
+  { key: "workspace", label: "Workspace", hint: "Open the selected instrument analysis", icon: "dock", target: "workspace" },
+  { key: "activity", label: "Autonomous Activity", hint: "Recorded decisions, intents, fills and refusals", icon: "activity", target: "activity", paperOnly: true },
   { key: "portfolio", label: "Portfolio", hint: "Open positions, orders and performance", icon: "portfolio", target: "portfolio" },
   { key: "research", label: "Research", hint: "Models, evidence, backtests and Lab", icon: "research", target: "research" },
   { key: "settings", label: "Settings", hint: "Providers, preferences and saved workspaces", icon: "settings", target: "settings" },
@@ -34,7 +39,7 @@ function normalizeQuery(raw: string): string {
 }
 
 /** Compact global symbol/tool search. It is a utility, never a Command page. */
-export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: GlobalSearchTarget) => void }) {
+export function ImpCommandSearch({ onOpenPanel, mode }: { onOpenPanel: (target: GlobalSearchTarget) => void; mode: Mode }) {
   const navigate = useNavigate();
   const { search } = useLocation();
   const publishInstrument = usePublishScreenerInstrument();
@@ -48,7 +53,8 @@ export function ImpCommandSearch({ onOpenPanel }: { onOpenPanel: (target: Global
   const checking = looksLikeSymbol && (lookupQuery !== normalized || lookup.isLoading);
   const verified = looksLikeSymbol && !checking && !lookup.isError &&
     lookup.data?.results.some((result) => matchesInstrumentIdentity(normalized, result));
-  const panelMatches = PANEL_DESTINATIONS.filter((destination) => normalizeQuery(destination.label).includes(normalized));
+  const panelMatches = PANEL_DESTINATIONS.filter((destination) =>
+    (!destination.paperOnly || mode === "PAPER") && normalizeQuery(destination.label).includes(normalized));
   const prefixMatches = panelMatches.filter((destination) => normalizeQuery(destination.label).startsWith(normalized));
   const otherPanelMatches = panelMatches.filter((destination) => !prefixMatches.includes(destination));
 

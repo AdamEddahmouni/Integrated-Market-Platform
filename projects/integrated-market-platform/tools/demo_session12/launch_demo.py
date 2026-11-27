@@ -243,6 +243,9 @@ def start(args: argparse.Namespace) -> int:
     log_dir = cfg.PACKAGE_ROOT / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     fresh = not already
+    if fresh and getattr(args, "reuse_state", False) and not (cfg.paths_for("paper")["state"] / "imp-state.sqlite3").is_file():
+        print("REFUSED: --reuse-state requires an existing durable Paper state database", file=sys.stderr)
+        return 3
     new_records: list[Any] = []
 
     def rollback(reason: str) -> int:
@@ -257,11 +260,14 @@ def start(args: argparse.Namespace) -> int:
         return 4
 
     try:
-        if fresh:
+        if fresh and not getattr(args, "reuse_state", False):
             # Drive the real autonomous controller once before the paper backend
             # resumes the recorded policy from durable state.
+            scenario = str(os.environ.get("IMP_DEMO_AUTONOMOUS_SCENARIO", "multi")).strip().lower()
+            if scenario not in ("aapl", "multi"):
+                return rollback("IMP_DEMO_AUTONOMOUS_SCENARIO must be aapl or multi")
             cmd = [cfg.PYTHON, "-B", str(TOOLS / "run_autonomous_demo.py"),
-                   "--launch-session", session]
+                   "--launch-session", session, "--scenario", scenario]
             child_env = os.environ.copy()
             child_env["IMP_DEMO_LAUNCH_SESSION"] = session
             completed = subprocess.run(cmd, cwd=str(cfg.APP), env=child_env,
@@ -437,6 +443,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("status")
     start_p = sub.add_parser("start")
     start_p.add_argument("--allow-source-change", action="store_true")
+    start_p.add_argument("--reuse-state", action="store_true",
+                         help="restart owned processes without regenerating the durable Paper scenario")
     sub.add_parser("stop")
     reset_p = sub.add_parser("reset")
     reset_p.add_argument("--mode", choices=("replay", "paper"))

@@ -24,10 +24,11 @@ describe("Screener target-size contract", () => {
 });
 
 describe("Paper screener surface layout contract", () => {
-  it("bounds the auto-height Paper surface to the viewport", () => {
+  it("bounds the Paper command surface inside the viewport shell", () => {
     const css = readUi("styles/platform-shell.css");
     expect(css).toMatch(
-      /\.platform-shell-root:has\(\.imp-screener-entry--paper\) \.imp-screener-surface \{ width: 100%; max-width: 100%; \}/,
+      /\.imp-paper-command-surface\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;[^}]*overflow:\s*auto/,
     );
+    expect(css).toMatch(/\.imp-screener-entry--paper[^{]*\{[^}]*min-height:\s*0/);
   });
 });

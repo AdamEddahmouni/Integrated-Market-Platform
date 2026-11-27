@@ -436,6 +436,15 @@ ledger replay across report sections; there is no cross-request cache. Its
 valuation, controller activity, report generation and client-owned UI refresh.
 A new report never changes the source time of its marks.
 
+For presenter-visible lifecycle review, the report also carries bounded
+`recent_decisions` and `intent_trades` projections. Decision rows come from the
+immutable Action Decision repository and include the recorded state, evidence,
+inference identity, position-at-evaluation and condition outcomes. Trade rows
+come from the same ledger replay and retain decision/order linkage, position
+before/after and realized delta. A missing decision or inference result remains
+missing; the UI never infers activity from controller liveness or invents hidden
+reasoning or confidence.
+
 ## Governed live forecast admission
 
 The optional `paper_forecast_build.py` path consumes the prospective live

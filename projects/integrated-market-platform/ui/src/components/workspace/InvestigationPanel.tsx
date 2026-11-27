@@ -97,6 +97,15 @@ export function InvestigationPanel({ instrumentId, mode }: { instrumentId: strin
     } finally { setBusy(false); }
   }
 
+  const emptyInvestigation = !workId && !attentionId && related.length === 0 && !list.isLoading && !list.isError;
+  if (emptyInvestigation) {
+    return <details className="workspace-investigation panel workspace-investigation-empty">
+      <summary>Investigation · {instrumentId}<small>No saved work</small></summary>
+      <p>No saved investigations for this instrument yet.</p>
+      {mayWrite && <button type="button" disabled={busy} onClick={() => void create()}>New investigation</button>}
+    </details>;
+  }
+
   return <section className="workspace-investigation panel" aria-labelledby="investigation-title">
     <div className="workspace-investigation-heading">
       <div><span className="muted">Persistent work</span><h2 id="investigation-title">Investigation · {instrumentId}</h2></div>

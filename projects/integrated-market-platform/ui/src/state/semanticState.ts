@@ -667,6 +667,14 @@ export function resolveModeRibbon(
   if (status === "loading" || status === "unavailable" || !dataMode) {
     return { tone: "neutral", label: "Session unknown", raw: mode };
   }
+  if (options.params?.controlled === true && dataMode.toUpperCase() === "LIVE_OBSERVATIONAL") {
+    return {
+      tone: "replay",
+      label: "Controlled fixture",
+      sentence: "Controlled fixture projection — read-only, execution locked.",
+      raw: mode,
+    };
+  }
   const data = resolveSemanticState("dataMode", dataMode, options);
   if (status === "mismatch") {
     const view = MODE_VIEW_LABEL[mode] ?? base.label;

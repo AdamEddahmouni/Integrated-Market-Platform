@@ -277,6 +277,48 @@ def _with_latest_order_state(intents, ledger):
     return [dict(intent, latest_order_state=states.get(str(intent.get('order_id') or ''))) for intent in intents]
 
 
+def _recent_action_decisions(account_id, *, limit=12):
+    """Bounded, read-only action records for the presenter-visible autonomous lifecycle.
+
+    The action repository is the authority for ENTER/HOLD/EXIT and its evidence. This
+    projection never infers a decision from controller state and never calls a model.
+    """
+    from ..local_state.action_decisions import action_repository
+
+    records = [record for record in action_repository().recent('decision', 50)
+               if str((record.get('position') or {}).get('account_id') or '') == str(account_id)]
+    records.sort(key=lambda record: str(record.get('decision_time') or ''), reverse=True)
+    projected = []
+    for record in records[:limit]:
+        snapshot = record.get('evidence_snapshot') or {}
+        evidence = snapshot.get('evidence') or {}
+        model = record.get('model') or {}
+        position = record.get('position') or {}
+        projected.append(dict(
+            decision_id=record.get('decision_id'), instrument_id=record.get('instrument_id'),
+            action_state=record.get('action_state'), previous_state=record.get('previous_state'),
+            decision_time=record.get('decision_time'), evaluated_at=record.get('evaluated_at'),
+            direction=record.get('direction'), rationale=record.get('rationale'),
+            reason_codes=list(record.get('reason_codes') or []), blocker_codes=list(record.get('blocker_codes') or []),
+            execution_readiness=record.get('execution_readiness'), risk_decision_ref=record.get('risk_decision_ref'),
+            evidence_snapshot_id=record.get('evidence_snapshot_id'), opportunity_id=record.get('opportunity_id'),
+            position=dict(state=position.get('state'), quantity=position.get('quantity'),
+                          source=position.get('source'), snapshot_at=position.get('snapshot_at')),
+            inference=dict(provider_id=model.get('provider_id'), model_id=model.get('model_id'),
+                           runtime=model.get('runtime'), simulated=model.get('simulated'),
+                           error_code=model.get('error_code'), error_message=model.get('error_message')),
+            evidence=dict(sufficient=evidence.get('sufficient'),
+                          missing=list(evidence.get('missing') or []),
+                          current_market_evidence=list(evidence.get('current_market_evidence') or []),
+                          reference_evidence=list(evidence.get('reference_evidence') or [])),
+            conditions=[dict(condition_id=item.get('condition_id'), condition_type=item.get('condition_type'),
+                             status=item.get('status'), source=item.get('source'), source_value=item.get('source_value'),
+                             reason_codes=list(item.get('reason_codes') or []), evidence_refs=list(item.get('evidence_refs') or []))
+                        for item in record.get('conditions') or []],
+        ))
+    return projected
+
+
 def _automation_quantities(ledger):
     """Replay immutable fills into signed automation/manual ownership buckets.
 
@@ -2590,7 +2632,19 @@ class PaperAutomationService:
                     models=sorted({str((u.get('model') or {}).get('model_id')) for u in universe if (u.get('model') or {}).get('model_id')}),
                     breakdown_scope='LATEST_200_UNIVERSE_RUN_EVENTS', breakdown_count=len(universe),
                     reevaluation_model_calls_last_day=self.reevaluation.repository.model_calls_since(account, self.clock() - 86400)),
-            activity=counts, decision_day=self._decision_day(), generated_at=generated_at, time_context=time_context)
+            activity=counts, decision_day=self._decision_day(), generated_at=generated_at, time_context=time_context,
+            recent_decisions=_recent_action_decisions(account),
+            intent_trades=[dict(decision_id=trade.get('decision_id'), order_id=trade.get('order_id'),
+                                intent_id=trade.get('intent_id'), instrument_id=trade.get('instrument_id'),
+                                side=trade.get('side'), filled_quantity=trade.get('filled_quantity'),
+                                fill_price_minor=trade.get('fill_price_minor'), fill_kind=trade.get('fill_kind'),
+                                position_before=trade.get('position_before'), position_after=trade.get('position_after'),
+                                position_effect=trade.get('position_effect'), position_lifecycle=trade.get('position_lifecycle'),
+                                realized_pnl_minor=trade.get('realized_pnl_minor'),
+                                realized_pnl_delta_minor=trade.get('realized_pnl_delta_minor'),
+                                simulator_version=trade.get('simulator_version'))
+                           for trade in reversed(trades)],
+        )
 
     def _decision_day(self):
         """This ET session day's decision totals from the indexed action records; never a whole-store scan."""

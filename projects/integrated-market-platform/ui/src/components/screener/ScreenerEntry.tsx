@@ -48,9 +48,10 @@ function PaperCommandSurface(props: PaperCommandProps) {
  * shell. No current quote is ever substituted for historical data, and the
  * backend's session policy remains the authority.
  */
-export function ScreenerEntry({ shellHandlesConnection = false, mode, paperActionsPermitted = false, onWhy = () => undefined, onExplain = () => undefined, onInspect = () => undefined, onOpenWorkspace = () => undefined, onAttentionRetry = () => undefined }: {
+export function ScreenerEntry({ shellHandlesConnection = false, mode, surface = "screener", paperActionsPermitted = false, onWhy = () => undefined, onExplain = () => undefined, onInspect = () => undefined, onOpenWorkspace = () => undefined, onAttentionRetry = () => undefined }: {
   shellHandlesConnection?: boolean;
   mode?: Mode;
+  surface?: "command" | "screener";
   paperActionsPermitted?: boolean;
   onWhy?: (item: AttentionItem) => void;
   onExplain?: (item: AttentionItem) => void;
@@ -121,16 +122,25 @@ export function ScreenerEntry({ shellHandlesConnection = false, mode, paperActio
       className={`imp-screener-entry${mode === "PAPER" ? " imp-screener-entry--paper" : ""}`}
       data-screener-session={gate ? gate.state : "current"}
     >
-      {mode === "PAPER" ? <PaperCommandSurface
-        paperActionsPermitted={paperActionsPermitted}
-        onWhy={onWhy}
-        onExplain={onExplain}
-        onInspect={onInspect}
-        onOpenWorkspace={onOpenWorkspace}
-        onAttentionRetry={onAttentionRetry}
-      /> : null}
-      <div id="stock-discovery" className="imp-stock-discovery">
-        <ScreenerPage sessionGate={gate} />
+      {mode === "PAPER" ? <div
+        className={`imp-paper-command-surface${surface === "command" ? "" : " is-hidden"}`}
+        aria-hidden={surface === "command" ? undefined : true}
+      >
+        <PaperCommandSurface
+          paperActionsPermitted={paperActionsPermitted}
+          onWhy={onWhy}
+          onExplain={onExplain}
+          onInspect={onInspect}
+          onOpenWorkspace={onOpenWorkspace}
+          onAttentionRetry={onAttentionRetry}
+        />
+      </div> : null}
+      <div
+        id="stock-discovery"
+        className={`imp-stock-discovery${surface === "screener" ? "" : " is-hidden"}`}
+        aria-hidden={surface === "screener" ? undefined : true}
+      >
+        <ScreenerPage sessionGate={gate} embedded={shellHandlesConnection} />
       </div>
     </div>
   );

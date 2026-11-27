@@ -385,7 +385,7 @@ export function usePaperTradesInfiniteQuery(experimentId?: string) {
 export function usePaperEquityHistoryQuery(experimentId?: string) {
   return useQuery({
     queryKey: queryKeys.paperEquityHistory(experimentId),
-    queryFn: () => api.getPaperEquityHistory(),
+    queryFn: () => api.getPaperEquityHistory(100),
     enabled: Boolean(experimentId),
   });
 }

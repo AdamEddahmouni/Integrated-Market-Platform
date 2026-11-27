@@ -318,7 +318,7 @@ function FreshnessDot({ quote, row }: { quote?: ScreenerQuote; row: ScreenerRow 
       `as of ${stampText(evidence.as_of ?? null)}`, codeWords(evidence.decision_admissibility).toLowerCase()]);
     // The words above, then every raw code so it can still be searched.
     const codes = [evidence.delivery_mode, state, evidence.basis, evidence.decision_admissibility, ...evidence.reason_codes];
-    return <span className="screener-row-freshness" aria-label={label} title={`${title}\nCodes: ${codes.join(", ")}`}>{freshness}</span>;
+    return <span className="screener-row-freshness" aria-label={label} title={`${title}\nCodes: ${codes.join(", ")}`}>{freshness === "unavailable" ? "—" : freshness}</span>;
   }
   if (!quote) return null;
   const label = FRESHNESS[quote.state] ?? "Quote unavailable";
@@ -349,12 +349,12 @@ const helper = createColumnHelper<ScreenerRow>();
  * context failures render the replay-safe Screener shell instead. This keeps
  * the Screener present without reusing a current quote as historical data.
  */
-export function ScreenerPage({ sessionGate }: { sessionGate?: ScreenerSessionGate } = {}) {
-  if (sessionGate) return <ScreenerReplaySurface gate={sessionGate} />;
-  return <ScreenerCurrentMarketPage />;
+export function ScreenerPage({ sessionGate, embedded = false }: { sessionGate?: ScreenerSessionGate; embedded?: boolean } = {}) {
+  if (sessionGate) return <ScreenerReplaySurface gate={sessionGate} embedded={embedded} />;
+  return <ScreenerCurrentMarketPage embedded={embedded} />;
 }
 
-function ScreenerCurrentMarketPage() {
+function ScreenerCurrentMarketPage({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -1410,19 +1410,21 @@ function ScreenerCurrentMarketPage() {
       keywords: `panel dock ${id}`, run: () => launchPanel(id) })),
   ];
   return <section className="screener-page" aria-label="Screener">
-    <header className="screener-topline"><div className="screener-brand"><Link to="/screener" aria-label="IMP home">IMP</Link><span className="screener-brand-divider" /><h1>Screener</h1></div>
+    <header className="screener-topline"><div className="screener-brand">{!embedded ? <>
+      <Link to="/screener" aria-label="IMP home">IMP</Link><span className="screener-brand-divider" />
+    </> : null}<h1>Screener</h1></div>
       <label className="screener-search"><span className="sr-only">Search instruments</span>
         <input id={SCREENER_SEARCH_INPUT_ID} ref={searchRef} value={search} onChange={(event) => { setSearch(event.target.value); urlUpdate({ q: event.target.value || null }, true); }}
           onKeyDown={(event) => { if (event.key === "Escape") { setSearch(""); urlUpdate({ q: null }, true); event.currentTarget.blur(); } }}
           placeholder={universe === "FUTURES" ? "Search root, contract or description" : universe === "CRYPTO" ? "Search pair, base or quote" : referenceOnly ? "Search CUSIP, description, type or maturity" : "Search symbol or name"} /><kbd aria-hidden="true">/</kbd></label><span className="screener-market-badge" title={sessionTitle}>{session}</span>
-      <ExitPlatformButton className="screener-control" /></header>
+      {!embedded ? <ExitPlatformButton className="screener-control" /> : null}</header>
     {config.isError && <div className="screener-filter-notice" role="alert">
       <span>Screener settings could not be loaded. Saved screens and configured views are unavailable.</span>
       <button type="button" className="screener-control" onClick={() => void config.refetch()}>Retry Screener settings</button>
     </div>}
-    {supportedPanels.has("ai_screener") && <ScreenerErrorBoundary label="AI status" resetKey={universe}>
+    {!embedded && supportedPanels.has("ai_screener") && <ScreenerErrorBoundary label="AI status" resetKey={universe}>
       <AiStatusStrip scope={aiScreenerScope} onOpen={openAiRail} /></ScreenerErrorBoundary>}
-    <ScreenerToolbar universe={universe}
+    <ScreenerToolbar compact={embedded} universe={universe}
       universes={config.data?.universes ?? Object.entries(UNIVERSE_LABELS).map(([id, label]) => ({ id: id as ScreenerUniverse, label }))}
       onUniverse={(next) => {
         setSelectedScreenId(""); loadedScreen.current = null; setSavedBase("");

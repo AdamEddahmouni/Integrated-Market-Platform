@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import type { IDockviewPanelProps } from "dockview-react";
-import { fetchOrderFlow, type OrderFlowPayload } from "../../../api/screenerPanels";
+import { useScreenerOrderFlowQuery } from "../../../api/screenerPanelHooks";
+import type { OrderFlowPayload } from "../../../api/screenerPanels";
 import type { ScreenerRow, ScreenerUniverse } from "../../../api/screener";
 import { Age, EntitlementNote, ErrorDetail, etClock, marketClock, marketPrice, marketSize, marketVolume, PanelFrame, PanelMessage, providerLabel, reasonText, selectionGate, signedMarketVolume, usePanelVisible, useSelection } from "./shared";
 import { OpenDConnect } from "../setup/Remedy";
@@ -26,7 +26,7 @@ export function windowLabel(window: OrderFlowPayload["window"], clock: (iso: str
 
 type Market = { universe: ScreenerUniverse; row: ScreenerRow | null };
 
-function Summary({ data, market }: { data: OrderFlowPayload; market: Market }) {
+export function OrderFlowSummary({ data, market }: { data: OrderFlowPayload; market: Market }) {
   const summary = data.summary!;
   const coverage = summary.classified_volume_pct;
   const methods = Object.keys(summary.methods).filter((method) => method !== "UNCLASSIFIED").map((method) => METHOD_LABELS[method] ?? method);
@@ -50,14 +50,15 @@ function Summary({ data, market }: { data: OrderFlowPayload; market: Market }) {
   </>;
 }
 
-function Tape({ data, market }: { data: OrderFlowPayload; market: Market }) {
+export function OrderFlowTape({ data, market, limit }: { data: OrderFlowPayload; market: Market; limit?: number }) {
   const { clock, suffix } = marketClock(market.universe);
+  const trades = limit ? data.tape.slice(0, limit) : data.tape;
   if (!data.tape.length) return <PanelMessage>{data.state === "SESSION_CLOSED" ? "No trades captured this session." : "Subscribed; no trades printed yet."}</PanelMessage>;
   return <div className="screener-panel-scroll" tabIndex={0} aria-label="Recent trades, newest first">
     <table className="screener-panel-table screener-tape">
       <caption className="sr-only">Recent trades for {market.row?.symbol ?? data.instrument_id}, newest first</caption>
       <thead><tr><th scope="col">Time</th><th scope="col">Price</th><th scope="col">Size</th><th scope="col">Side</th><th scope="col">Cond.</th></tr></thead>
-      <tbody>{data.tape.map((trade) => <tr key={trade.trade_id} className={`${trade.aggressor.side?.toLowerCase() ?? "unknown"}${trade.large ? " large" : ""}`}>
+      <tbody>{trades.map((trade) => <tr key={trade.trade_id} className={`${trade.aggressor.side?.toLowerCase() ?? "unknown"}${trade.large ? " large" : ""}`}>
         <td>{clock(trade.event_time).replace(suffix, "")}</td><td>{marketPrice(trade.price, market.row, market.universe)}</td>
         <td>{trade.large ? <abbr title="Large print">L </abbr> : null}{marketSize(trade.size, market.universe)}</td>
         <td title={`${trade.aggressor.state} · ${METHOD_LABELS[trade.aggressor.method] ?? trade.aggressor.method}`}>{sideLabel(trade.aggressor)}</td>
@@ -69,13 +70,7 @@ function Tape({ data, market }: { data: OrderFlowPayload; market: Market }) {
 export default function OrderFlowPanel({ api }: IDockviewPanelProps) {
   const { row, settledId, universe } = useSelection();
   const visible = usePanelVisible(api);
-  const query = useQuery({
-    queryKey: ["screener-order-flow", universe, settledId],
-    queryFn: ({ signal }) => universe === "US_EQUITIES" ? fetchOrderFlow(settledId!, signal) : fetchOrderFlow(settledId!, signal, universe),
-    enabled: Boolean(settledId) && visible,
-    refetchInterval: (current) => visible ? (current.state.data?.state === "CURRENT" ? 1_000 : 3_000) : false,
-    retry: 1,
-  });
+  const query = useScreenerOrderFlowQuery(settledId, universe, visible);
   const gate = selectionGate("order_flow", row, settledId);
   const data = query.data && query.data.instrument_id === row?.instrument.instrument_id ? query.data : undefined;
   const market = { universe, row };
@@ -86,9 +81,9 @@ export default function OrderFlowPanel({ api }: IDockviewPanelProps) {
       : BLOCKED.has(data.state) ? <PanelMessage tone={data.state === "CONNECTING" ? "muted" : "warn"}>{reasonText(data.reason) || data.state}<OpenDConnect reason={data.reason} /></PanelMessage>
       : <>
         {data.state !== "CURRENT" && <PanelMessage tone="warn">{data.state === "SESSION_CLOSED" ? "Session closed · last captured flow" : reasonText(data.reason)}</PanelMessage>}
-        {data.summary && data.summary.trade_count > 0 && <Summary data={data} market={market} />}
+        {data.summary && data.summary.trade_count > 0 && <OrderFlowSummary data={data} market={market} />}
         <FlowHistory key={`${universe}:${settledId}`} instrument={settledId!} universe={universe} visible={visible} mode="delta" />
-        <Tape data={data} market={market} />
+        <OrderFlowTape data={data} market={market} />
         <EntitlementNote entitlement={data.entitlement} />
       </>)}
   </PanelFrame>;

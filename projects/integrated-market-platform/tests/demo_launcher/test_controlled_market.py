@@ -12,7 +12,7 @@ _TOOLS = _APP / "tools" / "demo_session12"
 sys.path[:0] = [str(_TOOLS), str(_APP / "src")]
 os.environ.setdefault("IMP_DEMO_PACKAGE_ROOT", tempfile.TemporaryDirectory(prefix="imp-demo-launcher-tests-").name)
 
-from controlled_market import ControlledBarsService  # noqa: E402
+from controlled_market import ControlledBarsService, Registry  # noqa: E402
 
 
 class ControlledBarsTests(unittest.TestCase):
@@ -27,6 +27,34 @@ class ControlledBarsTests(unittest.TestCase):
             self.assertGreater(bar.high, max(bar.open, bar.close))
             self.assertLess(bar.low, min(bar.open, bar.close))
             self.assertGreater(bar.volume, 0)
+
+    def test_rth_scope_uses_completed_regular_session_bars(self) -> None:
+        from datetime import UTC, datetime
+        from zoneinfo import ZoneInfo
+
+        series = ControlledBarsService().read("AAPL", timeframe="5m", scope="RTH")
+        self.assertEqual(series.state, "CURRENT")
+        self.assertEqual(len(series.bars), 120)
+        eastern = ZoneInfo("America/New_York")
+        for bar in series.bars:
+            start = datetime.fromtimestamp(bar.start_ns / 1_000_000_000, UTC).astimezone(eastern)
+            end = datetime.fromtimestamp(bar.end_ns / 1_000_000_000, UTC).astimezone(eastern)
+            self.assertGreaterEqual(start.hour * 60 + start.minute, 9 * 60 + 30)
+            self.assertLessEqual(end.hour * 60 + end.minute, 16 * 60)
+            self.assertEqual(start.date(), end.date())
+
+    def test_registry_health_payload_is_explicitly_controlled(self) -> None:
+        payload = Registry().to_dict()
+        self.assertEqual(payload["connection"], "CONTROLLED_FIXTURE")
+        self.assertFalse(payload["is_stale"])
+        self.assertTrue(payload["dimensions"]["receiving"])
+        self.assertEqual(payload["capabilities"]["US_EQUITY_TICKS"]["capability"], "US_EQUITY_TICKS")
+
+    def test_unknown_symbol_is_unavailable_instead_of_fabricated(self) -> None:
+        series = ControlledBarsService().read("ZZZNOTREAL")
+        self.assertEqual(series.state, "UNAVAILABLE")
+        self.assertEqual(series.reason, "CONTROLLED_FIXTURE_SYMBOL_UNAVAILABLE")
+        self.assertEqual(series.to_dict()["bar_count"], 0)
 
     def test_symbol_changes_the_price_basis(self) -> None:
         service = ControlledBarsService()

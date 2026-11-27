@@ -245,19 +245,18 @@ describe("Lane A unified shell", () => {
     );
   });
 
-  it("opens directly on the permanent Main Screener with exactly three primary destinations", async () => {
+  it("opens directly on the permanent Main Screener with the analysis workflow", async () => {
     await renderShell("/");
 
     const nav = primaryNav();
     const tabs = within(nav).getAllByRole("button");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Screener", "Portfolio", "Research"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Screener", "Workspace", "Portfolio", "Research"]);
     expect(within(nav).getByRole("button", { name: "Screener" })).toHaveAttribute("aria-pressed", "true");
     // The chip follows the reported session (live observations, no execution authority), not a stored Demo.
     await waitFor(() => expect(screen.getByRole("region", { name: "Session environment" })).toHaveTextContent("LIVE"));
     expect(document.querySelector(".imp-product-sidebar")).toBeNull();
     expect(screen.queryByRole("button", { name: "Command" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Radar" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Workspace" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lab" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Control" })).not.toBeInTheDocument();
   });
@@ -312,11 +311,10 @@ describe("Lane A unified shell", () => {
     expect(portfolio).toHaveFocus();
   });
 
-  it("restores a maximized dock on Escape and opens the next panel beside the Screener", async () => {
+  it("restores a primary maximized dock on Escape and opens the next panel beside the Screener", async () => {
     await renderShell();
     fireEvent.click(within(primaryNav()).getByRole("button", { name: "Portfolio" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Maximize Portfolio" }));
-    const restore = screen.getByRole("button", { name: "Restore Portfolio" });
+    const restore = await screen.findByRole("button", { name: "Restore Portfolio" });
     restore.focus();
     fireEvent.keyDown(restore, { key: "Escape" });
     expect(screen.getByRole("button", { name: "Maximize Portfolio" })).toBeInTheDocument();
@@ -403,8 +401,13 @@ describe("Lane A unified shell", () => {
     expect(screen.getByLabelText("Screener probe")).toBe(probe);
     expect(screen.getByLabelText("Screener probe")).toHaveValue("NVDA");
     expect(await screen.findByTestId("paper-command-probe")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Paper Command" })).toBeInTheDocument();
-    expect(screen.getByTestId("screener-probe").closest("#stock-discovery")).not.toBeNull();
+    expect(screen.getByTestId("paper-command-probe").closest(".imp-paper-command-surface")).toHaveClass("is-hidden");
+    fireEvent.click(within(primaryNav()).getByRole("button", { name: "Command" }));
+    expect(window.location.pathname).toBe("/command");
+    expect(await screen.findByRole("heading", { name: "Paper Command" })).toBeInTheDocument();
+    fireEvent.click(within(primaryNav()).getByRole("button", { name: "Screener" }));
+    expect(screen.getByLabelText("Screener probe")).toBe(probe);
+    expect(screen.getByLabelText("Screener probe")).toHaveValue("NVDA");
   });
 
   it("follows the backend session in the mode chip instead of a stale Demo selection", async () => {

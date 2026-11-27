@@ -163,26 +163,50 @@ export function SqueezeWorkspacePanel({
       ) : (
         <>
           <p>{squeeze.reason ?? "Donor squeeze bridge unavailable."}</p>
-          {squeeze.ignition_evidence && squeeze.ignition_evidence.length > 0 ? (
-            <div className="ignition-evidence-grid">
-              {squeeze.ignition_evidence.map((card) => (
-                <div
-                  key={card.label}
-                  className={`ignition-card ${card.state === "UNAVAILABLE" ? "unavailable" : "available"}`}
-                >
-                  <h3>{card.label}</h3>
-                  <p className="ignition-state">{card.state}</p>
-                  <p className="ignition-detail">{card.detail}</p>
-                  {card.explain_ref && onExplain ? (
-                    <button type="button" onClick={() => onExplain(card.explain_ref!)}>
-                      Explain
-                    </button>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <HistoricalSqueezeContextBlock context={squeeze.historical_context} />
+          {compact ? <details className="squeeze-compact-details">
+            <summary>Coverage details</summary>
+            {squeeze.ignition_evidence && squeeze.ignition_evidence.length > 0 ? (
+              <div className="ignition-evidence-grid">
+                {squeeze.ignition_evidence.map((card) => (
+                  <div
+                    key={card.label}
+                    className={`ignition-card ${card.state === "UNAVAILABLE" ? "unavailable" : "available"}`}
+                  >
+                    <h3>{card.label}</h3>
+                    <p className="ignition-state">{card.state}</p>
+                    <p className="ignition-detail">{card.detail}</p>
+                    {card.explain_ref && onExplain ? (
+                      <button type="button" onClick={() => onExplain(card.explain_ref!)}>
+                        Explain
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <HistoricalSqueezeContextBlock context={squeeze.historical_context} />
+          </details> : <>
+            {squeeze.ignition_evidence && squeeze.ignition_evidence.length > 0 ? (
+              <div className="ignition-evidence-grid">
+                {squeeze.ignition_evidence.map((card) => (
+                  <div
+                    key={card.label}
+                    className={`ignition-card ${card.state === "UNAVAILABLE" ? "unavailable" : "available"}`}
+                  >
+                    <h3>{card.label}</h3>
+                    <p className="ignition-state">{card.state}</p>
+                    <p className="ignition-detail">{card.detail}</p>
+                    {card.explain_ref && onExplain ? (
+                      <button type="button" onClick={() => onExplain(card.explain_ref!)}>
+                        Explain
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <HistoricalSqueezeContextBlock context={squeeze.historical_context} />
+          </>}
         </>
       )}
     </aside>

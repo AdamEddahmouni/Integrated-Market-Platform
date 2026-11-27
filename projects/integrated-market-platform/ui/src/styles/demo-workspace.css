@@ -18,7 +18,7 @@
 
 .demo-workspace-header :is(h1, h2) {
   margin: 4px 0 8px;
-  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
   letter-spacing: -0.04em;
 }
 

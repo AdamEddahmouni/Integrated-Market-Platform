@@ -22,7 +22,9 @@
       "root": "tools",
       "include": "CHILD_DIRECTORIES",
       "exclude": [
-        "__pycache__"
+        "__pycache__",
+        ".local",
+        "docs"
       ]
     },
     {
@@ -222,12 +224,14 @@
         "src/market_platform_foundation/discovery",
         "src/market_platform_foundation/features",
         "src/market_platform_foundation/ui_api",
-        "ui"
+        "ui",
+        "tools/demo_session12"
       ],
       "responsibility": "Canonical local workstation, API projections, discovery, grounded assistant, and operator-facing feature state.",
       "evidence": [
         "README.md identifies ui/ plus ui_api as the active unified workstation.",
-        "START_PLATFORM.cmd delegates to the active platform launcher and serves this frontend/API pair."
+        "START_PLATFORM.cmd delegates to the active platform launcher and serves this frontend/API pair.",
+        "tools/demo_session12/README.md defines the maintained isolated product demonstration launcher and its controlled-data boundary."
       ],
       "disposition": "KEEP"
     },

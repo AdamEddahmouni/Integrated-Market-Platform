@@ -166,9 +166,9 @@ export function PaperPortfolioPage({ paperActionsPermitted }: Props) {
 
       <div className="portfolio-layout">
         <div className="portfolio-main">
-          <AttentionBanner tone={honesty.tone} affects={honesty.affects}>
+          {experimentBound ? null : <AttentionBanner tone={honesty.tone} affects={honesty.affects}>
             {honesty.sentence}
-          </AttentionBanner>
+          </AttentionBanner>}
 
           {experimentBound ? (
             <PaperExperimentPanel data={data} canAct={actionEligible} onViewTrace={onTraceOrder} />

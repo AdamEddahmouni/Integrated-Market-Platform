@@ -1,4 +1,4 @@
-# Session 12/13 — durable product demonstration
+# Session 12–16 — durable product demonstration
 
 Authoritative scripts live in this folder on local branch
 `closeout/product-demo-polish-20261125` (base `5c72d750`). Runtime state,
@@ -34,7 +34,8 @@ real backend health and frontend availability, then prints the URLs.
 ```powershell
 $env:IMP_DEMO_PYTHON = '...\python.exe'          # optional; discovered if absent
 python tools/demo_session12/launch_demo.py doctor
-python tools/demo_session12/launch_demo.py start   # no shared-deps acknowledgement needed
+python tools/demo_session12/launch_demo.py start   # fresh multi-trade scenario
+python tools/demo_session12/launch_demo.py start --reuse-state  # restart without regenerating state
 python tools/demo_session12/launch_demo.py status
 python tools/demo_session12/launch_demo.py stop
 python tools/demo_session12/launch_demo.py reset
@@ -72,6 +73,7 @@ The thin `start_demo.ps1` / `stop_demo.ps1` wrappers call the same orchestrator.
 | `IMP_DEMO_PYTHON` / `IMP_DEMO_NODE` | Explicit interpreter executables |
 | `IMP_DEMO_GUARD_PATH` | Verified network guard file |
 | `IMP_DEMO_PROTECTED_ROOTS` | `;`-separated paths reset must never target |
+| `IMP_DEMO_AUTONOMOUS_SCENARIO` | `multi` (default) records AAPL win, NVDA loss, MSFT flat and an AMD stale-quote refusal; `aapl` preserves the original single-episode scenario |
 | `IMP_DEMO_REPLAY_PORT` / `IMP_DEMO_PAPER_PORT` | Backend ports for conflict-free alternative launch |
 | `IMP_DEMO_REPLAY_UI_PORT` / `IMP_DEMO_PAPER_UI_PORT` | Frontend ports |
 
@@ -91,7 +93,7 @@ $NODE = (discover via demo_config.discover_node)
 
 & $PY -B "$APP\tools\demo_session12\serve_demo_api.py" --mode replay --port 8791 --current-projection
 & $PY -B "$APP\tools\demo_session12\serve_demo_api.py" --mode paper  --port 8792 --keep-state
-& $PY -B "$APP\tools\demo_session12\run_autonomous_demo.py"
+& $PY -B "$APP\tools\demo_session12\run_autonomous_demo.py" --scenario multi
 $env:IMP_E2E_API_PORT='8791'; $env:IMP_E2E_UI_PORT='5181'
 & $NODE "$APP\tools\demo_session12\demo_vite_launch.js" --launch-session manual --vite-bin "$APP\ui\node_modules\vite\bin\vite.js" --config "$APP\tools\demo_session12\vite.demo.config.ts"
 # second UI: API 8792 / UI 5182
@@ -100,7 +102,7 @@ $env:IMP_E2E_API_PORT='8791'; $env:IMP_E2E_UI_PORT='5181'
 Run `run_autonomous_demo.py` **before** starting the Paper backend so the
 serving process can resume the recorded policy cleanly.
 
-URLs: `http://localhost:5181/screener`, `http://localhost:5182/`.
+URLs: `http://localhost:5181/screener`, `http://localhost:5182/command`.
 
 ## Capture and reset
 
@@ -116,9 +118,9 @@ python tools/demo_session12/launch_demo.py reset        # renames state generati
 | Market / stock discovery | `SCENARIO-01-market-discovery.json` | `/screener`, `/context`, `/provider/health` |
 | Squeeze research | `SCENARIO-02-squeeze-research.json` | `/workspace/BIYA/squeeze`, `/workspace/NVDA/evidence`, `/research/analytics` |
 | CVD / order flow / Level 2 | `SCENARIO-03-cvd-level2.json` | `/screener/cvd`, `/screener/order-flow`, `/screener/depth`, `/screener/order-flow-series` |
-| Autonomous controller | `SCENARIO-04-autonomous-controller.json`, `AUTONOMOUS-DEMO-SESSION12.json` | `/paper/automation/status`, `/history`, `/report` |
+| Autonomous controller | `SCENARIO-04-autonomous-controller.json`, `AUTONOMOUS-DEMO-SESSION16-multi.json` | `/paper/automation/status`, `/history`, `/report` |
 | Portfolio / performance | `SCENARIO-05-portfolio-performance.json` | `/paper/portfolio`, `/paper/experiments/current`, `/paper/trades`, `/paper/order-history`, `/paper/equity-history`, `/paper/strategy-profitability` |
-| Risk / authority | `SCENARIO-06-risk-and-authority.json` | `/auth/status`, `/paper/portfolio?view_mode=DEMO` |
+| Risk / authority | `SCENARIO-06-risk-and-authority.json`, `RISK-REFUSAL-SESSION16.json` | `/auth/status`, `/paper/portfolio?view_mode=DEMO` |
 | Fail-closed gate | `SCENARIO-07-gate-behavior.json` | `/screener/history` → 403 under current projection |
 
 ## Known limits
@@ -126,12 +128,15 @@ python tools/demo_session12/launch_demo.py reset        # renames state generati
 - `SCENARIO-07` is an expected refusal, not a failure.
 - Replay historical rows remain BIYA-only; the eight US-equity discovery rows
   come from the controlled export fixture.
-- Charts remain honest "unavailable" states because no OpenD provider is
-  configured; CVD/L2/order-flow are derived from controlled ticks and book
-  snapshots, not fabricated chart history.
+- The controlled chart path supplies 120 labelled OHLC/volume bars for the eight
+  fixture symbols. Extended bars use a continuous synthetic clock; RTH bars use
+  completed NYSE regular-session intervals. Unknown symbols return an explicit
+  unavailable state. CVD/L2/order-flow are derived from controlled ticks and book
+  snapshots, not live provider observations.
+- Responsive captures and keyboard checks are maintained in the Session 16 E:
+  closeout package. They certify the tested viewport set, not every browser or
+  device.
 - `ui/node_modules` now resolves to a product-owned, hash-manifested copy under
   the package's `deps/` root. The operational worktree's dependencies were not
   modified. `doctor` refuses any junction into the operational worktree and no
   longer requires `--acknowledge-shared-deps` for the owned arrangement.
-- Standard price charts and several responsive breakpoints remain unverified;
-  see the Session 13 handoff.

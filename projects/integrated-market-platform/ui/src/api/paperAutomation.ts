@@ -53,7 +53,7 @@ const Risk = z.object({ open_positions: z.number(), max_open_positions: z.number
   realized_pnl_minor: z.number().nullable().optional(), unrealized_pnl_minor: z.number().nullable().optional(), total_pnl_minor: z.number().nullable().optional() }).passthrough();
 const Intent = z.object({ intent_id: z.string(), decision_id: z.string(), instrument_id: z.string(), action: z.string(), state: z.string(), reason_codes: z.array(z.string()),
   decision_origin: z.string().optional(), quantity: Quantity.optional(), side: z.string().optional(), order_state: z.string().nullable().optional(),
-  latest_order_state: z.string().nullable().optional(),
+  order_id: z.string().nullable().optional(), latest_order_state: z.string().nullable().optional(),
   filled_quantity: Quantity.optional(), fill_price_minor: z.number().nullable().optional(), updated_at: z.string() }).passthrough();
 export const AUTOMATION_STATES = ["NOT_CONFIGURED", "DISARMED", "STOPPED", "PAUSED", "EMERGENCY_STOPPED", "WAITING_FOR_MARKET", "BLOCKED_BY_AUTHORITY",
   "BLOCKED_BY_DATA", "BLOCKED_BY_RISK", "BLOCKED_BY_BUDGET", "RUNNING", "ERROR"] as const;
@@ -91,6 +91,30 @@ const EmergencyResult = PaperAutomationStatusSchema.extend({ cancelled_orders: z
 const Event = z.object({ sequence: z.number(), at: z.number(), kind: z.string(), at_iso: z.string().nullable().optional() }).passthrough();
 export type PaperAutomationEvent = z.infer<typeof Event>;
 const History = z.object({ schema_version: z.literal("paper-automation-history/1.0.0"), events: z.array(Event), next_before: z.number().nullable(), durability: z.string() });
+const DecisionEvidence = z.object({ capability: z.string().nullable().optional(), source: z.string().nullable().optional(),
+  freshness_status: z.string().nullable().optional(), decision_admissibility: z.string().nullable().optional(),
+  facts: z.record(z.string(), z.unknown()).nullable().optional() }).passthrough();
+const ActionDecision = z.object({ decision_id: z.string(), instrument_id: z.string(), action_state: z.string(),
+  previous_state: z.string().nullable().optional(), decision_time: z.string(), evaluated_at: z.string().nullable().optional(),
+  direction: z.string().nullable().optional(), rationale: z.string().nullable().optional(), reason_codes: z.array(z.string()),
+  blocker_codes: z.array(z.string()), execution_readiness: z.string().nullable().optional(), risk_decision_ref: z.string().nullable().optional(),
+  evidence_snapshot_id: z.string().nullable().optional(), opportunity_id: z.string().nullable().optional(),
+  position: z.object({ state: z.string().nullable().optional(), quantity: Quantity.nullish(), source: z.string().nullable().optional(),
+    snapshot_at: z.string().nullable().optional() }).passthrough(),
+  inference: z.object({ provider_id: z.string().nullable().optional(), model_id: z.string().nullable().optional(),
+    runtime: z.string().nullable().optional(), simulated: z.boolean().nullable().optional(), error_code: z.string().nullable().optional(),
+    error_message: z.string().nullable().optional() }).passthrough(),
+  evidence: z.object({ sufficient: z.boolean().nullable().optional(), missing: z.array(z.unknown()),
+    current_market_evidence: z.array(DecisionEvidence), reference_evidence: z.array(DecisionEvidence) }).passthrough(),
+  conditions: z.array(z.object({ condition_id: z.string(), condition_type: z.string(), status: z.string(),
+    source: z.string().nullable().optional(), source_value: z.unknown().optional(), reason_codes: z.array(z.string()),
+    evidence_refs: z.array(z.string()) }).passthrough()) });
+const IntentTrade = z.object({ decision_id: z.string().nullable().optional(), order_id: z.string(), intent_id: z.string().nullable().optional(),
+  instrument_id: z.string(), side: z.string(), filled_quantity: Quantity, fill_price_minor: z.number().nullable().optional(),
+  fill_kind: z.string().nullable().optional(), position_before: Quantity.nullish(), position_after: Quantity.nullish(),
+  position_effect: z.string().nullable().optional(), position_lifecycle: z.record(z.string(), z.unknown()).nullable().optional(),
+  realized_pnl_minor: z.number().nullable().optional(), realized_pnl_delta_minor: z.number().nullable().optional(),
+  simulator_version: z.string().nullable().optional() }).passthrough();
 const Report = z.object({ schema_version: z.literal("paper-automation-report/1.0.0"), evidence_class: z.literal("SIMULATED_PAPER_FILLS_NOT_MARKET_TRUTH"), statement: z.string(),
   fills: z.object({ count: z.number(), opening: z.number(), closing: z.number(), costs_minor: z.number(), slippage_model: z.string() }),
   outcomes: z.object({ closed_fills: z.number(), wins: z.number(), losses: z.number(), flat: z.number(), realized_pnl_minor: z.number(), sample_note: z.string() }).passthrough(),
@@ -105,6 +129,7 @@ const Report = z.object({ schema_version: z.literal("paper-automation-report/1.0
     market_available_time_ns: z.object({ oldest: z.number().nullable(), newest: z.number().nullable() }),
     portfolio_valuation_time_ns: z.number().nullable(), controller_last_cycle_completed_at: z.string().nullable(),
     report_generated_at: z.string(), ui_refresh_time_ns: z.number().nullable(), semantics: z.string() }).passthrough().optional(),
+  recent_decisions: z.array(ActionDecision).optional(), intent_trades: z.array(IntentTrade).optional(),
   generated_at: z.string() }).passthrough();
 export type PaperAutomationReport = z.infer<typeof Report>;
 

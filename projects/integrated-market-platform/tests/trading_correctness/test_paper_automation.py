@@ -141,6 +141,11 @@ class EndToEndTests(AutoBase):
         self.assertIn('not evidence of a profitable', report['statement'])
         self.assertEqual(report['decisions']['by_origin'], dict(MODEL_PROPOSAL_GATED=2, DETERMINISTIC_RISK_CONTROL=0))
         self.assertEqual((report['ai']['universe_runs'], report['ai']['complete_runs']), (1, 1))
+        self.assertEqual([item['action_state'] for item in report['recent_decisions']], ['EXIT', 'HOLD', 'ENTER'])
+        self.assertEqual([item['inference']['model_id'] for item in report['recent_decisions']], ['controlled', 'controlled', 'controlled'])
+        self.assertEqual([(item['position_effect'], item['position_before'], item['position_after'])
+                          for item in report['intent_trades']], [('CLOSE', 6, 0), ('OPEN', 0, 6)])
+        self.assertEqual(report['intent_trades'][0]['realized_pnl_delta_minor'], 1800)
         kinds = [e['kind'] for e in a.events()]
         for kind in ('POLICY_CONFIGURED', 'ARMED', 'STARTED', 'SESSION_ACTIVATED', 'UNIVERSE_RUN_STARTED', 'UNIVERSE_RUN_FINISHED',
                      'PAPER_INTENT_DEFERRED', 'PAPER_INTENT_SUBMITTED'):

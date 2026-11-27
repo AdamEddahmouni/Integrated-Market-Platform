@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import type { IDockviewPanelProps } from "dockview-react";
-import { fetchCvd, type CvdPayload } from "../../../api/screenerPanels";
+import { useScreenerCvdQuery } from "../../../api/screenerPanelHooks";
+import type { CvdPayload } from "../../../api/screenerPanels";
 import { Age, EntitlementNote, ErrorDetail, etClock, marketClock, marketVolume, PanelFrame, PanelMessage, providerLabel, reasonText, selectionGate, signedMarketVolume, usePanelVisible, useSelection } from "./shared";
 import { OpenDConnect } from "../setup/Remedy";
 import type { ScreenerUniverse } from "../../../api/screener";
@@ -17,7 +17,7 @@ export function anchorLabel(window: CvdPayload["window"], clock: (iso: string | 
 
 type BodyProps = { data: CvdPayload; clock: (iso: string | null | undefined) => string; unit: string; zone: string; universe: ScreenerUniverse };
 
-function Body({ data, clock, unit, universe }: BodyProps) {
+export function CvdBody({ data, clock, unit, universe }: BodyProps) {
   const signed = (value: number) => signedMarketVolume(value, universe);
   const summary = data.summary!;
   const coverage = summary.classified_volume_pct;
@@ -40,13 +40,7 @@ function Body({ data, clock, unit, universe }: BodyProps) {
 export default function CvdPanel({ api }: IDockviewPanelProps) {
   const { row, settledId, universe } = useSelection();
   const visible = usePanelVisible(api);
-  const query = useQuery({
-    queryKey: ["screener-cvd", universe, settledId],
-    queryFn: ({ signal }) => universe === "US_EQUITIES" ? fetchCvd(settledId!, signal) : fetchCvd(settledId!, signal, universe),
-    enabled: Boolean(settledId) && visible,
-    refetchInterval: (current) => visible ? (current.state.data?.state === "CURRENT" ? 1_000 : 3_000) : false,
-    retry: 1,
-  });
+  const query = useScreenerCvdQuery(settledId, universe, visible);
   const gate = selectionGate("cvd", row, settledId);
   const data = query.data && query.data.instrument_id === row?.instrument.instrument_id ? query.data : undefined;
   const market = marketClock(universe);
@@ -58,7 +52,7 @@ export default function CvdPanel({ api }: IDockviewPanelProps) {
       : BLOCKED.has(data.state) ? <PanelMessage tone={data.state === "CONNECTING" ? "muted" : "warn"}>{reasonText(data.reason) || data.state}<OpenDConnect reason={data.reason} /></PanelMessage>
       : <>
         {data.state !== "CURRENT" && <PanelMessage tone="warn">{data.state === "SESSION_CLOSED" ? "Session closed · last captured window" : reasonText(data.reason)}</PanelMessage>}
-        {data.summary && data.summary.trade_count > 0 ? <Body data={data} clock={market.clock} unit={unit} zone={market.zone} universe={universe} />
+        {data.summary && data.summary.trade_count > 0 ? <CvdBody data={data} clock={market.clock} unit={unit} zone={market.zone} universe={universe} />
           : <PanelMessage>{data.state === "SESSION_CLOSED" ? "No trades captured this session; no CVD to show." : "Subscribed; no trades printed yet."}</PanelMessage>}
         <FlowHistory key={`${universe}:${settledId}`} instrument={settledId!} universe={universe} visible={visible} mode="cvd" />
         <EntitlementNote entitlement={data.entitlement} />

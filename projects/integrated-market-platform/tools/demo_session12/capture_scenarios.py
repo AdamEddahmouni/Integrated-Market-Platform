@@ -12,7 +12,7 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-from demo_config import EVIDENCE_ROOT, REPO_EVIDENCE
+from demo_config import EVIDENCE_ROOT, verify_environment
 
 REPLAY = "http://127.0.0.1:8791"
 PAPER = "http://127.0.0.1:8792"
@@ -73,11 +73,11 @@ def fetch(base: str, path: str) -> tuple[int, object]:
 
 
 def main() -> None:
-    for target in (REPO_EVIDENCE, EVIDENCE_ROOT):
-        target.mkdir(parents=True, exist_ok=True)
+    EVIDENCE_ROOT.mkdir(parents=True, exist_ok=True)
     index: dict[str, object] = {
-        "schema_version": "imp-product-demo-scenarios/1.0.0",
+        "schema_version": "imp-product-demo-scenarios/1.1.0",
         "evidence_class": "HTTP_CAPTURE_OF_ISOLATED_DEMONSTRATION",
+        "source_head": verify_environment()["source_head"],
         "captured_at": datetime.now(UTC).isoformat(),
         "backends": {"replay": REPLAY, "paper": PAPER},
         "scenarios": {},
@@ -88,16 +88,14 @@ def main() -> None:
             status, payload = fetch(base, path)
             bundle["endpoints"][label] = {"request": path, "http_status": status, "payload": payload}
         text = json.dumps(bundle, indent=2, default=str) + "\n"
-        for target in (REPO_EVIDENCE, EVIDENCE_ROOT):
-            (target / f"SCENARIO-{name}.json").write_text(text, encoding="utf-8")
+        (EVIDENCE_ROOT / f"SCENARIO-SESSION16-{name}.json").write_text(text, encoding="utf-8")
         index["scenarios"][name] = {
-            "file": f"SCENARIO-{name}.json",
+            "file": f"SCENARIO-SESSION16-{name}.json",
             "checks": {label: value["http_status"] for label, value in bundle["endpoints"].items()},
         }
         print(name, index["scenarios"][name]["checks"])
-    for target in (REPO_EVIDENCE, EVIDENCE_ROOT):
-        (target / "SCENARIO-INDEX-SESSION12.json").write_text(
-            json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    (EVIDENCE_ROOT / "SCENARIO-INDEX-SESSION16.json").write_text(
+        json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

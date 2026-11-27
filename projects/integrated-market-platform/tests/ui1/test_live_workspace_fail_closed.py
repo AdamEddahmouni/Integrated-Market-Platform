@@ -130,6 +130,13 @@ class LiveOrderBookFailClosedTests(unittest.TestCase):
         fixture.assert_called_once()
         self.assertEqual(payload["source"], "FIXTURE")
 
+    def test_controlled_book_is_labelled_synthetic_not_observational(self) -> None:
+        with _live(_runtime(book=_fresh_book(provider="CONTROLLED_FIXTURE"))):
+            payload = live_projections.build_live_order_book_payload("AAPL")
+        self.assertEqual(payload["provider_id"], "CONTROLLED_FIXTURE")
+        self.assertEqual(payload["source"], "CONTROLLED_FIXTURE")
+        self.assertEqual(payload["snapshots"][0]["epistemic_class"], "CONTROLLED_SYNTHETIC")
+
     def test_fresh_book_remains_available(self) -> None:
         with _live(_runtime(book=_fresh_book())):
             payload = live_projections.build_live_order_book_payload("AAPL")
@@ -177,6 +184,14 @@ class LiveOrderFlowFailClosedTests(unittest.TestCase):
         self.assertEqual(payload["reason"], "STALE_TRADES")
         self.assertEqual(payload["state"], "STALE")
 
+    def test_controlled_flow_keeps_its_fixture_source(self) -> None:
+        trade = {**_trade(), "provider": "CONTROLLED_FIXTURE"}
+        with _live(_runtime(trades=[trade], freshness_ms=100)):
+            payload = live_projections.build_live_order_flow_payload("AAPL")
+        self.assertEqual(payload["provider_id"], "CONTROLLED_FIXTURE")
+        self.assertEqual(payload["source"], "CONTROLLED_FIXTURE")
+        self.assertIn("CONTROLLED FIXTURE", payload["disclaimer"])
+
     def test_fresh_feed_keeps_cvd(self) -> None:
         with _live(_runtime(trades=[_trade()], freshness_ms=5000)):
             payload = live_projections.build_live_order_flow_payload("AAPL")
@@ -196,6 +211,16 @@ class WorkspaceOrderFlowLaneFailClosedTests(unittest.TestCase):
         self.assertEqual(lane["evidence_type"], "LIVE_CVD")
         self.assertEqual(lane["quality"], "STALE")
         self.assertEqual(lane["reason_codes"], ["STALE_TRADES"])
+
+    def test_controlled_flow_lane_names_the_fixture(self) -> None:
+        trade = {**_trade(), "provider": "CONTROLLED_FIXTURE"}
+        with _live(_runtime(trades=[trade], freshness_ms=100)):
+            lane = workspace_evidence.adapt_order_flow_lane(
+                mock.Mock(), "AAPL", as_of_context={"as_of_time": "2026-11-26T20:00:00Z"}, prediction_cutoff=0
+            )
+        self.assertEqual(lane["evidence_type"], "CONTROLLED_CVD")
+        self.assertEqual(lane["sources"], ["CONTROLLED_FIXTURE"])
+        self.assertEqual(lane["reason_codes"], ["CONTROLLED_FIXTURE_TRADES"])
 
     def test_live_off_lane_still_uses_fixture(self) -> None:
         fixture = mock.Mock(return_value={"available": False, "reason": "WHALE_NO_ENTITLED_SOURCE"})

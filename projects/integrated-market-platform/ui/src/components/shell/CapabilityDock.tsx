@@ -32,6 +32,7 @@ type Props = {
   dataMode?: string | null;
   quality?: string | null;
   failed?: boolean;
+  controlled?: boolean;
   children: ReactNode;
 };
 
@@ -59,6 +60,7 @@ export function CapabilityDock({
   dataMode,
   quality,
   failed,
+  controlled = false,
   children,
 }: Props) {
   const dockRef = useRef<HTMLElement | null>(null);
@@ -79,6 +81,7 @@ export function CapabilityDock({
   }, []);
   const widthRef = useRef(width);
   widthRef.current = width;
+  const Heading = maximized ? "h1" : "h2";
 
   useEffect(() => {
     const node = dockRef.current;
@@ -153,7 +156,7 @@ export function CapabilityDock({
       <header className="imp-dock-header">
         <div className="imp-dock-identity">
           <div className="imp-dock-title-row">
-            <h2 className="imp-dock-title">{title}</h2>
+            <Heading className="imp-dock-title">{title}</Heading>
             {instrument ? <span className="imp-dock-instrument">{instrument}</span> : null}
             {pinned ? <span className="imp-dock-pin-state">Pinned</span> : null}
           </div>
@@ -165,6 +168,7 @@ export function CapabilityDock({
           dataMode={dataMode}
           quality={quality}
           failed={failed}
+          controlled={controlled}
         />
         <div className="imp-dock-toolbar" role="toolbar" aria-label={`${title} window controls`}>
           {onPin ? (

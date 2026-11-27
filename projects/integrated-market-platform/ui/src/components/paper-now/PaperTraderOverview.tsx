@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { PaperAutomationReport, PaperAutomationStatus } from "../../api/paperAutomation";
 import { resolveSemanticState } from "../../state/semanticState";
 import { StatePill } from "../imp-ui/StatePill";
+import { PaperAutonomousTimeline } from "./PaperAutonomousTimeline";
 
 export type PaperTraderOverviewProps = {
   status?: PaperAutomationStatus;
@@ -77,14 +79,12 @@ export function PaperTraderOverview({ status: observedStatus, statusState, repor
   const positions = status?.positions ?? [];
   const risk = status?.risk;
   const clocks = report?.time_context;
-  const recentIntents = status?.recent_intents ?? [];
-  const lastCycleActions = status?.last_cycle?.actions ?? [];
 
   return <section className="paper-trader-overview" aria-labelledby="paper-trader-heading">
     <header className="paper-trader-overview-header">
       <div><span className="paper-eyebrow">Autonomous US stock trader</span><h2 id="paper-trader-heading">Trader status</h2></div>
       <div className="paper-trader-header-actions">
-        <a href="#stock-discovery">Stock discovery</a>
+        <Link to="/screener">Stock discovery</Link>
         <StatePill tone={primary.tone} label={primary.label} raw={status?.status} />
       </div>
     </header>
@@ -97,6 +97,14 @@ export function PaperTraderOverview({ status: observedStatus, statusState, repor
       <Fact label="Local AI"><StatePill tone={ai.tone} label={ai.label} raw={status?.engine?.state} size="sm" />{status?.engine?.reason ? <><span className="paper-trader-detail">{explainCode(status.engine.reason)}</span><DiagnosticCode code={status.engine.reason} /></> : null}</Fact>
       <Fact label="Controller">{status ? `${status.armed ? "Armed" : "Not armed"} · desired ${status.desired_state} · worker ${status.liveness?.worker_alive ? "alive" : "not alive"}` : "Unavailable"}</Fact>
     </dl>
+
+    <section id="autonomous-activity" className="paper-trader-activity" aria-labelledby="paper-trader-activity-heading">
+      <div className="paper-trader-activity-heading">
+        <div><span className="paper-eyebrow">Decision → intent → fill → ledger</span><h3 id="paper-trader-activity-heading">Autonomous activity</h3></div>
+        <span>Actual linked records only</span>
+      </div>
+      <PaperAutonomousTimeline status={status} report={report} reportState={reportState} />
+    </section>
 
     <div className="paper-trader-explanation">
       <h3>{blockers.length ? "Why it is not trading" : "Current blockers"}</h3>
@@ -117,22 +125,6 @@ export function PaperTraderOverview({ status: observedStatus, statusState, repor
         {reportState === "error" ? <p role="alert">Report unavailable; last successful values are not presented as current.</p> : report ? <dl><div><dt>Fills</dt><dd>{count(report.fills.count)}</dd></div><div><dt>Realized P&amp;L</dt><dd>{money(report.outcomes.realized_pnl_minor)}</dd></div><div><dt>Total P&amp;L</dt><dd>{money(report.portfolio.total_pnl_minor)}</dd></div><div><dt>Report generated</dt><dd>{stamp(report.generated_at)}</dd></div></dl> : <p>Loading simulated results…</p>}
       </section>
     </div>
-
-    <section className="paper-trader-activity" aria-labelledby="paper-trader-activity-heading">
-      <h3 id="paper-trader-activity-heading">Autonomous activity</h3>
-      {recentIntents.length ? <ul>
-        {recentIntents.slice(0, 8).map((intent) => <li key={intent.intent_id}>
-          <strong>{intent.instrument_id}</strong> · {intent.action} · {intent.state}
-          <span className="paper-trader-detail">{intent.decision_origin ? `${intent.decision_origin} · ` : ""}{intent.reason_codes.join(", ") || "No reason codes recorded"}</span>
-          {intent.filled_quantity ? <span className="paper-trader-detail">Filled {intent.filled_quantity} at {intent.fill_price_minor == null ? "unavailable price" : money(intent.fill_price_minor)} · {stamp(intent.updated_at)}</span> : null}
-        </li>)}
-      </ul> : lastCycleActions.length ? <ul>
-        {lastCycleActions.slice(0, 8).map((action, index) => <li key={`${action.instrument_id}-${index}`}>
-          <strong>{action.instrument_id}</strong> · {action.action} · {action.outcome}
-          <span className="paper-trader-detail">{action.reason_codes.join(", ") || "No reason codes recorded"}</span>
-        </li>)}
-      </ul> : <p>No autonomous intents or last-cycle actions were recorded. Controller status alone does not imply a decision or fill.</p>}
-    </section>
 
     {clocks && <details className="paper-trader-clocks"><summary>Market and report clocks</summary><dl>
       <div><dt>Newest market event</dt><dd>{marketStamp(clocks.market_event_time_ns.newest)}</dd></div>

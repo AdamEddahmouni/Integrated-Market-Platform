@@ -352,6 +352,12 @@
 .screener-chip.disabled > button:nth-child(2) { text-decoration: line-through; }
 
 /* Wave 3: handset layout, coarse-pointer targets and the narrow rail sheet (SUX-07 to 10). */
+@media(max-width:1024px){
+  .screener-toolbar-end{min-width:0;max-width:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  .screener-toolbar-end button[title^="Command palette"],
+  .screener-toolbar-end button[title^="Select a row"]{display:none}
+  .screener-tabs{scrollbar-width:thin}
+}
 @media(max-width:720px){
   .screener-topline{flex-wrap:wrap;gap:8px 12px;padding:8px 10px}
   .screener-topline h1{font-size:15px}

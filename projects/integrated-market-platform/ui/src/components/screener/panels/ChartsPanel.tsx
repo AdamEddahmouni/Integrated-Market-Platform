@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import type { IDockviewPanelProps } from "dockview-react";
-import { fetchChart } from "../../../api/screenerPanels";
+import { useScreenerChartQuery } from "../../../api/screenerPanelHooks";
 import { classifyZones } from "../srClassify";
 import { Age, ErrorDetail, marketClock, marketPrice, methodText, PanelFrame, PanelMessage, pricePrecision, reasonText, selectionGate, usePanelVisible, useSelection } from "./shared";
 import { OpenDConnect } from "../setup/Remedy";
@@ -17,14 +16,7 @@ export default function ChartsPanel({ api }: IDockviewPanelProps) {
   const visible = usePanelVisible(api);
   const [timeframe, setTimeframe] = useState<(typeof TIMEFRAMES)[number]>("5m");
   const [scope, setScope] = useState<"EXTENDED" | "RTH">("EXTENDED");
-  const query = useQuery({
-    queryKey: ["screener-chart", universe, settledId, timeframe, scope],
-    queryFn: ({ signal }) => universe === "US_EQUITIES" ? fetchChart(settledId!, timeframe, scope, signal) : fetchChart(settledId!, timeframe, scope, signal, universe),
-    enabled: Boolean(settledId) && visible, staleTime: 10_000, retry: 1,
-    refetchInterval: (current) => !visible ? false : current.state.data?.bars.provider_reason === "MOOMOO_SUBSCRIPTION_BUSY" ? 5_000 : 15_000,
-    // Keep the previous chart only while this instrument changes timeframe or scope.
-    placeholderData: (previous) => previous && previous.instrument.instrument_id === settledId ? previous : undefined,
-  });
+  const query = useScreenerChartQuery(settledId, universe, timeframe, scope, visible);
   const gate = selectionGate("charts", row, settledId);
   const data = query.data && query.data.instrument.instrument_id === row?.instrument.instrument_id ? query.data : undefined;
   // Price clock and bar clock stay separate: the marker is L1 when live, otherwise the last completed bar close.

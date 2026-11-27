@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import type { IDockviewPanelProps } from "dockview-react";
-import { fetchDepth, type DepthPayload } from "../../../api/screenerPanels";
+import { useScreenerDepthQuery } from "../../../api/screenerPanelHooks";
+import type { DepthPayload } from "../../../api/screenerPanels";
 import { age, Age, EntitlementNote, ErrorDetail, marketClock, marketPrice, marketSize, PanelFrame, PanelMessage, providerLabel, reasonText, selectionGate, spreadBps, useNow, usePanelVisible, useSelection } from "./shared";
 import { OpenDConnect } from "../setup/Remedy";
 
@@ -11,7 +11,7 @@ const DIMMED = new Set(["STALE", "SESSION_CLOSED"]);
 /** How long "waiting for a book snapshot" is shown as normal before the panel says the book has not arrived. */
 export const BOOK_WAIT_MS = 20_000;
 
-function Ladder({ data, label, money, size }: { data: DepthPayload; label: string; money: (value: number) => string; size: (value: number) => string }) {
+export function Level2Ladder({ data, label, money, size }: { data: DepthPayload; label: string; money: (value: number) => string; size: (value: number) => string }) {
   const maxSize = Math.max(1, ...data.bids.map((level) => level.size), ...data.asks.map((level) => level.size));
   const bar = (size: number) => `${Math.max(2, (size / maxSize) * 100)}%`;
   const asks = [...data.asks].reverse();
@@ -39,7 +39,7 @@ function Ladder({ data, label, money, size }: { data: DepthPayload; label: strin
   </div>;
 }
 
-function Imbalance({ data }: { data: DepthPayload }) {
+export function Level2Imbalance({ data }: { data: DepthPayload }) {
   if (!data.imbalance.length) return null;
   return <p className="screener-panel-note">Displayed-liquidity imbalance (bid share of resting size): {data.imbalance.map((item) =>
     `Top ${item.levels}${item.complete ? "" : ` (${item.bid_levels}/${item.ask_levels} levels)`} ${(item.bid_share * 100).toFixed(0)}% bid`).join(" · ")}. Resting orders, not executed trades.</p>;
@@ -48,13 +48,7 @@ function Imbalance({ data }: { data: DepthPayload }) {
 export default function Level2Panel({ api }: IDockviewPanelProps) {
   const { row, settledId, universe, demand } = useSelection();
   const visible = usePanelVisible(api);
-  const query = useQuery({
-    queryKey: ["screener-depth", universe, settledId],
-    queryFn: ({ signal }) => universe === "US_EQUITIES" ? fetchDepth(settledId!, signal) : fetchDepth(settledId!, signal, universe),
-    enabled: Boolean(settledId) && visible,
-    refetchInterval: (current) => visible ? (["CURRENT", "PARTIAL", "STALE"].includes(current.state.data?.state ?? "") ? 1_000 : 3_000) : false,
-    retry: 1,
-  });
+  const query = useScreenerDepthQuery(settledId, universe, visible);
   const gate = selectionGate("level2", row, settledId);
   const data = query.data && query.data.instrument_id === row?.instrument.instrument_id ? query.data : undefined;
   const venueBook = data?.completeness?.venue_scope === "SINGLE_VENUE_KRAKEN";
@@ -81,8 +75,8 @@ export default function Level2Panel({ api }: IDockviewPanelProps) {
         <EntitlementNote entitlement={data.entitlement} /></>
       : <>
         {data.state !== "CURRENT" && <PanelMessage tone="warn">{data.state === "SESSION_CLOSED" ? `Session closed · last captured book, received ${age(data.latest_received_at)} ago` : data.state === "STALE" ? `Stale · no book update for ${age(data.latest_received_at)}` : reasonText(data.reason)}</PanelMessage>}
-        <Ladder data={data} label={row?.symbol ?? data.instrument_id} money={money} size={(value) => marketSize(value, universe)} />
-        <Imbalance data={data} />
+        <Level2Ladder data={data} label={row?.symbol ?? data.instrument_id} money={money} size={(value) => marketSize(value, universe)} />
+        <Level2Imbalance data={data} />
         <EntitlementNote entitlement={data.entitlement} />
         <p className="screener-panel-note">{venueBook
           ? `Kraken order book, top ${data.completeness!.bid_levels} levels per side, snapshot plus deltas verified against the venue checksum; one venue, not a consolidated crypto market.`

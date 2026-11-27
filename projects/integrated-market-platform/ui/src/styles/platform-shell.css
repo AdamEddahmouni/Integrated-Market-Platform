@@ -61,7 +61,7 @@
   z-index: 30;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   min-height: var(--imp-header-height);
   /* The header never exceeds the viewport: every flexible child may shrink. */
   min-width: 0;
@@ -116,20 +116,22 @@
 .imp-primary-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 3px;
   border-radius: var(--imp-radius-pill);
   background: rgba(7, 15, 30, 0.52);
   border: 1px solid rgba(73, 99, 132, 0.36);
   flex: 0 0 auto;
+  min-width: 0;
 }
 
 .imp-nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  gap: 5px;
   height: 32px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--imp-radius-pill);
   background: transparent;
@@ -167,9 +169,9 @@
 
 .imp-command-search {
   position: relative;
-  flex: 1 8 260px;
-  min-width: 0;
-  max-width: 460px;
+  flex: 1 1 220px;
+  min-width: 120px;
+  max-width: 320px;
 }
 
 .imp-command-search-icon {
@@ -540,16 +542,29 @@
   background: var(--data-surface);
 }
 
-.platform-shell-root:has(.imp-screener-entry--paper) { height: auto; min-height: 100%; overflow: visible; }
-.platform-shell-root:has(.imp-screener-entry--paper) .imp-app-body,
-.platform-shell-root:has(.imp-screener-entry--paper) .imp-workspace,
-.platform-shell-root:has(.imp-screener-entry--paper) .imp-screener-surface { flex: none; height: auto; min-height: 0; overflow: visible; }
-/* An auto-height, flex-none surface otherwise sizes itself from the replay
-   table's percentage width and overflows to ~1e6 px. Keep it in the viewport. */
-.platform-shell-root:has(.imp-screener-entry--paper) .imp-screener-surface { width: 100%; max-width: 100%; }
-.imp-screener-entry--paper { display: block; height: auto; overflow: visible; }
-.imp-screener-entry--paper .paper-now-page { min-height: 0; }
-.imp-stock-discovery { height: 72vh; min-height: 640px; scroll-margin-top: 16px; }
+.imp-screener-entry--paper,
+.imp-screener-entry--paper .imp-paper-command-surface,
+.imp-screener-entry--paper .imp-stock-discovery {
+  min-height: 0;
+}
+
+.imp-paper-command-surface {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #394b61 #0b1729;
+}
+
+.imp-stock-discovery {
+  flex: 1;
+  min-height: 0;
+  scroll-margin-top: 16px;
+}
+
+.imp-screener-entry .is-hidden {
+  display: none !important;
+}
 
 .imp-session-scope {
   display: flex;
@@ -817,7 +832,9 @@ body.imp-resizing-dock {
 .imp-dock-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   border-radius: 0 0 var(--imp-radius-panel) var(--imp-radius-panel);
   background: rgba(9, 22, 40, 0.62);
@@ -827,6 +844,8 @@ body.imp-resizing-dock {
 
 .imp-dock-body > * {
   min-height: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Existing pages keep their own internals; the dock only supplies the frame. */
@@ -1623,44 +1642,36 @@ body.imp-resizing-dock {
 /* -------------------------------------------------------------- responsive */
 
 @media (max-width: 1600px) {
-  /* Compact header: the full session clock collapses to "17:01 ET" in the pill. */
+  /* Compact header: source, authority and freshness live in the single status row. */
   .imp-product-shell .imp-wordmark-tag {
     display: none;
-  }
-
-  .imp-session-time {
-    display: none;
-  }
-
-  .imp-session-time--compact {
-    display: inline;
   }
 }
 
 @media (max-width: 1366px) {
   .imp-app-header {
-    gap: 10px;
+    gap: 8px;
     padding: 0 12px;
   }
 
   .imp-nav-tab {
-    padding: 0 11px;
-  }
-
-  .imp-execution-posture {
-    display: none;
+    padding: 0 8px;
   }
 }
 
 @media (max-width: 1180px) {
   .imp-command-search {
-    max-width: 300px;
+    max-width: 220px;
   }
 
-  .imp-session-status {
-    padding: 0 8px;
+  .imp-nav-tab {
+    width: 34px;
+    padding: 0;
   }
 
+  .imp-nav-tab span {
+    display: none;
+  }
 }
 
 @media (min-width: 1025px) and (max-width: 1180px) {
@@ -1672,18 +1683,19 @@ body.imp-resizing-dock {
 
 @media (max-width: 1024px) {
   .imp-app-header {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     padding: 8px 12px;
   }
 
   .imp-command-search {
-    order: 4;
-    flex: 1 1 100%;
-    max-width: none;
+    order: initial;
+    flex: 1 1 120px;
+    max-width: 220px;
   }
 
   .imp-header-utilities {
     margin-left: auto;
+    gap: 5px;
   }
 
   .imp-workspace {
@@ -1707,26 +1719,35 @@ body.imp-resizing-dock {
 
 @media (max-width: 720px) {
   .imp-app-header {
-    gap: 8px;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .imp-product-shell .imp-bull-mark {
+    width: 24px;
+    height: 24px;
+  }
+
+  .imp-product-shell .imp-wordmark-title {
+    font-size: 17px;
   }
 
   .imp-primary-nav {
-    order: 4;
-    flex: 1 1 100%;
-    justify-content: stretch;
+    order: initial;
+    flex: 0 0 auto;
+    justify-content: initial;
   }
 
   .imp-nav-tab {
-    flex: 1;
-    justify-content: center;
+    flex: 0 0 auto;
   }
 
   .imp-header-utilities {
-    gap: 4px;
+    gap: 3px;
   }
 
-  .imp-session-status {
-    display: none;
+  .imp-mode-control button {
+    padding-inline: 7px;
   }
 
   .imp-workspace {

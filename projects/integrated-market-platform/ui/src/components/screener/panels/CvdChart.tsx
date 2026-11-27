@@ -110,7 +110,7 @@ export default function CvdChart({ points, label, timeZone = "America/New_York",
       <button type="button" onClick={() => zoom(0.5)} aria-label="Zoom in">+</button>
       <button type="button" onClick={() => zoom(2)} aria-label="Zoom out">−</button>
       <button type="button" onClick={() => { fitFollowingRef.current = true; chartRef.current?.timeScale().fitContent(); liveRef.current = true; setLive(true); publish(); }}>Fit</button>
-      <button type="button" onClick={() => { liveRef.current = true; setLive(true); chartRef.current?.timeScale().scrollToRealTime(); publish(); }}>Go Live</button>
+      <button type="button" onClick={() => { liveRef.current = true; setLive(true); chartRef.current?.timeScale().scrollToRealTime(); publish(); }}>Latest</button>
     </div>
     <div className="screener-cvd-chart" ref={containerRef} role="img" aria-label={label} />
   </>;

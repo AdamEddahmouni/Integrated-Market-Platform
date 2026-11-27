@@ -68,6 +68,11 @@ class ControlledSource:
 class Registry:
     """Every capability is admitted; its label remains a controlled fixture."""
 
+    is_stale = False
+    verified_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    dimensions = SimpleNamespace(configured=True, connected=True, entitled=True, healthy=True,
+                                 receiving=True, subscribed=True)
+
     def get(self, capability: str):
         try:
             market = MarketCapability(capability)
@@ -76,6 +81,21 @@ class Registry:
         return CapabilityState(capability=market, provider_supports=True, account_entitled=True,
                                adapter_implemented=True, runtime_tested=True,
                                data_currently_fresh=True, reason_code=None)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "capabilities": {cap.value: self.get(cap.value).to_dict() for cap in MarketCapability},
+            "connection": "CONTROLLED_FIXTURE",
+            "dimensions": vars(self.dimensions),
+            "is_stale": self.is_stale,
+            "load_error": None,
+            "opend_version": None,
+            "probe_path": "CONTROLLED_FIXTURE",
+            "sdk_version": None,
+            "staleness_seconds": 0,
+            "subscription_quota": None,
+            "verified_at": self.verified_at,
+        }
 
 
 class Runtime(LiveObservationalRuntime):
@@ -93,12 +113,13 @@ class Runtime(LiveObservationalRuntime):
 class ControlledBarSeries:
     """BarSeries-compatible controlled fixture for the production chart path."""
 
-    def __init__(self, instrument_id: str, timeframe: str, session_scope: str, bars: list[Any]):
+    def __init__(self, instrument_id: str, timeframe: str, session_scope: str, bars: list[Any],
+                 *, state: str = "CURRENT", reason: str | None = None):
         self.instrument_id = instrument_id
         self.timeframe = timeframe
         self.session_scope = session_scope
-        self.state = "CURRENT"
-        self.reason = None
+        self.state = state
+        self.reason = reason
         self.bars = tuple(bars)
         self.forming = None
         self.received_ns = time.time_ns()
@@ -114,8 +135,8 @@ class ControlledBarSeries:
             "provider": "CONTROLLED_FIXTURE",
             "source_id": "CONTROLLED_BARS_SESSION14",
             "state": self.state,
-            "reason": None,
-            "provider_reason": None,
+            "reason": self.reason,
+            "provider_reason": self.reason,
             "received_at": _iso(self.received_ns),
             "latest_complete_bar_end": _iso(self.latest_end_ns) if self.latest_end_ns else None,
             "bar_count": len(self.bars),
@@ -130,13 +151,58 @@ class ControlledBarsService:
     def read(self, instrument_id: str, *, timeframe: str = "5m", scope: str = "EXTENDED") -> ControlledBarSeries:
         from market_platform_foundation.market_data.current_bars import Bar
 
-        base = next((float(row[2]) for row in ROWS if row[0] == instrument_id), 100.0)
+        row = next((row for row in ROWS if row[0] == instrument_id), None)
+        if row is None:
+            return ControlledBarSeries(instrument_id, timeframe, scope, [], state="UNAVAILABLE",
+                                       reason="CONTROLLED_FIXTURE_SYMBOL_UNAVAILABLE")
+        base = float(row[2])
         minutes = 5 if timeframe == "5m" else 1 if timeframe == "1m" else 15
         interval = minutes * 60 * 1_000_000_000
-        end = (time.time_ns() // interval) * interval
+        if scope == "RTH":
+            from datetime import UTC, datetime, time as time_of_day, timedelta
+            from zoneinfo import ZoneInfo
+
+            from market_platform_foundation.nyse_calendar import close_minutes, is_trading_day
+
+            eastern = ZoneInfo("America/New_York")
+            now = datetime.fromtimestamp(time.time_ns() / 1_000_000_000, UTC).astimezone(eastern)
+            day = now.date()
+            cursor = None
+            while cursor is None:
+                if is_trading_day(day):
+                    close = close_minutes(day)
+                    session_close = datetime.combine(day, time_of_day(close // 60, close % 60), eastern)
+                    opening = datetime.combine(day, time_of_day(9, 30), eastern)
+                    if session_close <= now:
+                        cursor = session_close
+                    elif now >= opening:
+                        elapsed = int((now - opening).total_seconds() // (minutes * 60))
+                        cursor = opening + timedelta(minutes=elapsed * minutes)
+                day -= timedelta(days=1)
+                if cursor is None and is_trading_day(day):
+                    close = close_minutes(day)
+                    cursor = datetime.combine(day, time_of_day(close // 60, close % 60), eastern)
+            ends: list[int] = []
+            while len(ends) < 120:
+                if not is_trading_day(cursor.date()):
+                    day = cursor.date() - timedelta(days=1)
+                    close = close_minutes(day)
+                    cursor = datetime.combine(day, time_of_day(close // 60, close % 60), eastern)
+                    continue
+                opening = datetime.combine(cursor.date(), time_of_day(9, 30), eastern)
+                while cursor > opening and len(ends) < 120:
+                    ends.append(int(cursor.timestamp() * 1_000_000_000))
+                    cursor -= timedelta(minutes=minutes)
+                day = cursor.date() - timedelta(days=1)
+                close = close_minutes(day)
+                cursor = datetime.combine(day, time_of_day(close // 60, close % 60), eastern)
+            ends.reverse()
+        else:
+            end = (time.time_ns() // interval) * interval
+            ends = [end - (120 - index) * interval for index in range(120)]
         bars: list[Bar] = []
-        for index in range(120):
-            start_ns = end - (120 - index) * interval
+        for index, end_ns in enumerate(ends):
+            start_ns = end_ns - interval
             close = round(base * (1 + 0.012 * math.sin(index / 9.0) + 0.003 * math.cos(index / 3.7)), 2)
             open_ = round(base * (1 + 0.012 * math.sin((index - 1) / 9.0) + 0.003 * math.cos((index - 1) / 3.7)), 2)
             high = round(max(open_, close) + 0.08 + (index % 4) * 0.02, 2)
@@ -166,9 +232,15 @@ def _emit(runtime: Runtime, instrument: str, sequence: int, price: float) -> Non
     _ingest(runtime, "US_EQUITY_TICKS", instrument, {
         "code": f"US.{instrument}", "sequence": sequence, "price": price,
         "volume": 100 if sequence % 3 else 250,
-        "ticker_direction": "BUY" if sequence % 3 else "SELL",
+        "ticker_direction": None if sequence % 7 == 0 else ("BUY" if sequence % 3 else "SELL"),
         "time": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now / 1e9)),
     }, event_ns=now - 2_000_000, received_ns=now)
+    _ingest(runtime, "US_EQUITY_L1", instrument, {
+        "code": f"US.{instrument}", "last_price": price, "price": price,
+        "bid_price": round(price - 0.02, 2), "ask_price": round(price + 0.02, 2),
+        "bid_vol": 500, "ask_vol": 450, "volume": 100 if sequence % 3 else 250,
+        "time": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(now / 1e9)),
+    }, event_ns=now - 1_500_000, received_ns=now)
     spread = 0.05
     _ingest(runtime, "US_EQUITY_DEPTH", instrument, {
         "code": f"US.{instrument}",
@@ -193,6 +265,15 @@ def install() -> dict[str, Any]:
     runtime.lifecycle.mark_connected()
     runtime.lifecycle.connected_ns = time.time_ns() - 3600 * 1_000_000_000
     runtime.lifecycle.last_received_ns = time.time_ns()
+    runtime.lifecycle.last_successful_event_ns = runtime.lifecycle.last_received_ns
+
+    # The current-projection context and market-state routes read the canonical
+    # runtime singleton. Install this isolated runtime at the same seam as the
+    # specialist service so context timestamps and scope come from the fixture.
+    from market_platform_foundation.market_data import live_runtime as live_runtime_module
+
+    with live_runtime_module._RUNTIME_LOCK:
+        live_runtime_module._RUNTIME = runtime
 
     # Do not expire a panel's subscriptions during a walkthrough.
     screener_specialist.CLIENT_TTL_SECONDS = 3600
@@ -220,6 +301,7 @@ def install() -> dict[str, Any]:
                 except Exception:  # a demo feed must never take down the serving process
                     pass
             runtime.lifecycle.last_received_ns = time.time_ns()
+            runtime.lifecycle.last_successful_event_ns = runtime.lifecycle.last_received_ns
 
     thread = threading.Thread(target=heartbeat, name="product-demo-controlled-feed", daemon=True)
     thread.start()

@@ -154,6 +154,7 @@ const REASONS: Record<string, string> = {
   BAR_SOURCE_UNAVAILABLE: "Current bars unavailable", STALE_BAR_SOURCE: "Bar source is stale", INSUFFICIENT_BARS: "Not enough completed bars",
   MOOMOO_SUBSCRIPTION_BUSY: "Chart data slots busy; retrying shortly", MOOMOO_QUOTE_NOT_ENTITLED: "No quote entitlement for bars",
   MARKET_DATA_UNAVAILABLE: "Market data unavailable",
+  CONTROLLED_FIXTURE_SYMBOL_UNAVAILABLE: "This symbol is not in the controlled fixture",
   MAINTENANCE: "Venue is in maintenance; market data paused", CHECKSUM_MISMATCH: "Book failed the venue checksum; resyncing",
   CRYPTO_BARS_UNAVAILABLE: "Venue bars unavailable", CRYPTO_NOT_CONFIGURED: "Crypto market data is not enabled",
 };

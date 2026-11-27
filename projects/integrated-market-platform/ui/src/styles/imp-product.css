@@ -898,6 +898,32 @@
   font-size: var(--imp-text-sm);
 }
 
+.imp-status-bar--compact {
+  flex-wrap: nowrap;
+  min-height: 34px;
+  padding-block: 3px;
+  overflow: visible;
+}
+
+.imp-status-bar--compact .imp-status-bar-data {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imp-status-bar--compact .imp-status-bar-details > summary::before {
+  content: "›";
+}
+
+.imp-status-bar--compact .imp-status-bar-details[open] > summary::before {
+  content: "⌄";
+}
+
+.imp-status-bar--compact .imp-status-bar-disclosure {
+  max-height: min(70vh, 520px);
+  overflow: auto;
+}
+
 .imp-status-bar-item {
   display: inline-flex;
   align-items: center;

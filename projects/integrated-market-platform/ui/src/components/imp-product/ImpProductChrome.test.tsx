@@ -28,7 +28,6 @@ function renderChrome(overrides: Partial<Parameters<typeof ImpProductChrome>[0]>
         activeNav="screener"
         onSelectNav={onSelectNav}
         onOpenPanel={() => undefined}
-        session={{ label: "Replay session", detail: "NYSE 09:31 ET", tone: "replay" }}
         onOpenSettings={onOpenSettings}
         onOpenDiagnostics={onOpenDiagnostics}
         topStack={<div>stack</div>}
@@ -61,17 +60,30 @@ describe("ImpProductChrome unified header", () => {
     });
   });
 
-  it("renders exactly three primary destinations and no legacy sidebar", () => {
+  it("renders the observational workflow without a legacy sidebar", () => {
     renderChrome();
     const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(within(nav).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Screener",
+      "Workspace",
       "Portfolio",
       "Research",
     ]);
     expect(document.querySelector(".imp-product-sidebar")).toBeNull();
-    expect(screen.queryByText("Command")).not.toBeInTheDocument();
     expect(screen.queryByText("Control")).not.toBeInTheDocument();
+  });
+
+  it("adds Paper Command and Activity only in the Paper workflow", () => {
+    renderChrome({ mode: "PAPER", activeNav: "command" });
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(nav).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Command",
+      "Screener",
+      "Workspace",
+      "Activity",
+      "Portfolio",
+      "Research",
+    ]);
   });
 
   it("delegates primary navigation and header utilities", () => {
@@ -86,12 +98,11 @@ describe("ImpProductChrome unified header", () => {
     expect(onOpenDiagnostics).toHaveBeenCalled();
   });
 
-  it("shows session status and a Live-off execution posture", () => {
-    renderChrome();
-    expect(screen.getByRole("status", { name: "Market and session status" })).toHaveTextContent(
-      "Replay session",
-    );
-    expect(screen.getByLabelText("Execution posture")).toHaveTextContent("Live off");
+  it("keeps source and execution status in the single top stack rather than duplicating header pills", () => {
+    renderChrome({ topStack: <div role="status">Controlled fixture · execution locked</div> });
+    expect(screen.getByRole("status")).toHaveTextContent("Controlled fixture · execution locked");
+    expect(screen.queryByRole("status", { name: "Market and session status" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Execution posture")).not.toBeInTheDocument();
   });
 
   it("exposes a skip link, restoration affordance, and keyboard help", () => {
@@ -133,7 +144,7 @@ describe("ImpProductChrome unified header", () => {
     expect(screenerSearch).not.toHaveFocus();
   });
 
-  it("offers panel and symbol actions from the utility search without a Command page", () => {
+  it("offers panel and symbol actions from the utility search", () => {
     renderChrome();
     const search = screen.getByRole("searchbox");
     fireEvent.focus(search);

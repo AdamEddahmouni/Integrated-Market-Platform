@@ -20,6 +20,13 @@ describe("source freshness", () => {
     expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
   });
 
+  it("renders a controlled source once without a duplicate freshness pill", () => {
+    render(<SourceFreshness source="LIVE_OBSERVATIONAL" dataMode="LIVE_OBSERVATIONAL" controlled timestamp="2026-11-26T21:00:00Z" />);
+    expect(screen.getAllByText("Controlled fixture")).toHaveLength(1);
+    expect(screen.queryByText("LIVE_OBSERVATIONAL")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("imp-ui-freshness")).not.toBeInTheDocument();
+  });
+
   it("labels recorded data with its recording time, never a wall-clock age (QA-038)", () => {
     expect(sourceAvailability({ timestamp: "2026-07-21T21:01:09Z", dataMode: "FIXTURE_REPLAY" })).toBe("recorded");
     expect(sourceAvailability({ timestamp: "2026-07-21T21:01:09Z", dataMode: "HISTORICAL_CAPTURE" })).toBe("recorded");

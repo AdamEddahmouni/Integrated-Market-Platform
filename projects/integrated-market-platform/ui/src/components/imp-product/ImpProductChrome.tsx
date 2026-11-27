@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImpBullMark } from "./ImpBullMark";
 import { ImpCommandSearch, IMP_COMMAND_SEARCH_INPUT_ID, type GlobalSearchTarget } from "./ImpCommandSearch";
-import { ImpExecutionPosture } from "./ImpExecutionPosture";
 import { ImpKeyboardShortcuts } from "./ImpKeyboardShortcuts";
 import { NavShell, type PrimaryNavId } from "../NavShell";
 import { ImpIcon } from "../../platform/ImpIcon";
@@ -31,7 +30,6 @@ type Props = {
   activeNav: PrimaryNavId;
   onSelectNav: (id: PrimaryNavId) => void;
   onOpenPanel: (target: GlobalSearchTarget) => void;
-  session: SessionStatus;
   restoration?: WindowRestoration | null;
   utilityOpen?: "settings" | "diagnostics" | null;
   onOpenSettings: () => void;
@@ -45,8 +43,8 @@ type Props = {
 
 /**
  * One compact, premium shell header. No permanent sidebar and no page menu:
- * Screener, Portfolio and Research are the only primary destinations, and
- * Portfolio/Research open panels around a Screener that stays mounted.
+ * primary destinations follow the trader's workflow, while Portfolio and
+ * Research retain the existing dock and detached-window behavior.
  */
 export function ImpProductChrome({
   mode,
@@ -54,7 +52,6 @@ export function ImpProductChrome({
   activeNav,
   onSelectNav,
   onOpenPanel,
-  session,
   restoration,
   utilityOpen = null,
   onOpenSettings,
@@ -133,24 +130,9 @@ export function ImpProductChrome({
             <span className="imp-wordmark-tag">Integrated Market Platform</span>
           </div>
         </div>
-        <NavShell active={activeNav} onSelect={onSelectNav} />
-        <ImpCommandSearch onOpenPanel={onOpenPanel} />
+        <NavShell active={activeNav} onSelect={onSelectNav} mode={mode} />
+        <ImpCommandSearch onOpenPanel={onOpenPanel} mode={mode} />
         <div className="imp-header-utilities">
-          <div
-            className="imp-session-status"
-            data-tone={session.tone}
-            role="status"
-            aria-label="Market and session status"
-            title={session.detail ? `${session.label} · ${session.detail}` : session.label}
-          >
-            <span className="imp-status-dot" aria-hidden="true" />
-            <span className="imp-session-label">{session.label}</span>
-            {session.detail ? <time className="imp-session-time">{session.detail}</time> : null}
-            {session.compactDetail ? (
-              <time className="imp-session-time imp-session-time--compact">{session.compactDetail}</time>
-            ) : null}
-          </div>
-          <ImpExecutionPosture mode={mode} />
           <div className="imp-mode-control" role="group" aria-label="UI operating mode">
             {(["DEMO", "PAPER", "LIVE"] as const).map((item) => (
               <button

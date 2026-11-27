@@ -113,11 +113,11 @@ describe("PaperWorkspacePage", () => {
     );
   });
 
-  it("keeps the execution rail reachable on desktop without changing mobile flow", () => {
+  it("keeps the execution rail reachable in the viewport-bounded workspace", () => {
     expect(paperWorkspaceCss).toContain("@media (min-width: 960px)");
     expect(paperWorkspaceCss).toContain(".paper-cockpit-action");
-    expect(paperWorkspaceCss).toContain("position: sticky");
-    expect(paperWorkspaceCss).toContain("max-height: calc(100vh");
+    expect(paperWorkspaceCss).toMatch(/\.paper-cockpit-action\s*\{[^}]*position:\s*static/);
+    expect(paperWorkspaceCss).toMatch(/\.paper-cockpit-action\s*\{[^}]*max-height:\s*none/);
   });
 
   it("fails closed when global Paper permission is false", () => {

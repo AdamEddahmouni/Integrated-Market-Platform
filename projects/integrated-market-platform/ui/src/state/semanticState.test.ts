@@ -93,6 +93,15 @@ describe("resolveSemanticState", () => {
       );
     });
 
+    it("never calls the controlled projection live in the mode ribbon", () => {
+      const ribbon = resolveModeRibbon("LIVE", "LIVE_OBSERVATIONAL", "compatible", {
+        params: { controlled: true },
+      });
+      expect(ribbon.label).toBe("Controlled fixture");
+      expect(ribbon.tone).toBe("replay");
+      expect(ribbon.sentence).toBe("Controlled fixture projection — read-only, execution locked.");
+    });
+
     it("replaces the data claim with one mismatch statement (QA-002)", () => {
       const live = resolveModeRibbon("LIVE", "FIXTURE_REPLAY", "mismatch");
       expect(live.tone).toBe("critical");

@@ -353,6 +353,40 @@ class RuntimeServiceLivenessTests(unittest.TestCase):
         self.assertEqual(payload["service_liveness"]["marker"], "single_observation")
         self.assertEqual(payload["service_liveness"]["status"], "NOT_APPLICABLE")
 
+    def test_controlled_provider_health_never_claims_a_live_provider(self) -> None:
+        from unittest.mock import MagicMock, patch
+
+        from market_platform_foundation.ui_api.live_projections import build_provider_health_payload
+
+        runtime = MagicMock()
+        runtime.provider_name = "CONTROLLED_FIXTURE"
+        runtime.health_payload = lambda: {
+            "lifecycle": {"connection_state": "CONNECTED", "execution_use": "DISPLAY_ONLY"},
+            "service_liveness": {"status": "NOT_APPLICABLE", "provider_id": "MOOMOO"},
+        }
+        runtime.capability_registry = MagicMock(dimensions=MagicMock(entitled=True))
+        runtime.state = MagicMock(quote_for=lambda _: None, trades_for=lambda _: [], book_for=lambda _: None)
+        runtime.feed_metrics = {}
+
+        with patch(
+            "market_platform_foundation.ui_api.live_projections._runtime_or_none",
+            return_value=runtime,
+        ), patch(
+            "market_platform_foundation.ui_api.discovery_projections.build_finviz_diagnostics_payload",
+            return_value={"available": False},
+        ), patch(
+            "market_platform_foundation.ui_api.paper_projections._live_focus_instrument_id",
+            return_value=None,
+        ):
+            payload = build_provider_health_payload(MagicMock(data_mode="LIVE_OBSERVATIONAL", instrument_id="AAPL"))
+
+        self.assertTrue(payload["controlled_projection"])
+        self.assertEqual(payload["provider_summary"]["provider"], "CONTROLLED_FIXTURE")
+        self.assertEqual(payload["provider_summary"]["provider_role"], "CONTROLLED_FIXTURE")
+        self.assertEqual(payload["provider_summary"]["opend"], "CONTROLLED_FIXTURE")
+        self.assertEqual(payload["lifecycle"]["provider_id"], "CONTROLLED_FIXTURE")
+        self.assertEqual(payload["service_liveness"]["provider_id"], "CONTROLLED_FIXTURE")
+
     def test_compose_readiness_vs_liveness_restart_stable(self) -> None:
         resilience = {
             "readiness_vs_liveness": {

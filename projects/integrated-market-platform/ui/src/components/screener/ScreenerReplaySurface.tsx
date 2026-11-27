@@ -127,7 +127,7 @@ function Cell({ row, column }: { row: ScreenerHistoryRow; column: ReplayColumn }
  * grid or substitutes a current quote for history, so its sorting, filtering,
  * columns, export and row detail work only on the fields the recording holds.
  */
-export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
+export function ScreenerReplaySurface({ gate, embedded = false }: { gate: ScreenerSessionGate; embedded?: boolean }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -262,8 +262,10 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
     <section className="screener-page screener-replay-page" aria-label="Screener" data-session-gate={gate.state}>
       <header className="screener-topline">
         <div className="screener-brand">
-          <Link to="/screener" aria-label="IMP home">IMP</Link>
-          <span className="screener-brand-divider" />
+          {!embedded ? <>
+            <Link to="/screener" aria-label="IMP home">IMP</Link>
+            <span className="screener-brand-divider" />
+          </> : null}
           <h1>Screener</h1>
         </div>
         <label className="screener-search">
@@ -286,7 +288,7 @@ export function ScreenerReplaySurface({ gate }: { gate: ScreenerSessionGate }) {
           <kbd aria-hidden="true">/</kbd>
         </label>
         <span className="screener-market-badge" data-tone={gate.state}>{badge}</span>
-        <ExitPlatformButton className="screener-control" />
+        {!embedded ? <ExitPlatformButton className="screener-control" /> : null}
       </header>
 
       <div className="screener-toolbar">

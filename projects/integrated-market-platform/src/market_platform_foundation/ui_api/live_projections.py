@@ -83,6 +83,16 @@ def build_provider_health_payload(store: ReplayStore) -> dict[str, Any]:
     health = runtime.health_payload()
     health["available"] = True
     health["data_mode"] = store.data_mode
+    provider_id = str(getattr(runtime, "provider_name", "") or "MOOMOO").upper()
+    controlled = provider_id == "CONTROLLED_FIXTURE"
+    if controlled:
+        health["controlled_projection"] = True
+        if isinstance(health.get("lifecycle"), dict):
+            health["lifecycle"]["provider_id"] = provider_id
+            health["lifecycle"]["provider_role"] = "CONTROLLED_FIXTURE"
+        if isinstance(health.get("service_liveness"), dict):
+            health["service_liveness"]["provider_id"] = provider_id
+            health["service_liveness"]["provider_role"] = "CONTROLLED_FIXTURE"
     lifecycle = health.get("lifecycle") if isinstance(health.get("lifecycle"), dict) else {}
     quote_symbol = paper_projections._live_focus_instrument_id(store) or store.instrument_id
     quote = runtime.state.quote_for(quote_symbol)
@@ -95,10 +105,10 @@ def build_provider_health_payload(store: ReplayStore) -> dict[str, Any]:
     # reachability observation per composition. Do not re-call
     # observational_liveness_view() here (would double-probe without a TTL).
     health["provider_summary"] = {
-        "provider": "MOOMOO",
-        "provider_role": "MARKET_DATA",
+        "provider": provider_id,
+        "provider_role": "CONTROLLED_FIXTURE" if controlled else "MARKET_DATA",
         "sdk": lifecycle.get("sdk_version"),
-        "opend": lifecycle.get("connection_state"),
+        "opend": "CONTROLLED_FIXTURE" if controlled else lifecycle.get("connection_state"),
         "opend_version": lifecycle.get("opend_version"),
         "provider_generation": lifecycle.get("provider_generation_id"),
         "quote_entitlement": runtime.capability_registry.dimensions.entitled,
@@ -284,22 +294,25 @@ def build_live_order_flow_payload(instrument_id: str) -> dict[str, Any] | None:
             }
         )
     stream_quality = "DEGRADED" if any(trade.get("quality") == "DEGRADED" for trade in trades) else "PASS"
+    providers = sorted({str(trade.get("provider") or "").upper() for trade in trades if trade.get("provider")})
+    provider_id = providers[0] if len(providers) == 1 else "MIXED"
+    controlled = provider_id == "CONTROLLED_FIXTURE"
     return {
         "available": True,
         "bar_count": len(bars),
         "bars": bars,
         "classified_count": metrics.get("classified_trades", 0),
         "cvd": None if cvd_state is None else cvd_state_to_dict(cvd_state),
-        "disclaimer": "LIVE OBSERVATIONAL · MOOMOO order flow / CVD",
+        "disclaimer": "CONTROLLED FIXTURE · order flow / CVD" if controlled else "LIVE OBSERVATIONAL · MOOMOO order flow / CVD",
         "duplicates": metrics.get("duplicates", 0),
         "event_count": len(trades),
         "inferred": metrics.get("inferred", 0),
         "instrument_id": symbol,
         "provider_directed": metrics.get("provider_directed", 0),
-        "provider_id": "MOOMOO",
+        "provider_id": provider_id,
         "quality": stream_quality,
         "quality_rejected": metrics.get("quality_rejected", 0),
-        "source": "LIVE_OBSERVATIONAL",
+        "source": "CONTROLLED_FIXTURE" if controlled else "LIVE_OBSERVATIONAL",
         "symbol": symbol,
         "unknown_aggressor": metrics.get("unknown_aggressor", 0),
     }
@@ -336,18 +349,20 @@ def build_live_order_book_payload(instrument_id: str) -> dict[str, Any] | None:
         # Derived truth (ARCH-009): the canonical engine flags validity; fall
         # back to structural presence only when flags are absent.
         "book_state_valid": bool(book.get("book_state_valid", bool(bids and asks))),
-        "epistemic_class": "OBSERVATIONAL",
+        "epistemic_class": "CONTROLLED_SYNTHETIC" if str(book.get("provider") or "").upper() == "CONTROLLED_FIXTURE" else "OBSERVATIONAL",
         "event_time": str(book.get("event_time_ns")),
         "level_count": max(len(bids), len(asks)),
         "quality": book.get("quality"),
     }
+    provider_id = str(book.get("provider") or "MOOMOO").upper()
+    controlled = provider_id == "CONTROLLED_FIXTURE"
     return {
         "available": True,
-        "disclaimer": _LIVE_BOOK_DISCLAIMER,
-        "provider_id": "MOOMOO",
+        "disclaimer": "CONTROLLED FIXTURE · displayed order book" if controlled else _LIVE_BOOK_DISCLAIMER,
+        "provider_id": provider_id,
         "snapshot_count": 1,
         "snapshots": [snapshot],
-        "source": "LIVE_OBSERVATIONAL",
+        "source": "CONTROLLED_FIXTURE" if controlled else "LIVE_OBSERVATIONAL",
         "symbol": symbol,
     }
 

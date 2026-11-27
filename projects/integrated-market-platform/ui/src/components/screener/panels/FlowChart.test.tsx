@@ -30,13 +30,13 @@ it("enables navigation and fits only on initial load and explicit Fit", () => {
   expect(m.fit).toHaveBeenCalledTimes(2);
 });
 
-it("preserves historical viewport through refresh and resumes on Go Live", () => {
+it("preserves historical viewport through refresh and resumes on Latest", () => {
   const view = render(<CvdChart points={points} label="Flow" />);
   act(() => { m.range = { from: 100, to: 105 }; m.subscribe.mock.calls[0][0](m.range); });
   expect(screen.getByText("Historical view")).toBeInTheDocument();
   view.rerender(<CvdChart points={[...points, { time_ms: 111000, cvd: 20, delta: 5, segment: 0 }]} label="Flow" />);
   expect(m.restore).toHaveBeenCalledWith({ from: 100, to: 105 });
-  fireEvent.click(screen.getByRole("button", { name: "Go Live" }));
+  fireEvent.click(screen.getByRole("button", { name: "Latest" }));
   expect(m.live).toHaveBeenCalled();
   expect(screen.getByText("LIVE")).toBeInTheDocument();
   view.rerender(<CvdChart points={[...points, { time_ms: 112000, cvd: 25, delta: 10, segment: 0 }]} label="Flow" />);

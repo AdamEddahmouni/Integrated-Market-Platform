@@ -9,6 +9,7 @@ import {
 import type { PaperPortfolioResponse, PaperTrade } from "../../api/schemas";
 import { CopyableIdentifier } from "../imp-ui/CopyableIdentifier";
 import { OperatorActionButton } from "../operator-action/OperatorActionButton";
+import { PaperEquityHistoryChart } from "./PaperEquityHistoryChart";
 import {
   UNAVAILABLE,
   boundaryModel,
@@ -340,6 +341,8 @@ export function PaperExperimentPanel({ data, canAct, onViewTrace }: Props) {
         </dl>
         <p>{assumptions.pnl_statement}</p>
       </details>
+
+      <PaperEquityHistoryChart snapshots={snapshots} currency={currency} />
 
       <details className="experiment-assumptions" data-testid="experiment-equity-history">
         <summary>Equity history ({equityQuery.data?.total_count ?? 0} recorded states)</summary>

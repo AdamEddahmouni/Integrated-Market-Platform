@@ -373,6 +373,11 @@ export function OrderTicket({
           </label>
         ) : null}
       </div>
+      {quantity > maxOrderShares ? (
+        <p className="order-ticket-validation" role="alert">
+          Quantity {quantity.toLocaleString("en-US")} exceeds the account limit of {maxOrderShares.toLocaleString("en-US")} shares. Preview is disabled; the backend risk guard remains authoritative.
+        </p>
+      ) : null}
       {requiresPlaceholderConfirmation ? (
         <p className="muted" data-testid="paper-placeholder-edit-note">
           Side and quantity start as{" "}

@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 
-from demo_config import EVIDENCE_ROOT, REPO_EVIDENCE
+from demo_config import EVIDENCE_ROOT, verify_environment
 
 BASE = "http://127.0.0.1:8792"
 
@@ -47,8 +47,9 @@ def main() -> None:
         {**order, "preview_id": preview_payload.get("preview_id")},
     )
     record = {
-        "schema_version": "imp-risk-refusal-demo/1.0.0",
+        "schema_version": "imp-risk-refusal-demo/1.1.0",
         "evidence_class": "HTTP_CAPTURE_OF_BACKEND_RISK_REFUSAL",
+        "source_head": verify_environment()["source_head"],
         "captured_at": datetime.now(UTC).isoformat(),
         "request": order,
         "preview": {"http_status": preview_status, "payload": preview},
@@ -64,9 +65,8 @@ def main() -> None:
         "statement": "No order was filled; the authoritative backend preview and submit both refused the oversized order.",
     }
     text = json.dumps(record, indent=2, default=str) + "\n"
-    for target in (REPO_EVIDENCE, EVIDENCE_ROOT):
-        target.mkdir(parents=True, exist_ok=True)
-        (target / "RISK-REFUSAL-SESSION12.json").write_text(text, encoding="utf-8")
+    EVIDENCE_ROOT.mkdir(parents=True, exist_ok=True)
+    (EVIDENCE_ROOT / "RISK-REFUSAL-SESSION16.json").write_text(text, encoding="utf-8")
     print(json.dumps(record["findings"], indent=2))
     print("submit_http_status", submit_status)
 

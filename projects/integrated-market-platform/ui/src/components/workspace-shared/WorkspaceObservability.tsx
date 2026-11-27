@@ -7,13 +7,13 @@ import {
 } from "../../api/client";
 import { useContextQuery, useWorkspaceEvidenceQuery } from "../../api/hooks";
 import { WorkspacePriceChart } from "../charts/WorkspacePriceChart";
+import { WorkspaceMarketAnalysis } from "./WorkspaceMarketAnalysis";
 import {
   mapWorkspaceBarsToImpRecords,
   type WorkspaceCanonicalBar,
 } from "../charts/workspaceImpBarFeed";
 import { projectWorkspaceEvidenceMarkers } from "../charts/workspaceSemanticMarkers";
 import { SqueezeWorkspacePanel } from "../squeeze/SqueezeWorkspacePanel";
-import { LiveMarketPanel } from "../live/LiveMarketPanel";
 import { WhatMattersNowPanel } from "../workspace/WhatMattersNowPanel";
 import { WorkspaceEvidenceDrawer } from "../workspace/WorkspaceEvidenceDrawer";
 import { formatDataHealthLabel } from "./workspaceHealth";
@@ -43,15 +43,18 @@ export function useWorkspaceContext(instrumentId: string) {
   const evidenceQuery = useWorkspaceEvidenceQuery(instrumentId);
   const context = contextQuery.data;
   const evidence = evidenceQuery.data;
-  const isLive = context?.as_of_context.data_mode === "LIVE_OBSERVATIONAL";
-  const dataLabel = formatDataHealthLabel(context?.as_of_context);
+  const controlledProjection = Boolean((context as { controlled_projection?: boolean } | undefined)?.controlled_projection);
+  const isLive = context?.as_of_context.data_mode === "LIVE_OBSERVATIONAL" && !controlledProjection;
+  const dataLabel = formatDataHealthLabel(context?.as_of_context, controlledProjection);
   const healthState = context?.quality_summary.state ?? "UNKNOWN";
 
   return {
     contextQuery,
     evidenceQuery,
+    context,
     evidence,
     isLive,
+    controlledProjection,
     dataLabel,
     healthState,
   };
@@ -75,7 +78,7 @@ export function WorkspaceObservability({
 }: WorkspaceObservabilityProps) {
   const [selectedLane, setSelectedLane] = useState<WorkspaceEvidenceLane | null>(null);
 
-  const { evidence, evidenceQuery, isLive, dataLabel } = useWorkspaceContext(instrumentId);
+  const { evidence, evidenceQuery, isLive, controlledProjection, dataLabel } = useWorkspaceContext(instrumentId);
 
   const impBars = useMemo(
     () => (replayChartAvailable ? mapWorkspaceBarsToImpRecords(instrumentId, bars) : null),
@@ -96,6 +99,7 @@ export function WorkspaceObservability({
 
   return (
     <>
+      {controlledProjection || isLive ? <WorkspaceMarketAnalysis instrumentId={instrumentId} enabled /> : null}
       {evidenceQuery.isError ? (
         <ErrorState title="Workspace lane evidence could not be loaded" onRetry={() => void evidenceQuery.refetch()} />
       ) : evidence ? (
@@ -109,8 +113,6 @@ export function WorkspaceObservability({
       ) : evidenceQuery.isLoading ? (
         <p className="muted">Loading lane evidence…</p>
       ) : null}
-
-      <LiveMarketPanel instrumentId={instrumentId} />
 
       {replayChartAvailable ? (
         <>
@@ -145,7 +147,7 @@ export function WorkspaceObservability({
             </ul>
           </section>
         </>
-      ) : !isLive ? (
+      ) : !isLive && !controlledProjection ? (
         <aside className="capability-panel unavailable workspace-replay-unavailable">
           <h2>Price / Replay</h2>
           <p>UNAVAILABLE — no admitted replay fixture for {instrumentId}.</p>

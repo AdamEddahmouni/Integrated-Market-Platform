@@ -125,22 +125,24 @@ def adapt_order_flow_lane(
             freshness = "LIVE · DEGRADED"
         unknown_agg = int(live.get("unknown_aggressor") or 0)
         inferred = int(live.get("inferred") or 0)
+        provider = str(live.get("provider_id") or "MOOMOO").upper()
+        controlled = provider == "CONTROLLED_FIXTURE"
         missing: list[str] = []
         if unknown_agg:
             missing.append(f"{unknown_agg} trades with UNKNOWN aggressor")
         return _lane_base(
             instrument=instrument,
             lane=LANE_ORDER_FLOW,
-            evidence_type="LIVE_CVD",
+            evidence_type="CONTROLLED_CVD" if controlled else "LIVE_CVD",
             quality=quality,
             relevance="HIGH",
             summary=f"{direction.lower().replace('_', ' ')} pressure · CVD {cvd.get('session_cvd') if cvd else '—'}",
-            freshness_label=freshness,
+            freshness_label="CONTROLLED" if controlled else freshness,
             as_of=str(as_of_context.get("as_of_time") or ""),
             direction=direction,
             confidence="MEDIUM" if inferred else "HIGH",
-            reason_codes=["LIVE_MOOMOO_TRADES"],
-            sources=["MOOMOO"],
+            reason_codes=["CONTROLLED_FIXTURE_TRADES" if controlled else "LIVE_MOOMOO_TRADES"],
+            sources=[provider],
             details={
                 "cvd": cvd,
                 "classified_count": live.get("classified_count"),
@@ -155,17 +157,18 @@ def adapt_order_flow_lane(
     if live is not None:
         # Live mode is on but the live flow is blocked: fail closed, never the fixture ledger.
         reason = str(live.get("reason") or "UNAVAILABLE")
+        provider = str(live.get("provider_id") or "MOOMOO").upper()
         return _lane_base(
             instrument=instrument,
             lane=LANE_ORDER_FLOW,
-            evidence_type="LIVE_CVD",
+            evidence_type="CONTROLLED_CVD" if provider == "CONTROLLED_FIXTURE" else "LIVE_CVD",
             quality=str(live.get("state") or "UNAVAILABLE"),
             relevance="HIGH",
             summary=reason,
             freshness_label="—",
             direction=DIRECTION_UNKNOWN,
             reason_codes=[reason],
-            sources=["MOOMOO"],
+            sources=[provider],
             explain_ref=f"explain:order-flow:{instrument}",
         )
 

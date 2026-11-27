@@ -87,6 +87,44 @@
   background: rgba(255, 255, 255, 0.02);
 }
 
+.paper-equity-chart {
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--paper-line, rgba(131, 168, 188, 0.24));
+  border-radius: 8px;
+  background: rgba(5, 11, 17, 0.32);
+}
+
+.paper-equity-chart figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.paper-equity-chart figcaption span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.paper-equity-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+}
+
+.paper-equity-grid { stroke: rgba(131, 168, 188, 0.16); stroke-width: 1; }
+.paper-equity-axis { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.paper-equity-area { fill: rgba(72, 214, 196, 0.10); }
+.paper-equity-line { fill: none; stroke: var(--paper-accent, #48d6c4); stroke-width: 2; }
+.paper-equity-point { fill: var(--paper-accent, #48d6c4); stroke: #101923; stroke-width: 1; }
+
+@media (max-width: 720px) {
+  .paper-equity-chart figcaption { align-items: flex-start; flex-direction: column; }
+}
+
 .paper-provenance-badge--paper-command {
   border-color: rgba(72, 214, 196, 0.35);
   color: #8ce7da;
