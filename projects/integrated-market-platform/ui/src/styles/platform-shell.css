@@ -1664,13 +1664,42 @@ body.imp-resizing-dock {
     max-width: 220px;
   }
 
+  /* Keep primary destinations readable at laptop widths: compact labels
+     beside icons instead of an apparently empty icon-only strip. */
   .imp-nav-tab {
-    width: 34px;
-    padding: 0;
+    width: auto;
+    gap: 5px;
+    padding: 0 7px;
   }
 
   .imp-nav-tab span {
+    display: inline;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 860px) {
+  .imp-nav-tab span {
     display: none;
+  }
+
+  .imp-nav-tab:focus-visible span,
+  .imp-nav-tab:hover span {
+    display: inline;
+    position: absolute;
+    z-index: 30;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #0d1b2e;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+  }
+
+  .imp-nav-tab {
+    position: relative;
   }
 }
 

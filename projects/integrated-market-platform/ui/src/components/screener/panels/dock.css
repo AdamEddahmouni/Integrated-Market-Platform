@@ -42,7 +42,7 @@
 .screener-panel-actions button{width:24px;height:24px;border:1px solid transparent;border-radius:2px;padding:0;background:transparent;color:var(--scr-blue-173);font:inherit;font-size:12px;line-height:1;cursor:pointer}
 .screener-panel-actions button:hover{border-color:var(--scr-blue-104);background:var(--scr-blue-37);color:var(--scr-blue-264)}
 .screener-panel-actions button:focus-visible{outline:2px solid var(--scr-blue-190);outline-offset:0}
-.screener-panel-body{display:flex;flex:1;flex-direction:column;gap:6px;min-height:0;padding:6px 8px;overflow:auto}
+.screener-panel-body{display:flex;flex:1;flex-direction:column;gap:4px;min-height:0;padding:4px 8px;overflow:auto}
 .screener-panel-message{margin:0;padding:6px 0;color:var(--scr-blue-193)}
 .screener-panel-message.warn{color:var(--scr-amber-19)}.screener-panel-message.error{color:var(--scr-red-16)}
 .screener-panel-message button{margin-left:6px;border:1px solid var(--scr-blue-133);border-radius:3px;padding:2px 7px;background:var(--scr-blue-57);color:var(--scr-blue-242);font:inherit;cursor:pointer}
@@ -54,7 +54,7 @@
 .screener-panel-scroll:focus-visible{box-shadow:inset 0 0 0 1px var(--scr-blue-151)}
 .screener-panel-scroll.dimmed{opacity:.55}
 .screener-panel-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.screener-panel-table th,.screener-panel-table td{padding:1px 6px;height:19px;border-bottom:1px solid var(--scr-blue-21);text-align:right;white-space:nowrap}
+.screener-panel-table th,.screener-panel-table td{padding:1px 6px;height:17px;border-bottom:1px solid var(--scr-blue-21);text-align:right;white-space:nowrap}
 .screener-panel-table thead th{position:sticky;top:0;z-index:1;background:var(--scr-blue-6);color:var(--scr-blue-154);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .screener-panel-table tbody th{color:var(--scr-blue-154);font-weight:500;text-align:left}
 .screener-tape td:first-child{color:var(--scr-blue-172);text-align:left}
@@ -66,7 +66,7 @@
 .screener-flow-stats dd{margin:1px 0 0;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
 .screener-cvd-head div{padding:3px 5px;border:1px solid var(--scr-blue-39);background:var(--scr-neutral-13)}
 .screener-cvd-head strong{font-size:15px;font-variant-numeric:tabular-nums}
-.screener-cvd-chart{flex:1;min-height:90px}
+.screener-cvd-chart{flex:1;min-height:130px}
 .screener-ladder tr.ask td:nth-child(2){color:var(--scr-red-11)}.screener-ladder tr.bid td:nth-child(2){color:var(--scr-green-11)}
 .screener-ladder tr.best td,.screener-ladder tr.best th{font-weight:750;background:var(--scr-blue-9)}
 .screener-ladder tr.spread th,.screener-ladder tr.spread td{border-top:1px solid var(--scr-blue-87);border-bottom:1px solid var(--scr-blue-87);color:var(--scr-blue-227);text-align:center;background:var(--scr-neutral-7)}
@@ -83,6 +83,15 @@
 .screener-futures-id strong{color:var(--scr-blue-277);font-size:12px}
 .screener-panel{container-type:inline-size}
 .screener-panel-title{flex:1 1 auto}
+@container (max-width:560px){
+  /* Keep the title, state and window controls from colliding when several
+     panels share a narrow dock. The status line moves below the title row and
+     every control remains clickable and keyboard reachable. */
+  .screener-panel-header{flex-wrap:wrap;row-gap:2px;gap:6px}
+  .screener-panel-status{order:3;flex-basis:100%;margin-left:0;overflow:hidden}
+  .screener-panel-clock{max-width:190px}
+  .screener-panel-actions{margin-left:auto}
+}
 @container (max-width:360px){
   .screener-panel-header{flex-wrap:wrap;row-gap:2px}
   .screener-panel-status{order:3;flex-basis:100%;margin-left:0}
