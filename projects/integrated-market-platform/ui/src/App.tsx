@@ -191,14 +191,15 @@ const etClockCompact = new Intl.DateTimeFormat("en-US", {
   hour12: false,
 });
 
-function buildSessionStatus(asOf: SessionFacts): SessionStatus {
+function buildSessionStatus(asOf: SessionFacts, controlledProjection = false): SessionStatus {
   const dataMode = asOf?.data_mode ?? "";
-  const label = SESSION_LABELS[dataMode] ?? (dataMode ? dataMode.replace(/_/g, " ").toLowerCase() : "Session unavailable");
+  const label = controlledProjection ? "Controlled fixture" : (SESSION_LABELS[dataMode] ?? (dataMode ? dataMode.replace(/_/g, " ").toLowerCase() : "Session unavailable"));
   const tone: SessionStatus["tone"] =
-    dataMode === "LIVE_OBSERVATIONAL" ? "live"
-      : dataMode === "BROKER_DELAYED" ? "delayed"
-        : dataMode === "FIXTURE_REPLAY" ? "replay"
-          : dataMode ? "unknown" : "closed";
+    controlledProjection ? "replay"
+      : dataMode === "LIVE_OBSERVATIONAL" ? "live"
+        : dataMode === "BROKER_DELAYED" ? "delayed"
+          : dataMode === "FIXTURE_REPLAY" ? "replay"
+            : dataMode ? "unknown" : "closed";
   const time = asOf?.as_of_time ? new Date(asOf.as_of_time) : null;
   const valid = time && !Number.isNaN(time.getTime()) ? time : null;
   const detail = valid ? `NYSE ${etClock.format(valid)} ET` : null;
@@ -386,7 +387,7 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
     paperActionsPermitted && (auth?.permitsCapability("paper.order.submit") ?? true);
 
   const asOf = contextState === "ready" ? contextQuery.data?.as_of_context : undefined;
-  const session = buildSessionStatus(asOf as SessionFacts);
+  const session = buildSessionStatus(asOf as SessionFacts, Boolean(contextQuery.data?.controlled_projection));
   const activeNav: PrimaryNavId =
     panelId === "portfolio" || panelId === "evaluation" ? "portfolio" : panelId === "research" ? "research" : "screener";
 
