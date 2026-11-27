@@ -74,10 +74,19 @@ export function StatusBar({
   // verified session, so the ribbon stops making claims from it.
   const known = contextState === "ready" && Boolean(asOf);
   const recorded = isRecordedDataMode(asOf?.data_mode);
+  const controlledReplay =
+    Boolean(verifiedContext?.controlled_replay) ||
+    Boolean(asOf?.controlled_replay) ||
+    String(asOf?.evidence_class ?? "").toUpperCase() === "CONTROLLED_REPLAY";
+  const controlledProjection =
+    controlledReplay ||
+    Boolean((verifiedContext as { controlled_projection?: boolean } | undefined)?.controlled_projection) ||
+    String(asOf?.data_provider ?? "").toUpperCase() === "CONTROLLED_FIXTURE";
   const ribbon = resolveModeRibbon(
     mode,
     known ? asOf?.data_mode : undefined,
     contextState === "loading" ? "loading" : unavailable ? "unavailable" : evaluation.status,
+    { params: { controlled: controlledProjection } },
   );
   const authorityState = resolveSemanticState(
     "executionAuthority",
@@ -87,7 +96,7 @@ export function StatusBar({
     dataMode: asOf?.data_mode,
   });
   const dataState = resolveSemanticState("dataMode", asOf?.data_mode, {
-    params: { provider: asOf?.data_provider },
+    params: { provider: asOf?.data_provider, controlled: controlledProjection },
   });
   const scope = verifiedContext?.scope_symbols ?? [];
   const scopeLabel = scope.length
@@ -96,15 +105,11 @@ export function StatusBar({
   // Recorded data does not decay (semantic-state-system §6): show when it was
   // recorded. Freshness banding applies to live/delayed data only.
   const isLiveData =
-    asOf?.data_mode === "LIVE_OBSERVATIONAL" || asOf?.data_mode === "BROKER_DELAYED";
+    (asOf?.data_mode === "LIVE_OBSERVATIONAL" || asOf?.data_mode === "BROKER_DELAYED") &&
+    !controlledProjection;
 
   const showMismatch = contextState === "ready" && evaluation.status === "mismatch";
   const showUnavailable = unavailable || connectionLost;
-  const controlledReplay =
-    Boolean(verifiedContext?.controlled_replay) ||
-    Boolean(asOf?.controlled_replay) ||
-    String(asOf?.evidence_class ?? "").toUpperCase() === "CONTROLLED_REPLAY";
-
   return (
     <div className="imp-status-bar-stack">
       <section

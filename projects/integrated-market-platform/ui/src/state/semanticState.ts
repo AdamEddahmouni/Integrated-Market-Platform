@@ -50,7 +50,7 @@ export type StateDomain =
   | "action"
   | "error";
 
-export type SemanticStateParams = Record<string, string | number | null | undefined>;
+export type SemanticStateParams = Record<string, string | number | boolean | null | undefined>;
 
 export type ResolveOptions = {
   /** Payload values for {placeholder} interpolation in templates. */
@@ -613,6 +613,21 @@ export function resolveSemanticState(
   }
   const raw = String(rawValue);
   const params = options.params ?? {};
+  // A controlled fixture projection can reach current-market routes through
+  // the isolated LIVE_OBSERVATIONAL seam. It must never be labelled as live
+  // market data: the source is a fixture, not a provider observation.
+  if (
+    (domain === "dataMode" || domain === "session") &&
+    raw.toUpperCase() === "LIVE_OBSERVATIONAL" &&
+    params.controlled === true
+  ) {
+    return {
+      tone: "replay",
+      label: "Controlled fixture projection",
+      raw,
+      sentence: "backend is serving controlled fixtures — not live market data",
+    };
+  }
   const table = DOMAIN_TABLES[domain];
   if (domain === "dataHealth" && isRecordedDataMode(options.dataMode)) {
     const recorded = RECORDED_DATA_HEALTH_TABLE[raw.toUpperCase()];
@@ -666,7 +681,7 @@ export function resolveModeRibbon(
       raw: mode,
     };
   }
-  const claim = resolveSemanticState("dataMode", dataMode).label;
+  const claim = data.label;
   const sentence =
     mode === "DEMO"
       ? `Demo replay — trading disabled. ${claim}.`

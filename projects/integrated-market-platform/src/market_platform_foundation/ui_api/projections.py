@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from ..features.institutional import FUND_ETF_FAMILY, FUTURES_DEPTH_FAMILY, FUTURES_FAMILY, LARGE_TRANSACTIONS_FAMILY, OPTIONS_FAMILY, ORDER_BOOK_FAMILY, ORDER_FLOW_FAMILY, PUBLIC_CATALYST_FAMILY, REGULATORY_DISCLOSURE_FAMILY, WHALE_FAMILIES
@@ -419,6 +420,16 @@ def build_context_payload(store: ReplayStore) -> dict[str, object]:
         payload["controlled_replay"] = True
         payload["evidence_class"] = "CONTROLLED_REPLAY"
         payload["not_live_market_data"] = True
+    # Isolated demonstration seam: a controlled current-projection backend is
+    # reachable through the observational flag but serves only labelled
+    # fixtures. Advertise that explicitly so the UI never claims live data.
+    if str(os.environ.get("IMP_DEMO_CONTROLLED_PROJECTION") or "").strip().lower() in {
+        "1", "true", "yes"
+    }:
+        # Do not set controlled_replay / not_live_market_data here: those flags
+        # withhold current-market rows. This is a labelling-only marker for a
+        # controlled current projection, not a replay-session switch.
+        payload["controlled_projection"] = True
     return payload
 
 

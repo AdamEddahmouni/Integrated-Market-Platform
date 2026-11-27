@@ -207,6 +207,7 @@ export const ContextResponseSchema = z.object({
   scope_symbols: z.array(z.string()).optional(),
   active_instrument: z.string().nullable().optional(),
   active_instrument_source: z.string().optional(),
+  controlled_projection: z.boolean().optional(),
   controlled_replay: z.boolean().optional(),
   evidence_class: z.string().optional(),
   not_live_market_data: z.boolean().optional(),

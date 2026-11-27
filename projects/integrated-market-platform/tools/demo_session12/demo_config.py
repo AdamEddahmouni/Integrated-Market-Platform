@@ -326,6 +326,9 @@ def bootstrap(mode: str, *, fresh: bool = True, ui_origin: str | None = None,
     })
     if current_projection:
         os.environ["IMP_LIVE_OBSERVATIONAL"] = "1"
+        # The observational flag only opens projection routes; this companion
+        # marker lets the UI label the payloads as controlled, never live.
+        os.environ["IMP_DEMO_CONTROLLED_PROJECTION"] = "1"
     if mode == "paper":
         os.environ.update({
             "IMP_PAPER_EXECUTION": "1", "IMP_LIVE_INTERNAL_SIMULATION": "1",

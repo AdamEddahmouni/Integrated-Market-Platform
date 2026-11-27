@@ -53,6 +53,21 @@ describe("resolveSemanticState", () => {
       expect(resolveSemanticState("dataMode", "BROKER_DELAYED").tone).toBe("caution");
     });
 
+    it("labels controlled fixture projection distinctly from live market data", () => {
+      const controlled = resolveSemanticState("dataMode", "LIVE_OBSERVATIONAL", {
+        params: { provider: "CONTROLLED_FIXTURE", controlled: true },
+      });
+      expect(controlled.tone).toBe("replay");
+      expect(controlled.label).toBe("Controlled fixture projection");
+      expect(controlled.sentence).toMatch(/not live market data/);
+      expect(resolveSemanticState("session", "LIVE_OBSERVATIONAL", {
+        params: { controlled: true },
+      }).label).toBe("Controlled fixture projection");
+      expect(resolveSemanticState("dataMode", "LIVE_OBSERVATIONAL", {
+        params: { controlled: false },
+      }).label).toBe("Live market data");
+    });
+
     it("identifies recorded data modes", () => {
       expect(isRecordedDataMode("FIXTURE_REPLAY")).toBe(true);
       expect(isRecordedDataMode("HISTORICAL_CAPTURE")).toBe(true);
