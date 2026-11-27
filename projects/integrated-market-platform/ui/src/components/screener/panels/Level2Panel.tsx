@@ -50,7 +50,19 @@ export default function Level2Panel({ api }: IDockviewPanelProps) {
   const visible = usePanelVisible(api);
   const query = useScreenerDepthQuery(settledId, universe, visible);
   const gate = selectionGate("level2", row, settledId);
-  const data = query.data && query.data.instrument_id === row?.instrument.instrument_id ? query.data : undefined;
+  const rawData = query.data && query.data.instrument_id === row?.instrument.instrument_id ? query.data : undefined;
+  // A malformed provider payload must never crash the panel. Normalize the
+  // depth arrays so an incomplete response renders an unavailable-book state
+  // with a retry, instead of throwing on `.length` inside the error boundary.
+  const malformed = Boolean(rawData && (
+    !Array.isArray(rawData.bids) || !Array.isArray(rawData.asks) || !Array.isArray(rawData.imbalance)
+  ));
+  const data = rawData ? {
+    ...rawData,
+    bids: Array.isArray(rawData.bids) ? rawData.bids : [],
+    asks: Array.isArray(rawData.asks) ? rawData.asks : [],
+    imbalance: Array.isArray(rawData.imbalance) ? rawData.imbalance : [],
+  } : undefined;
   const venueBook = data?.completeness?.venue_scope === "SINGLE_VENUE_KRAKEN";
   const completeness = data?.completeness ? `${venueBook ? "Venue book" : "MBP"} ${data.completeness.bid_levels}×${data.completeness.ask_levels} levels` : "MBP";
   const money = (value: number) => marketPrice(value, row, universe);
@@ -68,6 +80,8 @@ export default function Level2Panel({ api }: IDockviewPanelProps) {
   return <PanelFrame decisionInputs={data?.decision_inputs} id="level2" state={data?.state} detail={data ? `${completeness} · ${providerLabel(data.provider)}` : null} clock={clock}>
     {gate ?? (query.isError && !data ? <PanelMessage tone="error" role="alert">Level 2 request failed.<ErrorDetail error={query.error} /> <button type="button" onClick={() => void query.refetch()}>Retry</button></PanelMessage>
       : !data ? <PanelMessage>Loading {row!.symbol}…</PanelMessage>
+      : malformed ? <PanelMessage tone="warn" role="status">Order book unavailable — malformed depth response.{" "}
+        <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</button></PanelMessage>
       : !SHOWN.has(data.state) || (!data.bids.length && !data.asks.length) ? <>
         {waitedMs >= BOOK_WAIT_MS ? <PanelMessage tone="warn" role="status">No order book from {providerLabel(data.provider)} after {Math.floor(waitedMs / 1000)}s · {waitReason}.{" "}
           <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching}>Check again</button><OpenDConnect reason={data.reason} /></PanelMessage>

@@ -382,17 +382,27 @@ describe("S4 Screener dock", () => {
     expect(within(invalid).queryByRole("table")).toBeNull();
   });
 
-  it("contains a failing panel without breaking the table or other panels", async () => {
+  it("keeps a malformed book contained without breaking the table or other panels", async () => {
     mocks.depth.mockImplementation(async (id: string) => ({ ...depthPayload(id), bids: undefined }));
-    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     renderPage();
     await selectRow("AAPL");
     fireEvent.click(launcher().getByRole("button", { name: "CVD" }));
     fireEvent.click(await screen.findByRole("button", { name: "Level 2" }));
-    expect(await screen.findByText(/Level 2 failed to render/)).toBeInTheDocument();
+    expect(await screen.findByText(/Order book unavailable — malformed depth response/)).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "CVD for AAPL" })).toBeInTheDocument();
     expect(screen.getByRole("grid", { name: "US equity screener" })).toBeInTheDocument();
-    spy.mockRestore();
+  });
+
+  it("does not crash when depth arrays are missing, and offers a retry", async () => {
+    mocks.depth.mockImplementation(async (id: string) => ({ ...depthPayload(id), asks: undefined, imbalance: undefined }));
+    renderPage();
+    await selectRow("AAPL");
+    fireEvent.click(launcher().getByRole("button", { name: "Level 2" }));
+    const panel = await screen.findByRole("region", { name: "Level 2 for AAPL" });
+    expect(await within(panel).findByText(/Order book unavailable — malformed depth response/)).toBeInTheDocument();
+    expect(within(panel).queryByRole("table")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(mocks.depth.mock.calls.length).toBeGreaterThan(1));
   });
 
   it("keeps arrow keys local to panels and moves rows only from the table", async () => {
