@@ -47,7 +47,7 @@ export default function ChartsPanel({ api }: IDockviewPanelProps) {
     + `${classified?.support ? `; support ${money(classified.support.lower)} to ${money(classified.support.upper)}` : ""}`
     + `${classified?.resistance ? `; resistance ${money(classified.resistance.lower)} to ${money(classified.resistance.upper)}` : ""}` : "";
   return <PanelFrame decisionInputs={data?.decision_inputs} id="charts" state={bars?.state === "UNAVAILABLE" ? "UNAVAILABLE" : bars?.state}
-    detail={data ? `${timeframe} · ${scopeLabel} · ${crypto ? "Kraken public OHLC" : "Moomoo OpenD"}` : null}
+    detail={data ? `${timeframe} · ${scopeLabel} · ${crypto ? "Kraken public OHLC" : bars?.provider === "CONTROLLED_FIXTURE" ? "Controlled fixture" : "Moomoo OpenD"}` : null}
     clock={bars?.received_at ? <>bars rcvd <Age iso={bars.received_at} staleMs={45_000} /> ago</> : null}>
     {gate ?? <>
       <div className="screener-panel-controls">

@@ -272,7 +272,7 @@ function QuickPreviewInner({ row, universe, quote, filters, screenLabel, overlay
             </Suspense> : <div className="screener-preview-chart unavailable" role="status">Chart unavailable · {reasonText(bars?.provider_reason ?? bars?.reason)}
               {/* The preview refreshes every 15s on its own; Retry asks now instead of waiting. */}
               {" "}<button type="button" onClick={() => void preview.refetch()} disabled={preview.isFetching}>{preview.isFetching ? "Retrying…" : "Retry"}</button></div>}
-            <p className="screener-preview-meta">{bars?.timeframe} · {bars?.session_scope === "RTH" ? "RTH" : bars?.session_scope === "PROVIDER_SPECIFIC" ? "Futures session" : "Extended"} · {barStateLabel(bars?.state ?? "UNAVAILABLE")}{universe !== "FUTURES" ? " · Moomoo OpenD" : bars?.provider === "IBKR" ? " · IBKR delayed data" : ""}{bars?.latest_complete_bar_end ? ` · last bar ${time(bars.latest_complete_bar_end, true)}` : ""}</p>
+            <p className="screener-preview-meta">{bars?.timeframe} · {bars?.session_scope === "RTH" ? "RTH" : bars?.session_scope === "PROVIDER_SPECIFIC" ? "Futures session" : "Extended"} · {barStateLabel(bars?.state ?? "UNAVAILABLE")}{universe !== "FUTURES" ? bars?.provider === "CONTROLLED_FIXTURE" ? " · Controlled fixture" : " · Moomoo OpenD" : bars?.provider === "IBKR" ? " · IBKR delayed data" : ""}{bars?.latest_complete_bar_end ? ` · last bar ${time(bars.latest_complete_bar_end, true)}` : ""}</p>
           </section>
           <Levels preview={data} price={price} priceSource={priceSource} />
           <div className="screener-preview-tabs" role="tablist" aria-label="Preview details" onKeyDown={onTabKey}>

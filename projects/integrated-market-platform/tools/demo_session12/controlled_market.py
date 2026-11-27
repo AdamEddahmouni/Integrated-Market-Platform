@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import threading
 import time
+import math
+import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -85,6 +88,64 @@ class Runtime(LiveObservationalRuntime):
 
     def depth_completeness(self) -> dict[str, Any]:
         return {"basis_label": "CONTROLLED_FIXTURE", "venue_scope": "CONTROLLED_FIXTURE"}
+
+
+class ControlledBarSeries:
+    """BarSeries-compatible controlled fixture for the production chart path."""
+
+    def __init__(self, instrument_id: str, timeframe: str, session_scope: str, bars: list[Any]):
+        self.instrument_id = instrument_id
+        self.timeframe = timeframe
+        self.session_scope = session_scope
+        self.state = "CURRENT"
+        self.reason = None
+        self.bars = tuple(bars)
+        self.forming = None
+        self.received_ns = time.time_ns()
+        self.latest_end_ns = self.bars[-1].end_ns if self.bars else None
+
+    def to_dict(self) -> dict[str, Any]:
+        from market_platform_foundation.market_data.current_bars import _iso
+
+        return {
+            "instrument_id": self.instrument_id,
+            "timeframe": self.timeframe,
+            "session_scope": self.session_scope,
+            "provider": "CONTROLLED_FIXTURE",
+            "source_id": "CONTROLLED_BARS_SESSION14",
+            "state": self.state,
+            "reason": None,
+            "provider_reason": None,
+            "received_at": _iso(self.received_ns),
+            "latest_complete_bar_end": _iso(self.latest_end_ns) if self.latest_end_ns else None,
+            "bar_count": len(self.bars),
+            "bars": [bar.to_dict() for bar in self.bars],
+            "forming": None,
+        }
+
+
+class ControlledBarsService:
+    """Deterministic OHLC/volume bars injected at the preview-service seam."""
+
+    def read(self, instrument_id: str, *, timeframe: str = "5m", scope: str = "EXTENDED") -> ControlledBarSeries:
+        from market_platform_foundation.market_data.current_bars import Bar
+
+        base = next((float(row[2]) for row in ROWS if row[0] == instrument_id), 100.0)
+        minutes = 5 if timeframe == "5m" else 1 if timeframe == "1m" else 15
+        interval = minutes * 60 * 1_000_000_000
+        end = (time.time_ns() // interval) * interval
+        bars: list[Bar] = []
+        for index in range(120):
+            start_ns = end - (120 - index) * interval
+            close = round(base * (1 + 0.012 * math.sin(index / 9.0) + 0.003 * math.cos(index / 3.7)), 2)
+            open_ = round(base * (1 + 0.012 * math.sin((index - 1) / 9.0) + 0.003 * math.cos((index - 1) / 3.7)), 2)
+            high = round(max(open_, close) + 0.08 + (index % 4) * 0.02, 2)
+            low = round(min(open_, close) - 0.07 - (index % 3) * 0.02, 2)
+            volume = float(120_000 + (index % 11) * 18_500)
+            bars.append(Bar(start_ns=start_ns, end_ns=start_ns + interval,
+                            open=open_, high=high, low=low, close=close,
+                            volume=volume, session="CONTROLLED_FIXTURE"))
+        return ControlledBarSeries(instrument_id, timeframe, scope, bars)
 
 
 _state: dict[str, Any] = {}
@@ -163,6 +224,15 @@ def install() -> dict[str, Any]:
     thread = threading.Thread(target=heartbeat, name="product-demo-controlled-feed", daemon=True)
     thread.start()
     _state.update(runtime=runtime, screener=screener, specialist=specialist, stop=stop, thread=thread)
+    # Use the real ScreenerPreviewService.chart() path with controlled bars at
+    # the CurrentBarsService seam. The UI renders ordinary OHLC/volume data;
+    # payload labels identify the fixture source.
+    try:
+        from market_platform_foundation.ui_api.screener_preview import preview_service
+
+        preview_service()._bars = ControlledBarsService()
+    except Exception as exc:  # chart demo must not take down the other panels
+        print(json.dumps({"status": "CONTROLLED_BARS_UNAVAILABLE", "reason": str(exc)}, default=str), flush=True)
     _state["summary"] = {
         "evidence_class": "CONTROLLED_FIXTURE",
         "provider": "CONTROLLED_FIXTURE",
