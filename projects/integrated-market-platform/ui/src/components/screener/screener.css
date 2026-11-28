@@ -259,6 +259,7 @@
 .screener-dock-splitter{flex:0 0 5px;margin:-2px 0;cursor:row-resize;border-top:1px solid var(--scr-blue-73);z-index:3}
 .screener-dock-splitter:hover,.screener-dock-splitter:focus-visible{background:var(--scr-overlay-14);outline:none}
 .screener-dock{flex:0 0 auto;min-height:140px;max-height:calc(100dvh - 420px);overflow:hidden;background:var(--scr-neutral-3)}
+.screener-dock:has(.dv-groupview-floating){overflow:visible;z-index:13}
 .screener-dock.slim{min-height:0;border-top:1px solid var(--scr-blue-73);cursor:pointer}
 .screener-dock-loading{padding:12px 16px;color:var(--scr-blue-172)}
 .screener-launcher{display:flex;align-items:center;gap:4px;min-height:30px;padding:0 12px;border-top:1px solid var(--scr-blue-79);background:var(--scr-blue-2);overflow-x:auto;white-space:nowrap}

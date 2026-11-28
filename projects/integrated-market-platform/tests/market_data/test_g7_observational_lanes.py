@@ -16,6 +16,7 @@ from market_platform_foundation.market_data.lane_requirements import (  # noqa: 
 )
 from market_platform_foundation.market_data.observational_lanes import (  # noqa: E402
     ObservationalLaneRuntime,
+    aggressor_quality_for_provenance,
 )
 from market_platform_foundation.market_data.observational_state import (  # noqa: E402
     ObservationalStateStore,
@@ -155,6 +156,21 @@ class ObservationalLaneRuntimeTests(unittest.TestCase):
         cvd = self.lanes.build_cvd_payload("AAPL")
         self.assertFalse(cvd["available"])
         self.assertEqual(cvd["reason"], "INSUFFICIENT_TRADE_CLASSIFICATION")
+
+    def test_provider_native_aggressor_is_not_upgraded_to_exchange_native(self) -> None:
+        from market_platform_foundation.order_flow.aggressor import provenance_from_quality_label
+
+        self.assertEqual(aggressor_quality_for_provenance("EXCHANGE_NATIVE"), "tick")
+        self.assertEqual(aggressor_quality_for_provenance("PROVIDER_NATIVE"), "mixed")
+        self.assertEqual(aggressor_quality_for_provenance("UNKNOWN"), "neutral")
+        self.assertEqual(
+            provenance_from_quality_label(aggressor_quality_for_provenance("PROVIDER_NATIVE")).value,
+            "PROVIDER_NATIVE",
+        )
+        self.assertEqual(
+            provenance_from_quality_label(aggressor_quality_for_provenance("EXCHANGE_NATIVE")).value,
+            "EXCHANGE_NATIVE",
+        )
 
     def test_cvd_session_semantics_unchanged(self) -> None:
         from collections import deque

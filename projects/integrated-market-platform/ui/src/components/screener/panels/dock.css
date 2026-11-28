@@ -41,6 +41,7 @@
 .screener-panel-actions{display:flex;gap:2px}
 .screener-panel-actions button{width:24px;height:24px;border:1px solid transparent;border-radius:2px;padding:0;background:transparent;color:var(--scr-blue-173);font:inherit;font-size:12px;line-height:1;cursor:pointer}
 .screener-panel-actions button:hover{border-color:var(--scr-blue-104);background:var(--scr-blue-37);color:var(--scr-blue-264)}
+.screener-panel-actions button.text-action{width:auto;min-width:24px;padding:0 5px}
 .screener-panel-actions button:focus-visible{outline:2px solid var(--scr-blue-190);outline-offset:0}
 .screener-panel-body{display:flex;flex:1;flex-direction:column;gap:4px;min-height:0;padding:4px 8px;overflow:auto}
 .screener-panel-message{margin:0;padding:6px 0;color:var(--scr-blue-193)}

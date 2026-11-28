@@ -26,6 +26,8 @@ export type SpecialistSelection = {
   actions: PanelActions;
   /** Shows the AI Screener in the right rail's AI tab, opening the rail if it is closed. */
   openAiRail?: () => void;
+  /** Panels currently maximized inside the dock, for truthful Maximize/Restore controls. */
+  maximizedIds?: ReadonlySet<string>;
 };
 export type PanelActions = {
   close: (id: PanelId) => void;
@@ -181,9 +183,11 @@ type FrameProps = {
 
 /** Compact panel header: title, instrument · class · provider, state, and the panel's own clock. */
 export function PanelFrame({ id, detail, state, stateLabel, clock, instrumentScoped = true, children, decisionInputs }: FrameProps) {
-  const { row: selected, actions } = useSelection();
+  const { row: selected, actions, maximizedIds } = useSelection();
   const row = instrumentScoped ? selected : null;
   const title = PANEL_TITLES[id];
+  const isMaximized = maximizedIds?.has(id) ?? false;
+  const maximizeLabel = isMaximized ? "Restore" : "Maximize";
   const now = useDecisionNow(decisionInputs);
   const primary = decisionInputs?.find(item => item.capability === id);
   const effectiveState = primary ? currentFreshness(primary, now) : state;
@@ -201,8 +205,9 @@ export function PanelFrame({ id, detail, state, stateLabel, clock, instrumentSco
         <button type="button" onClick={() => actions.move(id, "split")} aria-label={`Split ${title} into its own column`} title="Own column">⫿</button>
         <button type="button" onClick={() => actions.resize(id, -48)} aria-label={`Narrow ${title}`} title="Narrow">−</button>
         <button type="button" onClick={() => actions.resize(id, 48)} aria-label={`Widen ${title}`} title="Widen">+</button>
-        {actions.maximize ? <button type="button" onClick={() => actions.maximize?.(id)} aria-label={`Maximize ${title}`} title="Maximize">Maximize</button> : null}
-        {actions.floatPanel ? <button type="button" onClick={() => actions.floatPanel?.(id)} aria-label={`Float ${title}`} title="Float">Float</button> : null}
+        {actions.maximize ? <button type="button" className="text-action" aria-pressed={isMaximized}
+          onClick={() => actions.maximize?.(id)} aria-label={`${maximizeLabel} ${title}`} title={maximizeLabel}>{maximizeLabel}</button> : null}
+        {actions.floatPanel ? <button type="button" className="text-action" onClick={() => actions.floatPanel?.(id)} aria-label={`Float ${title}`} title="Float">Float</button> : null}
         <button type="button" onClick={() => actions.close(id)} aria-label={`Close ${title}`} title="Close">×</button>
       </div>
     </header>

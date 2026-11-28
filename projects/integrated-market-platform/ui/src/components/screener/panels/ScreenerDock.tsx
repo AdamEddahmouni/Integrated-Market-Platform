@@ -12,7 +12,7 @@ import OptionsPanel from "./OptionsPanel";
 import RatesCurvePanel from "./RatesCurvePanel";
 import ShortSqueezePanel from "./ShortSqueezePanel";
 import OrderFlowPanel from "./OrderFlowPanel";
-import { floatPanel as floatDockPanel, resizePanel, toggleMaximize } from "../../../platform/dockActions";
+import { floatPanel as floatDockPanel, floatingBoxFor, resizePanel, toggleMaximize } from "../../../platform/dockActions";
 import { presentationForRestore, sanitizeDockviewJson } from "../../../platform/dockviewLayoutRules";
 import { LIVE_PANELS, PANEL_TITLES, PANELS } from "./registry";
 import { PanelErrorBoundary, PanelFrame, PanelMessage, reloadableLazy, SpecialistContext, useSelection, type PanelActions, type SpecialistSelection } from "./shared";
@@ -154,6 +154,7 @@ export default function ScreenerDock({ layout, row, quote, filters = [], screene
   const apiRef = useRef<DockviewApi | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState<PanelId[]>([]);
+  const [maximizedIds, setMaximizedIds] = useState<ReadonlySet<string>>(() => new Set<string>());
   const callbacks = useRef({ onOpenChange, onLayout });
   callbacks.current = { onOpenChange, onLayout };
   // The dock remounts per universe. Dockview's teardown can emit panel removals; they must not
@@ -225,6 +226,17 @@ export default function ScreenerDock({ layout, row, quote, filters = [], screene
     api.onDidRemovePanel(() => { emit(); persist(); });
     api.onDidLayoutChange(persist);
     api.onDidActivePanelChange(persist);
+    // Keep the visible Maximize/Restore control in sync even when Dockview's own
+    // tab menu changes the maximized group.
+    api.onDidMaximizedGroupChange?.(({ group, isMaximized }) => {
+      const id = group.panels[0]?.id;
+      if (!id) return;
+      setMaximizedIds((current) => {
+        const next = new Set(current);
+        if (isMaximized) next.add(id); else next.delete(id);
+        return next;
+      });
+    });
     // Restore: the saved arrangement when it names exactly the open panels, else a default arrangement.
     const saved = presentationForRestore(layout.dockview_layout) as { panels?: Record<string, unknown> } | null;
     let restored = false;
@@ -256,12 +268,14 @@ export default function ScreenerDock({ layout, row, quote, filters = [], screene
       resizePanel(apiRef.current?.getPanel(id)?.group, delta);
     },
     maximize: (id) => { toggleMaximize(apiRef.current?.getPanel(id)); },
-    floatPanel: (id) => { floatDockPanel(apiRef.current, apiRef.current?.getPanel(id)); },
+    floatPanel: (id) => {
+      floatDockPanel(apiRef.current, apiRef.current?.getPanel(id), floatingBoxFor(hostRef.current, window.innerHeight));
+    },
     open: openOrFocus,
   }), [focusPanel, openOrFocus]);
   const selection = useMemo<SpecialistSelection>(() => ({ row, universe, supportedPanels, settledId, quote, filters,
-    screenerScope: screenerScope ?? { universe, search: "", sort: "", descending: true, filters }, openInstrument, openNews, demand, actions, openAiRail }),
-  [row, universe, supportedPanels, settledId, quote, filters, screenerScope, openInstrument, openNews, demand, actions, openAiRail]);
+    screenerScope: screenerScope ?? { universe, search: "", sort: "", descending: true, filters }, openInstrument, openNews, demand, actions, openAiRail, maximizedIds }),
+  [row, universe, supportedPanels, settledId, quote, filters, screenerScope, openInstrument, openNews, demand, actions, openAiRail, maximizedIds]);
 
   return <SpecialistContext.Provider value={selection}>
     <div className="screener-dock-host" ref={hostRef}>

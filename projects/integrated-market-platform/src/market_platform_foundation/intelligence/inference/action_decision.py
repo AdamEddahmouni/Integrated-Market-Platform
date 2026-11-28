@@ -230,6 +230,7 @@ UNCERTAINTIES = {
     'CONDITION_NOT_MET': 'A supplied condition is not met.',
 }
 CAPABILITY_TEXT = {'QUOTE': 'quote', 'TECHNICALS': 'technical', 'ORDER_FLOW': 'order flow',
+                   'CVD': 'CVD', 'LEVEL2': 'level 2',
                    'NEWS': 'news', 'SENTIMENT': 'sentiment', 'FUNDAMENTALS': 'fundamental'}
 
 

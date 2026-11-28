@@ -39,6 +39,22 @@ class ReasoningWireTests(unittest.TestCase):
         self.assertIn('technical', value['rationale'])
         self.assertNotIn('150', value['rationale'])
 
+    def test_cvd_and_level2_capabilities_are_named_in_the_rationale(self):
+        candidate = copy.deepcopy(self.c)
+        candidate['current_market_evidence'] = [
+            dict(evidence_id='c', capability='CVD'),
+            dict(evidence_id='l', capability='LEVEL2'),
+        ]
+        candidate['reference_evidence'] = []
+        value = self.answer()
+        value['rationale']['basis_refs'] = ['c', 'l']
+        value['evidence_stance'] = {'c': 'SUPPORTING', 'l': 'SUPPORTING'}
+        value['uncertainties'] = []
+        text, _ = ad._render_reasoning(value, candidate, self.conditions)
+        self.assertIn('CVD evidence as supporting', text)
+        self.assertIn('level 2 evidence as supporting', text)
+        self.assertNotIn('supplied', text)
+
     def test_model_no_action_and_uncertainty_are_never_upgraded(self):
         p = self.answer('NO_ACTION')
         p['rationale']['assessment'] = 'MODEL_UNCERTAIN'

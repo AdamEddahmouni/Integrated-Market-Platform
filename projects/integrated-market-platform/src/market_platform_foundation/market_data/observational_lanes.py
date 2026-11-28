@@ -31,6 +31,16 @@ from .observational_state import ObservationalStateStore, QuoteSnapshot
 _CONTEXT_FORBIDDEN_TIMELINESS = frozenset({"REAL_TIME"})
 
 
+def aggressor_quality_for_provenance(provenance: str) -> str:
+    """Preserve vendor aggressor provenance; never upgrade it to exchange-native."""
+    normalized = str(provenance).strip().upper()
+    if normalized == "EXCHANGE_NATIVE":
+        return "tick"
+    if normalized == "PROVIDER_NATIVE":
+        return "mixed"
+    return "neutral"
+
+
 @dataclass(frozen=True, slots=True)
 class LaneProvenance:
     instrument_id: str
@@ -104,7 +114,7 @@ class ObservationalLaneRuntime:
             elif side == "BUY":
                 signed = abs(float(trade["quantity"]))
             provenance = str(trade.get("aggressor_provenance") or "")
-            quality = "tick" if provenance in {"PROVIDER_NATIVE", "EXCHANGE_NATIVE"} else "neutral"
+            quality = aggressor_quality_for_provenance(provenance)
             bars.append(
                 {
                     "bar_time": str(trade.get("event_time_ns", "")),
