@@ -162,7 +162,11 @@ class ControlledBarsService:
             from datetime import UTC, datetime, time as time_of_day, timedelta
             from zoneinfo import ZoneInfo
 
-            from market_platform_foundation.nyse_calendar import close_minutes, is_trading_day
+            from market_platform_foundation.nyse_calendar import (
+                close_minutes,
+                is_trading_day,
+                previous_trading_day,
+            )
 
             eastern = ZoneInfo("America/New_York")
             now = datetime.fromtimestamp(time.time_ns() / 1_000_000_000, UTC).astimezone(eastern)
@@ -185,7 +189,9 @@ class ControlledBarsService:
             ends: list[int] = []
             while len(ends) < 120:
                 if not is_trading_day(cursor.date()):
-                    day = cursor.date() - timedelta(days=1)
+                    # Skip holidays/weekends: the day before a session is not
+                    # necessarily a trading day (e.g. the day after Thanksgiving).
+                    day = previous_trading_day(cursor.date())
                     close = close_minutes(day)
                     cursor = datetime.combine(day, time_of_day(close // 60, close % 60), eastern)
                     continue
@@ -193,7 +199,7 @@ class ControlledBarsService:
                 while cursor > opening and len(ends) < 120:
                     ends.append(int(cursor.timestamp() * 1_000_000_000))
                     cursor -= timedelta(minutes=minutes)
-                day = cursor.date() - timedelta(days=1)
+                day = previous_trading_day(cursor.date())
                 close = close_minutes(day)
                 cursor = datetime.combine(day, time_of_day(close // 60, close % 60), eastern)
             ends.reverse()

@@ -51,6 +51,21 @@ class DemoConfigTests(unittest.TestCase):
     def _set_guard(self, path: Path) -> None:
         self._patch(cfg, "discover_guard", lambda: path)
 
+    def test_bundled_guard_is_discovered_without_portable_root(self) -> None:
+        """The guard must travel with the demo tooling for clean machines."""
+        self._set_env("IMP_DEMO_GUARD_PATH", None)
+        self._patch(cfg, "PORTABLE", None)
+        found = cfg.discover_guard(None)
+        self.assertIsNotNone(found)
+        self.assertEqual(found.resolve(), (TOOLS / "network_guard.py").resolve())
+        self.assertTrue(found.is_file())
+
+    def test_guard_override_still_wins_over_bundled_copy(self) -> None:
+        explicit = self.tmp / "explicit_guard.py"
+        explicit.write_text("pass\n", encoding="utf-8")
+        self._set_env("IMP_DEMO_GUARD_PATH", str(explicit))
+        self.assertEqual(cfg.discover_guard(None), explicit)
+
     def test_missing_guard_fails_closed(self) -> None:
         self._set_guard(self.tmp / "absent_guard.py")
         self._set_env("PF01_NETWORK_LOG", str(self.tmp / "network.log"))

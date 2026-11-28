@@ -84,6 +84,12 @@ def discover_guard(portable: Path | None = None) -> Path | None:
     override = _env("IMP_DEMO_GUARD_PATH")
     if override:
         return Path(override).expanduser()
+    # A bundled guard travels with the demo tooling, so an independent machine
+    # does not need the local portable workstation root. The portable-root
+    # copy stays available for existing sessions and is only a fallback.
+    bundled = Path(__file__).resolve().with_name("network_guard.py")
+    if bundled.is_file():
+        return bundled
     portable = portable or discover_portable_root()
     if portable is None:
         return None

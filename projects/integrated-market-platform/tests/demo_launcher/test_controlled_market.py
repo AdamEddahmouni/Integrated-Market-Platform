@@ -43,6 +43,31 @@ class ControlledBarsTests(unittest.TestCase):
             self.assertLessEqual(end.hour * 60 + end.minute, 16 * 60)
             self.assertEqual(start.date(), end.date())
 
+    def test_rth_scope_after_early_close_skips_non_trading_days(self) -> None:
+        """A day after a holiday must not ask for the holiday's session close."""
+        from datetime import date, datetime
+        from types import SimpleNamespace
+        from zoneinfo import ZoneInfo
+
+        import controlled_market
+
+        eastern = ZoneInfo("America/New_York")
+        fixed = datetime(2026, 11, 27, 20, 0, tzinfo=eastern)  # after the early close
+        fake_time = SimpleNamespace(time_ns=lambda: int(fixed.timestamp() * 1_000_000_000))
+        original_time = controlled_market.time
+        controlled_market.time = fake_time
+        self.addCleanup(setattr, controlled_market, "time", original_time)
+
+        series = ControlledBarsService().read("AAPL", timeframe="5m", scope="RTH")
+        self.assertEqual(series.state, "CURRENT")
+        self.assertEqual(len(series.bars), 120)
+        dates = {
+            datetime.fromtimestamp(bar.end_ns / 1_000_000_000, eastern).date()
+            for bar in series.bars
+        }
+        self.assertNotIn(date(2026, 11, 26), dates)  # Thanksgiving: not a session
+        self.assertIn(date(2026, 11, 25), dates)     # previous real trading day
+
     def test_registry_health_payload_is_explicitly_controlled(self) -> None:
         payload = Registry().to_dict()
         self.assertEqual(payload["connection"], "CONTROLLED_FIXTURE")
