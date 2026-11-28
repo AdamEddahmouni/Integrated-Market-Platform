@@ -43,7 +43,7 @@ export function PaperCandidateQueue({
             const selected = item.attention_id === selectedAttentionId;
             const tier = attentionTierState(item.tier);
             return (
-              <article key={item.attention_id} className={`paper-candidate tier-${item.tier ?? 2}${selected ? " selected" : ""}`} aria-selected={selected}>
+              <article key={item.attention_id} className={`paper-candidate tier-${item.tier ?? 2}${selected ? " selected" : ""}`} aria-current={selected ? "true" : undefined}>
                 <div className="card-head"><h3>{item.headline}</h3>{item.instrument_id ? <code>{item.instrument_id}</code> : null}</div>
                 <div className="paper-candidate-context">
                   <StatePill tone={tier.tone} label={tier.label} raw={tier.raw} size="sm" />

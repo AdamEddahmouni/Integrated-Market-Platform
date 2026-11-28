@@ -1712,7 +1712,10 @@ body.imp-resizing-dock {
 
 @media (max-width: 1024px) {
   .imp-app-header {
-    flex-wrap: nowrap;
+    /* Keep every control reachable: wrap the header instead of pushing the
+       shortcuts control past the viewport at ~1000 px recording widths. */
+    flex-wrap: wrap;
+    row-gap: 6px;
     padding: 8px 12px;
   }
 
