@@ -40,6 +40,13 @@ class LaunchDemoFailureTests(unittest.TestCase):
         setattr(target, name, value)
         self.addCleanup(setattr, target, name, old)
 
+    def test_vite_config_is_resolved_from_the_application_root(self) -> None:
+        outside_repository_launcher = self.tmp / "durable-launcher"
+        app = self.tmp / "application"
+        resolved = ld.vite_config_path(app)
+        self.assertEqual(resolved, app / "tools" / "demo_session12" / "vite.demo.config.ts")
+        self.assertNotIn(outside_repository_launcher.parts, resolved.parts)
+
     def test_partial_startup_rolls_back_owned_processes(self) -> None:
         manifest_path = self.tmp / "ownership" / "launch-manifest.json"
         self._patch(ld, "MANIFEST_PATH", manifest_path)

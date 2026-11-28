@@ -45,6 +45,15 @@ MANIFEST_PATH = cfg.OWNERSHIP_ROOT / "launch-manifest.json"
 TOOLS = Path(__file__).resolve().parent
 
 
+def vite_config_path(app: Path) -> Path:
+    """Resolve the Vite config from the application root, not the launcher copy.
+
+    The durable launcher lives outside the repository, where a config path
+    relative to __file__ cannot import ../../ui/vite.config.
+    """
+    return app / "tools" / "demo_session12" / "vite.demo.config.ts"
+
+
 def _backend_roles() -> list[dict[str, Any]]:
     return [
         {"role": "replay-backend", "port": cfg.REPLAY_PORT, "mode": "replay", "ui_port": cfg.REPLAY_UI_PORT},
@@ -324,7 +333,7 @@ def start(args: argparse.Namespace) -> int:
             cmd = [node, str(TOOLS / "demo_vite_launch.js"),
                    "--launch-session", session,
                    "--vite-bin", str(cfg.APP / "ui" / "node_modules" / "vite" / "bin" / "vite.js"),
-                   "--config", str(TOOLS / "vite.demo.config.ts")]
+                   "--config", str(vite_config_path(cfg.APP))]
             child_env = os.environ.copy()
             child_env.update({"IMP_DEMO_LAUNCH_SESSION": session,
                               "IMP_E2E_API_PORT": str(role["api_port"]),
