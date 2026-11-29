@@ -3,7 +3,7 @@
 Major milestones, taken from the git history. Hashes are the commits in this repository. The full story is in
 `docs/development-history/PROVENANCE.md` and the per-project work logs.
 
-## ist495-fa2026-final (2026-11-29)
+## ist495-fa2026-final (dated when the tag is created)
 
 The IST 495 Fall 2026 submission. Adds the public distribution files (license, notices, getting-started guide, data
 catalog, limitations, provenance) on top of the recorded demonstration build. No application code changed.

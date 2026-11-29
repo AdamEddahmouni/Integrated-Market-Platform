@@ -1,50 +1,118 @@
-# Market Trading Platform Workspace
+# Integrated Market Platform
 
-This repository is the public workspace for the trading, research, and
-platform projects maintained here.
+![Penn State IST 495 Internship](https://img.shields.io/badge/Penn%20State-IST%20495%20Internship-1E407C)
+![Fall 2026](https://img.shields.io/badge/term-Fall%202026-555555)
+![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)
+![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6)
+![React 18](https://img.shields.io/badge/React-18-61DAFB)
+![Quantitative Research](https://img.shields.io/badge/quantitative-research-6A1B9A)
+![Paper Trading](https://img.shields.io/badge/paper-trading-2E7D32)
 
-## Repository boundaries
+The Integrated Market Platform is a market research, financial analysis and paper trading platform developed throughout
+my IST 495 internship. The project originally focused on short-squeeze research and gradually expanded into a broader
+system incorporating market data, AI-assisted analysis, order flow, risk management and simulated trading.
 
-- This repository contains the full integrated trading platform with its
-  complete commit history merged under `projects/integrated-market-platform`
-  (consolidated from the former `integrated-market-intelligence-platform`
-  repository on 2026-09-04), plus monorepo snapshots of the governed ticker
-  metadata, equity data, and short-squeeze projects under `projects/`.
-- The remaining child repositories are unchanged at the workspace root with
-  their histories, remotes, and visibility settings intact. The snapshots
-  under `projects/` are the workspace copy.
-- `.worktrees/` contains disposable development worktrees and is intentionally
-  excluded from this monorepo.
+![Paper Command page in the controlled demo](projects/integrated-market-platform/docs/demo-assets/session12/DEMO-PAPER-COMMAND-SESSION12.jpeg)
 
-The integrated trading platform lives entirely in this repository now; the
-former child repository ([`integrated-market-intelligence-platform`](https://github.com/AdamEddahmouni/integrated-market-intelligence-platform)) is archived (read-only) and its `main` history is preserved as
-part of this repository's history.
+*Paper Command page, captured from the controlled demo on 2026-11-25 (recorded replay data, no real money). UI changes
+made on 2026-11-27 (Paper workstation updates, labels, headers, panel controls) are not in these captures yet. More
+captures are in [the demo assets folder](projects/integrated-market-platform/docs/demo-assets/session12/).*
 
-The workspace repository tracks the surrounding notes, documentation, project
-artifacts, and source trees. Local environments, generated output, and
-credentials are excluded.
+Nothing here places real trades. Paper mode fills orders against recorded or fixture prices, and Live mode only
+observes. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what is unfinished or only verified on my own machine.
 
-Several futures data files are present only as Git-LFS pointer stubs in this
-checkout; their underlying objects are not available locally. Those paths are
-excluded from the workspace snapshot rather than being published as unusable
-data. The associated source code and metadata remain tracked.
+## Quick Start
 
-## Safe synchronization
-
-The source-to-snapshot mapping and exact imported commits are recorded in
-`workspace-manifest.json`. Use the guarded workflow in
-[`docs/MONOREPO_WORKFLOW.md`](docs/MONOREPO_WORKFLOW.md) and run:
+You need CPython 3.11 and Git. The commands below are for Windows PowerShell, the only platform I have tested. The
+quickest check runs the eight IST 495 examples. They use
+the real application code on small, fixed inputs, with no network, server, account or API key.
 
 ```powershell
-python tools/monorepo_guard.py validate --remote
+git clone https://github.com/AdamEddahmouni/Integrated-Market-Platform-IST495.git
+cd Integrated-Market-Platform-IST495\projects\integrated-market-platform
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-academic.txt
+.\.venv\Scripts\python.exe examples\ist495\run_all.py
 ```
 
-Imports must be performed from a non-`main` parent branch. The guard refuses
-dirty parent trees, verifies child refs and visibility, rejects Gitlink
-snapshots, and confirms that child repositories are unchanged. Parent `main`
-is protected and requires the `Monorepo Guardrails / validate` check.
+All eight should print `OK`. Example 6 should end with realized P&L $8.00 and equity $100,008.00.
 
-The historical paper trail begins at
-[`docs/history/INDEX.md`](docs/history/INDEX.md). It records every commit
-reachable from every captured child-repository ref, with readable timelines and
-the complete JSONL ledger.
+To run the focused tests and the full browser demo, follow
+[docs/getting-started/INSTALL_AND_RUN.md](docs/getting-started/INSTALL_AND_RUN.md). The browser demo also needs
+Node.js and has only been run on my own workstation so far.
+
+## Features
+
+Each item below is backed by code in this repository and by a runnable example or a recorded demo scenario.
+
+- **Stock screener.** Filter and sort a US equity universe, with relative volume, float, short float and other
+  columns. Example 1 runs the screener fixture.
+- **Short-squeeze research.** A state model (`BASELINE`, `ARMED`, `IGNITION_WATCH`, `UNEVALUABLE`) that reports
+  which rules passed and refuses to invent a probability when evidence is missing. Example 2.
+- **Order flow and CVD.** Trades are classified buy or sell by the Lee-Ready and tick rules, with a confidence for
+  each, and summed into cumulative volume delta. Example 3.
+- **Level 2 order book.** A book engine that rebuilds depth from updates and invalidates itself on a sequence gap
+  instead of showing a wrong book. Example 4.
+- **AI decision gate.** Model proposals are checked against the evidence they cite. Unknown evidence, dollar amounts,
+  invented state and stale quotes are refused. Example 5.
+- **Autonomous Paper trading.** A controller that enters, holds and exits Paper positions on its own, within limits.
+  Example 6 re-runs the scenario the demo account was built from.
+- **Risk checks.** Orders that exceed the position or cash on hand are refused, and Paper orders can't reach a Live
+  ledger. Example 7.
+- **Portfolio accounting.** Exact decimal P&L and equity, with binary float prices refused. Example 8.
+- **Research workstation UI.** A React app with Demo, Paper and Live modes, instrument workspaces, charts, CVD, Level 2
+  and order flow panels. See the screenshots below.
+
+| Screener | CVD and order flow |
+|---|---|
+| ![Stock screener](projects/integrated-market-platform/docs/demo-assets/session12/DEMO-STOCK-DISCOVERY-SESSION12.jpeg) | ![CVD and order flow panels](projects/integrated-market-platform/docs/demo-assets/session12/DEMO-CVD-ORDERFLOW-SESSION12.jpeg) |
+
+*Both captured from the controlled demo on 2026-11-25. The demo serves fixture data, so some panels show
+"unavailable" on purpose.*
+
+## Architecture
+
+The platform is local-first. A Python 3.11 backend (`projects/integrated-market-platform/src/market_platform_foundation/`)
+exposes a UI API, and a React and Vite front end (`projects/integrated-market-platform/ui/`) talks to it. The session
+mode decides what is allowed: Demo replays fixtures and can't trade, Paper simulates fills, and Live is observe-only.
+The backend enforces the mode; the front end only displays it.
+
+| Folder | What it is |
+|---|---|
+| `projects/integrated-market-platform/` | The platform: backend, UI, tests, examples, tools and its own docs |
+| `projects/short-squeeze-project/` | The short-squeeze research engine the project started from (MIT) |
+| `projects/equity-data-v1-worktree/` | Equity data work imported as a snapshot |
+| `projects/governed-ticker-metadata-enrichment/` | Ticker metadata work imported as a snapshot |
+| `docs/` | Top-level guides, data catalog, development history |
+| `tools/`, `tests/` | Monorepo tooling and its tests |
+
+The full design is in [ARCHITECTURE.md](projects/integrated-market-platform/docs/architecture/ARCHITECTURE.md).
+
+## Research
+
+The short-squeeze work defines its evidence rules before any result is scored. Its methodologies, field semantics and
+limitations are documented in
+[METHODOLOGIES.md](projects/short-squeeze-project/short-squeeze-core/docs/METHODOLOGIES.md) and
+[LIMITATIONS.md](projects/short-squeeze-project/short-squeeze-core/docs/LIMITATIONS.md). Formulas used by the platform
+are listed in the [formula ledger](projects/integrated-market-platform/docs/research/FORMULA_LEDGER.md).
+
+Every data file in the repository is listed with its source and SHA-256 in the
+[data catalog](docs/reproducibility/DATA-CATALOG.md). Some of it is licensed market data; the catalog says which sets
+can be rebuilt and how.
+
+## Documentation
+
+- [Documentation index](docs/README.md): every guide by topic
+- [Install and run](docs/getting-started/INSTALL_AND_RUN.md)
+- [Limitations](docs/LIMITATIONS.md)
+- [Development history and provenance](docs/development-history/PROVENANCE.md)
+- [Changelog](CHANGELOG.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md)
+
+The repository keeps the project's full history from 2026-08-14 onward, about 2,500 commits. Older documents inside
+`projects/` were written as internal working notes and refer to my workstation; they are kept as history.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The short-squeeze project keeps its MIT license.
+Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

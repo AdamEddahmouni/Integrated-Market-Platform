@@ -23,12 +23,12 @@ Pinned in `projects/integrated-market-platform/requirements-academic.txt`.
 | Package | License |
 |---|---|
 | numpy | BSD-3-Clause (bundled parts: 0BSD, MIT, Zlib, CC0-1.0) |
-| scipy, scikit-learn, joblib, threadpoolctl, colorama | BSD-3-Clause |
+| scipy, scikit-learn, joblib, threadpoolctl, colorama, cloudpickle | BSD-3-Clause |
 | Pygments | BSD-2-Clause |
 | pymongo, tzdata | Apache-2.0 |
 | packaging | Apache-2.0 OR BSD-2-Clause |
 | dnspython | ISC |
-| pytest, pluggy, iniconfig | MIT |
+| pytest, pluggy, iniconfig, narwhals | MIT |
 
 ## JavaScript packages (`projects/integrated-market-platform/ui`, `e2e`)
 
