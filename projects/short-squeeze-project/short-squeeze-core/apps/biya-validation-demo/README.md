@@ -22,6 +22,9 @@ deterministic whitelist projection that builds a public case field by field from
 sources, rather than copying the internal case and deleting keys. A field added to the
 internal model is therefore absent from this page by default.
 
+The IST 495 distribution keeps the research conclusions and omits the vendor news and split entries
+from this export. The historical anchors refer to the original private input set.
+
 Regenerate the acquisition-derived normalization, amendment, public projection, and
 separate anchors from the repository root:
 

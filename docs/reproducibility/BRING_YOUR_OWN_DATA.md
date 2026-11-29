@@ -25,6 +25,7 @@ Everything runs without the removed files:
 | `projects/short-squeeze-project/short-squeeze-core/tests/fixtures/evaluation/*_boundary_evidence.jsonl` | IBKR historical bars behind the boundary evaluations | `scripts/generate_ibkr_cohort_phase_3a_fixtures.py`, own IBKR session |
 | `.../tests/fixtures/validation/outcome_amendment/biya_market_bars_*.jsonl`, `biya_news.jsonl` | Yahoo chart bars and news for the BIYA outcome case | `scripts/generate_phase_2v_outcome_anchors.py` |
 | `.../data/acquisition/biya/raw/{daily_market_bars,intraday_market_bars,corporate_actions,news}/`, `normalized/biya_*_market_dataset.json`, `normalized/biya_news_timing.json` | Yahoo bars and news for the BIYA case study | `scripts/acquisition/acquire_biya_history.py` |
+| `.../data/acquisition/biya/normalized/biya_corporate_actions.json` and `.../tests/fixtures/validation/outcome_amendment/biya_corporate_actions.jsonl` | Copies of a recorded Yahoo split | `scripts/generate_phase_2v_outcome_anchors.py` with licensed inputs |
 | `projects/*/evidence/market_data/{moomoo,ibkr,finviz}/` | provider capability and observation captures | `tools/ibkr/capture.py`, `tools/moomoo/`, own accounts |
 | `projects/*/evidence/live-captures/p21-*.jsonl` | moomoo live-observational captures | `tools/moomoo/`, own OpenD |
 | `projects/*/evidence/ui1/p31/*.png` | screenshots showing a live moomoo quote and order book | — |
