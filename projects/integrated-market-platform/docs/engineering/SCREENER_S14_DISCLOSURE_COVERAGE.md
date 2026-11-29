@@ -494,7 +494,7 @@ S12 tests updated only where S14 deliberately supersedes S12 behavior: the
 Senate provider state (`TERMS_ACCEPTANCE_REQUIRED`), House `available_at` (end
 of the Eastern filing day; retrieval kept separately), member filter ids
 (canonical, with S12 ids still accepted), and the narrowly extended state
-vocabulary. Validation results are in the PR and the [work log](WORK_LOG.md).
+vocabulary. The suite counts are in the tables above.
 
 ## Cloud acceptance
 

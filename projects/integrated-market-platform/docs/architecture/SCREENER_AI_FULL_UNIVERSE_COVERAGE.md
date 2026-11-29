@@ -115,8 +115,7 @@ cache-only.
 
 ## Opportunity shortlist
 
-Owner decision 5 of [2026-10-23](../platform/OWNER_DECISIONS_20261023.md):
-a fast numeric screen ranks the whole market, and only a shortlist sized to
+A fast numeric screen ranks the whole market, and only a shortlist sized to
 the model reaches it; the model still makes the final pick. On 2026-10-23 the
 local engine was given all 2,524 eligible equities one at a time and could not
 compare its 171 finalists inside its 8,192-token window.

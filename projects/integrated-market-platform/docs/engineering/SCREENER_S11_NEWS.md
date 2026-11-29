@@ -462,8 +462,7 @@ The AI Screener projects these canonical receipts and FinBERT scores as bounded
 NEWS/SENTIMENT reference evidence, with provider coverage, independent clocks
 and deterministic language-versus-observed-price/flow comparisons. Preview is
 cache-only; explicit Run refreshes shared sources once and reads instrument
-caches without acquisition. See the
-[OCT1-05 implementation and acceptance report](../superpowers/plans/2026-10-03-oct1-05-news-evidence-integration.md).
+caches without acquisition.
 
 The following S11 acceptance-era limitations retain their historical meaning.
 

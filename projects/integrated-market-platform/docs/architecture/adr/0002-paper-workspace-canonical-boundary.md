@@ -23,4 +23,3 @@ Paper Command surfaced candidates but direct submit would skip decision context,
 ## References
 
 - [PAPER_DECISION_LIFECYCLE.md](../PAPER_DECISION_LIFECYCLE.md)
-- [Command → Workspace handoff completion](../../superpowers/plans/2026-08-31-paper-command-workspace-handoff-completion.md)

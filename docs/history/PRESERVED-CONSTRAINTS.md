@@ -207,6 +207,7 @@ Program status and the architecture documents do not either.
 
 ## Backend application error log
 
-The backend application error log has no automatic size limit. The keeper's
-own restart log cap is a different limit. The keeper's platform-start log cap
-is a different limit as well.
+The current backend application error log has no automatic size limit. A
+separate design requirement says that a large application error log should
+receive an automatic size limit. The keeper restart-log cap is neither of
+those statements. The platform-start log cap is neither of those statements.

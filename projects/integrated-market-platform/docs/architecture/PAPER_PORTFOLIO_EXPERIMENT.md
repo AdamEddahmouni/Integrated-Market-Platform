@@ -1,7 +1,6 @@
 # Paper portfolio experiment
 
-Status: implemented (OCT1-09). Implementation report:
-[OCT1-09](../superpowers/plans/2026-10-06-oct1-09-100k-paper-portfolio.md).
+Status: implemented (OCT1-09).
 
 A Paper portfolio experiment is one explicit, persistent, simulated-capital
 account that starts with exactly $100,000.00 and is shared by every instrument

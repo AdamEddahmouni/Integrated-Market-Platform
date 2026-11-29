@@ -4,7 +4,7 @@ Local market operating workstation: **Demo** (fixture replay), **Paper**
 (internal simulation under env gates), **Live** (broker-observed read-only).
 **Live production execution is not authorized** in this repository.
 
-**Documentation:** [docs/README.md](docs/README.md) · [AGENTS.md](AGENTS.md) ·
+**Documentation:** [docs/README.md](docs/README.md) ·
 [Engineering Handbook](docs/engineering/ENGINEERING_HANDBOOK.md) ·
 [Architecture](docs/architecture/ARCHITECTURE.md) ·
 [Program Status](docs/platform/PROGRAM_STATUS.md) ·
@@ -47,7 +47,7 @@ gates, or reconciliation foundations.
 ## Validation cadence
 
 Manifest-driven validation replaces ad-hoc full-suite runs after every edit.
-Use the canonical developer router described in [AGENTS.md](AGENTS.md) and
+Use the canonical developer router described in
 [Developer Operating System](docs/engineering/DEVELOPER_OPERATING_SYSTEM.md).
 
 ```powershell

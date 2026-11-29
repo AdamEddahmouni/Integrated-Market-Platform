@@ -1,6 +1,6 @@
 # Which AI decides: free local or capped paid
 
-Owner decision 4 (2026-10-23, [OWNER_DECISIONS_20261023.md](../platform/OWNER_DECISIONS_20261023.md)): two AI
+Two AI
 options and one switch in Setup. The free option is the best local model for this PC (RTX 2070 Super, 8 GB;
 32 GB RAM). The paid option is the most cost-effective paid model, under a hard spending cap, and off by default.
 

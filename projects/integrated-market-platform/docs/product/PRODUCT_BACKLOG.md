@@ -24,4 +24,4 @@
 - On-chain live ingestion
 - Universal news score / single composite signal
 
-Track delivery in [WORK_LOG.md](../engineering/WORK_LOG.md) and [PROJECT_STATUS.md](../PROJECT_STATUS.md).
+Track delivery in [PROJECT_STATUS.md](../PROJECT_STATUS.md).

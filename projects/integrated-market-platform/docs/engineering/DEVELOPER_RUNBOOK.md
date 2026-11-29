@@ -242,4 +242,3 @@ on the current workload, FAST and FULL timing regressions are not classified. Ra
 - [PORTABLE_WORKSTATION.md](PORTABLE_WORKSTATION.md) — portable SSD source/runtime/backup boundaries  
 - [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) — shipped primary nav labels and UI patterns
 - [CURSOR_CLOUD_ENVIRONMENT.md](CURSOR_CLOUD_ENVIRONMENT.md) — cloud secrets **names** only  
-- [AGENTS.md](../../AGENTS.md) — agent entry and safety invariants

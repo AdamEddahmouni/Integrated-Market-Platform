@@ -26,5 +26,3 @@ Multiple overlapping identifiers caused confusion between routing handoffs, audi
 ## References
 
 - [DATA_CONTRACTS.md](../DATA_CONTRACTS.md)
-- [Source snapshot completion](../../superpowers/plans/2026-08-31-paper-decision-source-snapshot-completion.md)
-- [Source time completion](../../superpowers/plans/2026-09-01-paper-decision-source-time-completion.md)

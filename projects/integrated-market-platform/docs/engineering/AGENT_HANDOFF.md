@@ -24,7 +24,6 @@ Reconcile authoritative status after 2026-09-18 RTH Item 9 close (Lane 0) and fi
 
 - [PROGRAM_STATUS.md](../platform/PROGRAM_STATUS.md): **CURRENT_MAIN** `d06d57e7`; Item 9 **`2`/`3`** admitted RTH dates; **IMP-POST-RTH-CLOSE-08** landings [#282](https://github.com/AdamEddahmouni/market-trading-platform/pull/282)–[#285](https://github.com/AdamEddahmouni/market-trading-platform/pull/285)
 - [IMP_POST_RTH_CLOSE_08_LANE_G.md](IMP_POST_RTH_CLOSE_08_LANE_G.md) — Lane 0 closeout + date ledger + merged lane matrix
-- [WORK_LOG.md](WORK_LOG.md) five-package closure entry
 
 ## Honest gates
 
@@ -49,7 +48,7 @@ RECEIPTS_REWRITTEN=NO
 
 ## Validated
 
-- `python tools/check_docs_links.py` — run on Lane G doc set (see WORK_LOG)
+- `python tools/check_docs_links.py` — run on Lane G doc set
 - Item 9 `corpus-status` — **not** re-run in Lane G (Lane 0 authority recorded in closeout JSON)
 
 ## Evidence-sensitive state

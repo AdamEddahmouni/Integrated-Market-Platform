@@ -36,3 +36,5 @@ workspace ref set is retained separately for traceability.
 Limits and recorded results that are not restated in program status, the
 architecture documents, or `docs/LIMITATIONS.md` are in
 [PRESERVED-CONSTRAINTS.md](PRESERVED-CONSTRAINTS.md).
+Historical documents that still name an execution plan, the work log, or the 2026-10-23 owner-decision file are explained in
+[HISTORICAL-REFERENCES.md](HISTORICAL-REFERENCES.md).

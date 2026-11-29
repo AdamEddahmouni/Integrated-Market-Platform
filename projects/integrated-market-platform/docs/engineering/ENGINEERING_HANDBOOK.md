@@ -101,9 +101,8 @@ Work log for substantive changes; technical logs vs business audit — [OBSERVAB
 
 ## Documentation requirements
 
-- Substantive work → [WORK_LOG.md](WORK_LOG.md)
-- Behavior change → update authoritative architecture doc
-- Large feature → completion record in `docs/superpowers/plans/`
+- Behavior change → update the authoritative architecture doc
+- A limit that is not already in a spec, ADR, or operations page → [Preserved constraints](../../../../docs/history/PRESERVED-CONSTRAINTS.md)
 
 ## Definition of done
 

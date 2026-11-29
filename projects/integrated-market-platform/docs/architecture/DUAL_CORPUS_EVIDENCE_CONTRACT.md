@@ -66,4 +66,3 @@ API: `audit_research_contamination_run` → `CONTAMINATION_STATUS` `PASS` or `FA
 - Lane A recon: [IMP_DUAL_CORPUS_01_LANE_A_RECON.md](../engineering/IMP_DUAL_CORPUS_01_LANE_A_RECON.md)
 - Lane B historical RTH builder: [IMP_DUAL_CORPUS_01_LANE_B_HISTORICAL_RTH.md](../engineering/IMP_DUAL_CORPUS_01_LANE_B_HISTORICAL_RTH.md)
 - Lane C post-horizon labels: [IMP_DUAL_CORPUS_01_LANE_C.md](../engineering/IMP_DUAL_CORPUS_01_LANE_C.md)
-- Operator Notion sync snapshot: [IMP_DUAL_CORPUS_01_NOTION_SYNC.md](../engineering/IMP_DUAL_CORPUS_01_NOTION_SYNC.md)

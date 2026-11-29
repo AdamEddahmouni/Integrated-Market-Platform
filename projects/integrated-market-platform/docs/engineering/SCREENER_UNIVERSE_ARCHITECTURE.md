@@ -109,7 +109,7 @@ basis and provenance. Contextual relevance is not directional evidence or
 causality. Missing observations and unsupported relationships remain explicit;
 reference contexts withhold execution. Production daily-change fields lack
 compatible return windows and cannot produce confirming/conflicting conclusions.
-See the [OCT1-02 contract and evidence](../superpowers/plans/2026-10-02-oct1-02-cross-asset-connectivity.md).
+The comparison gate that this page does not restate is in [Preserved constraints](../../../../docs/history/PRESERVED-CONSTRAINTS.md).
 
 ## Intelligence layers — never universes
 

@@ -36,4 +36,4 @@ Paper: `canUsePaperActions`; Live: no mutations; Demo: read-only.
 
 vitest + build + validate changed.
 
-Reference: [mode-specific surfaces completion](../../superpowers/plans/2026-08-31-mode-specific-surfaces-completion.md).
+Reference: [ADR-0001](../../architecture/adr/0001-mode-specific-surfaces.md).

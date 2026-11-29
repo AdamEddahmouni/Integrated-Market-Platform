@@ -1,7 +1,6 @@
 # Automatic restart after a reboot or a frozen feed
 
-Owner decision 3 (2026-10-23, [OWNER_DECISIONS_20261023.md](../platform/OWNER_DECISIONS_20261023.md)):
-the platform, the collector and Moomoo OpenD restart unattended, the Paper controller resumes, and every
+The platform, the collector and Moomoo OpenD restart unattended, the Paper controller resumes, and every
 restart is logged for review. Fake money only.
 
 Status: built in rebuild step 4 (2026-10-24) on its branch. **Not deployed.** Nothing described here runs

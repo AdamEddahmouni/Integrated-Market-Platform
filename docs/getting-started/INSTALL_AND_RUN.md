@@ -13,7 +13,7 @@ environments or API keys. Section 6 says what has actually been verified and whe
 | **Git** | The demo launcher records the source revision with `git rev-parse HEAD`; a ZIP download fails that check | `git --version` |
 | Internet access during setup only | `pip install` and `npm ci` download dependencies | — |
 | About 1.5 GB free disk | Source, `.venv`, `ui\node_modules` | — |
-| A short clone folder (full path under 80 characters, for example `C:\src\Integrated-Market-Platform-IST495`) | Some tracked paths are 197 characters long, and the virtual environment adds deep paths of its own; Windows limits a path to 260 characters unless long paths are enabled | — |
+| A short clone folder (full path under 80 characters, for example `C:\src\Integrated-Market-Platform`) | Some tracked paths are 197 characters long, and the virtual environment adds deep paths of its own; Windows limits a path to 260 characters unless long paths are enabled | — |
 
 No API key, broker account, database or paid AI provider is needed. The demo makes **no** outbound network connections:
 both demo backends install a network guard, and the launcher refuses to report READY unless a test connection is
@@ -33,10 +33,10 @@ mkdir C:\src -Force
 cd C:\src
 ```
 ```powershell
-git clone -c core.longpaths=true https://github.com/AdamEddahmouni/Integrated-Market-Platform-IST495.git
+git clone -c core.longpaths=true https://github.com/AdamEddahmouni/Integrated-Market-Platform.git
 ```
 ```powershell
-cd Integrated-Market-Platform-IST495\projects\integrated-market-platform
+cd Integrated-Market-Platform\projects\integrated-market-platform
 ```
 
 Run every later command from `projects\integrated-market-platform`.

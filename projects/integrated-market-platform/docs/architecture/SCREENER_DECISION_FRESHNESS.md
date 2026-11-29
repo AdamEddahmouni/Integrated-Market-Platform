@@ -59,7 +59,7 @@ clock in the existing cache. Its provider event clock is therefore unknown,
 not copied from the newer price. It stays visible but cannot establish current
 bid/ask evidence. Unknown price clocks, delayed quotes, disconnects, future
 observations and aged quotes still fail the existing OCT1-03 gate.
-See the [controlled convergence receipt](../superpowers/plans/2026-10-07-screener-live-price-evidence.md).
+The last-price repair is recorded in [Preserved constraints](../../../../docs/history/PRESERVED-CONSTRAINTS.md).
 
 ## Bond dates
 

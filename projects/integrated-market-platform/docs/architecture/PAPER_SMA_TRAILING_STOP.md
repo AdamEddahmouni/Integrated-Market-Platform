@@ -258,7 +258,6 @@ before every run.
 - Evidence class `HISTORICAL_REPLAY`, status `REPLAY_EVALUATED`, calibration
   `NOT_CALIBRATED`. It is not prospective, Paper or live evidence.
 
-Results and limits: [OCT1-08 report](../superpowers/plans/2026-10-06-oct1-08-sma-trailing-stop.md).
 
 ## Limitations
 
@@ -299,6 +298,4 @@ pre-existing no-fill fallback is confined to non-portfolio fixture/legacy
 projections and has versioned identity semantics.
 
 Formula/policy version, completed-bar timing, monotonic clamps, deterministic
-safety precedence and explicit Paper handoff remain unchanged. See the
-[repair report](../superpowers/plans/2026-10-07-sma-position-epoch-scoping.md)
-for red regression, controlled two-position and restart evidence.
+safety precedence and explicit Paper handoff remain unchanged.

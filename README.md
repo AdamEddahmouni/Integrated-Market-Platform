@@ -1,7 +1,6 @@
-# Integrated Market Platform — Penn State IST 495 Internship
+# Integrated Market Platform
 
-![Penn State IST 495 Internship](https://img.shields.io/badge/Penn%20State-IST%20495%20Internship-1E407C)
-![Fall 2026](https://img.shields.io/badge/term-Fall%202026-555555)
+![Penn State Research Internship](https://img.shields.io/badge/Penn%20State-Research%20Internship-1E407C)
 ![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6)
@@ -9,9 +8,10 @@
 ![Quantitative Research](https://img.shields.io/badge/quantitative-research-6A1B9A)
 ![Paper Trading](https://img.shields.io/badge/paper-trading-2E7D32)
 
-The Integrated Market Platform is a market research, financial analysis and paper trading platform developed throughout
-my IST 495 internship. The project originally focused on short-squeeze research and gradually expanded into a broader
-system incorporating market data, AI-assisted analysis, order flow, risk management and simulated trading.
+An integrated market intelligence, quantitative research and AI-assisted paper trading platform developed during my
+Penn State research internship. It began as short-squeeze research and grew into a local system for market data,
+evidence-checked analysis, order flow, risk checks, and simulated trading. The short-squeeze engine remains in
+[`projects/short-squeeze-project`](projects/short-squeeze-project/).
 
 ![Paper Command page in the controlled demo](projects/integrated-market-platform/docs/demo-assets/session12/DEMO-PAPER-COMMAND-SESSION12.jpeg)
 
@@ -21,12 +21,13 @@ money. This public repository replays a labelled synthetic stand-in for those ba
 made on 2026-11-27 (Paper workstation updates, labels, headers, panel controls) are not in these captures yet. More
 captures are in [the demo assets folder](projects/integrated-market-platform/docs/demo-assets/session12/).*
 
-Nothing here places real trades. Paper mode only simulates fills, and Live mode only observes. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what is unfinished or only verified on my own machine.
+Nothing here places real trades. Paper mode only simulates fills, and Live mode only observes. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what is unfinished or only verified on my own machine. Limits recorded outside that page are in [docs/history/PRESERVED-CONSTRAINTS.md](docs/history/PRESERVED-CONSTRAINTS.md).
 
 ## Quick Start
 
 You need CPython 3.11 and Git. The commands below are for Windows PowerShell, the only platform I have tested. The
-quickest check runs the eight IST 495 examples. They use
+quickest check runs the eight examples documented in
+[examples/ist495/README.md](projects/integrated-market-platform/examples/ist495/README.md). They use
 the real application code on small, fixed inputs, with no network, server, account or API key.
 
 Clone into a short folder such as `C:\src`. A few data files have paths of nearly 200 characters, and Windows limits
@@ -36,14 +37,14 @@ keep `-c core.longpaths=true` in the clone command.
 ```powershell
 mkdir C:\src -Force
 cd C:\src
-git clone -c core.longpaths=true https://github.com/AdamEddahmouni/Integrated-Market-Platform-IST495.git
-cd Integrated-Market-Platform-IST495\projects\integrated-market-platform
+git clone -c core.longpaths=true https://github.com/AdamEddahmouni/Integrated-Market-Platform.git
+cd Integrated-Market-Platform\projects\integrated-market-platform
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-academic.txt
 .\.venv\Scripts\python.exe examples\ist495\run_all.py
 ```
 
-All eight should print `OK`. Example 6 should end with realized P&L $8.00 and equity $100,008.00.
+All eight should print `OK`. On the fixed inputs, example 6 should end with realized P&L $8.00 and equity $100,008.00.
 
 To run the focused tests and the full browser demo, follow
 [docs/getting-started/INSTALL_AND_RUN.md](docs/getting-started/INSTALL_AND_RUN.md). The browser demo also needs
@@ -123,7 +124,11 @@ synthetic replay stand-in and explains how to use your own licensed copies.
 
 - [Documentation index](docs/README.md): every guide by topic
 - [Install and run](docs/getting-started/INSTALL_AND_RUN.md)
+- [Examples](projects/integrated-market-platform/examples/ist495/README.md)
+- [Research](#research)
 - [Limitations](docs/LIMITATIONS.md)
+- [Preserved constraints](docs/history/PRESERVED-CONSTRAINTS.md)
+- [License](#license)
 - [Development history and provenance](docs/development-history/PROVENANCE.md)
 - [Changelog](CHANGELOG.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md)
 

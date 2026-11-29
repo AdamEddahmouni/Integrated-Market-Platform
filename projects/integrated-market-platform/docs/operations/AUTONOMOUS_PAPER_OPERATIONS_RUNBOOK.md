@@ -212,7 +212,7 @@ trades real capital regardless, and `LIVE-001` and every Live gate are unchanged
 
 ## Escalation
 
-Record an incident in [WORK_LOG.md](../engineering/WORK_LOG.md) if it is significant. Keep the
+Keep the
 audit history: `paper_automation_events`, intents, decision traces and ledger events are
 append-only and are not rewound to tidy up. A test that touches ordering must use disposable
 state, never the owner's Paper account.

@@ -2,7 +2,6 @@
 
 **Date:** YYYY-MM-DD  
 **Status:** Complete | Partial  
-**Tracking:** [WORK_LOG.md](../WORK_LOG.md)
 
 ## Objective
 

@@ -119,6 +119,6 @@ See [MODE_AUTHORITY.md](MODE_AUTHORITY.md) and [THREAT_MODEL.md](THREAT_MODEL.md
 
 ## Key references
 
-- Mode-specific surfaces: [completion record](../superpowers/plans/2026-08-31-mode-specific-surfaces-completion.md)
+- Mode-specific surfaces: [ADR-0001](adr/0001-mode-specific-surfaces.md)
 - Platformization: [roadmap](../research/PLATFORMIZATION_ROADMAP.md)
 - Validation: [VALIDATION_ARCHITECTURE.md](../engineering/VALIDATION_ARCHITECTURE.md)

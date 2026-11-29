@@ -22,5 +22,4 @@ Each primary route uses `Mode*Route` → dedicated `Demo*Page`, `Paper*Page`, `L
 
 ## References
 
-- [Mode-specific surfaces completion](../../superpowers/plans/2026-08-31-mode-specific-surfaces-completion.md)
 - [ARCHITECTURE.md](../ARCHITECTURE.md)

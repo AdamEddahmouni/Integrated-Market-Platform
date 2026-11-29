@@ -333,13 +333,11 @@ See [DATA_CONTRACTS.md](DATA_CONTRACTS.md) for timestamp and ID rules.
 - Manual orders (`correlation_id === client_order_id`)
 - Old draft versions without `sourceContext`
 
-## Completion records (historical)
+## Related decisions
 
-- [Command → Workspace handoff](../superpowers/plans/2026-08-31-paper-command-workspace-handoff-completion.md)
-- [Decision cockpit](../superpowers/plans/2026-08-31-paper-workspace-decision-cockpit-completion.md)
-- [Portfolio history](../superpowers/plans/2026-08-31-paper-portfolio-decision-history-completion.md)
-- [Source snapshot](../superpowers/plans/2026-08-31-paper-decision-source-snapshot-completion.md)
-- [Source time](../superpowers/plans/2026-09-01-paper-decision-source-time-completion.md)
+- [Paper workspace boundary](adr/0002-paper-workspace-canonical-boundary.md)
+- [Portfolio history limits](../../../../docs/history/PRESERVED-CONSTRAINTS.md)
+- [Source snapshot and source time](adr/0003-correlation-provenance-snapshot-semantics.md)
 
 ## Code map
 

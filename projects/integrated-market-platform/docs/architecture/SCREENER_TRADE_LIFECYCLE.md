@@ -2,8 +2,7 @@
 
 Authoritative contract for the trader-facing lifecycle view in the AI Screener:
 selected candidate → evidence → decision → entry → position → stop → exit → P&L →
-history. Completion record:
-[OCT1-10 report](../superpowers/plans/2026-10-06-oct1-10-trade-lifecycle-screener.md).
+history.
 
 ## Purpose and boundary
 

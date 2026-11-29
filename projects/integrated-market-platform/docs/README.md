@@ -11,13 +11,10 @@ When documents disagree, resolve in this order (highest first):
 
 1. **Safety invariants** — [MODE_AUTHORITY.md](architecture/MODE_AUTHORITY.md), [SECURITY.md](engineering/SECURITY.md), env gates in [CONFIGURATION.md](engineering/CONFIGURATION.md)
 2. **Always-on agent operating rules** — repo-root `.cursor/rules/imp-*.mdc` and [AGENT_OPERATING_SYSTEM.md](engineering/AGENT_OPERATING_SYSTEM.md)
-3. **[AGENTS.md](../AGENTS.md)** — agent entry point (plus repo-root `AGENTS.md`)
-4. **Scoped agent files** — `ui/AGENTS.md`, `src/market_platform_foundation/paper/AGENTS.md`
 5. **Architecture** — [ARCHITECTURE.md](architecture/ARCHITECTURE.md) and linked specs
 6. **Engineering handbook & SOPs** — [ENGINEERING_HANDBOOK.md](engineering/ENGINEERING_HANDBOOK.md), [sops/](engineering/sops/)
 7. **Current product/engineering specs** — `docs/superpowers/specs/`, BUILD specs in `docs/engineering/*_V1.md`
-8. **Completion records** — `docs/superpowers/plans/*-completion.md` (historical snapshots of delivered work)
-9. **Work log** — [WORK_LOG.md](engineering/WORK_LOG.md) (chronological change record)
+8. **Limits not restated in the specs** — [Preserved constraints](../../../docs/history/PRESERVED-CONSTRAINTS.md)
 
 If two documents at the same layer conflict, identify the conflict and reconcile
 it in the authoritative doc — do not silently choose.
@@ -28,7 +25,7 @@ it in the authoritative doc — do not silently choose.
 |-------|---------|
 | **Authoritative** | Describes current expected behavior; update when behavior changes |
 | **Supporting** | Deep reference, BUILD specs, provider docs |
-| **Historical** | Plans, completion records, ADRs — preserve; link forward to current docs |
+| **Historical** | ADRs, and limits collected in [Preserved constraints](../../../docs/history/PRESERVED-CONSTRAINTS.md) |
 | **Superseded** | Replaced; header points to replacement |
 
 ---
@@ -41,7 +38,7 @@ it in the authoritative doc — do not silently choose.
 | Agent operating system (models, parallelism, worktrees, handoff) | [AGENT_OPERATING_SYSTEM.md](engineering/AGENT_OPERATING_SYSTEM.md) |
 | Current workstation status (2026-11-06) | [CURRENT_STATUS_20261106.md](platform/CURRENT_STATUS_20261106.md) |
 | Historical program status (last verified 2026-11-02) | [PROGRAM_STATUS.md](platform/PROGRAM_STATUS.md) |
-| Historical owner decisions (2026-10-23; policy remains where not superseded) | [OWNER_DECISIONS_20261023.md](platform/OWNER_DECISIONS_20261023.md) |
+| Limits not restated in the architecture or operations pages | [Preserved constraints](../../../docs/history/PRESERVED-CONSTRAINTS.md) |
 | FTEP / Paper-validation doctrine | [IMP_SCOPE_FTEP_PAPER_VALIDATION_DOCTRINE.md](architecture/IMP_SCOPE_FTEP_PAPER_VALIDATION_DOCTRINE.md) |
 | Developer operating system | [DEVELOPER_OPERATING_SYSTEM.md](engineering/DEVELOPER_OPERATING_SYSTEM.md) |
 | Developer runbook (current commands) | [DEVELOPER_RUNBOOK.md](engineering/DEVELOPER_RUNBOOK.md) |
@@ -67,7 +64,6 @@ it in the authoritative doc — do not silently choose.
 | Demo / Paper / Live safety | [MODE_AUTHORITY.md](architecture/MODE_AUTHORITY.md) |
 | Engineering rules | [ENGINEERING_HANDBOOK.md](engineering/ENGINEERING_HANDBOOK.md) |
 | AI agent workflow | [AI_AGENT_GUIDE.md](engineering/AI_AGENT_GUIDE.md) |
-| Work log | [WORK_LOG.md](engineering/WORK_LOG.md) |
 | Terminology | [GLOSSARY.md](GLOSSARY.md) |
 
 ---
@@ -90,7 +86,6 @@ Order-flow chart navigation and captured-history contract:
 | IMP-DUAL-CORPUS-01 Lane A recon | [IMP_DUAL_CORPUS_01_LANE_A_RECON.md](engineering/IMP_DUAL_CORPUS_01_LANE_A_RECON.md) |
 | IMP-DUAL-CORPUS-01 Lane B historical RTH | [IMP_DUAL_CORPUS_01_LANE_B_HISTORICAL_RTH.md](engineering/IMP_DUAL_CORPUS_01_LANE_B_HISTORICAL_RTH.md) |
 | IMP-DUAL-CORPUS-01 Lane C post-horizon labels | [IMP_DUAL_CORPUS_01_LANE_C.md](engineering/IMP_DUAL_CORPUS_01_LANE_C.md) |
-| IMP-DUAL-CORPUS-01 Notion sync summary | [IMP_DUAL_CORPUS_01_NOTION_SYNC.md](engineering/IMP_DUAL_CORPUS_01_NOTION_SYNC.md) |
 | Item 9 calibration protocol V1 | [ITEM9_CALIBRATION_PROTOCOL_V1.md](architecture/ITEM9_CALIBRATION_PROTOCOL_V1.md) |
 | Item 9 Paper validation acceptance V1 | [ITEM9_PAPER_VALIDATION_ACCEPTANCE_V1.md](architecture/ITEM9_PAPER_VALIDATION_ACCEPTANCE_V1.md) |
 | Common Opportunity Contract | [OPPORTUNITY_CONTRACT.md](architecture/OPPORTUNITY_CONTRACT.md) |
@@ -175,7 +170,6 @@ Order-flow chart navigation and captured-history contract:
 
 - [checklists/](engineering/checklists/) — quick verification lists
 - [templates/](engineering/templates/) — completion, handoff, task contract, bug report
-- [prompts/](engineering/prompts/) — reusable AI task templates
 
 ---
 
@@ -198,7 +192,7 @@ Order-flow chart navigation and captured-history contract:
 
 | Topic | Document |
 |-------|----------|
-| Mode-specific surfaces (completion) | [completion record](superpowers/plans/2026-08-31-mode-specific-surfaces-completion.md) |
+| Mode-specific surfaces | [ADR-0001](architecture/adr/0001-mode-specific-surfaces.md) |
 | UX wireframes | [product/ux/](product/ux/) |
 | Product backlog | [PRODUCT_BACKLOG.md](product/PRODUCT_BACKLOG.md) |
 
@@ -233,8 +227,6 @@ MATLAB consumes Research Export v1 JSON. The overnight Parquet-bridge blueprint 
 
 | Topic | Location |
 |-------|----------|
-| Implementation plans | `docs/superpowers/plans/` |
-| Completion records | `docs/superpowers/plans/*-completion.md` |
 | BUILD specifications | `docs/engineering/*_V1.md` |
 | Phase evidence | `docs/engineering/EVIDENCE_01*.md` |
 | ADRs | [architecture/adr/](architecture/adr/) |

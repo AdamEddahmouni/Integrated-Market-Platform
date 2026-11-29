@@ -210,8 +210,6 @@ The same `handoff` is the only way the
 draft. Automation calls the service method directly; the HTTP route and its
 `paper.order.submit` capability are unchanged.
 
-Acceptance and integration evidence:
-[OCT1-06 report](../superpowers/plans/2026-10-04-oct1-06-action-decision.md).
 OCT1-07 scheduling and OCT1-09 experimental Paper campaign are outside this contract.
 
 ## Deterministic risk exit (OCT1-08)

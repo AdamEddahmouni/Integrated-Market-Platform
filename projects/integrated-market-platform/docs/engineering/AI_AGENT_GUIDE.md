@@ -4,11 +4,9 @@
 
 ## First reads (new session)
 
-1. [AGENTS.md](../../AGENTS.md)
 2. [AGENT_OPERATING_SYSTEM.md](AGENT_OPERATING_SYSTEM.md)
 3. [DEVELOPER_OPERATING_SYSTEM.md](DEVELOPER_OPERATING_SYSTEM.md)
 4. [MODE_AUTHORITY.md](../architecture/MODE_AUTHORITY.md) if touching Paper/Live
-5. [WORK_LOG.md](WORK_LOG.md) — recent changes (newest first)
 
 ## Establish baseline
 
@@ -56,7 +54,7 @@ Fix root cause. Add regression test for bugs.
 
 ## Documentation
 
-Substantive work → [WORK_LOG.md](WORK_LOG.md) before ending turn (enforced by Cursor rule).
+Substantive work → update the authoritative architecture doc. A limit that is not already in a spec, ADR, or operations page goes to [Preserved constraints](../../../../docs/history/PRESERVED-CONSTRAINTS.md).
 
 ## Validation reporting
 
@@ -69,15 +67,11 @@ Report exact commands and results — never claim tests you did not run.
 3. Implement in coherent increments
 4. Run changed validation before closure and full validation once at closure
 5. Update authoritative docs (not only completion record)
-6. Work log entry per increment
+6. Update the authoritative doc for that increment
 
 ## Avoid duplicate architecture
 
 Link to [ARCHITECTURE.md](../architecture/ARCHITECTURE.md) and handbooks — do not create parallel spec files.
-
-## Prompt templates
-
-Reusable task starters: [prompts/](prompts/)
 
 ## Model selection
 

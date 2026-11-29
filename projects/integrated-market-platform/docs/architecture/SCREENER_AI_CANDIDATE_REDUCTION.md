@@ -319,14 +319,13 @@ The UI shows engine/model, shared daily budget where available, packet/cost
 estimate, selected/intake counts, cutoff and expiry. Supporting, conflicting,
 weak, missing, blocked and uncertainty sections are inspectable. Candidate
 navigation uses the existing investigation callback even outside the loaded
-table page. Controlled browser evidence is recorded in the existing
-[OCT1-04 plan](../superpowers/plans/2026-10-02-oct1-04-ai-screener.md).
+table page.
 
 This contract is SOFTWARE_CONTROLLED and remains subject to provider
 availability, source clocks, unknown publication cadence and workstation
 clock limitations. No empirical claim is made by a passing fixture or local
-provider test. [OCT1-05](../superpowers/plans/2026-10-03-oct1-05-news-evidence-integration.md)
-adds bounded canonical NEWS/SENTIMENT references and deterministic comparisons,
+provider test. [S11 news](../engineering/SCREENER_S11_NEWS.md)
+states the bounded canonical NEWS/SENTIMENT references and deterministic comparisons,
 with prompt `screener.ai_candidate_reduction.v2` and mandatory grounded conflict
 disclosure. Cached coverage and story/model provenance are inspectable; News
 drilldown selects the candidate in Screener even outside the loaded page.

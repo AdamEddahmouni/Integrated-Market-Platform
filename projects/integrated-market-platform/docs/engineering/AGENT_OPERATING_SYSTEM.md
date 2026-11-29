@@ -15,17 +15,13 @@ When instructions conflict, reconcile explicitly. Do not silently pick one.
 
 1. **Safety invariants** — [MODE_AUTHORITY.md](../architecture/MODE_AUTHORITY.md), [SECURITY.md](SECURITY.md), env gates
 2. **Always-on Cursor rules** — repo-root `.cursor/rules/imp-*.mdc` (identity, model, parallelism, evidence, git)
-3. **Agent routers** — repo-root [AGENTS.md](../../../../AGENTS.md), this tree's [AGENTS.md](../../AGENTS.md), scoped `ui/` and `paper/` AGENTS files
 4. **This operating system** — rules + skills + this index
 5. **Developer command plane** — [DEVELOPER_OPERATING_SYSTEM.md](DEVELOPER_OPERATING_SYSTEM.md)
 6. **Subsystem SOPs and architecture** — [docs/README.md](../README.md)
 7. **Task prompt / skill** — bounded workflow
 8. **Agent-local decisions** — must not contradict 1–6
 
-Machine-readable model/parallelism policy:
-[../../../../.cursor/model-routing.json](../../../../.cursor/model-routing.json)
-(IMP copy, kept identical:
-[../../.cursor/model-routing.json](../../.cursor/model-routing.json))
+Model policy: [AI_MODEL_STRATEGY.md](AI_MODEL_STRATEGY.md).
 
 ## What is a rule vs a skill vs a doc
 

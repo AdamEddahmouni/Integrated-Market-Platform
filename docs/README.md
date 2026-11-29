@@ -13,7 +13,7 @@ were kept where they were written so the history and links stay intact.
 | Data provenance | [reproducibility/DATA-CATALOG.md](reproducibility/DATA-CATALOG.md) | [donor and fixture map](DONOR_FIXTURE_MAP.md) |
 | Testing | [short-squeeze testing](../projects/short-squeeze-project/short-squeeze-core/docs/TESTING.md) | `python tools/imp.py validate --help` in `projects/integrated-market-platform` |
 | Troubleshooting | [getting-started, section 5](getting-started/INSTALL_AND_RUN.md#5-troubleshooting) | [developer runbook](../projects/integrated-market-platform/docs/engineering/DEVELOPER_RUNBOOK.md) |
-| Development history | [development-history/PROVENANCE.md](development-history/PROVENANCE.md) | [history index](history/INDEX.md), [IMP work log](../projects/integrated-market-platform/docs/engineering/WORK_LOG.md), [monorepo workflow](MONOREPO_WORKFLOW.md) |
+| Development history | [development-history/PROVENANCE.md](development-history/PROVENANCE.md) | [history index](history/INDEX.md), [preserved constraints](history/PRESERVED-CONSTRAINTS.md), [historical references](history/HISTORICAL-REFERENCES.md), [monorepo workflow](MONOREPO_WORKFLOW.md) |
 | Limitations | [LIMITATIONS.md](LIMITATIONS.md) | |
 | Contributing, security, license | [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md) | [LICENSE](../LICENSE), [NOTICE](../NOTICE), [third-party notices](../THIRD_PARTY_NOTICES.md), [changelog](../CHANGELOG.md) |
 

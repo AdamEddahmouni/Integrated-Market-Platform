@@ -5,10 +5,9 @@
 ## Documentation
 
 - [ ] Authoritative doc updated if behavior/architecture changed
-- [ ] [WORK_LOG.md](WORK_LOG.md) entry (substantive work)
 - [ ] `python tools/imp.py test affected` and `python tools/check_docs_links.py`
-- [ ] Completion record if large feature (`docs/superpowers/plans/*-completion.md`)
-- [ ] No stale plan checkboxes claiming incomplete for shipped work
+- [ ] A limit that is not already in a spec, ADR, or operations page is added to [Preserved constraints](../../../../docs/history/PRESERVED-CONSTRAINTS.md)
+- [ ] No kept document claims a shipped behavior is still incomplete
 - [ ] `python tools/imp.py closure` / FULL are **not** required for docs-only PRs
 
 ## UI

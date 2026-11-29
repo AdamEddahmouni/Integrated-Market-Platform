@@ -290,7 +290,7 @@ Tests: `ScreenerCommandPalette.test.tsx` covers the matching, and the page suite
 
 ## 6. Acceptance for this document
 
-The register is complete when every ID is either implemented with its test, or explicitly deferred with a recorded reason in this document and a linked decision in [WORK_LOG.md](WORK_LOG.md). Closing an item without the stated "done when" evidence is not a closure.
+The register is complete when every ID is either implemented with its test, or explicitly deferred with a recorded reason in this document. Closing an item without the stated "done when" evidence is not a closure.
 
 For the Screener, that includes `cd ui && npm run check:browser`: a change under `ui/src/components/screener/**` is not closed until that gate passes and its report is attached, because the browser checks in §5.8 to §5.10 are the only ones a unit test cannot make.
 
