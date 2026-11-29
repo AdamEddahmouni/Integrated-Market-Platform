@@ -9,8 +9,10 @@ from squeeze_core.research.summaries import (
 )
 
 from .test_batch import complete_entry, request, write_registry
+from tests.biya_byod import requires_recorded_biya_inputs
 
 
+@requires_recorded_biya_inputs
 def test_rule_frequencies_preserve_counts_denominators_and_exact_rates(tmp_path):
     batch = run_research_batch(request(), write_registry(tmp_path, (complete_entry(),)))
     summary = build_rule_frequency_summary(batch)

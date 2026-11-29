@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "evaluation"
 sys.path.insert(0, str(ROOT / "scripts"))
 from generate_phase_3a_anchors import _hash, build_anchor_results, generate  # noqa: E402
+from tests.biya_byod import requires_recorded_biya_inputs
 
 
 REQUIRED = {
@@ -40,6 +41,7 @@ def test_all_required_phase_3a_anchors_are_present():
     assert REQUIRED == set(_recorded())
 
 
+@requires_recorded_biya_inputs
 def test_named_anchor_results_regenerate_deterministically_and_match():
     first = build_anchor_results()
     second = build_anchor_results()
@@ -48,6 +50,7 @@ def test_named_anchor_results_regenerate_deterministically_and_match():
         assert _hash(first[name]) == _hash(second[name]) == recorded[name]
 
 
+@requires_recorded_biya_inputs
 def test_full_fixture_generation_is_byte_identical():
     generate()
     first = {path.name: path.read_bytes() for path in FIXTURES.iterdir() if path.is_file()}

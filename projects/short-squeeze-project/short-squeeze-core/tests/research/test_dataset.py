@@ -3,8 +3,10 @@ from squeeze_core.research.dataset import build_research_dataset, filter_researc
 from squeeze_core.research.models import ResearchCaseClassification
 
 from .test_batch import complete_entry, request, write_registry
+from tests.biya_byod import requires_recorded_biya_inputs
 
 
+@requires_recorded_biya_inputs
 def test_dataset_preserves_case_policy_rules_provenance_and_stable_ids(tmp_path):
     batch = run_research_batch(request(), write_registry(tmp_path, (complete_entry(),)))
     first = build_research_dataset(batch)
@@ -20,6 +22,7 @@ def test_dataset_preserves_case_policy_rules_provenance_and_stable_ids(tmp_path)
     assert row.row_id
 
 
+@requires_recorded_biya_inputs
 def test_classification_filters_preserve_canonical_rows(tmp_path):
     dataset = build_research_dataset(
         run_research_batch(request(), write_registry(tmp_path, (complete_entry(),)))

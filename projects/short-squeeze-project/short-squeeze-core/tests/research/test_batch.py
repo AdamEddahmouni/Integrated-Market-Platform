@@ -18,6 +18,7 @@ from squeeze_core.serialization import canonical_json_bytes
 
 from .helpers import AS_OF, BASE_EVALUATION
 from .test_models import entry
+from tests.biya_byod import requires_recorded_biya_inputs
 
 
 def write_registry(tmp_path, entries):
@@ -71,6 +72,7 @@ def complete_entry(case_id="CASE-A", symbol="BIYA"):
     )
 
 
+@requires_recorded_biya_inputs
 def test_batch_builds_complete_case_without_changing_phase_3a_rules(tmp_path):
     registry_path = write_registry(tmp_path, (complete_entry(),))
     before = serialize_candidate_evaluation(BASE_EVALUATION)

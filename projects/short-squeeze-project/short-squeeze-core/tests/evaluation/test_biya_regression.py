@@ -3,6 +3,7 @@ from squeeze_core.evaluation import RuleCategory, RuleOutcome, serialize_candida
 from squeeze_core.evaluation.evaluator import evaluate_candidate
 
 from .biya_helpers import EARLIEST, LATEST, POLICY, by_rule, request
+from tests.biya_byod import requires_recorded_biya_inputs
 
 
 def _evaluate(as_of):
@@ -17,6 +18,7 @@ def test_biya_both_boundaries_build_and_are_distinct_and_deterministic():
     assert serialize_candidate_evaluation(latest) == serialize_candidate_evaluation(_evaluate(LATEST))
 
 
+@requires_recorded_biya_inputs
 def test_biya_momentum_is_evaluated_only_where_historical_inputs_support_it():
     for boundary in (EARLIEST, LATEST):
         rules = by_rule(_evaluate(boundary))
@@ -54,6 +56,7 @@ def test_biya_short_pressure_missingness_never_becomes_failure_or_zero():
         )
 
 
+@requires_recorded_biya_inputs
 def test_biya_news_timing_and_reverse_split_context_are_preserved():
     for boundary in (EARLIEST, LATEST):
         evaluation = _evaluate(boundary)

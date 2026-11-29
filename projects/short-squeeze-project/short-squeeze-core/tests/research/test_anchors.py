@@ -7,6 +7,7 @@ from scripts.generate_phase_3b_anchors import (
     build_anchor_results,
     generate,
 )
+from tests.biya_byod import requires_recorded_biya_inputs
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,6 +34,7 @@ def test_required_anchor_inventory_is_complete():
     assert required <= set(ANCHOR_NAMES)
 
 
+@requires_recorded_biya_inputs
 def test_named_anchors_regenerate_deterministically_and_match_metadata():
     expected = json.loads(METADATA.read_text(encoding="utf-8"))["anchors"]
     first = build_anchor_results()
@@ -42,6 +44,7 @@ def test_named_anchors_regenerate_deterministically_and_match_metadata():
         assert anchor_hash(first[name]) == anchor_hash(second[name]) == expected[name]
 
 
+@requires_recorded_biya_inputs
 def test_generator_repeated_run_returns_same_metadata():
     assert generate() == generate()
 
