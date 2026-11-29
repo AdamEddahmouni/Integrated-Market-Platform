@@ -100,7 +100,8 @@ them is in the examples.
   Finance, moomoo, Finviz and Kraken were removed from the whole history, because I could not establish the right to
   redistribute them. Their checksums, adapters and acquisition scripts stay.
   [BRING_YOUR_OWN_DATA.md](reproducibility/BRING_YOUR_OWN_DATA.md) lists what was removed and how to use your own
-  copies.
+  copies. One exception: two short-squeeze evaluation fixtures keep one Yahoo bar, one split record and five news
+  headlines each; that section of BRING_YOUR_OWN_DATA.md says why.
 - **The Paper replay uses synthetic bars.** The BIYA 1-minute bars behind the replay, the demo and the Paper
   examples are a seeded synthetic stand-in with the recorded file's schema and calendar. They are labelled
   `synthetic-replay` and are not market observations.
