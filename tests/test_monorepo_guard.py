@@ -1,3 +1,4 @@
+import json
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from tools.monorepo_guard import (
     validate_manifest_data,
     validate_snapshot_entries,
     validate_snapshot_parity,
+    validate_repository,
 )
 
 
@@ -160,6 +162,39 @@ class MonorepoGuardTests(unittest.TestCase):
                 child,
             )
         self.assertIn("declared snapshot overlay path exists in neither", str(raised.exception))
+
+    def test_public_mode_skips_only_the_origin_check(self):
+        parent, _child = self._init_repos()
+        (parent / "workspace-manifest.json").write_text(json.dumps({
+            "version": 1,
+            "parent": {"repository": "owner/private-parent", "visibility": "private"},
+            "projects": [{
+                "id": "example",
+                "source_path": "example",
+                "snapshot_path": "projects/example",
+                "source_remote": "https://github.com/owner/repo.git",
+                "source_ref": "main",
+                "source_commit": "a" * 40,
+                "expected_visibility": "private",
+                "source_policy": "unchanged",
+            }],
+        }), encoding="utf-8")
+        (parent / "projects" / "example").mkdir(parents=True)
+        (parent / "projects" / "example" / "app.py").write_text("code\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=parent, check=True)
+        subprocess.run(["git", "commit", "-qm", "snapshot"], cwd=parent, check=True)
+
+        with self.assertRaises(GuardError) as raised:
+            validate_repository(parent, ci=True)
+        self.assertIn("origin must be https://github.com/owner/private-parent.git", str(raised.exception))
+        validate_repository(parent, ci=True, public=True)
+
+        (parent / "projects" / "example" / "app.py").unlink()
+        subprocess.run(["git", "add", "-A"], cwd=parent, check=True)
+        subprocess.run(["git", "commit", "-qm", "empty snapshot"], cwd=parent, check=True)
+        with self.assertRaises(GuardError) as raised:
+            validate_repository(parent, ci=True, public=True)
+        self.assertIn("missing snapshot: projects/example", str(raised.exception))
 
 
 if __name__ == "__main__":

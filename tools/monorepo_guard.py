@@ -265,8 +265,11 @@ def _source_state(source: Path) -> tuple[str, str, str]:
     )
 
 
-def validate_repository(root: Path, *, ci: bool = False, remote: bool = False) -> None:
-    """Validate parent structure and, locally, child source contracts."""
+def validate_repository(root: Path, *, ci: bool = False, remote: bool = False, public: bool = False) -> None:
+    """Validate parent structure and, locally, child source contracts.
+
+    ``public`` is for the public IST 495 copy of this history: it is not the parent repository named in the
+    manifest, so the origin check is skipped. Every structural check still runs."""
 
     manifest = _load_manifest(root)
     actual_root = Path(_git(root, "rev-parse", "--show-toplevel")).resolve()
@@ -275,7 +278,7 @@ def validate_repository(root: Path, *, ci: bool = False, remote: bool = False) -
 
     expected_remote = f"https://github.com/{manifest['parent']['repository']}.git"
     actual_remote = _git(root, "remote", "get-url", "origin", check=False)
-    if not actual_remote or normalize_remote_url(actual_remote) != normalize_remote_url(expected_remote):
+    if not public and (not actual_remote or normalize_remote_url(actual_remote) != normalize_remote_url(expected_remote)):
         raise GuardError(f"origin must be {expected_remote}, found {actual_remote}")
 
     for project in manifest["projects"]:
@@ -399,6 +402,7 @@ def _parser() -> argparse.ArgumentParser:
     validate = subparsers.add_parser("validate")
     validate.add_argument("--ci", action="store_true")
     validate.add_argument("--remote", action="store_true")
+    validate.add_argument("--public", action="store_true")
 
     importer = subparsers.add_parser("import")
     importer.add_argument("project_id")
@@ -411,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
     try:
         if args.command == "validate":
-            validate_repository(root, ci=args.ci, remote=args.remote)
+            validate_repository(root, ci=args.ci, remote=args.remote, public=args.public)
             print("monorepo validation passed")
         else:
             import_project(root, args.project_id, args.source_ref)

@@ -1,11 +1,13 @@
-name: Monorepo Guardrails
+# Public copy of the private monorepo-guardrails workflow: the same lint, manifest, snapshot, history-ledger
+# and guard-test checks. Only the check that origin is the private parent repository is skipped (--public).
+name: Public Guardrails
 
 on:
   push:
   pull_request:
 
 concurrency:
-  group: monorepo-guardrails-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-${{ github.event_name }}
+  group: public-guardrails-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -22,7 +24,7 @@ jobs:
         id: get_actionlint
         uses: ./.github/actions/install-actionlint
       - name: Lint root workflow files
-        run: ${{ steps.get_actionlint.outputs.executable }} -color .github/workflows/imp-validate.yml .github/workflows/imp-python.yml .github/workflows/monorepo-guardrails.yml
+        run: ${{ steps.get_actionlint.outputs.executable }} -color .github/workflows/imp-validate.yml .github/workflows/imp-python.yml .github/workflows/public-guardrails.yml
         shell: bash
 
   validate:
@@ -38,7 +40,7 @@ jobs:
           python-version: "3.11"
 
       - name: Validate workspace manifest and snapshots
-        run: python tools/monorepo_guard.py validate --ci
+        run: python tools/monorepo_guard.py validate --ci --public
 
       - name: Validate committed history audit
         run: python tools/generate_history_ledger.py validate --ci
