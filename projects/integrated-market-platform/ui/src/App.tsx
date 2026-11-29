@@ -333,11 +333,11 @@ export function WorkstationShell({ mode, onUiMode, readiness }: WorkstationShell
   }, [panelId]);
   const utility: "settings" | "diagnostics" | null =
     path === "/settings" ? "settings" : path === "/diagnostics/provider" ? "diagnostics" : null;
-
   useEffect(() => {
+    if (contextQuery.isLoading) return;
     if (path === "/") navigate(mode === "PAPER" ? "/command" : "/screener", { replace: true });
     else if (path === "/command" && mode !== "PAPER") navigate("/screener", { replace: true });
-  }, [mode, navigate, path]);
+  }, [contextQuery.isLoading, mode, navigate, path]);
 
   useEffect(() => {
     if (path !== "/command" || location.hash !== "#autonomous-activity") return;
@@ -968,6 +968,7 @@ function ProductEntry() {
   // deliberate switch after that still holds until the backend session moves.
   const backendMode = modeForContext(contextQuery.data?.as_of_context);
   const appliedBackendMode = useRef<Mode | null>(null);
+  const effectiveMode = backendMode && appliedBackendMode.current !== backendMode ? backendMode : uiMode;
   useEffect(() => {
     if (!backendMode || appliedBackendMode.current === backendMode) return;
     appliedBackendMode.current = backendMode;
@@ -980,11 +981,11 @@ function ProductEntry() {
         className="platform-shell-root platform-atmosphere"
         data-testid="platform-shell"
         data-platform-shell="open"
-        data-ui-mode={uiMode}
+        data-ui-mode={effectiveMode}
         data-readiness={readiness.state}
         data-shell-epoch="1"
       >
-        <WorkstationShell mode={uiMode} onUiMode={changeMode} readiness={readiness} />
+        <WorkstationShell mode={effectiveMode} onUiMode={changeMode} readiness={readiness} />
       </div>
     </PlatformStateProvider>
   );

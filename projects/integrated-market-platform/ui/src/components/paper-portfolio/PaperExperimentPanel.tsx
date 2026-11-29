@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  usePaperAutomationReportQuery,
   useClosePaperExperimentMutation,
   useCreatePaperExperimentMutation,
   usePaperEquityHistoryQuery,
   usePaperTradesInfiniteQuery,
 } from "../../api/hooks";
 import type { PaperPortfolioResponse, PaperTrade } from "../../api/schemas";
+import { humanizeEnum } from "../../state/semanticState";
 import { CopyableIdentifier } from "../imp-ui/CopyableIdentifier";
 import { OperatorActionButton } from "../operator-action/OperatorActionButton";
+import { RecordedDecisionDetails, recordedAction } from "../paper/RecordedDecisionDetails";
 import { PaperEquityHistoryChart } from "./PaperEquityHistoryChart";
 import {
   UNAVAILABLE,
@@ -76,13 +79,17 @@ export function PaperExperimentCreate({ canAct }: { canAct: boolean }) {
   );
 }
 
-function TradeRow({ trade, currency, onViewTrace }: { trade: PaperTrade; currency: string; onViewTrace: Props["onViewTrace"] }) {
-  const [open, setOpen] = useState(false);
+function TradeRow({ trade, currency, open, onToggle, detailId }: {
+  trade: PaperTrade;
+  currency: string;
+  open: boolean;
+  onToggle: () => void;
+  detailId: string;
+}) {
   const realized = trade.position_effect === "OPEN" || trade.position_effect === "ADD"
     ? null
     : formatSignedMoney(trade.realized_pnl_delta_minor, currency);
   return (
-    <>
       <tr>
         <td>{formatNs(trade.fill_time_ns)}</td>
         <th scope="row">{trade.symbol}</th>
@@ -94,46 +101,73 @@ function TradeRow({ trade, currency, onViewTrace }: { trade: PaperTrade; currenc
         <td className="num">{realized ? <Signed amount={realized} /> : "—"}</td>
         <td>{decisionSourceLabel(trade.decision_source)}</td>
         <td>
-          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="portfolio-action-secondary" aria-expanded={open}
+            aria-controls={open ? detailId : undefined} onClick={onToggle}>
             {open ? "Hide decision" : "View decision"}
           </button>
         </td>
       </tr>
-      {open ? (
-        <tr className="experiment-trade-lineage">
-          <td colSpan={10}>
-            <p>
-              Simulated fill ({trade.fill_kind}) of {trade.filled_quantity}
-              {trade.requested_quantity ? ` of ${trade.requested_quantity} requested` : ""}. Commission{" "}
-              {formatMoney(trade.commission_minor, currency)}, fees {formatMoney(trade.fees_minor, currency)}. Position
-              after fill: {trade.position_after} sh.
-            </p>
-            <dl className="experiment-lineage">
-              <div><dt>Order</dt><dd><CopyableIdentifier value={trade.order_id} /></dd></div>
-              <div><dt>Fill</dt><dd><CopyableIdentifier value={trade.fill_id} /></dd></div>
-              {trade.risk_decision_id ? (
-                <div><dt>Risk decision</dt><dd><CopyableIdentifier value={trade.risk_decision_id} /></dd></div>
-              ) : null}
-              {trade.lineage_refs.map((ref) => (
-                <div key={`${ref.kind}:${ref.id}`}>
-                  <dt>{ref.kind.replace(/_/g, " ").toLowerCase()}</dt>
-                  <dd><CopyableIdentifier value={ref.id} /></dd>
-                </div>
-              ))}
-            </dl>
-            <button type="button" onClick={() => onViewTrace(trade.intent_id ?? undefined, trade.order_id)}>
-              Open execution trace
-            </button>
-          </td>
-        </tr>
-      ) : null}
-    </>
+  );
+}
+
+function TradeDecision({ trade, currency, onViewTrace, detailId }: {
+  trade: PaperTrade;
+  currency: string;
+  onViewTrace: Props["onViewTrace"];
+  detailId: string;
+}) {
+  const report = usePaperAutomationReportQuery(Boolean(trade.decision_id));
+  const decision = trade.decision_id
+    ? report.data?.recent_decisions?.find((item) => item.decision_id === trade.decision_id && item.instrument_id === trade.instrument_id)
+    : undefined;
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    section.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView?.({ block: "nearest" });
+  }, [trade.fill_id]);
+
+  return (
+    <section className="experiment-trade-detail" id={detailId} tabIndex={-1} ref={section} aria-labelledby={detailId + "-heading"}>
+      <header>
+        <div>
+          <h3 id={detailId + "-heading"}>{trade.symbol} decision and simulated fill</h3>
+          <p>{decision ? recordedAction(decision.action_state) : decisionSourceLabel(trade.decision_source)} · {formatNs(trade.fill_time_ns)}</p>
+        </div>
+        <button type="button" className="portfolio-action-secondary" onClick={() => onViewTrace(trade.intent_id ?? undefined, trade.order_id)}>
+          Open execution trace
+        </button>
+      </header>
+      <dl className="experiment-trade-facts">
+        <div><dt>Order result</dt><dd>{humanizeEnum(trade.side)} {trade.filled_quantity} shares at {formatMoney(trade.fill_price_minor, currency)}</dd></div>
+        <div><dt>Portfolio impact</dt><dd>{trade.position_before != null ? `${trade.position_before} → ` : "Position after fill "}{trade.position_after} shares · {humanizeEnum(trade.position_effect)}</dd></div>
+        <div><dt>Realized P&amp;L change</dt><dd><Signed amount={formatSignedMoney(trade.realized_pnl_delta_minor, currency)} /></dd></div>
+        <div><dt>Commission and fees</dt><dd>{formatMoney(trade.commission_minor + trade.fees_minor, currency)}</dd></div>
+      </dl>
+      {decision ? <RecordedDecisionDetails decision={decision} currency={currency} /> : (
+        <p>{trade.decision_id && report.isLoading ? "Loading the saved decision…" : "Detailed reasoning is unavailable for this fill. The execution trace shows the recorded order and risk steps."}</p>
+      )}
+      <details className="recorded-decision-technical">
+        <summary>Order and fill references</summary>
+        <dl className="experiment-lineage">
+          <div><dt>Order</dt><dd><CopyableIdentifier value={trade.order_id} /></dd></div>
+          <div><dt>Fill</dt><dd><CopyableIdentifier value={trade.fill_id} /></dd></div>
+          {trade.risk_decision_id && <div><dt>Risk check</dt><dd><CopyableIdentifier value={trade.risk_decision_id} /></dd></div>}
+          {trade.lineage_refs.map((ref) => (
+            <div key={ref.kind + ":" + ref.id}><dt>{humanizeEnum(ref.kind)}</dt><dd><CopyableIdentifier value={ref.id} /></dd></div>
+          ))}
+        </dl>
+        <p>Requested {trade.requested_quantity ?? "unavailable"} · approved {trade.approved_quantity ?? "unavailable"} · filled {trade.filled_quantity}</p>
+        <details><summary>Raw fill record</summary><pre>{JSON.stringify(trade, null, 2)}</pre></details>
+      </details>
+    </section>
   );
 }
 
 export function PaperExperimentPanel({ data, canAct, onViewTrace }: Props) {
   const experiment = data.experiment;
   const valuation = data.valuation;
+  const [selectedFill, setSelectedFill] = useState<string | null>(null);
+  const detailId = useId();
   const close = useClosePaperExperimentMutation();
   const [confirmingCloseId, setConfirmingCloseId] = useState<string | null>(null);
   const confirmingClose = Boolean(experiment && confirmingCloseId === experiment.experiment_id);
@@ -153,6 +187,7 @@ export function PaperExperimentPanel({ data, canAct, onViewTrace }: Props) {
   const active = experiment.status === "ACTIVE";
   const nowMs = Math.floor(valuation.valuation_cutoff_ns / 1_000_000);
   const trades = tradesQuery.data?.pages.flatMap((page) => page.trades) ?? [];
+  const selectedTrade = trades.find((trade) => trade.fill_id === selectedFill);
   const tradeTotal = tradesQuery.data?.pages[0]?.total_count ?? 0;
   const snapshots = equityQuery.data?.snapshots ?? [];
   const summary: Array<{ label: string; value: string | SignedMoney; lead?: boolean }> = [
@@ -180,13 +215,12 @@ export function PaperExperimentPanel({ data, canAct, onViewTrace }: Props) {
     <section className="panel experiment-panel" aria-labelledby="experiment-heading" data-testid="experiment-panel">
       <header className="experiment-header">
         <div>
-          <p className="experiment-eyebrow">OCT1-09 PAPER EXPERIMENT · SIMULATED CAPITAL</p>
-          <h2 id="experiment-heading">{experiment.name}</h2>
+          <p className="experiment-eyebrow">PAPER EXPERIMENT · SIMULATED CAPITAL</p>
+          <h2 id="experiment-heading">{data.boundary.market_data.mode === "FIXTURE_REPLAY" ? "Recorded paper experiment" : experiment.name}</h2>
           <p className="experiment-identity">
             <span data-testid="experiment-status">{experiment.status}</span>
             <CopyableIdentifier value={experiment.experiment_id} />
             <span>Started {formatNs(experiment.created_at_ns)}</span>
-            <span>Evidence class {experiment.evidence_class}</span>
           </p>
         </div>
         {active && canAct ? (
@@ -313,7 +347,9 @@ export function PaperExperimentPanel({ data, canAct, onViewTrace }: Props) {
             </thead>
             <tbody>
               {trades.map((trade) => (
-                <TradeRow key={trade.fill_id} trade={trade} currency={currency} onViewTrace={onViewTrace} />
+                <TradeRow key={trade.fill_id} trade={trade} currency={currency} detailId={detailId}
+                  open={selectedFill === trade.fill_id}
+                  onToggle={() => setSelectedFill((id) => id === trade.fill_id ? null : trade.fill_id)} />
               ))}
             </tbody>
           </table>
@@ -327,6 +363,7 @@ export function PaperExperimentPanel({ data, canAct, onViewTrace }: Props) {
           </p>
         </div>
       )}
+      {selectedTrade && <TradeDecision trade={selectedTrade} currency={currency} onViewTrace={onViewTrace} detailId={detailId} />}
 
       <details className="experiment-assumptions" data-testid="experiment-assumptions">
         <summary>Fill, cost and slippage assumptions</summary>

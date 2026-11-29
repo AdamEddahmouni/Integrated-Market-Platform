@@ -349,12 +349,16 @@ const helper = createColumnHelper<ScreenerRow>();
  * context failures render the replay-safe Screener shell instead. This keeps
  * the Screener present without reusing a current quote as historical data.
  */
-export function ScreenerPage({ sessionGate, embedded = false }: { sessionGate?: ScreenerSessionGate; embedded?: boolean } = {}) {
+export function ScreenerPage({ sessionGate, embedded = false, controlledProjection = false }: {
+  sessionGate?: ScreenerSessionGate;
+  embedded?: boolean;
+  controlledProjection?: boolean;
+} = {}) {
   if (sessionGate) return <ScreenerReplaySurface gate={sessionGate} embedded={embedded} />;
-  return <ScreenerCurrentMarketPage embedded={embedded} />;
+  return <ScreenerCurrentMarketPage embedded={embedded} controlledProjection={controlledProjection} />;
 }
 
-function ScreenerCurrentMarketPage({ embedded = false }: { embedded?: boolean }) {
+function ScreenerCurrentMarketPage({ embedded, controlledProjection }: { embedded: boolean; controlledProjection: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -1679,6 +1683,8 @@ function ScreenerCurrentMarketPage({ embedded = false }: { embedded?: boolean })
       <span>Quotes {!streamingQuotes ? "none · publication data" : universe === "FUTURES" && quoteLabel === "unavailable" && quoteReasons.includes("MOOMOO_QUOTE_NOT_ENTITLED") ? "unavailable · entitlement required" : quoteLabel}</span>
       <span title={sessionTitle}>Session {session}</span>
       <span>Universe {firstPage?.universe_as_of ? <>as of {clock(firstPage.universe_as_of, universe)} (<Age iso={firstPage.universe_as_of} /> ago)</> : "unavailable"}</span>
-      <span title={firstPage?.provider_health[0]?.state}>Source {firstPage?.provider_health[0] ? codeWords(firstPage.provider_health[0].state).toLowerCase() : "checking"} · {sourceLabel(activeSpec?.source)}</span>{picked.size ? <span>{picked.size} selected</span> : null}</footer>
+      {controlledProjection ? <span>Source · Controlled fixture</span> :
+        <span title={firstPage?.provider_health[0]?.state}>Source {firstPage?.provider_health[0] ? codeWords(firstPage.provider_health[0].state).toLowerCase() : "checking"} · {sourceLabel(activeSpec?.source)}</span>}
+      {picked.size ? <span>{picked.size} selected</span> : null}</footer>
   </section>;
 }

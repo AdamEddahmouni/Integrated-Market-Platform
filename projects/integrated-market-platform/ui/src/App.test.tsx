@@ -386,6 +386,15 @@ describe("Lane A unified shell", () => {
     expect(screen.getByLabelText("Screener probe")).toBe(probe);
   });
 
+  it("keeps a direct Command route when the backend opens a Paper session", async () => {
+    pushContext(paperContext());
+    window.history.replaceState({}, "", "/command");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Paper Command" })).toBeVisible();
+    expect(window.location.pathname).toBe("/command");
+  });
+
   it("preserves the shell, route, and Screener state when the UI mode changes", async () => {
     await renderShell();
     const shell = screen.getByTestId("platform-shell");

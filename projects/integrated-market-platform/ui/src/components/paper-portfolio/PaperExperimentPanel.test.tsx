@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../api/hooks", () => ({
+  usePaperAutomationReportQuery: () => ({ data: undefined, isLoading: false }),
   useCreatePaperExperimentMutation: () => ({
     mutate: mocks.create,
     isPending: false,
@@ -139,7 +140,7 @@ describe("PaperExperimentPanel", () => {
 
   it("shows the experiment identity and every summary value from the server valuation", () => {
     renderPanel(experimentPortfolio());
-    expect(screen.getByText("OCT1-09 PAPER EXPERIMENT · SIMULATED CAPITAL")).toBeInTheDocument();
+    expect(screen.getByText("PAPER EXPERIMENT · SIMULATED CAPITAL")).toBeInTheDocument();
     expect(screen.getByTestId("experiment-status")).toHaveTextContent("ACTIVE");
     expect(metric("Initial capital")).toHaveTextContent("$100,000.00");
     expect(metric("Cash")).toHaveTextContent("$79,200.00");
@@ -241,13 +242,15 @@ describe("PaperExperimentPanel", () => {
     expect(rows[1]).toHaveTextContent("+$200.00");
     expect(rows[1]).toHaveTextContent("Operator ticket (no governed decision)");
     expect(rows[2]).toHaveTextContent("BUY");
-    expect(rows[2]).toHaveTextContent("Governed AI decision");
+    expect(rows[2]).toHaveTextContent("Recorded system decision");
     expect(rows[2]).toHaveTextContent("$0.00");
     fireEvent.click(within(rows[2]).getByRole("button", { name: "View decision" }));
     expect(screen.getByText("AD-1")).toBeInTheDocument();
     expect(screen.getByText("RUN-1")).toBeInTheDocument();
     expect(screen.getByText("RISK-1")).toBeInTheDocument();
-    expect(screen.getByText(/Simulated fill \(SIMULATED_FILL\) of 100 of 100 requested/)).toBeInTheDocument();
+    expect(screen.getByText(/Detailed reasoning is unavailable for this fill/)).toBeVisible();
+    expect(screen.getByText("Order and fill references").parentElement).not.toHaveAttribute("open");
+    expect(screen.getByText("RISK-1")).not.toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Open execution trace" }));
     expect(onViewTrace).toHaveBeenCalledWith("INT", "ORD");
   });

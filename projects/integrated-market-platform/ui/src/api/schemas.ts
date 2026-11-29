@@ -1811,11 +1811,13 @@ export const PaperTradeSchema = z.object({
   side: z.string(),
   filled_quantity: z.number(),
   requested_quantity: nullableNumber.optional(),
+  approved_quantity: nullableNumber.optional(),
   fill_price_minor: z.number(),
   fill_time_ns: z.number(),
   commission_minor: z.number(),
   fees_minor: z.number(),
   position_effect: z.string(),
+  position_before: nullableNumber.optional(),
   position_after: z.number(),
   realized_pnl_delta_minor: z.number(),
   decision_source: z.string(),
@@ -2076,6 +2078,7 @@ export const PaperTraceResponseSchema = z.object({
   as_of_context: AsOfContextSchema,
   trace: z.object({
     trace_kind: z.string().optional(),
+    data_mode: z.string().optional(),
     correlation_id: z.string().nullable().optional(),
     correlation: z.object({
       intent_id: z.string().nullable().optional(),

@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import type { PaperEquityHistoryResponse } from "../../api/schemas";
+import { formatMoney } from "./paperExperimentPresentation";
 
-const money = (minor: number) => `$${(minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const stamp = (ns: number) => new Date(ns / 1_000_000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Data-derived equity history only; no interpolation is presented as a recorded state. */
@@ -8,7 +9,19 @@ export function PaperEquityHistoryChart({ snapshots, currency }: {
   snapshots: PaperEquityHistoryResponse["snapshots"];
   currency: string;
 }) {
+  const figure = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(900);
   const points = snapshots.filter((row) => row.equity_minor != null).sort((left, right) => left.captured_at_ns - right.captured_at_ns);
+  const hasSeries = points.length >= 2;
+  useEffect(() => {
+    const element = figure.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setWidth(Math.max(240, Math.min(1200, Math.round(entry.contentRect.width))));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasSeries]);
   if (points.length < 2) return null;
   const values = points.map((row) => row.equity_minor!);
   const rawMin = Math.min(...values);
@@ -16,26 +29,25 @@ export function PaperEquityHistoryChart({ snapshots, currency }: {
   const padding = Math.max(100, (rawMax - rawMin) * 0.12);
   const min = rawMin - padding;
   const max = rawMax + padding;
-  const width = 900;
-  const height = 240;
-  const left = 78;
+  const height = width < 520 ? 190 : 240;
+  const left = 92;
   const right = 18;
   const top = 18;
   const bottom = 34;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
-  const x = (index: number) => left + (points.length === 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
+  const x = (index: number) => left + index / (points.length - 1) * plotWidth;
   const y = (value: number) => top + (max - value) / (max - min) * plotHeight;
   const line = points.map((row, index) => `${x(index)},${y(row.equity_minor!)}`).join(" ");
   const area = `${left},${top + plotHeight} ${line} ${x(points.length - 1)},${top + plotHeight}`;
-  const label = `Recorded Paper equity from ${money(values[0])} to ${money(values[values.length - 1])} across ${points.length} snapshots.`;
-  const format = (value: number) => `${currency} ${(value / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const format = (value: number) => formatMoney(value, currency);
+  const label = `Recorded Paper equity from ${format(values[0])} to ${format(values[values.length - 1])} across ${points.length} snapshots.`;
 
   return (
-    <figure className="paper-equity-chart">
+    <figure ref={figure} className="paper-equity-chart">
       <figcaption>
         <strong>Recorded equity history</strong>
-        <span>{points.length} actual ledger states · no manufactured history</span>
+        <span>{points.length} recorded values of {snapshots.length} snapshots · ordered by capture</span>
       </figcaption>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
         <title>{label}</title>
@@ -51,10 +63,10 @@ export function PaperEquityHistoryChart({ snapshots, currency }: {
         <polygon points={area} className="paper-equity-area" />
         <polyline points={line} className="paper-equity-line" />
         {points.map((row, index) => <circle key={row.snapshot_id} cx={x(index)} cy={y(row.equity_minor!)} r="3" className="paper-equity-point">
-          <title>{stamp(row.captured_at_ns)} · {money(row.equity_minor!)} · {row.trigger.replace(/_/g, " ")}</title>
+          <title>{stamp(row.captured_at_ns)} ET · {format(row.equity_minor!)} · {row.trigger.replace(/_/g, " ")}</title>
         </circle>)}
-        <text x={left} y={height - 8} className="paper-equity-axis">First · {points[0].trigger.replace(/_/g, " ")}</text>
-        <text x={width - right} y={height - 8} textAnchor="end" className="paper-equity-axis">Latest · {points[points.length - 1].trigger.replace(/_/g, " ")}</text>
+        <text x={left} y={height - 8} className="paper-equity-axis">First snapshot</text>
+        <text x={width - right} y={height - 8} textAnchor="end" className="paper-equity-axis">Latest snapshot</text>
       </svg>
     </figure>
   );

@@ -98,8 +98,11 @@ export function StatusBar({
   const healthState = resolveSemanticState("dataHealth", verifiedContext?.quality_summary.state, {
     dataMode: asOf?.data_mode,
   });
-  const healthLabel = controlledProjection && !verifiedContext?.scope_symbols?.length && asOf?.data_mode === "LIVE_OBSERVATIONAL"
-    && verifiedContext?.quality_summary.state === "UNAVAILABLE" ? "Select an instrument" : healthState.label;
+  const quality = verifiedContext?.quality_summary.state;
+  const isControlledProjection = controlledProjection && asOf?.data_mode === "LIVE_OBSERVATIONAL";
+  const healthLabel = isControlledProjection && quality === "PASS" ? "Fixture data available"
+    : isControlledProjection && !verifiedContext?.scope_symbols?.length && quality === "UNAVAILABLE"
+      ? "Select an instrument" : healthState.label;
   const dataState = resolveSemanticState("dataMode", asOf?.data_mode, {
     params: { provider: asOf?.data_provider, controlled: controlledProjection },
   });

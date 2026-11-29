@@ -62,8 +62,8 @@ export function WorkspaceMarketAnalysis({ instrumentId, enabled }: { instrumentI
           <h2 id="workspace-market-heading">{instrumentId} market structure</h2>
           <p>
             {controlled
-              ? "Controlled synthetic observations through production chart, CVD, order-flow and depth contracts. Not live market data."
-              : "Observational market data through the production chart, CVD, order-flow and depth contracts. No execution authority is granted by this panel."}
+              ? "Controlled demonstration data for price, volume, signed trades and book depth."
+              : "View price, volume, signed trades and book depth for this instrument."}
           </p>
         </div>
         <dl className="workspace-market-quotes" aria-label="Displayed price summary">

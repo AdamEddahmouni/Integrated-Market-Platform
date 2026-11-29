@@ -118,7 +118,7 @@ export function boundaryModel(boundary: PaperBoundary): BoundaryModel {
 }
 
 const DECISION_SOURCE: Record<string, string> = {
-  AI_DECISION_GOVERNED: "Governed AI decision",
+  AI_DECISION_GOVERNED: "Recorded system decision",
   MANUAL_TEST: "Operator ticket (no governed decision)",
 };
 

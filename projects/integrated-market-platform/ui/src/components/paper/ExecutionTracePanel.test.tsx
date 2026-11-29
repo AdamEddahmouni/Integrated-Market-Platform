@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExecutionTracePanel } from "./ExecutionTracePanel";
@@ -32,10 +32,10 @@ vi.mock("../../api/hooks", () => ({
   }),
 }));
 
-function renderPanel(intentId = "intent-1") {
+function renderPanel(intentId = "intent-1", onClose = () => undefined) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <ExecutionTracePanel intentId={intentId} onClose={() => undefined} />
+      <ExecutionTracePanel intentId={intentId} onClose={onClose} />
     </QueryClientProvider>,
   );
 }
@@ -63,15 +63,21 @@ describe("ExecutionTracePanel", () => {
     ];
   });
 
-  it("shows decision provenance and persisted source context once", () => {
+  it("presents the execution summary with the saved source data under Technical details", () => {
     renderPanel();
-    expect(screen.getByText("Decision provenance")).toBeInTheDocument();
-    expect(screen.getByText("Paper Command attention attention-biya")).toBeInTheDocument();
-    expect(screen.getByText("Decision correlation")).toBeInTheDocument();
-    expect(screen.getAllByText("attention-biya").length).toBeGreaterThan(0);
-    expect(screen.getByText("Source context at decision handoff")).toBeInTheDocument();
-    expect(screen.getAllByText("Short interest elevated into catalyst window").length).toBeGreaterThan(0);
+    expect(screen.getByRole("dialog", { name: "Execution trace" })).toBeVisible();
+    expect(screen.getByText("Order intent")).toBeVisible();
+    expect(screen.getByText("BUY 1 BIYA")).toBeVisible();
+    expect(screen.getByText("Decision provenance")).not.toBeVisible();
+    expect(screen.getByText("Paper Command attention attention-biya")).not.toBeVisible();
+    expect(screen.getByText("Decision correlation")).not.toBeVisible();
     expect(screen.getAllByText("Source context at decision handoff")).toHaveLength(1);
+    expect(screen.getByText("Source context at decision handoff")).not.toBeVisible();
+    const technicalDetails = screen.getByText("Technical details").parentElement!;
+    expect(technicalDetails).not.toHaveAttribute("open");
+    fireEvent(technicalDetails, new Event("toggle"));
+    technicalDetails.setAttribute("open", "");
+    expect(screen.getByText("Paper Command attention attention-biya")).toBeVisible();
   });
 
   it("hides decision provenance for manual client-order correlation", () => {
@@ -90,7 +96,7 @@ describe("ExecutionTracePanel", () => {
     ];
     renderPanel("intent-manual");
     expect(screen.queryByText("Decision provenance")).not.toBeInTheDocument();
-    expect(screen.getAllByText("client-manual").length).toBeGreaterThan(0);
+    expect(screen.getByText(/client-manual/)).not.toBeVisible();
   });
 
   it("renders the complete unified strategy lifecycle", () => {
@@ -106,8 +112,23 @@ describe("ExecutionTracePanel", () => {
     ];
     renderPanel();
     expect(screen.getByText("Trace completeness")).toBeInTheDocument();
-    expect(screen.getByText("Portfolio settlement")).toBeInTheDocument();
-    expect(screen.getByText("ORDER_READY: READY (ready-1)")).toBeInTheDocument();
-    expect(screen.getByText("ATTRIBUTION: MATERIALIZED (attr-1)")).toBeInTheDocument();
+    expect(screen.getByText("Portfolio settlement", { selector: "dt" })).toBeVisible();
+    expect(screen.getByText("Ready to submit")).toBeVisible();
+    expect(screen.getByText("Materialized")).toBeVisible();
+    expect(screen.getByText("ready-1", { exact: true })).not.toBeVisible();
+  });
+
+  it("handles Escape inside the trace before the underlying dock can receive it", () => {
+    const onClose = vi.fn();
+    const dockKey = vi.fn();
+    window.addEventListener("keydown", dockKey);
+    try {
+      renderPanel("intent-1", onClose);
+      fireEvent.keyDown(screen.getByRole("button", { name: "Close" }), { key: "Escape" });
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(dockKey).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("keydown", dockKey);
+    }
   });
 });

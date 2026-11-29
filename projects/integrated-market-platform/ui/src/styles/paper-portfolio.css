@@ -927,16 +927,6 @@ a.portfolio-instrument-link:hover {
   align-items: center;
 }
 
-.paper-portfolio-page .execution-trace-panel {
-  position: fixed;
-  top: 88px;
-  right: 0;
-  z-index: 20;
-  width: min(420px, 100vw);
-  max-height: calc(100vh - 88px);
-  overflow: auto;
-}
-
 .imp-visually-hidden {
   position: absolute;
   width: 1px;
@@ -965,11 +955,6 @@ a.portfolio-instrument-link:hover {
     min-width: 0;
   }
 
-  .paper-portfolio-page .execution-trace-panel {
-    width: 100vw;
-    top: 0;
-    max-height: 100vh;
-  }
 }
 
 /* OCT1-09 Paper experiment */
@@ -1056,13 +1041,54 @@ a.portfolio-instrument-link:hover {
   text-align: right;
 }
 
-.experiment-trade-lineage td {
-  white-space: normal;
+.experiment-trade-detail {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 20px);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.experiment-trade-detail header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.experiment-trade-detail header p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+}
+
+.experiment-trade-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.experiment-trade-facts > div {
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.experiment-trade-facts dt {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.experiment-trade-facts dd {
+  margin: 3px 0 0;
+  overflow-wrap: break-word;
 }
 
 .experiment-lineage {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 6px 16px;
   margin: 6px 0;
   font-size: 0.78rem;
@@ -1075,7 +1101,112 @@ a.portfolio-instrument-link:hover {
 
 .experiment-lineage dd {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.recorded-decision h4 {
+  margin: 14px 0 6px;
+}
+
+.recorded-decision p,
+.recorded-decision ul {
+  margin-block: 6px;
+}
+
+.recorded-decision ul {
+  padding-inline-start: 20px;
+}
+
+.recorded-decision-origin {
+  color: var(--text-secondary);
+}
+
+.recorded-decision-technical {
+  margin-top: 12px;
+}
+
+.recorded-decision-technical summary {
+  color: var(--text-primary);
+  cursor: pointer;
+  padding-block: 6px;
+}
+
+.recorded-decision-technical pre {
+  max-width: 100%;
+  overflow: auto;
+  background: var(--surface-0);
+  color: var(--text-primary);
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  font: 12px/1.5 var(--font-mono);
+}
+
+.execution-trace-panel {
+  width: min(680px, calc(100vw - 24px));
+  max-height: min(780px, calc(100dvh - 24px));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--surface-elevated);
+  overflow: hidden;
+}
+
+.execution-trace-panel[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.execution-trace-panel::backdrop {
+  background: rgba(3, 7, 14, 0.76);
+}
+
+.execution-trace-panel > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.execution-trace-panel > header h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.execution-trace-panel > header button,
+.experiment-trade-detail > header button {
+  padding: 5px 10px;
+  min-height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+
+.execution-trace-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 16px;
+}
+
+.trace-step-list {
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 24px;
+}
+
+.trace-step-list li {
+  padding: 2px 0;
+  overflow-wrap: break-word;
+}
+
+.trace-step-list strong {
+  display: block;
 }
 
 .experiment-signed-gain {

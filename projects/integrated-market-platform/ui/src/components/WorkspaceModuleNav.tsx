@@ -47,16 +47,14 @@ export function WorkspaceModuleNav({ instrumentId, active, squeezeQuery = "", co
   const primary = links.filter((link) => PRIMARY_LANES.has(link.id));
   const advanced = links.filter((link) => !PRIMARY_LANES.has(link.id));
   return (
-    <div className="workspace-module-nav-sticky">
-      <nav className="workspace-module-nav" aria-label="Workspace modules">
-        {primary.map((link) => <LaneLink key={link.id} instrumentId={instrumentId} active={active} link={link} squeezeQuery={squeezeQuery} />)}
-        {compact ? <details className="workspace-module-more" open={advanced.some((link) => link.id === active) ? true : undefined}>
-          <summary>More research</summary>
-          <div className="workspace-module-more-links">
-            {advanced.map((link) => <LaneLink key={link.id} instrumentId={instrumentId} active={active} link={link} squeezeQuery={squeezeQuery} />)}
-          </div>
-        </details> : advanced.map((link) => <LaneLink key={link.id} instrumentId={instrumentId} active={active} link={link} squeezeQuery={squeezeQuery} />)}
-      </nav>
-    </div>
+    <nav className="workspace-module-nav" aria-label="Workspace modules">
+      {primary.map((link) => <LaneLink key={link.id} instrumentId={instrumentId} active={active} link={link} squeezeQuery={squeezeQuery} />)}
+      {compact ? <details className="workspace-module-more" open={advanced.some((link) => link.id === active) ? true : undefined}>
+        <summary>More research</summary>
+        <div className="workspace-module-more-links">
+          {advanced.map((link) => <LaneLink key={link.id} instrumentId={instrumentId} active={active} link={link} squeezeQuery={squeezeQuery} />)}
+        </div>
+      </details> : advanced.map((link) => <LaneLink key={link.id} instrumentId={instrumentId} active={active} link={link} squeezeQuery={squeezeQuery} />)}
+    </nav>
   );
 }

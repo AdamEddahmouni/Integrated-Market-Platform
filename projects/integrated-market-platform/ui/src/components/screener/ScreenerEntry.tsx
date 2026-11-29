@@ -140,7 +140,7 @@ export function ScreenerEntry({ shellHandlesConnection = false, mode, surface = 
         className={`imp-stock-discovery${surface === "screener" ? "" : " is-hidden"}`}
         aria-hidden={surface === "screener" ? undefined : true}
       >
-        <ScreenerPage sessionGate={gate} embedded={shellHandlesConnection} />
+        <ScreenerPage sessionGate={gate} embedded={shellHandlesConnection} controlledProjection={Boolean(context.data?.controlled_projection)} />
       </div>
     </div>
   );

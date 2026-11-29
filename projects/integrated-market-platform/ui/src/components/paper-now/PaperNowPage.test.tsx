@@ -173,9 +173,10 @@ describe("PaperNowPage", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: "Autonomous activity" })).toBeInTheDocument();
     expect(screen.getByText("AAPL", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByText("FILLED · ENTER")).toBeInTheDocument();
-    expect(screen.getByText(/THESIS_ACTIVE/)).toBeInTheDocument();
-    expect(screen.getByText("d-1")).toBeInTheDocument();
+    expect(screen.getByText("Enter a position")).toBeVisible();
+    expect(screen.getByText("6 @ $150.00 · simulated fill")).toBeVisible();
+    expect(screen.getByText("Thesis active", { exact: true })).not.toBeVisible();
+    expect(screen.getByText("d-1")).not.toBeVisible();
   });
 
   it("does not present retained query data as current after a refetch error", () => {

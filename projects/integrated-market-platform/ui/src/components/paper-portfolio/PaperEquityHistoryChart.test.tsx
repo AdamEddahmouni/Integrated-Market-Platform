@@ -11,7 +11,7 @@ describe("PaperEquityHistoryChart", () => {
         equity_minor: 10_000_800, realized_pnl_minor: 800, unrealized_pnl_minor: 0, total_pnl_minor: 800 },
     ]} />);
     expect(screen.getByRole("img", { name: /Recorded Paper equity from \$100,000.00 to \$100,008.00 across 2 snapshots/ })).toBeInTheDocument();
-    expect(screen.getByText("2 actual ledger states · no manufactured history")).toBeInTheDocument();
+    expect(screen.getByText("2 recorded values of 2 snapshots · ordered by capture")).toBeInTheDocument();
   });
 
   it("does not invent a series from one snapshot", () => {

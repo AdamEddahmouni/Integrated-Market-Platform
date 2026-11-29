@@ -44,15 +44,15 @@ describe("PaperAutonomousTimeline", () => {
     const timeline = screen.getByRole("list", { name: "Recorded autonomous decision lifecycle" });
     const stages = Array.from(timeline.children) as HTMLElement[];
     expect(stages).toHaveLength(3);
-    expect(stages[0]).toHaveTextContent("ENTER");
-    expect(stages[1]).toHaveTextContent("HOLD");
-    expect(stages[1]).toHaveTextContent("no order intent recorded");
-    expect(stages[2]).toHaveTextContent("EXIT");
-    expect(screen.getAllByText("Controlled simulated inference")).toHaveLength(3);
-    expect(screen.getByText("$18.00 realized delta · phase7")).toBeInTheDocument();
+    expect(stages[0]).toHaveTextContent("Enter a position");
+    expect(stages[1]).toHaveTextContent("Keep the position open");
+    expect(stages[1]).toHaveTextContent("No order intent recorded");
+    expect(stages[2]).toHaveTextContent("Exit the position");
+    expect(screen.getAllByText("Controlled simulated inference", { exact: true })).toHaveLength(3);
+    expect(screen.getByText("$18.00 realized P&L change")).toBeInTheDocument();
     expect(screen.getByText("0 → 6 · OPEN")).toBeInTheDocument();
     expect(screen.getByText("6 → 0 · CLOSE")).toBeInTheDocument();
-    expect(screen.queryByText(/confidence/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText("Technical details")[0]).not.toBeVisible();
   });
 
   it("does not infer activity from controller state when records are absent", () => {

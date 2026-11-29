@@ -62,7 +62,7 @@ describe("WorkspaceMarketAnalysis", () => {
     render(<WorkspaceMarketAnalysis instrumentId="AAPL" enabled />);
     await screen.findByRole("img", { name: /AAPL 5m Extended candlestick/ });
     expect(screen.getByRole("heading", { name: "AAPL market structure" })).toBeInTheDocument();
-    expect(screen.getByText(/Controlled synthetic observations/)).toBeInTheDocument();
+    expect(screen.getByText(/Controlled demonstration data/)).toBeInTheDocument();
     expect(screen.queryByText(/Live observational/)).not.toBeInTheDocument();
     expect(screen.getAllByText("$102.00").length).toBeGreaterThan(0);
     expect(screen.getByText(/120 completed bars|2 completed bars/)).toBeInTheDocument();

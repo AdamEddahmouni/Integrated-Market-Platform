@@ -375,7 +375,7 @@ describe("PaperPortfolioPage", () => {
     portfolio = experimentPortfolio() as unknown as typeof portfolio;
     renderPage(true);
     const panel = screen.getByTestId("experiment-panel");
-    expect(panel).toHaveTextContent("OCT1-09 PAPER EXPERIMENT · SIMULATED CAPITAL");
+    expect(panel).toHaveTextContent("PAPER EXPERIMENT · SIMULATED CAPITAL");
     expect(panel).toHaveTextContent("$100,300.00");
     expect(screen.queryByTestId("experiment-none")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Archive session" })).not.toBeInTheDocument();

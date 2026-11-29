@@ -73,7 +73,7 @@ const ET_CLOCK = { clock: etClock, day: etDay, suffix: " ET", zone: ET_ZONE };
  * each timestamp's tooltip (`stampTitle`). The universe argument stays for callers that pass it.
  */
 export const marketClock = (_universe?: ScreenerUniverse): { clock: typeof etClock; day: typeof etDay; suffix: string; zone: string } => ET_CLOCK;
-const PROVIDER_LABELS: Record<string, string> = { MOOMOO: "Moomoo", IBKR: "IBKR", KRAKEN: "Kraken" };
+const PROVIDER_LABELS: Record<string, string> = { MOOMOO: "Moomoo", IBKR: "IBKR", KRAKEN: "Kraken", CONTROLLED_FIXTURE: "Controlled fixture" };
 export const providerLabel = (provider: string | null | undefined) => provider ? PROVIDER_LABELS[provider] ?? provider : "No provider";
 /** Pair prices keep the venue's price increment (sub-cent assets included); US prices keep the dollar format. */
 export function pricePrecision(row: ScreenerRow | null, value: number) {
