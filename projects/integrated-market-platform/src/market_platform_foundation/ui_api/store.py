@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from ..adapters.equity_intraday_jsonl import (
+    ACCEPTED_SOURCE_SHA256,
     COLLECTION_RELATIVE_PATH,
-    PINNED_SHA256,
     EquityIntradayJsonlAdapter,
     SOURCE_OBJECT_ID,
 )
@@ -54,7 +54,7 @@ def _replay_source_digest(collection_root: Any) -> str:
     if not source_path.is_file():
         raise ValueError("UI_STORE_SOURCE_MISSING")
     digest = sha256_bytes(source_path.read_bytes())
-    if digest != PINNED_SHA256:
+    if digest not in ACCEPTED_SOURCE_SHA256:
         raise ValueError("UI_STORE_SOURCE_HASH_MISMATCH")
     return digest
 
@@ -62,7 +62,7 @@ def _replay_source_digest(collection_root: Any) -> str:
 def _build_replay_payload(collection_root: str, source_digest: str) -> bytes:
     """Build the immutable expensive portion of a replay store."""
 
-    if source_digest != PINNED_SHA256:
+    if source_digest not in ACCEPTED_SOURCE_SHA256:
         raise ValueError("UI_STORE_SOURCE_HASH_MISMATCH")
     ingest_run_id = sha256_bytes(
         canonical_bytes({"collection_root_id": "ROOT-2E7C91F4", "source_object_id": SOURCE_OBJECT_ID})

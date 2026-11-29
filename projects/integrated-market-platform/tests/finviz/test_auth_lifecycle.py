@@ -46,6 +46,7 @@ from market_platform_foundation.finviz.secure_store import (  # noqa: E402
     load_metadata,
     save_metadata,
 )
+from tests.support.byod import requires_file
 
 TEST_TOKEN = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 SECRET_URL = (
@@ -676,6 +677,7 @@ class FinvizAuthLifecycleTests(unittest.TestCase):
         text = sanitize_text("Set-Cookie: sessionid=deadbeef")
         self.assertNotIn("deadbeef", text)
 
+    @requires_file(ROOT / "evidence" / "market_data" / "finviz" / "auth-lifecycle-report.json")
     def test_real_secret_never_written_to_evidence_fixture(self) -> None:
         report = (ROOT / "evidence" / "market_data" / "finviz" / "auth-lifecycle-report.json").read_text(
             encoding="utf-8",

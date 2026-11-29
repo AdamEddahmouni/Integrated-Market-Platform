@@ -21,6 +21,7 @@ from market_platform_foundation.canonical import sha256_bytes
 from market_platform_foundation.normalization.equity_bars import iso_to_epoch_ns
 from market_platform_foundation.phase3_assertions import MANDATORY_IDS, aggregate_status, build_registry
 from market_platform_foundation.registry import registry_snapshot
+from tests.support.byod import requires_recorded_biya_bars
 
 COLLECTION_ROOT = ROOT.parent
 SOURCE_PATH = COLLECTION_ROOT / COLLECTION_RELATIVE_PATH
@@ -37,6 +38,7 @@ class Phase3AdapterTests(unittest.TestCase):
             1704207845000000000,
         )
 
+    @requires_recorded_biya_bars()
     def test_source_bytes_match_pin(self) -> None:
         self.assertTrue(SOURCE_PATH.is_file())
         observed = sha256_bytes(SOURCE_PATH.read_bytes())

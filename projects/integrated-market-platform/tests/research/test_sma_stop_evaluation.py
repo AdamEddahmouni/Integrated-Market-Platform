@@ -9,6 +9,7 @@ from market_platform_foundation.research.sma_stop_evaluation import (
     load_corpus, read_receipt, sessions_of, simulate_episode,
 )
 from market_platform_foundation.risk.sma_trailing_stop import build_policy
+from tests.support.byod import requires_file
 
 ROOT = Path(__file__).resolve().parents[2]
 DAY_NS = 1789047000000000000  # 2026-09-10 09:30 ET, the first bar of the pinned corpus
@@ -151,6 +152,7 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'POLICY_IDENTITY_MISMATCH'):
             evaluate(self.sessions(), tampered)
 
+    @requires_file(ROOT / CORPUS_REL / 'normalized' / 'AAPL_normalized.json')
     def test_pinned_corpus_loads_point_in_time_and_is_not_modified(self):
         before = (ROOT / CORPUS_REL / 'normalized' / 'AAPL_normalized.json').read_bytes()
         corpus = load_corpus(ROOT)

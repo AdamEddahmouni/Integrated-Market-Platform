@@ -22,6 +22,7 @@ from market_platform_foundation.crypto_market.ws_client import (
     encode_frame, parse_frame)
 from market_platform_foundation.order_flow.order_book.contracts import BookLevel, BookStatusReason, BookValidity
 from market_platform_foundation.ui_api.screener_specialist import ScreenerSpecialistService
+from tests.support.byod import requires_file
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "crypto_market"
 
@@ -160,6 +161,7 @@ class KrakenBookTests(unittest.TestCase):
         self.assertEqual(checksum_field(Decimal("83307.3"), 1), "833073")
         self.assertEqual(checksum_field(Decimal("5.739E-6"), 9), "5739")
 
+    @requires_file(FIXTURES / "kraken_book_btcusd_depth10.jsonl")
     def test_real_venue_snapshot_and_deltas_match_published_checksums(self):
         book = KrakenBook("XA01:BTCUSD", depth=10, price_decimals=1, qty_decimals=8)
         lines = fixture_lines("kraken_book_btcusd_depth10.jsonl")
@@ -179,6 +181,7 @@ class KrakenBookTests(unittest.TestCase):
         self.assertFalse(view.is_crossed)
         self.assertEqual(book.checksum_failures, 0)
 
+    @requires_file(FIXTURES / "kraken_book_btcusd_depth10.jsonl")
     def test_checksum_mismatch_invalidates_and_blocks_further_deltas(self):
         book = KrakenBook("XA01:BTCUSD", depth=10, price_decimals=1, qty_decimals=8)
         lines = fixture_lines("kraken_book_btcusd_depth10.jsonl")
@@ -335,6 +338,7 @@ class KrakenStreamRuntimeTests(unittest.TestCase):
         self.assertEqual(trade["event_time_ns"], iso_ns("2026-09-28T12:00:00.000001Z"))
         self.assertEqual(self.rt.entitlement_for(TRADES), "PROBE_VERIFIED")
 
+    @requires_file(FIXTURES / "kraken_book_btcusd_depth10.jsonl")
     def test_real_book_fixture_through_runtime_then_checksum_failure_resyncs(self):
         self.open((BOOK,))
         lines = fixture_lines("kraken_book_btcusd_depth10.jsonl")
@@ -358,6 +362,7 @@ class KrakenStreamRuntimeTests(unittest.TestCase):
         self.h.step(lines[0])
         self.assertEqual(self.rt.state.book_engine_for("XA01:BTC").validity, BookValidity.VALID)
 
+    @requires_file(FIXTURES / "kraken_book_btcusd_depth10.jsonl")
     def test_disconnect_reconnects_with_bounded_backoff_and_reanchors_every_channel(self):
         self.open()
         first_ack = self.rt.subscriptions.activated_at(instrument_id="XA01:BTC", capability=TRADES)
@@ -439,6 +444,7 @@ class CryptoSpecialistProjectionTests(unittest.TestCase):
             now_ns=lambda: self.h.now, trades_capability=TRADES, depth_capability=BOOK,
             panels=("order_flow", "cvd", "level2", "charts"), schedule_expiry=False)
 
+    @requires_file(FIXTURES / "kraken_book_btcusd_depth10.jsonl")
     def test_order_flow_cvd_and_depth_use_native_sides_and_never_session_close(self):
         demand = self.service.demand("client", "XA01:BTC", ["order_flow", "cvd", "level2"], admitted=True)
         self.assertEqual({item["capability"] for item in demand["capabilities"]}, {TRADES, BOOK})

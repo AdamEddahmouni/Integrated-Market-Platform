@@ -34,6 +34,7 @@ from market_platform_foundation.research.decision_research.pit_gate import (
     reject_historical_finviz_screen_without_capture,
     validate_temporal_example,
 )
+from tests.support.byod import requires_recorded_biya_bars
 
 FIXTURE = ROOT / "tests" / "fixtures" / "research" / "ss_family_examples.json"
 
@@ -49,12 +50,14 @@ EXPECTED_CAPS = {
 
 
 class SsFamilyExampleBuildingTests(unittest.TestCase):
+    @requires_recorded_biya_bars()
     def test_fixture_matches_builder_byte_for_byte(self) -> None:
         self.assertEqual(
             FIXTURE.read_bytes(),
             canonical_bytes(build_ss_family_examples()),
         )
 
+    @requires_recorded_biya_bars()
     def test_root_hash_is_fixed(self) -> None:
         self.assertEqual(examples_root_hash(build_ss_family_examples()), EXPECTED_ROOT_HASH)
 
@@ -70,6 +73,7 @@ class SsFamilyExampleBuildingTests(unittest.TestCase):
             ok, _reasons = validate_temporal_example(example)
             self.assertTrue(ok, example["example_id"])
 
+    @requires_recorded_biya_bars()
     def test_family_caps_match_measured_slice(self) -> None:
         from collections import Counter
 

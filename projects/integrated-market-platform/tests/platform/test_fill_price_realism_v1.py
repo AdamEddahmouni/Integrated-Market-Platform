@@ -25,6 +25,7 @@ from market_platform_foundation.intelligence.historical_research_harness.fill_pr
 from market_platform_foundation.intelligence.historical_research_harness.baseline_pack import (  # noqa: E402
     verify_frozen_experiment_definition,
 )
+from tests.support.byod import requires_file
 
 POLICY = {
     "commission_minor_per_share": 0,
@@ -131,6 +132,7 @@ class FillPriceRealismIntegrationTests(unittest.TestCase):
             "C4FCD3AB6CA6AEE57C91A0D709EC8D77EBFA6AA774542BF9AAD9FC761C2D1149",
         )
 
+    @requires_file(ROOT / "evidence/historical-research/imp-integrate-experiment-05-r3-opend-fill-economics-v3/corpus_pin/normalized/AAPL_normalized.json")
     def test_bounded_run_when_v3_artifacts_present(self) -> None:
         import json
 

@@ -16,6 +16,11 @@ COLLECTION_RELATIVE_PATH = (
     "outcome_amendment/biya_market_bars_intraday.jsonl"
 )
 PINNED_SHA256 = "6895533AA441AE309BD944AE9AD2ACAB81B348CE972DB7E4287BCFF264389E3A"
+# Public-repository stand-in written by tools/controlled_replay/make_biya_replay_standin.py: same schema and
+# session calendar, seeded synthetic prices. A licensed copy of the recorded file (PINNED_SHA256) at the
+# same path replaces it ("bring your own data").
+SYNTHETIC_SHA256 = "5E68491351B854D22C4C7543EBBE78A6A49266DD9105EE5E93B0E6FCC124FEC4"
+ACCEPTED_SOURCE_SHA256 = frozenset({PINNED_SHA256, SYNTHETIC_SHA256})
 SOURCE_OBJECT_ID = "ADMITTED-SHORTSQ-BIYA-BARS-001"
 NORMALIZATION_VERSION = "phase3.equity-intraday-jsonl/1.0.0"
 SCHEMA_VERSION = "1.0.0"
@@ -57,7 +62,7 @@ class EquityIntradayJsonlAdapter:
             reasons.append("ADP_SOURCE_MISSING")
             return reasons
         observed = sha256_bytes(path.read_bytes())
-        if observed != PINNED_SHA256:
+        if observed not in ACCEPTED_SOURCE_SHA256:
             reasons.append("ADP_SOURCE_HASH_MISMATCH")
         return reasons
 

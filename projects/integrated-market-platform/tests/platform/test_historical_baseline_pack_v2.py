@@ -42,6 +42,7 @@ from market_platform_foundation.paper.calibration.dual_corpus import (  # noqa: 
     CORPUS_EVIDENCE_AUTHORITY_HISTORICAL_DEVELOPMENT,
     evaluate_item9_prospective_corpus_admission,
 )
+from tests.support.byod import requires_file
 
 
 class HistoricalBaselinePackV2FreezeTests(unittest.TestCase):
@@ -62,6 +63,7 @@ class HistoricalBaselinePackV2FreezeTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["reason_code"], "EXPERIMENT_DEFINITION_HASH_MISMATCH")
 
+    @requires_file(canonical_baseline_pack_v2_evidence_dir(ROOT) / "corpus_pin" / "normalized" / "AAPL_normalized.json")
     def test_dataset_fingerprint_verified_against_pin(self) -> None:
         corpus_pin = canonical_baseline_pack_v2_evidence_dir(ROOT) / "corpus_pin"
         result = verify_pinned_opend_corpus_fingerprint(repository_root=ROOT, corpus_dir=corpus_pin)
@@ -96,6 +98,7 @@ class HistoricalBaselinePackV2FreezeTests(unittest.TestCase):
             OPEND_AAPL_VERIFIED_NORMALIZED_FINGERPRINT,
         )
 
+    @requires_file(canonical_baseline_pack_v2_evidence_dir(ROOT) / "corpus_pin" / "normalized" / "AAPL_normalized.json")
     def test_chronological_split_valid_on_pinned_corpus(self) -> None:
         build = load_pinned_opend_build(ROOT)
         self.assertTrue(build.ok)
@@ -109,6 +112,7 @@ class HistoricalBaselinePackV2FreezeTests(unittest.TestCase):
         test = decision_times_for_split(assignments, HistoricalResearchSplitName.HISTORICAL_RESEARCH_TEST)
         self.assertTrue(train.isdisjoint(test))
 
+    @requires_file(canonical_baseline_pack_v2_evidence_dir(ROOT) / "corpus_pin" / "normalized" / "AAPL_normalized.json")
     def test_future_feature_leakage_refused_on_real_bars(self) -> None:
         build = load_pinned_opend_build(ROOT)
         bars = json.loads(sorted(build.paths.normalized_dir.glob("*_normalized.json"))[0].read_text(encoding="utf-8"))

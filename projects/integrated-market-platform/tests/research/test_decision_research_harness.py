@@ -28,6 +28,7 @@ from market_platform_foundation.research.decision_research.harness import (
 )
 from market_platform_foundation.research.decision_research.registry import ExperimentCardRegistry
 from market_platform_foundation.research.decision_research.ss_cards import build_ss_family_cards
+from tests.support.byod import requires_recorded_biya_bars
 
 
 def _examples(n: int, *, decision_step: int = 1000, offset: int = 0) -> list[dict]:
@@ -80,6 +81,7 @@ class FoldConstructionTests(unittest.TestCase):
             [r["example_id"] for r in ordered], ["a", "b", "a", "b"]
         )
 
+    @requires_recorded_biya_bars()
     def test_ss_base_expanding_fold_math(self) -> None:
         # Full fixture: 2808 base examples -> block = max(50, ceil(0.15*2808)) =
         # 422; 4 blocks fit (2808 > 1688) -> expanding folds with growing train.
@@ -195,6 +197,7 @@ class RunRecordTests(unittest.TestCase):
         for cid, card in self.cards.items():
             self.assertEqual(result["bound_card_hashes"][cid], card.card_hash)
 
+    @requires_recorded_biya_bars()
     def test_oos_counts_reflect_evidence_bearing_subset(self) -> None:
         examples = build_ss_family_examples()
         result = run_harness(

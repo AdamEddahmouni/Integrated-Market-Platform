@@ -42,6 +42,7 @@ from market_platform_foundation.research.decision_research.registry import (
 )
 from market_platform_foundation.research.decision_research.ss_cards import build_ss_family_cards
 from market_platform_foundation.research.decision_research.synthesis import build_decision_candidate
+from tests.support.byod import requires_recorded_biya_bars
 
 CARDS_FIXTURE = ROOT / "tests" / "fixtures" / "research" / "experiment_cards.json"
 EXAMPLES_FIXTURE = ROOT / "tests" / "fixtures" / "research" / "ss_family_examples.json"
@@ -78,6 +79,7 @@ def _pit_invalid_leak() -> dict:
 
 
 class DECPIT001Tests(unittest.TestCase):
+    @requires_recorded_biya_bars()
     def test_every_run_example_passes_pit_gate(self) -> None:
         examples = build_ss_family_examples()
         self.assertEqual(len(examples), 2808)
@@ -123,6 +125,7 @@ class DECPRE001Tests(unittest.TestCase):
 
 
 class DECOOS001Tests(unittest.TestCase):
+    @requires_recorded_biya_bars()
     def test_primary_metrics_come_only_from_oos_folds(self) -> None:
         registry, tmp = _make_registry()
         try:
@@ -322,6 +325,7 @@ class EndToEndGateReportTests(unittest.TestCase):
         finally:
             tmp.cleanup()
 
+    @requires_recorded_biya_bars()
     def test_fixture_files_present_and_consistent(self) -> None:
         self.assertTrue(CARDS_FIXTURE.is_file())
         self.assertTrue(EXAMPLES_FIXTURE.is_file())

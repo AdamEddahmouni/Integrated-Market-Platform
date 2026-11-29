@@ -20,6 +20,7 @@ from market_platform_foundation.intelligence.historical_research_harness.baselin
     canonical_baseline_pack_v2_evidence_dir,
     verify_pinned_opend_corpus_fingerprint,
 )
+from tests.support.byod import requires_file
 
 V3_EXPERIMENT_ID = "imp-integrate-experiment-05-r3-opend-fill-economics-v3"
 V3_HYPOTHESIS_ID = "LANE-H-HYP-SIMULATOR-FILL-ECONOMICS-V3"
@@ -62,6 +63,7 @@ _CONTAMINATION_CHECKS = (
 
 
 class HistoricalBaselinePackV3PrepTests(unittest.TestCase):
+    @requires_file(V3_EVIDENCE_DIR / "corpus_pin" / "normalized" / "AAPL_normalized.json")
     def test_v3_dataset_fingerprint_passes_on_pinned_corpus(self) -> None:
         corpus_pin = V3_EVIDENCE_DIR / "corpus_pin"
         result = verify_pinned_opend_corpus_fingerprint(repository_root=ROOT, corpus_dir=corpus_pin)

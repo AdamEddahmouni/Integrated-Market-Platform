@@ -47,8 +47,10 @@ None of them is in the examples or the guide's test command.
   `IMP_DEMO_PACKAGE_ROOT` if you want the state somewhere else.
 - **Release tooling.** `tools/release_candidate/` refers to my production install folder. It is kept as history; it is
   not part of running the platform.
-- **The monorepo guard.** `tools/monorepo_guard.py validate --remote` and the workflow that calls it check child
-  repositories on my GitHub account that are not part of this repository. Expect it to fail here.
+- **The monorepo guard.** `tools/monorepo_guard.py validate` without `--public`, and `--remote`, check that this is
+  the private parent repository and look at child repositories on my GitHub account. Expect them to fail here. The
+  public workflow, `.github/workflows/public-guardrails.yml`, runs the guard with `--public`, which skips only the
+  origin check.
 - **Older documents.** Status pages, audits, agent instructions (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`) and work
   logs in `projects/` were written for my workstation. They mention local folders, internal ticket numbers, holds and
   commit hashes from the private repository. They are history, not instructions.
@@ -75,9 +77,17 @@ None of them is in the examples or the guide's test command.
 
 ## Data
 
-- Some data files are licensed market data (for example Interactive Brokers bars, moomoo and Finviz exports).
-  [DATA-CATALOG.md](reproducibility/DATA-CATALOG.md) marks each set, and whether it can be downloaded again. If you
-  reuse the repository, check those terms before redistributing the data.
+- **Third-party market data is not included.** Recorded bars, quotes and captures from Interactive Brokers, Yahoo
+  Finance, moomoo, Finviz and Kraken were removed from the whole history, because I could not establish the right to
+  redistribute them. Their checksums, adapters and acquisition scripts stay.
+  [BRING_YOUR_OWN_DATA.md](reproducibility/BRING_YOUR_OWN_DATA.md) lists what was removed and how to use your own
+  copies.
+- **The Paper replay uses synthetic bars.** The BIYA 1-minute bars behind the replay, the demo and the Paper
+  examples are a seeded synthetic stand-in with the recorded file's schema and calendar. They are labelled
+  `synthetic-replay` and are not market observations.
+- **Some tests skip without that data.** Tests that compare against values computed from a removed file skip with
+  the reason `bring-your-own-data`. Their assertions are unchanged, and they run when you supply the file.
+  [DATA-CATALOG.md](reproducibility/DATA-CATALOG.md) lists every data set that is included.
 - A few futures data files existed only as Git LFS pointers without their content. They are not in this repository.
 
 ## History

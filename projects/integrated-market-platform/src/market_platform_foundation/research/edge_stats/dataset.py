@@ -8,10 +8,10 @@ from typing import Any
 
 from ...adapters.equity_intraday_jsonl import (
     COLLECTION_RELATIVE_PATH,
-    PINNED_SHA256,
     SOURCE_OBJECT_ID,
     EquityIntradayJsonlAdapter,
 )
+from ...canonical import sha256_bytes
 from ..decision_research.examples import REPO_ROOT, load_biya_bars
 
 
@@ -41,7 +41,7 @@ def verify_and_load_biya_bars(
     bars = load_biya_bars(path)
     dataset = AdmittedBarDataset(
         source_object_id=SOURCE_OBJECT_ID,
-        source_sha256=PINNED_SHA256,
+        source_sha256=sha256_bytes(path.read_bytes()),
         collection_relative_path=COLLECTION_RELATIVE_PATH,
         bar_count=len(bars),
     )

@@ -45,5 +45,6 @@ install it, Futu's own terms apply.
 ## Market data
 
 Data files and their sources are listed in `docs/reproducibility/DATA-CATALOG.md`. Public records (FINRA, SEC, House
-disclosures) are US government or self-regulatory publications. Broker and Yahoo bars are included only as research
-fixtures; see the catalog for their status.
+disclosures) are US government or self-regulatory publications. Third-party market data (broker, Yahoo, moomoo,
+Finviz and Kraken recordings) is not included; see `docs/reproducibility/BRING_YOUR_OWN_DATA.md`. The BIYA replay
+bars in the repository are a synthetic stand-in.

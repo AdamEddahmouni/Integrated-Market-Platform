@@ -26,6 +26,7 @@ from market_platform_foundation.research.decision_research.examples import build
 from market_platform_foundation.research.decision_research.experiments import evaluate_experiment
 from market_platform_foundation.research.decision_research.pit_gate import chronological_split
 from market_platform_foundation.research.decision_research.ss_cards import build_ss_family_cards
+from tests.support.byod import requires_recorded_biya_bars
 
 
 def _valid_example(*, decision_time_ns: int, positive: bool) -> dict:
@@ -212,6 +213,7 @@ class EvaluateExperimentCardContractP33(unittest.TestCase):
         self.assertEqual(result["card_hash"], self.CARDS["SS-CAT"].card_hash)
 
     # -- runner is OOS-only on the real fixture -------------------------------
+    @requires_recorded_biya_bars()
     def test_runner_oos_only_expected_gate_report(self) -> None:
         # Empirical gate report on current fixtures (pinned 2026-08-22):
         # SS-BASE INCONCLUSIVE (anchor), SS-OF/SS-OF-CAT INSUFFICIENT_DATA,

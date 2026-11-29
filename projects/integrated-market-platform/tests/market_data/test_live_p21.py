@@ -16,6 +16,7 @@ from market_platform_foundation.market_data.execution_event_buffer import LiveEx
 from market_platform_foundation.market_data.internal_simulation_gate import evaluate_internal_simulation_gates
 from market_platform_foundation.market_data.live_admission import ADMISSION_EXECUTION, LiveAdmissionEngine
 from market_platform_foundation.market_data.live_runtime import LiveObservationalRuntime, reset_live_runtime
+from tests.support.byod import requires_file
 
 FIXTURE = ROOT / "tests/fixtures/market_data/moomoo/captured-aapl.jsonl"
 LIVE_CAPTURE = ROOT / "evidence/market_data/moomoo/captured-aapl-live.jsonl"
@@ -23,6 +24,7 @@ PROBE = ROOT / "evidence/market_data/moomoo/capability-report.json"
 
 
 class CapabilityRegistryTests(unittest.TestCase):
+    @requires_file(PROBE)
     def test_probe_report_loads_without_inferring_from_config(self) -> None:
         registry = VerifiedCapabilityRegistry.from_probe_file(PROBE, moomoo_configured=True)
         self.assertTrue(registry.capabilities)

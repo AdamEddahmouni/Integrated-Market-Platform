@@ -11,7 +11,7 @@ catalog, limitations, provenance) on top of the recorded demonstration build. No
 ## November 2026: demonstration and hardening (361 commits)
 
 - Isolated, credential-free demonstration launcher with a controlled market fixture, network guard and Paper
-  workstation (Sessions 12–16, ending at `d502b819`).
+  workstation (Sessions 12–16, ending at `74ad36aa`).
 - Paper Command shows the autonomous controller's recorded activity; Level 2 and CVD provenance reporting fixed.
 - Integration of the October work branches into `main` (Nov 16–20), fail-closed live lanes, stream backup and release
   rehearsal tooling.
@@ -26,9 +26,9 @@ catalog, limitations, provenance) on top of the recorded demonstration build. No
 
 - `8be1b570` (Sep 3): the workspace becomes one monorepo with the short-squeeze, ticker metadata and equity data
   projects.
-- `dd8ee723` (Sep 4): the standalone IMP repository's full history is merged in under
+- `8d3739f1` (Sep 4): the standalone IMP repository's full history is merged in under
   `projects/integrated-market-platform`.
-- `f4bd09a5` (Sep 9): canonical IMP synchronized through gate G15.
+- `fa5b4067` (Sep 9): canonical IMP synchronized through gate G15.
 - Order flow (CVD, aggressor classification), Level 2 order book, provider adapters (FINRA, SEC, CFTC, FRED, EIA, Cboe,
   Nasdaq/NYSE Reg SHO), news intelligence, risk and portfolio accounting.
 

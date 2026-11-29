@@ -28,6 +28,7 @@ from market_platform_foundation.research.edge_stats.models import (
 )
 from market_platform_foundation.research.edge_stats.pipeline import _ci_payload
 from market_platform_foundation.research.wave1.statistics import DEFAULT_WAVE1_STATISTICAL_PLAN
+from tests.support.byod import requires_recorded_biya_bars
 
 FIXTURE = ROOT / "tests" / "fixtures" / "research" / "edge_stats_golden_artifact.json"
 GOLDEN_GENERATED_AT = "2026-09-14T22:00:00.000000Z"
@@ -35,6 +36,7 @@ EXPECTED_CONTENT_SHA256 = "4808F8F9F724FDC3E16B737A1EE33CC96F6EAE431BA6C12D2B7E2
 
 
 class EdgeStatsEvidenceArtifactTests(unittest.TestCase):
+    @requires_recorded_biya_bars()
     def test_golden_artifact_matches_pipeline(self) -> None:
         built = run_edge_stats_pipeline(generated_at=GOLDEN_GENERATED_AT)
         expected = load_json_strict(FIXTURE)
@@ -95,6 +97,7 @@ class EdgeStatsEvidenceArtifactTests(unittest.TestCase):
                 verify_and_load_biya_bars(bar_source=temp_path)
             self.assertIn("ADMITTED_SOURCE_VERIFICATION_FAILED", str(ctx.exception))
 
+    @requires_recorded_biya_bars()
     def test_time_split_marks_insufficient_data_when_thin(self) -> None:
         artifact = run_edge_stats_pipeline(generated_at=GOLDEN_GENERATED_AT)
         self.assertEqual(

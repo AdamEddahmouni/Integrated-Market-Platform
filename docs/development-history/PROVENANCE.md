@@ -12,9 +12,9 @@ commits that add the license and the public guides.
 |---|---|---|
 | First commit of the standalone IMP repository | `4942c109` | 2026-08-14 |
 | Monorepo created from the local workspace | `8be1b570` | 2026-09-03 |
-| Standalone IMP history merged into the monorepo, under `projects/integrated-market-platform/` | `dd8ee723` | 2026-09-04 |
-| Canonical IMP synchronized through the G15 milestone | `f4bd09a5` | 2026-09-09 |
-| Last commit of the private `main` that was published | `d502b819` | 2026-11-27 |
+| Standalone IMP history merged into the monorepo, under `projects/integrated-market-platform/` | `8d3739f1` | 2026-09-04 |
+| Canonical IMP synchronized through the G15 milestone | `fa5b4067` | 2026-09-09 |
+| Last commit of the private `main` that was published | `74ad36aa` | 2026-11-27 |
 
 The standalone history (356 commits from `4942c109`) is kept through a real merge, so `git log` follows both lines. The
 short-squeeze project, the equity data work and the ticker metadata work came in as snapshot imports; their earlier
@@ -33,7 +33,11 @@ from every commit, not just from the latest one:
 - personal notes, an AI-assistant session transcript, and notes and screenshots of meetings and email with my
   instructor;
 - audits that quoted those emails or reviewed a classmate's code;
-- generated artifacts such as test output folders and a 16 MB database snapshot.
+- generated artifacts such as test output folders and a 16 MB database snapshot;
+- third-party market data whose redistribution rights are not established: recorded bars, quotes, news and
+  captures from Interactive Brokers, Yahoo Finance, moomoo, Finviz and Kraken, and screenshots of a live moomoo
+  quote. Their manifests, pins, adapters and acquisition scripts stay. See
+  [../reproducibility/BRING_YOUR_OWN_DATA.md](../reproducibility/BRING_YOUR_OWN_DATA.md).
 
 It also replaced text inside the remaining files and commit messages:
 
@@ -61,7 +65,7 @@ The map from private to public hashes is kept privately with the publication rec
 
 ```powershell
 git log --oneline --graph 4942c109 -n 5
-git log --oneline dd8ee723 -n 1
+git log --oneline 8d3739f1 -n 1
 git rev-list --count HEAD
 ```
 
