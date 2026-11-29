@@ -1093,6 +1093,7 @@ class PaperAutomationService:
             except Exception as exc:
                 receipt['error'] = _code(exc)
                 import pathlib as _pathlib
+                _pathlib.Path(self._trace_log_path()).parent.mkdir(parents=True, exist_ok=True)
                 with _pathlib.Path(self._trace_log_path()).open('a', encoding='utf-8') as _log:
                     _log.write('=== %s scope=%s failure=%s\n' % (_iso(now), item['scope'].get('universe'), receipt['error']))
                     _log.write(traceback.format_exc())

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -45,7 +46,16 @@ def write_json_atomic(path: Path, payload: Any) -> None:
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(payload, handle, indent=2, sort_keys=True)
             handle.write("\n")
-        os.replace(temporary, path)
+        for attempt in range(3):
+            if attempt:
+                time.sleep(0.05 * attempt)
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                # Windows readers may briefly deny atomic replacement. Keep retries bounded.
+                if attempt == 2:
+                    raise
     finally:
         Path(temporary).unlink(missing_ok=True)
 
