@@ -41,7 +41,7 @@ describe("paperExperimentPresentation", () => {
   });
 
   it("labels decision sources", () => {
-    expect(decisionSourceLabel("AI_DECISION_GOVERNED")).toBe("Governed AI decision");
+    expect(decisionSourceLabel("AI_DECISION_GOVERNED")).toBe("Recorded system decision");
     expect(decisionSourceLabel("MANUAL_TEST")).toBe("Operator ticket (no governed decision)");
   });
 });

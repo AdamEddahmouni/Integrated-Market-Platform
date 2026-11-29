@@ -32,21 +32,25 @@ Everything runs without the removed files:
 | `projects/*/artifacts/ftep-v1-activation/provider-probe-moomoo-capability-2026-09-12.json` | moomoo capability probe | own OpenD |
 | `projects/integrated-market-platform/tests/fixtures/crypto_market/kraken_book_btcusd_depth10.jsonl` | recorded Kraken order-book stream | Kraken public WebSocket API |
 
-### Small remainder that is still included
+### Short-squeeze boundary evidence
 
-Two short-squeeze-core evaluation fixtures,
-`projects/short-squeeze-project/short-squeeze-core/tests/fixtures/evaluation/biya_earliest_evidence.jsonl` and
-`biya_latest_evidence.jsonl`, keep a few third-party records because the phase 3a and 3b anchors read them. Each file
-has:
+`biya_earliest_evidence.jsonl` and `biya_latest_evidence.jsonl` each use one synthetic one-minute bar, one
+synthetic reverse split and five synthetic news items in place of the removed Yahoo records. The
+`synthetic-boundary-fixture` label is present on each replacement observation and in its provenance. The fixtures
+keep the observation and readiness schemas, scenario clock, cross-references, FINRA-format records and market
+snapshot. They exercise the research artifact loader and evaluator. The recorded boundary evaluations and their
+historical pins describe the original analysis.
 
-- one Yahoo Finance 1-minute BIYA bar;
-- one Yahoo split record;
-- five news headlines with publisher and timestamp (no URL, no summary, no article text).
+From `short-squeeze-core`, run `python scripts/make_biya_boundary_standins.py --check` to check the distributed
+files. To reproduce the stand-ins from licensed originals, put the original files in a separate directory and run
+`python scripts/make_biya_boundary_standins.py --source-dir <private-dir> --check`. For the original historical
+analysis, use the acquisition and Phase 3A anchor generators with licensed inputs in a separate private copy.
 
-The same two files, byte for byte, are already public in the MIT-licensed short-squeeze screener repository this
-project started from. Their other records are FINRA-format short-interest values and a market snapshot.
+The BIYA outcome demo keeps the historical analysis and omits its embedded vendor news and split entries.
+The cohort intake fixtures use synthetic labels for the copied news entries. The Finviz intake projection retains
+the selected cohort and acquisition manifest with provider-supplied screening values withheld.
 
-The checksums of the files still in the repository are in [DATA-MANIFEST.sha256](DATA-MANIFEST.sha256). Pins of the
+The checksums of the distributed files are in [DATA-MANIFEST.sha256](DATA-MANIFEST.sha256). Pins of the
 removed files are kept where the code and evidence record them (for example `PINNED_SHA256` in
 `projects/integrated-market-platform/src/market_platform_foundation/adapters/equity_intraday_jsonl.py`), so a copy you
 supply is verified byte for byte.

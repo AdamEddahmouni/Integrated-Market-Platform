@@ -1,7 +1,10 @@
+from collections import Counter
+import json
 from pathlib import Path
 
 import pytest
 
+from squeeze_core.contracts import Observation
 from squeeze_core.evaluation import serialize_candidate_evaluation
 from squeeze_core.research.io import (
     ResearchArtifactError,
@@ -79,3 +82,21 @@ def test_phase_3a_request_artifact_invokes_existing_evaluator(tmp_path):
     assert tuple(item.rule_id for item in loaded.rule_results) == tuple(
         item.rule_id for item in BASE_EVALUATION.rule_results
     )
+
+
+@pytest.mark.parametrize("boundary", ["earliest", "latest"])
+def test_public_biya_boundary_fixtures_use_synthetic_vendor_standins(boundary):
+    source_root = Path(__file__).resolve().parents[1] / "fixtures" / "evaluation"
+    rows = [
+        json.loads(line)
+        for line in (source_root / f"biya_{boundary}_evidence.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    observations = [
+        Observation.model_validate(row["data"]) for row in rows if row["record_type"] == "observation"
+    ]
+    replaced = [item for item in observations if item.payload_type in {"bar", "corporate_action", "news_item"}]
+    assert Counter(item.payload_type for item in replaced) == {"bar": 1, "corporate_action": 1, "news_item": 5}
+    assert all(item.source == item.provenance.provider == "synthetic-boundary-fixture" for item in replaced)
+    assert all(item.observation_kind == item.provenance.origin_kind == "SYNTHETIC" for item in replaced)
+    assert all(item.raw_payload_hash is None for item in replaced)
+    assert sum(row["record_type"] == "readiness" for row in rows) == 3

@@ -6,13 +6,16 @@ Major milestones, taken from the git history. Hashes are the commits in this rep
 ## ist495-fa2026-final (dated when the tag is created)
 
 The IST 495 Fall 2026 submission. Adds the public distribution files (license, notices, getting-started guide, data
-catalog, limitations, provenance) on top of the recorded demonstration build. Application code changed in three
-small ways:
+catalog, limitations, provenance) on top of the recorded demonstration build.
 
 - Third-party market data was removed from the whole history. The Paper replay now reads a labelled synthetic
   stand-in for the BIYA 1-minute bars (`tools/controlled_replay/make_biya_replay_standin.py`). The replay adapter
   and UI store accept its pin besides the recorded file's, and the edge-statistics dataset records the hash of the
   file it actually read. Tests that need a removed file skip with `bring-your-own-data`.
+- The BIYA earliest and latest boundary fixtures now use labeled synthetic bar, split and news entries in place of
+  the remaining Yahoo records. The original fixture blobs were removed from the public history.
+- The November 29 recording contributed controller-aware Command navigation, split-screen labels, chart and overlay
+  layout, controlled-fixture labels, and the saved Paper decision, trace and equity presentations.
 - Two fresh-clone defects were fixed: `ui_api/paper_automation.py` creates `.local/` before writing its scope-error
   log, and `local_state/external_cache.write_json_atomic` retries `os.replace` briefly on a Windows
   `PermissionError`.

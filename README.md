@@ -69,7 +69,8 @@ Each item below is backed by code in this repository and by a runnable example o
   ledger. Example 7.
 - **Portfolio accounting.** Exact decimal P&L and equity, with binary float prices refused. Example 8.
 - **Research workstation UI.** A React app with Demo, Paper and Live modes, instrument workspaces, charts, CVD, Level 2
-  and order flow panels. See the screenshots below.
+  and order flow panels. The navigation wraps at split-screen widths. Paper decisions and execution traces put
+  the saved reasoning and order stages first, with identifiers and JSON under Technical details.
 
 | Screener | CVD and order flow |
 |---|---|
@@ -77,6 +78,15 @@ Each item below is backed by code in this repository and by a runnable example o
 
 *Both captured from the controlled demo on 2026-11-25. The demo serves fixture data, so some panels show
 "unavailable" on purpose.*
+
+| Split-screen Workspace | Simulated execution trace |
+|---|---|
+| ![Controlled-fixture Workspace at 824 px](projects/integrated-market-platform/docs/demo-assets/session12/RECORDING-20261129-WORKSPACE-824.png) | ![Saved simulated fill with seven trace stages and no broker submission](projects/integrated-market-platform/docs/demo-assets/session12/RECORDING-20261129-EXECUTION-TRACE.png) |
+
+*Captured on 2026-11-29 in a read-only recording preview with controlled market inputs and a saved simulation.
+The public build includes the layout and trace changes. The preview's cross-service links, market archive and saved
+Paper account were local to the recording. Example 6 regenerates the six simulated fills and $8.00 realized P&L
+from fixed inputs. Live-provider operation is unverified for this release.*
 
 ## Architecture
 
@@ -88,7 +98,7 @@ The backend enforces the mode; the front end only displays it.
 | Folder | What it is |
 |---|---|
 | `projects/integrated-market-platform/` | The platform: backend, UI, tests, examples, tools and its own docs |
-| `projects/short-squeeze-project/` | The short-squeeze research engine the project started from (MIT) |
+| `projects/short-squeeze-project/` | The short-squeeze research engine the project started from (MIT). The [standalone Research Screener guide](projects/short-squeeze-project/short-squeeze-core/apps/research_screener/README.md) covers its separately served frozen demo. |
 | `projects/equity-data-v1-worktree/` | Equity data work imported as a snapshot |
 | `projects/governed-ticker-metadata-enrichment/` | Ticker metadata work imported as a snapshot |
 | `docs/` | Top-level guides, data catalog, development history |
