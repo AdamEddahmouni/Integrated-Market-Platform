@@ -63,7 +63,7 @@ None of them is in the examples or the guide's test command.
 - **The local AI model is not included.** The model weights and the `llama-server` binary are too large and are not
   mine to redistribute. Without them the AI panels say "not configured". The AI decision gate itself (example 5) does
   not need a model.
-- **No cloud AI key.** No API key is included. A key that had been committed by mistake was removed from the history.
+- **No cloud AI key.** No API key is included, and none of mine was ever committed to this history.
 - **Short-squeeze calibration is incomplete.** See the research project's own
   [LIMITATIONS.md](../projects/short-squeeze-project/short-squeeze-core/docs/LIMITATIONS.md). The state model reports
   rules and evidence, not a probability.

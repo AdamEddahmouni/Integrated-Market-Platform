@@ -28,13 +28,12 @@ added for publication (from 2026-11-28 on) carry the date they were made.
 The rewrite used [git-filter-repo](https://github.com/newren/git-filter-repo) on a separate clone. It removed these
 from every commit, not just from the latest one:
 
-- other students' class projects that had been copied into the workspace for reference;
+- other students' class projects that had been copied into the workspace for reference (three credentials that
+  belonged to those projects went with them);
 - personal notes, an AI-assistant session transcript, and notes and screenshots of meetings and email with my
   instructor;
 - audits that quoted those emails or reviewed a classmate's code;
-- generated artifacts such as test output folders and a 16 MB database snapshot;
-- one credential that had been committed by mistake (replaced with `REDACTED-ANTHROPIC-KEY`; the original key is treated as
-  compromised).
+- generated artifacts such as test output folders and a 16 MB database snapshot.
 
 It also replaced text inside the remaining files and commit messages:
 
