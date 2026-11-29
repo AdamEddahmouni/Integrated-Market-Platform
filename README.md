@@ -15,7 +15,9 @@ system incorporating market data, AI-assisted analysis, order flow, risk managem
 
 ![Paper Command page in the controlled demo](projects/integrated-market-platform/docs/demo-assets/session12/DEMO-PAPER-COMMAND-SESSION12.jpeg)
 
-*Paper Command page, captured from the controlled demo on 2026-11-25 (recorded replay data, no real money). UI changes
+*Paper Command page, captured from the controlled demo on 2026-11-25 with the recorded BIYA replay data, no real
+money. This public repository replays a labelled synthetic stand-in for those bars instead
+([why](docs/reproducibility/BRING_YOUR_OWN_DATA.md)), so prices in your own run will differ. UI changes
 made on 2026-11-27 (Paper workstation updates, labels, headers, panel controls) are not in these captures yet. More
 captures are in [the demo assets folder](projects/integrated-market-platform/docs/demo-assets/session12/).*
 

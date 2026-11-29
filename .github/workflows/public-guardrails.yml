@@ -24,7 +24,7 @@ jobs:
         id: get_actionlint
         uses: ./.github/actions/install-actionlint
       - name: Lint root workflow files
-        run: ${{ steps.get_actionlint.outputs.executable }} -color .github/workflows/imp-validate.yml .github/workflows/imp-python.yml .github/workflows/public-guardrails.yml
+        run: ${{ steps.get_actionlint.outputs.executable }} -color .github/workflows/imp-validate.yml .github/workflows/imp-python.yml .github/workflows/public-guardrails.yml .github/workflows/windows-clean-install.yml
         shell: bash
 
   validate:

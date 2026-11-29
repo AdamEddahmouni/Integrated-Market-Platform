@@ -1,0 +1,87 @@
+# Clean Windows install check for the public repository.
+#
+# Runs the getting-started guide (docs/getting-started/INSTALL_AND_RUN.md) on a fresh GitHub-hosted Windows runner:
+# Path A (Python examples and focused tests) and Path B (bootstrap, demo doctor, demo start/stop). No secrets, no
+# provider credentials, no deployment. The demo backends install a network guard and use fixture or synthetic data.
+#
+# Actions are pinned to the commit of their v7 tag (resolved 2026-11-29).
+name: Windows Clean Install
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-clean-install-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+    working-directory: projects/integrated-market-platform
+
+jobs:
+  path-a:
+    name: Path A (examples and focused tests)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Create a fresh virtual environment
+        run: python -m venv .venv
+      - name: Install the academic requirements
+        run: .\.venv\Scripts\python.exe -m pip install --disable-pip-version-check -r requirements-academic.txt
+      - name: Check the synthetic replay stand-in
+        run: .\.venv\Scripts\python.exe tools\controlled_replay\make_biya_replay_standin.py --check
+      - name: Run the eight IST 495 examples
+        run: .\.venv\Scripts\python.exe examples\ist495\run_all.py
+      - name: Run the guide's focused tests
+        env:
+          PYTHONPATH: src
+        run: >-
+          .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests\demo_launcher
+          tests\order_flow\test_order_flow_engine.py tests\trading_correctness\test_cvd_session.py
+          tests\order_flow\test_order_book_sequence.py tests\short_intelligence tests\platform\test_screener_s8.py
+          tests\intelligence\test_action_decision.py tests\trading_correctness\test_paper_exact_boundaries.py
+          tests\execution\test_fill_model_provenance.py tests\portfolio\test_valuation.py
+
+  path-b:
+    name: Path B (bootstrap and controlled demo)
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+      - name: Bootstrap (venv, Python packages, npm ci)
+        run: python tools\platform\bootstrap.py setup --root .
+      - name: Demo doctor
+        run: .\.venv\Scripts\python.exe tools\demo_session12\launch_demo.py doctor
+      - name: Demo start
+        run: .\.venv\Scripts\python.exe tools\demo_session12\launch_demo.py start
+      - name: Probe the demo user interface
+        run: |
+          foreach ($port in 5181, 5182) {
+            $response = Invoke-WebRequest -Uri "http://localhost:$port/" -UseBasicParsing -TimeoutSec 30
+            Write-Output "localhost:$port -> HTTP $($response.StatusCode)"
+            if ($response.StatusCode -ne 200) { exit 1 }
+          }
+      - name: Demo stop
+        if: always()
+        run: .\.venv\Scripts\python.exe tools\demo_session12\launch_demo.py stop
