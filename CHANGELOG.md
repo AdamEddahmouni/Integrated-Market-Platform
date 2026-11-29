@@ -17,7 +17,9 @@ small ways:
   log, and `local_state/external_cache.write_json_atomic` retries `os.replace` briefly on a Windows
   `PermissionError`.
 - The private-monorepo guard workflow was replaced by `public-guardrails.yml`, which runs the same checks with
-  `--public`. A Windows clean-install workflow and issue templates were added.
+  `--public`. A Windows clean-install workflow and issue templates were added. The getting-started guide and the
+  Windows workflow clone with `core.longpaths=true` into a short folder, because a few tracked paths are 197
+  characters long.
 
 ## November 2026: demonstration and hardening (361 commits)
 

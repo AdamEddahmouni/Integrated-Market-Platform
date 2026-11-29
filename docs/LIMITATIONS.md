@@ -120,6 +120,10 @@ them is in the examples.
 
 ## Dependencies
 
+- **Long paths on Windows.** A few tracked data files have 197-character paths. With Windows long paths off (the
+  default), clone into a short folder and use `git clone -c core.longpaths=true`, as the getting-started guide
+  shows. A clone folder over about 80 characters breaks the virtual environment even with that flag.
+
 - `requirements-academic.txt` pins every package used by the examples and the focused tests. The browser demo's
   setup (`tools/platform/bootstrap.py`) installs Python packages unpinned and needs Node.js 24 or newer; the UI's npm
   packages are pinned by `ui/package-lock.json`.

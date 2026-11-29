@@ -20,6 +20,13 @@ concurrency:
 permissions:
   contents: read
 
+# Some tracked paths are 197 characters long and the runner's workspace folder is about 70, which is over the
+# 260-character Windows limit, so every git call (actions/checkout included) runs with core.longpaths=true.
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: core.longpaths
+  GIT_CONFIG_VALUE_0: "true"
+
 defaults:
   run:
     shell: pwsh

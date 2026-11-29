@@ -13,6 +13,7 @@ environments or API keys. Section 6 says what has actually been verified and whe
 | **Git** | The demo launcher records the source revision with `git rev-parse HEAD`; a ZIP download fails that check | `git --version` |
 | Internet access during setup only | `pip install` and `npm ci` download dependencies | — |
 | About 1.5 GB free disk | Source, `.venv`, `ui\node_modules` | — |
+| A short clone folder (full path under 80 characters, for example `C:\src\Integrated-Market-Platform-IST495`) | Some tracked paths are 197 characters long, and the virtual environment adds deep paths of its own; Windows limits a path to 260 characters unless long paths are enabled | — |
 
 No API key, broker account, database or paid AI provider is needed. The demo makes **no** outbound network connections:
 both demo backends install a network guard, and the launcher refuses to report READY unless a test connection is
@@ -20,8 +21,19 @@ actually denied.
 
 ## 2. Get the code
 
+Clone into a short folder. `-c core.longpaths=true` lets Git check out the longest file names on Windows; without it
+the clone stops with `Filename too long` unless the folder path is under about 50 characters. The GitHub Desktop
+default folder (`C:\Users\<you>\Documents\GitHub\...`) works only with long paths enabled in Git
+(`git config --global core.longpaths true` before cloning).
+
 ```powershell
-git clone https://github.com/AdamEddahmouni/Integrated-Market-Platform-IST495.git
+mkdir C:\src -Force
+```
+```powershell
+cd C:\src
+```
+```powershell
+git clone -c core.longpaths=true https://github.com/AdamEddahmouni/Integrated-Market-Platform-IST495.git
 ```
 ```powershell
 cd Integrated-Market-Platform-IST495\projects\integrated-market-platform
@@ -95,6 +107,8 @@ local platform (not the controlled demo) through `projects\integrated-market-pla
 
 | Symptom | Cause / fix |
 |---|---|
+| `Filename too long` and `unable to checkout working tree` during `git clone` | The clone folder's path is too long for Windows. Delete the folder and clone again into `C:\src` with `-c core.longpaths=true` (section 2). |
+| `ensurepip ... returned non-zero exit status 1` from `py -3.11 -m venv .venv` | Same cause: pip's own files are too deep for the folder you cloned into. Clone into a folder whose path is under 80 characters. |
 | `source identity unavailable` from `doctor` | The folder is not a git checkout. Clone with git instead of downloading a ZIP. |
 | `controlled fixture (short-squeeze-project) missing` | `projects\short-squeeze-project\` must sit beside `integrated-market-platform\`. |
 | `The Python executable on PATH is not CPython 3.11` | Install Python 3.11 from python.org and use `py -3.11`. |
@@ -107,6 +121,7 @@ local platform (not the controlled demo) through `projects\integrated-market-pla
 | Check | Where | Result |
 |---|---|---|
 | Path A in a fresh clone with a brand-new `.venv` | Author's workstation, isolated folder, no API keys | PASS on 2026-11-29: all 8 examples OK; the pytest command above 273 passed. Details in [LIMITATIONS.md](../LIMITATIONS.md) |
+| Clone folder length (Windows long paths off, as by default) | Author's workstation, fresh clones | 50-character folder: PASS without the flag. 61 characters without the flag: the clone fails (`Filename too long`). 65 characters with `-c core.longpaths=true`: Path A PASS. 106 characters with the flag: the clone works but `venv` fails in `ensurepip` |
 | Path B, full demo | Author's workstation (the recorded demonstration, 2026-11-25) | PASS on the recording build; not yet run from a fresh clone |
 | Path A and Path B on a GitHub-hosted Windows runner | `.github/workflows/windows-clean-install.yml` | Not run yet: it first runs once the repository is on GitHub |
 | Path A or B on a separate machine | — | **Not demonstrated** (no second computer was available for this release) |

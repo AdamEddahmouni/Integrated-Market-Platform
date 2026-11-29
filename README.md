@@ -30,8 +30,14 @@ You need CPython 3.11 and Git. The commands below are for Windows PowerShell, th
 quickest check runs the eight IST 495 examples. They use
 the real application code on small, fixed inputs, with no network, server, account or API key.
 
+Clone into a short folder such as `C:\src`. A few data files have paths of nearly 200 characters, and Windows limits
+a full path to 260 characters unless long paths are enabled, so keep the clone's folder path under 80 characters and
+keep `-c core.longpaths=true` in the clone command.
+
 ```powershell
-git clone https://github.com/AdamEddahmouni/Integrated-Market-Platform-IST495.git
+mkdir C:\src -Force
+cd C:\src
+git clone -c core.longpaths=true https://github.com/AdamEddahmouni/Integrated-Market-Platform-IST495.git
 cd Integrated-Market-Platform-IST495\projects\integrated-market-platform
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-academic.txt
