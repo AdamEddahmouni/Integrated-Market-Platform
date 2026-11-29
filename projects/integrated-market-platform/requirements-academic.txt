@@ -1,0 +1,17 @@
+# Pinned Python packages for the IST 495 examples and focused tests (CPython 3.11).
+# These are the versions they were verified with on Nov 28, 2026.
+# tools/platform/bootstrap.py setup installs the same packages unpinned for the full demo.
+tzdata==2026.3
+numpy==2.4.6
+pymongo==4.18.0
+scikit-learn==1.9.0
+scipy==1.17.1
+joblib==1.6.0
+threadpoolctl==3.6.0
+dnspython==2.8.0
+pytest==9.2.0
+pluggy==1.7.0
+iniconfig==2.3.1
+packaging==26.3
+colorama==0.4.6
+Pygments==2.21.0
