@@ -10,18 +10,23 @@ repository with a brand-new virtual environment, no API keys and none of my IMP 
 
 | Check | Result | Where it ran |
 |---|---|---|
-| `examples/ist495/run_all.py` (8 examples) | All 8 OK | fresh clone, author's workstation |
-| The pytest command in the getting-started guide | 273 passed, 0 failed | fresh clone, author's workstation |
-| A wider focused set (same areas plus paper automation, order book, portfolio cash) | 344 passed, 0 failed | fresh clone, author's workstation |
-| Full Python validation (`tools/imp.py validate full --workers 2`) | 11,026 tests: 10,956 passed, 63 skipped, 7 failed (explained below) | fresh clone, author's workstation |
+| `examples/ist495/run_all.py` (8 examples) | All 8 OK | fresh clone, author's workstation, 2026-11-29 |
+| The pytest command in the getting-started guide | 273 passed, 0 failed | fresh clone, author's workstation, 2026-11-29 |
+| Full Python validation (`tools/imp.py validate full --workers 2`) | 11,026 tests: 10,931 passed, 89 skipped, 6 failed (explained below) | fresh clone, author's workstation, 2026-11-29 |
+| short-squeeze research engine (`pytest tests` in `short-squeeze-core`) | 2,854 tests: 2,713 passed, 64 skipped, 44 failed, 33 errors (explained below) | fresh clone, author's workstation, 2026-11-29 |
 | Browser demo (Path B in the getting-started guide) | Passed for the recorded demonstration on 2026-11-25 | author's workstation, not the fresh clone |
+| `.github/workflows/windows-clean-install.yml` (Path A and Path B on a GitHub-hosted Windows runner) | Written, not run yet: it first runs once the repository is on GitHub | |
 | UI unit tests (Vitest) and browser end-to-end tests | Not run for this release | |
-| Anything on a second computer | **Not yet done** | |
+| Anything on a second computer | **Not done.** I did not have a second computer for this release | |
 
 So the honest summary is: the Python code runs from a clean clone on Windows. Whether the setup steps work on another
 computer, another Windows install or macOS/Linux has not been shown yet.
 
-### The 7 failing tests in the full validation
+Most of the 89 skips are tests that need a data file this repository does not include; they say
+`bring-your-own-data` and run when you supply the file
+([BRING_YOUR_OWN_DATA.md](reproducibility/BRING_YOUR_OWN_DATA.md)).
+
+### The 6 failing tests in the full validation
 
 None of them is in the examples or the guide's test command.
 
@@ -32,12 +37,26 @@ None of them is in the examples or the guide's test command.
   mismatch. Three tests in `tests/intelligence/test_release_governance.py` check that the code descends from a commit
   hard-coded in `release_governance/types.py` (`BUILD34_HEAD`); that commit has a different hash here. I left the
   recorded hashes alone rather than edit approval records after the fact.
-- **1 is a real bug that shows up in a fresh clone.** When a Paper automation scope fails, `ui_api/paper_automation.py`
-  writes to `.local/paper-automation-scope-errors.log` without creating `.local` first.
-  `tests/platform/test_paper_multi_universe_controller.py::MultiUniverseControllerTests::test_failed_scope_does_not_suppress_healthy_scope`
-  fails if it runs before anything else has created that folder, and passes once it exists.
-- **1 is timing-sensitive.** `tests/intelligence/test_paid_spend.py::LedgerTests::test_concurrent_reservations_never_cross_the_cap`
-  failed once under load and passed when re-run on its own.
+- **1 depends on what else runs on your computer.**
+  `tests/integration/test_futures_lane_acceptance_tool.py::FuturesLaneAcceptanceToolTests::test_live_projection_when_donor_up`
+  skips when nothing listens on `127.0.0.1:8788`. In my run another local program was using that port, so the test
+  treated it as the FuturesX bridge and failed. It skipped in my earlier runs, when the port was free.
+
+Two failures in earlier runs are fixed in this release: a missing `.local` folder in a fresh clone
+(`ui_api/paper_automation.py`) and a Windows file-replace race in `local_state/external_cache.py` that made
+`tests/intelligence/test_paid_spend.py` flaky.
+
+### The 77 failures and errors in the short-squeeze research engine
+
+The same 77 also fail on this history before the market data was removed, so the removal did not cause them. None of
+them is in the examples.
+
+- 24 compare the code with commits of the private repository (`git diff <commit>`). Those commits have different
+  hashes here, so Git exits with 128.
+- 39 check a frozen detection-context artifact (KLRS) by its recorded hash, which no longer matches in this history.
+- 9 need Interactive Brokers software: a running IB Gateway, or the `ibapi` package, which is not on PyPI.
+- 5 others: 2 phase 2V anchor regeneration tests, 1 regeneration test that gets Windows line endings, 1 check that
+  finds `datetime.now` in two modules, and 1 check that finds an absolute path in an evidence fixture.
 
 ## Things that only work on my workstation
 

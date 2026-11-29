@@ -6,7 +6,18 @@ Major milestones, taken from the git history. Hashes are the commits in this rep
 ## ist495-fa2026-final (dated when the tag is created)
 
 The IST 495 Fall 2026 submission. Adds the public distribution files (license, notices, getting-started guide, data
-catalog, limitations, provenance) on top of the recorded demonstration build. No application code changed.
+catalog, limitations, provenance) on top of the recorded demonstration build. Application code changed in three
+small ways:
+
+- Third-party market data was removed from the whole history. The Paper replay now reads a labelled synthetic
+  stand-in for the BIYA 1-minute bars (`tools/controlled_replay/make_biya_replay_standin.py`). The replay adapter
+  and UI store accept its pin besides the recorded file's, and the edge-statistics dataset records the hash of the
+  file it actually read. Tests that need a removed file skip with `bring-your-own-data`.
+- Two fresh-clone defects were fixed: `ui_api/paper_automation.py` creates `.local/` before writing its scope-error
+  log, and `local_state/external_cache.write_json_atomic` retries `os.replace` briefly on a Windows
+  `PermissionError`.
+- The private-monorepo guard workflow was replaced by `public-guardrails.yml`, which runs the same checks with
+  `--public`. A Windows clean-install workflow and issue templates were added.
 
 ## November 2026: demonstration and hardening (361 commits)
 

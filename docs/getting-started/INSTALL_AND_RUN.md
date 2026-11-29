@@ -106,6 +106,7 @@ local platform (not the controlled demo) through `projects\integrated-market-pla
 
 | Check | Where | Result |
 |---|---|---|
-| Path A in a fresh clone with a brand-new `.venv` | Author's workstation, isolated folder, no API keys | PASS on 2026-11-28: all 8 examples OK; the pytest command above 273 passed. Details in [LIMITATIONS.md](../LIMITATIONS.md) |
+| Path A in a fresh clone with a brand-new `.venv` | Author's workstation, isolated folder, no API keys | PASS on 2026-11-29: all 8 examples OK; the pytest command above 273 passed. Details in [LIMITATIONS.md](../LIMITATIONS.md) |
 | Path B, full demo | Author's workstation (the recorded demonstration, 2026-11-25) | PASS on the recording build; not yet run from a fresh clone |
-| Path A or B on a separate machine | — | **Not yet demonstrated** |
+| Path A and Path B on a GitHub-hosted Windows runner | `.github/workflows/windows-clean-install.yml` | Not run yet: it first runs once the repository is on GitHub |
+| Path A or B on a separate machine | — | **Not demonstrated** (no second computer was available for this release) |
