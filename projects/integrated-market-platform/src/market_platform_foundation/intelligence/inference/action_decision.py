@@ -28,6 +28,9 @@ PROPOSAL_SCHEMA = 'action-proposal/1.0.0'
 # What the model writes. ``decode_wire`` rebuilds the canonical proposal from it; ``parse_proposal`` still decides.
 WIRE_SCHEMA = 'action-proposal-wire/2.0.0'
 STANCES = ('SUPPORTING', 'CONFLICTING', 'CONTEXT')
+# Legal actions depend on the open position. A flat name cannot EXIT, and an
+# open long or short cannot ENTER. The model chooses one of these labels. It
+# does not construct or submit an order.
 POSITION_ACTIONS = {'FLAT': ('NO_ACTION', 'CONSIDER_ENTRY', 'ENTER'),
                     'LONG': ('HOLD', 'EXIT'), 'SHORT': ('HOLD', 'EXIT')}
 

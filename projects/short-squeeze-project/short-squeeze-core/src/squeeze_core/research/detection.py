@@ -1,3 +1,11 @@
+"""Combine required rule outcomes into one research detection status.
+
+Detection is not a probability and not a score. The policy names the rules
+that must already have been evaluated. One failed required rule means the
+pattern was not detected. DETECTED is allowed only when every required rule
+passed. Unknown, conflicting, or missing evidence leaves the result
+unevaluable, so a missing input is not treated as a pass.
+"""
 from squeeze_core.adapters.diagnostics import DiagnosticSeverity
 from squeeze_core.evaluation import CandidateEvaluationResult, RuleOutcome
 

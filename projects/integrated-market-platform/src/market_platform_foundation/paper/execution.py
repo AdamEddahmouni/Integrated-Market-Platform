@@ -1,4 +1,10 @@
-"""Interactive paper order execution through deterministic simulator."""
+"""Interactive paper order execution through a deterministic simulator.
+
+Preview, risk admission, and the fill all stay on the internal Paper ledger.
+A Live ledger is refused before a simulated fill can be recorded. The fill
+prices come from ``BarConservativeSimulator``, which uses the adverse side of
+the bar rather than a broker quote.
+"""
 
 from __future__ import annotations
 

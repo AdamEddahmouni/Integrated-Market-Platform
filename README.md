@@ -17,11 +17,12 @@ evidence-checked analysis, order flow, risk checks, and simulated trading. The s
 
 *Paper Command page, captured from the controlled demo on 2026-11-25 with the recorded BIYA replay data, no real
 money. This public repository replays a labelled synthetic stand-in for those bars instead
-([why](docs/reproducibility/BRING_YOUR_OWN_DATA.md)), so prices in your own run will differ. UI changes
-made on 2026-11-27 (Paper workstation updates, labels, headers, panel controls) are not in these captures yet. More
+([why](docs/reproducibility/BRING_YOUR_OWN_DATA.md)), so prices in your own run will differ. This 2026-11-25
+capture does not include the 2026-11-27 Paper layout changes. The 2026-11-29 captures further down show the
+controlled-fixture workspace and a saved simulated execution trace. More
 captures are in [the demo assets folder](projects/integrated-market-platform/docs/demo-assets/session12/).*
 
-Nothing here places real trades. Paper mode only simulates fills, and Live mode only observes. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what is unfinished or only verified on my own machine. Limits recorded outside that page are in [docs/history/PRESERVED-CONSTRAINTS.md](docs/history/PRESERVED-CONSTRAINTS.md).
+Nothing here places real trades. Paper mode only simulates fills, and Live mode only observes. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what is unfinished, what a hosted Windows runner has already executed, and what still needs a person at a browser. Limits recorded outside that page are in [docs/history/PRESERVED-CONSTRAINTS.md](docs/history/PRESERVED-CONSTRAINTS.md).
 
 ## Quick Start
 
@@ -47,8 +48,11 @@ py -3.11 -m venv .venv
 All eight should print `OK`. On the fixed inputs, example 6 should end with realized P&L $8.00 and equity $100,008.00.
 
 To run the focused tests and the full browser demo, follow
-[docs/getting-started/INSTALL_AND_RUN.md](docs/getting-started/INSTALL_AND_RUN.md). The browser demo also needs
-Node.js and has only been run on my own workstation so far.
+[docs/getting-started/INSTALL_AND_RUN.md](docs/getting-started/INSTALL_AND_RUN.md). The eight examples need only
+Python 3.11. The browser demo also needs Node.js 24. A GitHub-hosted Windows runner has completed both the example
+path and the controlled demo startup, including HTTP checks of the two UI servers. That run is not a person clicking
+through the browser. The workflow is
+[Windows Clean Install](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890563).
 
 ## Features
 

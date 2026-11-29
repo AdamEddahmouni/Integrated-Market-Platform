@@ -1,4 +1,10 @@
-"""CVD computation with classification-confidence awareness."""
+"""CVD computation with classification-confidence awareness.
+
+Slope is the change in cumulative delta across ``window`` observations.
+Acceleration is the change in that one-step slope. Neither value is a fitted
+regression, and an inferred aggressor label is not promoted to an exchange
+print.
+"""
 
 from __future__ import annotations
 

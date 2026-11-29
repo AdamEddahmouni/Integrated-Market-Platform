@@ -25,7 +25,12 @@ class SimulatorDescriptor:
 
 
 class BarConservativeSimulator:
-    """Conservative bar-only fill model for admitted equity intraday bars."""
+    """Conservative bar-only fill model for admitted equity intraday bars.
+
+    A long order is priced at the bar high and any other direction at the bar
+    low. The fill therefore uses the adverse side of the one-minute bar rather
+    than the close, so a coarse bar cannot look like a favorable execution.
+    """
 
     registry_id = "simulation.bar_conservative"
 

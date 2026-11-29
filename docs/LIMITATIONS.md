@@ -1,12 +1,15 @@
 # Known limitations
 
 This is a student project published at the end of a one-semester internship. This page lists what is unfinished,
-what has only been checked on my own machine, and what in the repository will not work for you as written.
+which checks ran on my own machine, which checks a GitHub-hosted Windows runner has since completed, and what in
+the repository will not work for you as written.
 
 ## What has been verified, and where
 
-All checks so far ran on my workstation (Windows 10, CPython 3.11). The Python checks ran in a fresh clone of this
-repository with a brand-new virtual environment, no API keys and none of my IMP environment variables.
+The Python checks below that name my workstation ran in a fresh clone of this repository with a brand-new virtual
+environment, no API keys and none of my IMP environment variables. A later GitHub-hosted `windows-2025` run repeated
+the example path and the controlled demo startup. That hosted run is a separate machine. It is not a second person
+following this repository by hand, and it is not an interactive browser walkthrough.
 
 | Check | Result | Where it ran |
 |---|---|---|
@@ -14,13 +17,14 @@ repository with a brand-new virtual environment, no API keys and none of my IMP 
 | The pytest command in the getting-started guide | 273 passed, 0 failed | fresh clone, author's workstation, 2026-11-29 |
 | Full Python validation (`tools/imp.py validate full --workers 2`) | 11,026 tests: 10,931 passed, 89 skipped, 6 failed (explained below) | fresh clone, author's workstation, 2026-11-29 |
 | short-squeeze research engine (`pytest tests` in `short-squeeze-core`) | 2,854 tests: 2,713 passed, 64 skipped, 44 failed, 33 errors (explained below) | fresh clone, author's workstation, 2026-11-29 |
-| Browser demo (Path B in the getting-started guide) | Passed for the recorded demonstration on 2026-11-25 | author's workstation, not the fresh clone |
-| `.github/workflows/windows-clean-install.yml` (Path A and Path B on a GitHub-hosted Windows runner) | Written, not run yet: it first runs once the repository is on GitHub | |
-| UI unit tests (Vitest) and browser end-to-end tests | Not run for this release | |
-| Anything on a second computer | **Not done.** I did not have a second computer for this release | |
+| Browser demo (Path B in the getting-started guide) | Passed for the recorded demonstration on 2026-11-25, and again as HTTP probes on a hosted runner (row below) | recording build on the author's workstation; hosted run is not that recording |
+| `.github/workflows/windows-clean-install.yml` | Path A and Path B both passed | GitHub-hosted `windows-2025`, commit `b2f6d65d`, [run 46277890563](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890563), 2026-11-29. No personal API keys |
+| UI typecheck, Vitest, and production build | Passed in the hosted `validate-ui` job. The step that skips an unchanged frontend did not run | [IMP Validation run 46277890673](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890673), same commit. This is not a manual browser walkthrough |
+| A separate person on their own computer | **Not done.** I did not have a second computer, and a professor has not yet accepted the hosted run in place of that | |
 
-So the honest summary is: the Python code runs from a clean clone on Windows. Whether the setup steps work on another
-computer, another Windows install or macOS/Linux has not been shown yet.
+So the honest summary is: the Python examples and the controlled demo startup run from the published source on a
+GitHub-hosted Windows machine, without my API keys. A person who has never seen the project has not yet been shown
+doing that themselves. macOS and Linux have not been shown.
 
 Most of the 89 skips are tests that need a data file this repository does not include; they say
 `bring-your-own-data` and run when you supply the file
@@ -48,8 +52,10 @@ Two failures in earlier runs are fixed in this release: a missing `.local` folde
 
 ### The 77 failures and errors in the short-squeeze research engine
 
-The same 77 also fail on this history before the market data was removed, so the removal did not cause them. None of
-them is in the examples.
+The workstation row above is one run: 2,854 collected tests, 2,713 passed, 64 skipped, 44 failed and 33 errors.
+Forty-four plus thirty-three is 77. An earlier report on a sanitized candidate counted 2,715 passes and 77 failed
+or errored cases. Those are different runs. Do not add them together. The same 77 identities also failed on this
+history before the market data was removed, so the removal did not cause them. None of them is in the examples.
 
 - 24 compare the code with commits of the private repository (`git diff <commit>`). Those commits have different
   hashes here, so Git exits with 128.
@@ -70,9 +76,10 @@ them is in the examples.
   the private parent repository and look at child repositories on my GitHub account. Expect them to fail here. The
   public workflow, `.github/workflows/public-guardrails.yml`, runs the guard with `--public`, which skips only the
   origin check.
-- **Older documents.** Status pages, audits, agent instructions (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`) and work
-  logs in `projects/` were written for my workstation. They mention local folders, internal ticket numbers, holds and
-  commit hashes from the private repository. They are history, not instructions.
+- **Older documents.** Some status pages and audits in `projects/` were written for my workstation. They mention
+  local folders, internal ticket numbers, holds and commit hashes from the private repository. They are history, not
+  instructions. The public history does not contain `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, or the engineering
+  work log. A citation of those names in an older specification is a historical reference, not a file you can open.
 
 ## Features that are limited or missing
 
@@ -90,9 +97,10 @@ them is in the examples.
   rules and evidence, not a probability.
 - **Not production-qualified.** The platform never passed my own production release review; that work continues
   separately after the course.
-- **Screenshots are partial and a little older than the code.** The committed captures come from the 2026-11-25
-  controlled demo, before the 2026-11-27 UI changes. There are no
-  captures yet of the AI decision panels, the research pages or the system controls.
+- **Screenshots are partial.** The 2026-11-25 captures predate the 2026-11-27 Paper workstation changes. The
+  2026-11-29 captures in `docs/demo-assets/session12/` show the controlled-fixture workspace and a saved simulated
+  execution trace from the public build. There are still no captures of the AI decision panels, the research pages
+  or the system controls.
 
 ## Data
 

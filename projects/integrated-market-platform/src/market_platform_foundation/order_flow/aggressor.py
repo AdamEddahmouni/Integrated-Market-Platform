@@ -1,4 +1,10 @@
-"""Trade aggressor classification with explicit provenance."""
+"""Trade aggressor classification with explicit provenance.
+
+A tick or provider label can be treated as a native aggressor. A BVC or
+neutral label stays inferred. The mapping does not upgrade an inferred print
+into an exchange-reported side, because CVD confidence depends on that
+distinction.
+"""
 
 from __future__ import annotations
 
