@@ -1,0 +1,14 @@
+Integrated Market Platform (IMP)
+Copyright 2026 Adam Eddahmouni
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+projects/short-squeeze-project is licensed separately under the MIT License
+(see projects/short-squeeze-project/LICENSE).
+
+This product depends on third-party software that is installed separately by
+pip and npm. Their licenses and the attribution notices they require are listed
+in THIRD_PARTY_NOTICES.md.
+
+TradingView Lightweight Charts(TM)
+Copyright (c) TradingView, Inc. https://www.tradingview.com/

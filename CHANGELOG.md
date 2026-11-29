@@ -1,0 +1,39 @@
+# Changelog
+
+Major milestones, taken from the git history. Hashes are the commits in this repository. The full story is in
+`docs/development-history/PROVENANCE.md` and the per-project work logs.
+
+## ist495-fa2026-final (2026-11-29)
+
+The IST 495 Fall 2026 submission. Adds the public distribution files (license, notices, getting-started guide, data
+catalog, limitations, provenance) on top of the recorded demonstration build. No application code changed.
+
+## November 2026: demonstration and hardening (361 commits)
+
+- Isolated, credential-free demonstration launcher with a controlled market fixture, network guard and Paper
+  workstation (Sessions 12–16, ending at `d502b819`).
+- Paper Command shows the autonomous controller's recorded activity; Level 2 and CVD provenance reporting fixed.
+- Integration of the October work branches into `main` (Nov 16–20), fail-closed live lanes, stream backup and release
+  rehearsal tooling.
+
+## October 2026: Paper trading and collection (352 commits)
+
+- Autonomous Paper controller across multiple universes, exact fractional accounting, spending ceilings.
+- Overnight market-data collection with journal-backed persistence and segmented SQLite storage.
+- Local AI screener synthesis with budget controls; FinBERT news sentiment.
+
+## September 2026: one monorepo (1,471 commits)
+
+- `8be1b570` (Sep 3): the workspace becomes one monorepo with the short-squeeze, ticker metadata and equity data
+  projects.
+- `dd8ee723` (Sep 4): the standalone IMP repository's full history is merged in under
+  `projects/integrated-market-platform`.
+- `f4bd09a5` (Sep 9): canonical IMP synchronized through gate G15.
+- Order flow (CVD, aggressor classification), Level 2 order book, provider adapters (FINRA, SEC, CFTC, FRED, EIA, Cboe,
+  Nasdaq/NYSE Reg SHO), news intelligence, risk and portfolio accounting.
+
+## August 2026: foundation (312 commits)
+
+- `4942c109` (Aug 14): first commit of the governed phase 0 platform foundation.
+- Offline registry, provider contracts, the first market-data and short-interest lanes. The original short-squeeze
+  research continues in `projects/short-squeeze-project`.
