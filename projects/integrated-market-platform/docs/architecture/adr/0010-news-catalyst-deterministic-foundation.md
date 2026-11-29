@@ -34,5 +34,4 @@ No AI inference, broker calls, or Live execution changes.
 ## References
 
 - [NEWS_EVENT_FOUNDATION.md](../NEWS_EVENT_FOUNDATION.md)
-- [CCN forensic audit](../../audits/post-g15-professor-directed/CCN_FORENSIC_AUDIT_2026-09-09.md)
 - [DATA_CONTRACTS.md](../DATA_CONTRACTS.md)

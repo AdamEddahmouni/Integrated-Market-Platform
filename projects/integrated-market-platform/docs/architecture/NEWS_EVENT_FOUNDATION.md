@@ -12,7 +12,7 @@ IMP gathers and curates market-catalyst news deterministically before any AI or 
 - Has it been seen, is it recent enough, is the source trusted, does it match a catalyst?
 - Can the exact decision-time input set be replayed without look-ahead?
 
-Donor audit reference: [CCN_FORENSIC_AUDIT_2026-09-09.md](../audits/post-g15-professor-directed/CCN_FORENSIC_AUDIT_2026-09-09.md)
+Donor audit reference: the CCN forensic note is not included in this public tree.
 
 ## Architecture convergence
 

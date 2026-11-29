@@ -169,4 +169,3 @@ Does not log API keys, auth headers, or full prompts/responses by default.
 - [NEWS_EVENT_FOUNDATION.md](NEWS_EVENT_FOUNDATION.md)
 - [ADR-0010](adr/0010-news-catalyst-deterministic-foundation.md)
 - [ADR-0011](adr/0011-news-ai-intelligence-boundary.md)
-- [CCN forensic audit](../audits/post-g15-professor-directed/CCN_FORENSIC_AUDIT_2026-09-09.md)

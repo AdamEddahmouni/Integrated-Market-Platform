@@ -68,4 +68,3 @@ Governed status: **PARTIALLY_INTEGRATED** (concepts only; donor executor not int
 
 - [NEWS_AI_INTELLIGENCE.md](../NEWS_AI_INTELLIGENCE.md)
 - [ADR-0010](0010-news-catalyst-deterministic-foundation.md)
-- [CCN forensic audit](../../audits/post-g15-professor-directed/CCN_FORENSIC_AUDIT_2026-09-09.md)

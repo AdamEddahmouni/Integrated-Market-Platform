@@ -214,8 +214,6 @@ MATLAB consumes Research Export v1 JSON. The overnight Parquet-bridge blueprint 
 | Topic | Document |
 |-------|----------|
 | Pre-implementation planning closure (2026-09-11) | [PREIMPLEMENTATION_PLANNING_CLOSURE_2026-09-11.md](platform/PREIMPLEMENTATION_PLANNING_CLOSURE_2026-09-11.md) |
-| Post-G15 professor-directed CCN forensic audit | [post-g15-professor-directed/](audits/post-g15-professor-directed/README.md) |
-| IMP reconciliation program (G0–G15) | [imp-reconciliation/](audits/imp-reconciliation/README.md) |
 | Sep 15 live-integration test-gap matrix | [rth-live-integration-20260915/](audits/rth-live-integration-20260915/README.md) |
 | Next-RTH source→operator latency catalog | [next-rth-source-operator-latency-20260915/](audits/next-rth-source-operator-latency-20260915/README.md) |
 | UI/UX redesign v2 plan (implementation isolated) | [ui-redesign-v2/](ui-redesign-v2/README.md) |
