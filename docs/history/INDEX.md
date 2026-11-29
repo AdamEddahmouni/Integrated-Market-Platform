@@ -30,3 +30,9 @@ workspace ref set is retained separately for traceability.
 - [`governed-ticker-metadata`](repositories/governed-ticker-metadata.md)
 - [`parent`](repositories/parent.md)
 - [`short-squeeze`](repositories/short-squeeze.md)
+
+## Preserved constraints
+
+Limits and recorded results that are not restated in program status, the
+architecture documents, or `docs/LIMITATIONS.md` are in
+[PRESERVED-CONSTRAINTS.md](PRESERVED-CONSTRAINTS.md).
