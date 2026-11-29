@@ -1,4 +1,4 @@
-# Integrated Market Platform
+# Integrated Market Platform — Penn State IST 495 Internship
 
 ![Penn State IST 495 Internship](https://img.shields.io/badge/Penn%20State-IST%20495%20Internship-1E407C)
 ![Fall 2026](https://img.shields.io/badge/term-Fall%202026-555555)
@@ -21,8 +21,7 @@ money. This public repository replays a labelled synthetic stand-in for those ba
 made on 2026-11-27 (Paper workstation updates, labels, headers, panel controls) are not in these captures yet. More
 captures are in [the demo assets folder](projects/integrated-market-platform/docs/demo-assets/session12/).*
 
-Nothing here places real trades. Paper mode fills orders against recorded or fixture prices, and Live mode only
-observes. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what is unfinished or only verified on my own machine.
+Nothing here places real trades. Paper mode only simulates fills, and Live mode only observes. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for what is unfinished or only verified on my own machine.
 
 ## Quick Start
 
@@ -106,8 +105,9 @@ limitations are documented in
 are listed in the [formula ledger](projects/integrated-market-platform/docs/research/FORMULA_LEDGER.md).
 
 Every data file in the repository is listed with its source and SHA-256 in the
-[data catalog](docs/reproducibility/DATA-CATALOG.md). Some of it is licensed market data; the catalog says which sets
-can be rebuilt and how.
+[data catalog](docs/reproducibility/DATA-CATALOG.md). Third-party market data is not included:
+[BRING_YOUR_OWN_DATA.md](docs/reproducibility/BRING_YOUR_OWN_DATA.md) lists what was removed, describes the
+synthetic replay stand-in and explains how to use your own licensed copies.
 
 ## Documentation
 
