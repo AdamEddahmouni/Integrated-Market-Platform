@@ -3,9 +3,9 @@
 Major milestones, taken from the git history. Hashes are the commits in this repository. The full story is in
 `docs/development-history/PROVENANCE.md` and the per-project work logs.
 
-## ist495-fa2026-final (dated when the tag is created)
+## Public snapshot, 2026-11-29
 
-The IST 495 Fall 2026 submission. Adds the public distribution files (license, notices, getting-started guide, data
+Public snapshot of the Integrated Market Platform from the Penn State research internship. Adds the public distribution files (license, notices, getting-started guide, data
 catalog, limitations, provenance) on top of the recorded demonstration build.
 
 - Third-party market data was removed from the whole history. The Paper replay now reads a labelled synthetic
