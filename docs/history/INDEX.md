@@ -38,3 +38,8 @@ architecture documents, or `docs/LIMITATIONS.md` are in
 [PRESERVED-CONSTRAINTS.md](PRESERVED-CONSTRAINTS.md).
 Historical documents that still name an execution plan, the work log, or the 2026-10-23 owner-decision file are explained in
 [HISTORICAL-REFERENCES.md](HISTORICAL-REFERENCES.md).
+
+## Archived workspace notes
+
+- [September launcher reconstruction](LAUNCHER-RECONSTRUCTION.md)
+- [Historical donor project index](PROJECT_NOTES_INDEX.md)

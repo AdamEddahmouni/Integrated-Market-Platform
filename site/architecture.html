@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the React and Python workstation, backend mode authority, and the Paper decision and ledger lifecycle.">
+  <meta name="theme-color" content="#101319">
+  <title>Architecture | Integrated Market Platform</title>
+  <link rel="canonical" href="https://adameddahmouni.github.io/Integrated-Market-Platform/architecture.html">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Integrated Market Platform">
+  <meta property="og:title" content="Architecture | Integrated Market Platform">
+  <meta property="og:description" content="Explore the React and Python workstation, backend mode authority, and the Paper decision and ledger lifecycle.">
+  <meta property="og:url" content="https://adameddahmouni.github.io/Integrated-Market-Platform/architecture.html">
+  <meta property="og:image" content="https://adameddahmouni.github.io/Integrated-Market-Platform/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Integrated Market Platform with an illustrative market chart">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="Integrated Market Platform home">
+        <img src="assets/logo.svg" alt="" width="42" height="36">
+        <span>Integrated Market Platform</span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="index.html">Overview</a>
+        <a href="research.html">Research</a>
+        <a href="architecture.html" aria-current="page">Architecture</a>
+        <a href="documentation.html">Docs</a>
+        <a href="reproducibility.html">Validation</a>
+      </nav>
+      <a class="source-link" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform">GitHub <span class="external-icon" aria-hidden="true"></span></a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="page-intro">
+      <div class="wrap readable">
+        <h1>Architecture</h1>
+        <p class="lead">A local React and Vite workstation uses a Python UI API. The backend decides which actions each mode can take.</p>
+        <div class="actions"><a class="button primary" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/public/ARCHITECTURE.md">Architecture guide <span class="external-icon" aria-hidden="true"></span></a></div>
+      </div>
+    </section>
+    <section class="section wrap" aria-labelledby="flow-title">
+      <div class="section-head"><h2 id="flow-title">Paper decision flow</h2></div>
+      <p class="section-note">Expand any stage to see its responsibility.</p>
+      <ol class="flow">
+        <li>
+          <details open>
+            <summary>Market inputs</summary>
+            <p>Provider adapters or replay fixtures supply the inputs. In the public demo, controlled fixtures drive the market view.</p>
+          </details>
+        </li>
+        <li>
+          <details>
+            <summary>Research and evidence</summary>
+            <p>Domain services produce typed observations. When a proposal cites evidence, the decision gate verifies its references and checks any required quote freshness.</p>
+          </details>
+        </li>
+        <li>
+          <details>
+            <summary>Execution authority</summary>
+            <p>The backend checks the operating mode and enforces position and cash constraints before a Paper order can reach simulation.</p>
+          </details>
+        </li>
+        <li>
+          <details>
+            <summary>Ledger and projections</summary>
+            <p>Simulated fills enter an internal ledger. Portfolio and execution trace views display derived results and the saved order stages.</p>
+          </details>
+        </li>
+      </ol>
+      <p><a class="text-link" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/projects/integrated-market-platform/docs/architecture/PAPER_DECISION_LIFECYCLE.md">Full Paper decision lifecycle <span class="external-icon" aria-hidden="true"></span></a></p>
+    </section>
+    <section class="section wrap section-border" aria-labelledby="modes-title">
+      <div class="section-head"><h2 id="modes-title">Mode boundaries</h2></div>
+      <dl class="card-grid modes">
+        <div class="card"><dt>Demo</dt><dd>Read-only replay of bundled fixtures in the public demo.</dd></div>
+        <div class="card"><dt>Paper</dt><dd>Internal order simulation, subject to mode, action, and risk checks.</dd></div>
+        <div class="card"><dt>Live</dt><dd>Observe-only mode. Data access depends on separate provider setup.</dd></div>
+      </dl>
+      <p><a class="text-link" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/projects/integrated-market-platform/docs/architecture/MODE_AUTHORITY.md">Backend mode authority <span class="external-icon" aria-hidden="true"></span></a></p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <p class="footer-name">Integrated Market Platform</p>
+        <p>Created by Adam Eddahmouni during a Penn State research internship.</p>
+      </div>
+      <nav aria-label="Project links">
+        <a href="https://github.com/AdamEddahmouni">Author profile</a>
+        <a href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/releases">Releases</a>
+        <a href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/LIMITATIONS.md">Limitations</a>
+        <a href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

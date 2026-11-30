@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run the deterministic IMP examples and review the boundaries of hosted validation, fixture data, and Paper simulation.">
+  <meta name="theme-color" content="#101319">
+  <title>Reproducibility and validation | Integrated Market Platform</title>
+  <link rel="canonical" href="https://adameddahmouni.github.io/Integrated-Market-Platform/reproducibility.html">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Integrated Market Platform">
+  <meta property="og:title" content="Reproducibility and validation | Integrated Market Platform">
+  <meta property="og:description" content="Run the deterministic IMP examples and review the boundaries of hosted validation, fixture data, and Paper simulation.">
+  <meta property="og:url" content="https://adameddahmouni.github.io/Integrated-Market-Platform/reproducibility.html">
+  <meta property="og:image" content="https://adameddahmouni.github.io/Integrated-Market-Platform/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Integrated Market Platform with an illustrative market chart">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="Integrated Market Platform home">
+        <img src="assets/logo.svg" alt="" width="42" height="36">
+        <span>Integrated Market Platform</span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="index.html">Overview</a>
+        <a href="research.html">Research</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="documentation.html">Docs</a>
+        <a href="reproducibility.html" aria-current="page">Validation</a>
+      </nav>
+      <a class="source-link" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform">GitHub <span class="external-icon" aria-hidden="true"></span></a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="page-intro">
+      <div class="wrap readable">
+        <h1>Reproducibility and validation</h1>
+        <p class="lead">Run eight deterministic examples on fixed inputs, or start the local controlled demo on Windows or Linux.</p>
+        <div class="actions"><a class="button primary" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/getting-started/INSTALL_AND_RUN.md">Open the setup guide <span class="external-icon" aria-hidden="true"></span></a><a class="button secondary" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/public/VALIDATION.md">Read validation evidence <span class="external-icon" aria-hidden="true"></span></a></div>
+      </div>
+    </section>
+    <section class="section wrap" aria-labelledby="paths-title">
+      <div class="section-head"><h2 id="paths-title">Two ways to run IMP</h2></div>
+      <div class="card-grid two-columns">
+        <article class="card">
+          <h3>Run the Python examples</h3>
+          <p>The CPython 3.11 examples cover the screener, squeeze states, order flow, Level 2, decision checks, risk refusals, and ledger arithmetic. No account or API key is required.</p>
+          <a class="text-link" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/projects/integrated-market-platform/examples/ist495/README.md">Examples and expected output <span class="external-icon" aria-hidden="true"></span></a>
+        </article>
+        <article class="card">
+          <h3>Start the local browser demo</h3>
+          <p>Both setup guides use Python 3.11 and Node.js 24 to start the controlled market view and simulated Paper account on local ports.</p>
+          <a class="text-link" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/getting-started/INSTALL_AND_RUN.md">Windows demo instructions <span class="external-icon" aria-hidden="true"></span></a>
+          <a class="text-link" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/getting-started/LINUX_DEMO.md">Linux demo instructions <span class="external-icon" aria-hidden="true"></span></a>
+        </article>
+      </div>
+    </section>
+    <section class="section wrap section-border readable" id="scope" aria-labelledby="scope-title">
+      <h2 id="scope-title">Verification and limits</h2>
+      <p>Hosted Windows clean-install checks covered the examples, demo startup, and HTTP probes. Independent manual setup and walkthrough remain unverified. The audited <code>fedad100</code> revision passed the hosted UI checks and failed the changed Python manifest validation step. The validation guide links those runs and records the broader suite results.</p>
+      <ul class="prose-list">
+        <li>The public BIYA replay uses labeled synthetic bars. Third-party market captures require independently licensed copies.</li>
+        <li>Paper mode simulates fills. Live mode is observe-only and requires provider setup for live data.</li>
+        <li>The optional local AI model is separate. The evidence-checking example runs on fixed inputs without model weights.</li>
+        <li>The project has no production trading qualification. Read the published limitations before interpreting results.</li>
+      </ul>
+      <div class="actions">
+        <a class="button secondary" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/LIMITATIONS.md">Known limitations <span class="external-icon" aria-hidden="true"></span></a>
+        <a class="button secondary" href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/reproducibility/DATA-CATALOG.md">Data catalog <span class="external-icon" aria-hidden="true"></span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <p class="footer-name">Integrated Market Platform</p>
+        <p>Created by Adam Eddahmouni during a Penn State research internship.</p>
+      </div>
+      <nav aria-label="Project links">
+        <a href="https://github.com/AdamEddahmouni">Author profile</a>
+        <a href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/releases">Releases</a>
+        <a href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/docs/LIMITATIONS.md">Limitations</a>
+        <a href="https://github.com/AdamEddahmouni/Integrated-Market-Platform/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

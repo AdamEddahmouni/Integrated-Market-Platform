@@ -3,6 +3,13 @@
 Major milestones, taken from the git history. Hashes are the commits in this repository. The full story is in
 `docs/development-history/PROVENANCE.md` and the per-project work logs.
 
+## Unreleased
+
+- Reorganized the public README, documentation index, and research, architecture, and validation guides.
+- Added a controlled-demo gallery, a project site, and reusable branding for public releases.
+- Archived workspace notes under [development history](docs/history/INDEX.md) and added
+  [public release notes](docs/public/RELEASES.md) and citation metadata.
+
 ## Public snapshot, 2026-11-29
 
 Public snapshot of the Integrated Market Platform from the Penn State research internship. Adds the public distribution files (license, notices, getting-started guide, data

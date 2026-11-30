@@ -1,33 +1,45 @@
 # Integrated Market Platform
 
-Local market operating workstation: **Demo** (fixture replay), **Paper**
-(internal simulation under env gates), **Live** (broker-observed read-only).
-**Live production execution is not authorized** in this repository.
+IMP is a local market research workstation. **Demo** replays fixtures,
+**Paper** simulates execution when the backend enables it, and **Live**
+shows read-only market observations.
 
-**Documentation:** [docs/README.md](docs/README.md) ·
-[Engineering Handbook](docs/engineering/ENGINEERING_HANDBOOK.md) ·
-[Architecture](docs/architecture/ARCHITECTURE.md) ·
-[Program Status](docs/platform/PROGRAM_STATUS.md) ·
-[Project Status snapshot](docs/PROJECT_STATUS.md) ·
-[Provider readiness](docs/engineering/PROVIDER_READINESS.md)
+## Public entry points
 
-For the current workstation state, see [Current status](docs/platform/CURRENT_STATUS_20261106.md). The older [Program Status](docs/platform/PROGRAM_STATUS.md) remains the accepted historical record for its 2026-11-02 cutoff; it is not current operating state.
-This tree is the IMP snapshot inside the monorepo
-`AdamEddahmouni/market-trading-platform`. The archived child remote
-`AdamEddahmouni/integrated-market-intelligence-platform` is not the current origin.
+This is the main IMP application directory in the public
+[Integrated Market Platform repository](../../README.md). Start with the
+[documentation index](../../docs/README.md),
+[installation and controlled demo](../../docs/getting-started/INSTALL_AND_RUN.md),
+[architecture and source map](../../docs/public/ARCHITECTURE.md), and
+[validation status](../../docs/public/VALIDATION.md).
 
-This tree contains the governed, CPython 3.11 standard-library-only
-foundation together with later research, evidence, supervised-execution,
-operations, and user-surface work. Phases 0 through 8 remain `PASS` on the
-admitted equity intraday fixture (`ADMITTED-SHORTSQ-BIYA-BARS-001`). The
-exact-hash Foundation binding remains
-[canonical-authority.json](manifests/phase0/canonical-authority.json).
+## Preserved engineering context
 
-Current whole-program truth lives in [`docs/platform/`](docs/platform/README.md):
+The project material below documents the development monorepo and its November
+2026 workstation records. The [November 6 status](docs/platform/CURRENT_STATUS_20261106.md)
+and [November 2 program status](docs/platform/PROGRAM_STATUS.md) apply to their
+respective cutoffs. For the published research snapshot, see the
+[release guide](../../docs/public/RELEASES.md) and [public roadmap](../../docs/public/ROADMAP.md).
+The [repository provenance](../../docs/development-history/PROVENANCE.md) explains
+how the private development history was carried into this distribution.
 
-- [Program Status](docs/platform/PROGRAM_STATUS.md) records the accepted state
-  now, including BUILD history, repository closure, EVIDENCE, future-family
-  consolidation, and material limitations.
+Engineering references include the [platform documentation index](docs/README.md),
+[engineering handbook](docs/engineering/ENGINEERING_HANDBOOK.md),
+[architecture](docs/architecture/ARCHITECTURE.md), and
+[provider readiness notes](docs/engineering/PROVIDER_READINESS.md).
+
+This tree contains the CPython 3.11 foundation and later research, evidence,
+simulated execution, operations and interface work. The development repository
+recorded phases 0 through 8 as `PASS` on its admitted intraday equity fixture
+(`ADMITTED-SHORTSQ-BIYA-BARS-001`). The historical
+[foundation binding](manifests/phase0/canonical-authority.json) preserves
+that evidence identity. See the [known limitations](../../docs/LIMITATIONS.md)
+for the effects of the public history rewrite on hash-dependent checks.
+
+The original program used these [platform engineering references](docs/platform/README.md):
+
+- [Program Status](docs/platform/PROGRAM_STATUS.md) records the state at its
+  cutoff, including build history, repository closure, and material limitations.
 - [Master Architecture](docs/platform/MASTER_ARCHITECTURE.md) explains how the
   program fits together.
 - [Master Roadmap](docs/platform/MASTER_ROADMAP.md) owns post-core planning and
@@ -35,9 +47,9 @@ Current whole-program truth lives in [`docs/platform/`](docs/platform/README.md)
 - [Canonical Truth Map](docs/platform/CANONICAL_TRUTH_MAP.md) routes executable,
   historical, explanatory, and future-design questions to the right source.
 
-BUILD01-35 acceptance and repository closure remain historical truth.
-EVIDENCE-01B is implemented runtime operationalization; EVIDENCE-01C is the
-next independent bounded shakedown and operational-acceptance record.
+The development history records acceptance for BUILD01–35 and the
+implementation of EVIDENCE-01B. It identified EVIDENCE-01C as a follow-on
+independent operational shakedown.
 Autonomous live trading is disabled, human live-session authorization and
 per-order confirmation remain required, automatic broker failover is disabled,
 and accepted production live broker transport is absent. These statements do
@@ -111,9 +123,9 @@ paper simulation but never enables live order execution.
 Historical FULL counts (2026-08-21/22) are recorded snapshots, not current
 program truth: pre-land FAST 18 / FULL 1183
 ([reports/pre-land-full.json](reports/pre-land-full.json)); post-land FULL 1485
-([reports/post-drift-fix-full.json](reports/post-drift-fix-full.json)). Current
-accepted state and later FULL evidence live in
-[Program Status](docs/platform/PROGRAM_STATUS.md).
+([reports/post-drift-fix-full.json](reports/post-drift-fix-full.json)). The
+[November 2 program status](docs/platform/PROGRAM_STATUS.md) contains later
+development evidence from that period.
 
 ## Five-lane cooperative expansion (fixture scope)
 

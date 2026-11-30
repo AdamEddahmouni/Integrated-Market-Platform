@@ -1,47 +1,15 @@
-## Summary
+## Change
 
-<!-- What changed and why -->
+<!-- Describe what changed, who it affects, and why. Link any related issue. -->
 
-## Risk
+## Verification
 
-- [ ] Low — docs/tests only
-- [ ] Medium — UI or backend behavior
-- [ ] High — Paper execution / authority / security
+<!-- List exact commands, revision, and results. Note any checks that couldn't run. -->
 
-## Mode impact
+## Public material
 
-- [ ] Demo
-- [ ] Paper
-- [ ] Live
-- [ ] None
+<!-- For documentation, releases, or the site, include a relevant screenshot or rendered link and verify local links and claims. -->
 
-## Tests
+## Application impact
 
-<!-- Commands run and results. Docs/UI: affected + Vitest/link-check. FULL required for Paper-execution-path and release only. -->
-
-## Validation
-
-- [ ] `python tools/imp.py test affected`
-- [ ] `python tools/check_docs_links.py` (if docs)
-- [ ] `cd ui && npm test` (if UI)
-- [ ] `cd ui && npm run build` (if UI)
-- [ ] `python tools/imp.py validate full` (**only** if Paper-execution-path or release)
-- [ ] `python tools/imp.py closure` (**only** if Paper-execution-path or release)
-
-## Documentation
-
-- [ ] WORK_LOG updated (if substantive)
-- [ ] Authoritative doc updated (if behavior changed)
-- [ ] Program truth: `docs/platform/PROGRAM_STATUS.md` (do not treat PROJECT_STATUS.md as current campaign state)
-
-## Bundle impact
-
-<!-- N/A or before/after gzip size -->
-
-## Backward compatibility
-
-<!-- API/schema legacy record impact -->
-
-## Screenshots
-
-<!-- If UI visual change -->
+<!-- Identify any changed Demo, Paper, or Live behavior. Include migration, compatibility, and authority impacts when applicable. -->

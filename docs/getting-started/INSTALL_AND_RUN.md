@@ -1,23 +1,24 @@
 # Installing and running IMP
 
-Everything below uses paths relative to the cloned repository. Nothing depends on the author's drives, folders, virtual
-environments or API keys. Section 6 says what has actually been verified and where.
+[Documentation](../README.md) · [Validation status](../public/VALIDATION.md) · [Product gallery](../media/showcase/README.md)
+
+Choose **Path A** for eight runnable research examples using Python only, or **Path B** for the interactive workstation demonstration. Both use a Git checkout and controlled inputs without personal API keys, a broker account or a paid AI provider.
+
+The commands on this page use Windows PowerShell. The examples and manually launched browser demo were also verified on Debian 13. Follow the [Linux examples and manual demo](LINUX_DEMO.md) for that setup. macOS remains unverified.
 
 ## 1. Requirements
 
 | Requirement | Why | Check |
 |---|---|---|
-| Windows 10 or 11 | The launcher and `.cmd` scripts are Windows-specific (Path A also works on Linux/macOS, not yet verified) | — |
+| Windows 10 or 11 | The bundled one-command launcher and `.cmd` wrappers use Windows process ownership. The hosted check ran on Windows Server 2025. | — |
 | **CPython 3.11** (python.org installer, with the `py` launcher) | Backend runtime; setup refuses other versions | `py -3.11 --version` |
 | **Node.js 24 or newer** with npm (Path B only) | User interface (Vite/React) | `node --version` |
-| **Git** | The demo launcher records the source revision with `git rev-parse HEAD`; a ZIP download fails that check | `git --version` |
+| **Git** | The demo launcher records the revision from a Git checkout using `git rev-parse HEAD`. | `git --version` |
 | Internet access during setup only | `pip install` and `npm ci` download dependencies | — |
 | About 1.5 GB free disk | Source, `.venv`, `ui\node_modules` | — |
 | A short clone folder (full path under 80 characters, for example `C:\src\Integrated-Market-Platform`) | Some tracked paths are 197 characters long, and the virtual environment adds deep paths of its own; Windows limits a path to 260 characters unless long paths are enabled | — |
 
-No API key, broker account, database or paid AI provider is needed. The demo makes **no** outbound network connections:
-both demo backends install a network guard, and the launcher refuses to report READY unless a test connection is
-actually denied.
+Both controlled demo backends install a network guard. The Windows launcher reports `READY` only after a probe confirms that the guard denied an outbound connection.
 
 ## 2. Get the code
 
@@ -53,8 +54,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe examples\ist495\run_all.py
 ```
 
-Expected: eight sections of output and the final line `All examples passed.` (about 25 seconds; example 6 takes most of
-it). What each example shows is in [examples/ist495/README.md](../../projects/integrated-market-platform/examples/ist495/README.md).
+Expect eight sections of output followed by `All examples passed.` The examples took about 25 seconds on the author’s workstation, with most of the time spent on the controller scenario. [Example guide and expected results](../../projects/integrated-market-platform/examples/ist495/README.md)
 
 Focused tests for each code set (about 90 seconds):
 
@@ -100,8 +100,7 @@ Expected: every test passes.
 Ports used: 8791, 8792 (backends, 127.0.0.1 only) and 5181, 5182 (UI). If one is busy, `doctor` says so. Other ports can
 be set with `IMP_DEMO_REPLAY_PORT`, `IMP_DEMO_PAPER_PORT`, `IMP_DEMO_REPLAY_UI_PORT` and `IMP_DEMO_PAPER_UI_PORT`.
 
-The `SETUP_PLATFORM.cmd`, `START_PLATFORM.cmd` and `STOP_PLATFORM.cmd` files at the repository root start the full
-local platform (not the controlled demo) through `projects\integrated-market-platform`. They are thin wrappers.
+The root `SETUP_PLATFORM.cmd`, `START_PLATFORM.cmd` and `STOP_PLATFORM.cmd` files operate the general local platform. For a manual launch, use the [tested Debian procedure](LINUX_DEMO.md). The [demonstration engineering runbook](../../projects/integrated-market-platform/tools/demo_session12/README.md#manual-fallback-four-terminals) records the original manual launch design and its development-workstation paths.
 
 ## 5. Troubleshooting
 
@@ -118,10 +117,10 @@ local platform (not the controlled demo) through `projects\integrated-market-pla
 
 ## 6. Verification status
 
-| Check | Where | Result |
-|---|---|---|
-| Path A in a fresh clone with a brand-new `.venv` | Author's workstation, isolated folder, no API keys | PASS on 2026-11-29: all 8 examples OK; the pytest command above 273 passed. Details in [LIMITATIONS.md](../LIMITATIONS.md) |
-| Clone folder length (Windows long paths off, as by default) | Author's workstation, fresh clones | 50-character folder: PASS without the flag. 61 characters without the flag: the clone fails (`Filename too long`). 65 characters with `-c core.longpaths=true`: Path A PASS. 106 characters with the flag: the clone works but `venv` fails in `ensurepip` |
-| Path B, full demo | Author's workstation (the recorded demonstration, 2026-11-25) | PASS on the recording build |
-| Path A and Path B on a GitHub-hosted `windows-2025` runner | [Windows Clean Install](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890563), commit `b2f6d65db49a655fdf811872e2f01afbb7d7a459` | PASS on 2026-11-29. Path A created a fresh virtual environment, installed the academic requirements, checked the synthetic replay, ran all eight examples, and ran the focused tests. Path B installed Python and Node.js, ran bootstrap, `doctor`, demo start, HTTP probes of `localhost:5181` and `localhost:5182`, and demo stop. No personal API keys were used. The probes are not a person using the browser |
-| Path A or B by a separate person on their own computer | — | Not demonstrated. The hosted runner is a separate machine. It is not a professor or assistant following this page by hand |
+| Environment | Verified behavior |
+|---|---|
+| GitHub-hosted `windows-2025`, 2026-11-29 | Path A passed the synthetic replay check, eight examples and focused tests. Path B passed setup, startup, HTTP endpoint probes and shutdown. [Release tag run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890563) · [Audited main run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46282370150) |
+| Author’s Windows workstation | Eight examples and 273 focused tests passed on November 29. A November 25 recording covered an interactive walkthrough. [Run scope and Windows constraints](../LIMITATIONS.md#what-has-been-verified-and-where) |
+| Debian 13 cloud workspace, source `fedad100` | Eight examples passed. The manual demo rendered Screener, Paper Command and Portfolio in Chromium. Some Windows-specific tests require Windows process ownership behavior. [Linux setup](LINUX_DEMO.md) · [Validation details](../public/VALIDATION.md#debian-cloud-check) |
+
+Hosted Windows startup used HTTP probes. An independent manual walkthrough on a separate computer remains unverified. [Revision-specific results and limitations](../public/VALIDATION.md)

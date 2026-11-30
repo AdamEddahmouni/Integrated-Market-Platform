@@ -1,8 +1,10 @@
 # Market Trading Platform — project analysis index
 
-This folder contains seven independent donor/reference projects plus the
-canonical platform; it is not one integrated application. These notes capture
-the code, data, tools, equations, operational
+> **Historical donor index.** The original workspace contained seven independent
+> donor/reference projects alongside the platform. This note documents that workspace.
+> See the [public repository map](../README.md) for the projects in this checkout.
+
+These notes capture the code, data, tools, equations, operational
 requirements, and stated limitations found in the supplied projects. They are
 descriptive, not investment advice or a claim of predictive performance.
 
@@ -13,18 +15,17 @@ descriptive, not investment advice or a claim of predictive performance.
 | `L1VolumeBubble-main (1)/L1VolumeBubble-main` | TradingView Pine volume-bubble indicator | `L1_VOLUME_BUBBLE_NOTES.md` |
 | `short-squeeze-project/short-squeeze-core` | Read-only, evidence/provenance-driven short-squeeze research screener | `SHORT_SQUEEZE_NOTES.md` |
 | `tradingCVDBubble-main (1)/tradingCVDBubble-main` | IBKR/FinViz/MongoDB cumulative-volume-delta and Level-2 dashboard | `CVD_BUBBLE_NOTES.md` |
-| `DS-340W-Fantasy-Football-Prediction-main/DS-340W-Fantasy-Football-Prediction-main` | R-based fantasy-football ARIMA/ARIMAX/neural-network research donor | [DS340W_NOTES.md](projects/integrated-market-platform/docs/research/donors/DS340W_NOTES.md) |
-| `DS-440-CAPSTONE-GridIQ-main/DS-440-CAPSTONE-GridIQ-main` | FastAPI/React football analytics and chat reference donor | [GRID_IQ_NOTES.md](projects/integrated-market-platform/docs/research/donors/GRID_IQ_NOTES.md) |
+| `DS-340W-Fantasy-Football-Prediction-main/DS-340W-Fantasy-Football-Prediction-main` | R-based fantasy-football ARIMA/ARIMAX/neural-network research donor | `DS340W_NOTES.md` |
+| `DS-440-CAPSTONE-GridIQ-main/DS-440-CAPSTONE-GridIQ-main` | FastAPI/React football analytics and chat reference donor | `GRID_IQ_NOTES.md` |
 
-Per-donor `*_NOTES.md` analyses that are not linked above are personal/local
-files deliberately kept out of this repository. Consolidated donor analysis
+The per-donor `*_NOTES.md` files listed above remain in the original workspace. Consolidated donor analysis
 (reuse matrix and pattern extractions) lives in the governed repo's
-[donor research folder](projects/integrated-market-platform/docs/research/donors/README.md).
+[donor research folder](../../projects/integrated-market-platform/docs/research/donors/README.md).
 
 The governed canonical repository is `integrated-market-platform/`; it is not a
 donor and remains the only integration target.
 
-Cross-project fixture map: [docs/DONOR_FIXTURE_MAP.md](docs/DONOR_FIXTURE_MAP.md)
+Cross-project fixture map: [docs/DONOR_FIXTURE_MAP.md](../DONOR_FIXTURE_MAP.md)
 
 Donor demo launcher: `tools/run_donor_demos.ps1`
 
@@ -35,7 +36,7 @@ low/no-cost broker/data alternatives, and whale/copy-trading research lane are
 documented in `PROFESSOR_BRIEF_AND_ROADMAP.md` and
 `PROFESSOR_MEETING_TRANSCRIPT_20260813.md` — personal briefings kept out of
 this repository. The committed working plan derived from them is
-[docs/reviews/2026-09-04-hardening-task-plan.md](docs/reviews/2026-09-04-hardening-task-plan.md).
+[docs/reviews/2026-09-04-hardening-task-plan.md](../reviews/2026-09-04-hardening-task-plan.md).
 
 ## Cross-project map
 

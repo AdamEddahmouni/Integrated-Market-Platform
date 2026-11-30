@@ -1,38 +1,24 @@
 # Known limitations
 
-This is a student project published at the end of a one-semester internship. This page lists what is unfinished,
-which checks ran on my own machine, which checks a GitHub-hosted Windows runner has since completed, and what in
-the repository will not work for you as written.
+IMP was published as the research snapshot from a one-semester internship. The [public validation status](public/VALIDATION.md) records GitHub Actions results by commit, including the failed changed Python validation on the audited `main` revision. This page records the earlier author-machine results and the constraints that affect reproduction.
 
 ## What has been verified, and where
 
-The Python checks below that name my workstation ran in a fresh clone of this repository with a brand-new virtual
-environment, no API keys and none of my IMP environment variables. A later GitHub-hosted `windows-2025` run repeated
-the example path and the controlled demo startup. That hosted run is a separate machine. It is not a second person
-following this repository by hand, and it is not an interactive browser walkthrough.
+The Python checks below ran in a fresh Windows clone with a new virtual environment, no API keys and none of the author’s IMP environment variables. The GitHub-hosted Windows runs separately covered the installation guide and controlled demo startup over HTTP. A separate Debian cloud check covered the manual browser demo in Chromium. An independent interactive walkthrough and macOS remain unverified. [Hosted results by revision](public/VALIDATION.md)
 
 | Check | Result | Where it ran |
 |---|---|---|
-| `examples/ist495/run_all.py` (8 examples) | All 8 OK | fresh clone, author's workstation, 2026-11-29 |
-| The pytest command in the getting-started guide | 273 passed, 0 failed | fresh clone, author's workstation, 2026-11-29 |
-| Full Python validation (`tools/imp.py validate full --workers 2`) | 11,026 tests: 10,931 passed, 89 skipped, 6 failed (explained below) | fresh clone, author's workstation, 2026-11-29 |
-| short-squeeze research engine (`pytest tests` in `short-squeeze-core`) | 2,854 tests: 2,713 passed, 64 skipped, 44 failed, 33 errors (explained below) | fresh clone, author's workstation, 2026-11-29 |
-| Browser demo (Path B in the getting-started guide) | Passed for the recorded demonstration on 2026-11-25, and again as HTTP probes on a hosted runner (row below) | recording build on the author's workstation; hosted run is not that recording |
-| `.github/workflows/windows-clean-install.yml` | Path A and Path B both passed | GitHub-hosted `windows-2025`, commit `b2f6d65d`, [run 46277890563](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890563), 2026-11-29. No personal API keys |
-| UI typecheck, Vitest, and production build | Passed in the hosted `validate-ui` job. The step that skips an unchanged frontend did not run | [IMP Validation run 46277890673](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890673), same commit. This is not a manual browser walkthrough |
-| A separate person on their own computer | **Not done.** I did not have a second computer, and a professor has not yet accepted the hosted run in place of that | |
+| Eight deterministic examples | All 8 passed | Fresh clone on the author's workstation, 2026-11-29 |
+| Focused test command in the installation guide | 273 passed | Fresh clone on the author's workstation, 2026-11-29 |
+| Full Python validation (`tools/imp.py validate full --workers 2`) | 11,026 tests. 10,931 passed, 89 skipped, 6 failed | Fresh clone on the author's workstation, 2026-11-29 |
+| Standalone short-squeeze suite (`pytest tests` in `short-squeeze-core`) | 2,854 tests. 2,713 passed, 64 skipped, 44 failed, 33 errors | Fresh clone on the author's workstation, 2026-11-29 |
+| Controlled browser walkthrough | Recorded on the author’s workstation | Recording build, 2026-11-25 |
 
-So the honest summary is: the Python examples and the controlled demo startup run from the published source on a
-GitHub-hosted Windows machine, without my API keys. A person who has never seen the project has not yet been shown
-doing that themselves. macOS and Linux have not been shown.
+Most of the 89 skips are tests that need market data excluded from this distribution. They report `bring-your-own-data` and run when those inputs are supplied. [Data availability guide](reproducibility/BRING_YOUR_OWN_DATA.md)
 
-Most of the 89 skips are tests that need a data file this repository does not include; they say
-`bring-your-own-data` and run when you supply the file
-([BRING_YOUR_OWN_DATA.md](reproducibility/BRING_YOUR_OWN_DATA.md)).
+### Six author-machine full-validation failures
 
-### The 6 failing tests in the full validation
-
-None of them is in the examples or the guide's test command.
+The six failures below come from the full local run. The hosted changed-validation failure is recorded separately in the [public validation status](public/VALIDATION.md). The examples and focused selection passed locally.
 
 - **5 fail because of how this repository was published.** Removing names from the history changed one design
   document whose SHA-256 is recorded in `manifests/phase0/canonical-authority.json`, so
@@ -50,7 +36,7 @@ Two failures in earlier runs are fixed in this release: a missing `.local` folde
 (`ui_api/paper_automation.py`) and a Windows file-replace race in `local_state/external_cache.py` that made
 `tests/intelligence/test_paid_spend.py` flaky.
 
-### The 77 failures and errors in the short-squeeze research engine
+### Author-machine failures and errors in the short-squeeze research engine
 
 The workstation row above is one run: 2,854 collected tests, 2,713 passed, 64 skipped, 44 failed and 33 errors.
 Forty-four plus thirty-three is 77. An earlier report on a sanitized candidate counted 2,715 passes and 77 failed
@@ -97,10 +83,7 @@ history before the market data was removed, so the removal did not cause them. N
   rules and evidence, not a probability.
 - **Not production-qualified.** The platform never passed my own production release review; that work continues
   separately after the course.
-- **Screenshots are partial.** The 2026-11-25 captures predate the 2026-11-27 Paper workstation changes. The
-  2026-11-29 captures in `docs/demo-assets/session12/` show the controlled-fixture workspace and a saved simulated
-  execution trace from the public build. There are still no captures of the AI decision panels, the research pages
-  or the system controls.
+- **Screenshots depict specific builds and inputs.** The November 25, 2026 captures predate the November 27 Paper workstation changes. The November 29 captures show the controlled-fixture workspace and a recorded simulated execution trace. The gallery identifies the source and input for each newer capture. [Product gallery](media/showcase/README.md)
 
 ## Data
 
@@ -126,6 +109,8 @@ history before the market data was removed, so the removal did not cause them. N
 - Only `main` was published. Unfinished branches are not included.
 
 ## Dependencies
+
+- **Operating systems.** The Windows launcher and process-ownership checks use Windows-specific facilities. The Debian check used the manual setup and excluded the Windows-only cases from its focused test run. [Linux setup and verification](getting-started/LINUX_DEMO.md)
 
 - **Long paths on Windows.** A few tracked data files have 197-character paths. With Windows long paths off (the
   default), clone into a short folder and use `git clone -c core.longpaths=true`, as the getting-started guide

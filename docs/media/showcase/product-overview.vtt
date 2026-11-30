@@ -1,0 +1,29 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.000
+Paper Command shows the controller and account balances
+for a controlled internal simulation.
+
+00:00:10.000 --> 00:00:20.000
+In the Screener, select NVDA in the illustrative equity
+grid to open its chart and evidence preview.
+
+00:00:20.000 --> 00:00:30.000
+The instrument workspace combines controlled bar data,
+volume and signed-flow summaries.
+
+00:00:30.000 --> 00:00:41.000
+The expanded Level 2 book shows six resting bid
+and ask levels and the bid-ask spread.
+
+00:00:41.000 --> 00:00:51.000
+Paper Portfolio shows the account and six simulated fills
+from the recorded scenario.
+
+00:00:51.000 --> 00:01:00.000
+Open the recorded AAPL entry to review the controlled
+inference inputs, rationale and decision checks.
+
+00:01:00.000 --> 00:01:10.000
+Follow the simulated order through the linked decision,
+risk and fill records in the execution trace.

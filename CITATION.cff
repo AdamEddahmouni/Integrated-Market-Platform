@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it and record the release tag or commit you used."
+title: Integrated Market Platform
+type: software
+authors:
+  - family-names: Eddahmouni
+    given-names: Adam
+repository-code: https://github.com/AdamEddahmouni/Integrated-Market-Platform
+url: https://github.com/AdamEddahmouni/Integrated-Market-Platform
+version: release-2026.11.29
+date-released: '2026-11-29'
+commit: b2f6d65db49a655fdf811872e2f01afbb7d7a459
+abstract: >-
+  Local market intelligence and quantitative research software supporting
+  evidence-aware short-squeeze analysis, market microstructure, evidence-checked
+  AI proposals and simulated paper trading.
+keywords:
+  - market intelligence
+  - quantitative research
+  - market microstructure
+  - paper trading

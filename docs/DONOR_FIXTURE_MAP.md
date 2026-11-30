@@ -22,7 +22,7 @@ admission status. Donors remain external; this document is navigational only.
 
 - IMP limitations: `integrated-market-platform/evidence/phase8/build-run/limitations-report.json`
 - Donor index: `integrated-market-platform/docs/research/donors/README.md`
-- Project notes: `PROJECT_NOTES_INDEX.md`
+- Project notes: [Historical donor project index](history/PROJECT_NOTES_INDEX.md)
 
 ## Bridge endpoints (read-only)
 

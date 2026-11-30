@@ -5,7 +5,8 @@ keep changes small and focused.
 
 ## Before you start
 
-- Read `docs/getting-started/INSTALL_AND_RUN.md` and get the examples and focused tests passing.
+- Read the [installation guide](docs/getting-started/INSTALL_AND_RUN.md) and run the checks for the area you plan to change.
+- Documentation corrections, reproducible bug reports, and research notes with public references are welcome. Credit original authors and identify any licensing or data-use constraints.
 - Open an issue first for anything bigger than a bug fix, so we can agree on the approach.
 
 ## Making a change
@@ -19,7 +20,7 @@ keep changes small and focused.
    $env:PYTHONPATH = "src"; .\.venv\Scripts\python.exe -m pytest -q tests\<area>
    ```
 
-   The full suite is `python tools/imp.py validate full --workers 2` (about 25 minutes).
+   For public documentation, run `python tools/check_public_presentation.py` from the repository root. The full application suite is `python tools/imp.py validate full --workers 2` (about 25 minutes).
 5. Open a pull request with a short description of what changed and how you tested it.
 
 ## Rules that matter

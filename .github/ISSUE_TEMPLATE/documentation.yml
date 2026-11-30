@@ -1,0 +1,19 @@
+name: Documentation correction
+description: Report an inaccurate claim, broken link, or unclear public instruction.
+title: "Docs: "
+labels: [documentation]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Page or link
+      description: Include a section heading, commit, or release tag if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: What should change?
+      description: Describe what you found, what you expected, and any evidence that supports the correction.
+    validations:
+      required: true
