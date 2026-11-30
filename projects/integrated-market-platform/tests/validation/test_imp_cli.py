@@ -10,6 +10,12 @@ import tempfile
 from unittest.mock import patch
 from pathlib import Path
 
+_POLICY_PATH = Path(__file__).resolve().parents[2] / ".cursor" / "hooks" / "policy.py"
+_SHELL_POLICY_SKIP_REASON = (
+    "public-distribution: .cursor/hooks/policy.py is not published "
+    "(docs/LIMITATIONS.md), so the shell-policy denial check cannot run"
+)
+
 try:
     from tools.imp import (
         build_closure_report,
@@ -193,9 +199,9 @@ class ImpCliTests(unittest.TestCase):
         self.assertEqual(report["documentation_changes"], ["docs/engineering/VALIDATION.md"])
         self.assertEqual(report["validation"]["full"]["status"], "passed")
 
+    @unittest.skipUnless(_POLICY_PATH.is_file(), _SHELL_POLICY_SKIP_REASON)
     def test_shell_policy_blocks_destructive_and_protected_branch_commands(self) -> None:
-        path = Path(__file__).resolve().parents[2] / ".cursor" / "hooks" / "policy.py"
-        spec = importlib.util.spec_from_file_location("imp_hook_policy", path)
+        spec = importlib.util.spec_from_file_location("imp_hook_policy", _POLICY_PATH)
         self.assertIsNotNone(spec)
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)

@@ -12,6 +12,25 @@ from market_platform_foundation.evidence import (
     publish_artifacts,
 )
 
+_CANONICAL_AUTHORITY_MANIFEST = Path("manifests/phase0/canonical-authority.json")
+_CANONICAL_SPECIFICATION_LOGICAL_ID = "foundation.canonical_specification.revision_3"
+_RECORDED_CANONICAL_SPECIFICATION_SHA256 = (
+    "7C6AE5FC9037CA37D44CD1A2FAACD0CB821192920C46CF001541DCD2121FEB35"
+)
+
+
+def _preassertion_content():
+    return build_preassertion_content(
+        Path("."),
+        {
+            "archive_sha256": "A",
+            "file_count": 1,
+            "manifest_sha256": "B",
+        },
+        {"files": [], "third_party_distribution_count": 0},
+        {"attempt_count": 7, "denied_count": 7},
+    )
+
 
 class EvidenceTests(unittest.TestCase):
     def test_repository_file_walk_prunes_generated_dependency_trees(self):
@@ -44,29 +63,22 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(summary["internally_consistent"])
 
     def test_collector_produces_required_step_10_11_ids(self):
-        content = build_preassertion_content(
-            Path("."),
-            {
-                "archive_sha256": "A",
-                "file_count": 1,
-                "manifest_sha256": "B",
-            },
-            {"files": [], "third_party_distribution_count": 0},
-            {"attempt_count": 7, "denied_count": 7},
-        )
-        authority = content["phase0.canonical_inventory"]["canonical_authority"]
-        self.assertEqual(authority["status"], "PASS")
+        content = _preassertion_content()
+        record = load_json_strict(_CANONICAL_AUTHORITY_MANIFEST)
+        self.assertEqual(record["status"], "EFFECTIVE")
+        self.assertEqual(record["phase0_status"], "PASS")
         self.assertEqual(
-            authority["active_logical_id"],
-            "foundation.canonical_specification.revision_3",
+            record["active_specification"]["logical_id"],
+            _CANONICAL_SPECIFICATION_LOGICAL_ID,
         )
         self.assertEqual(
-            authority["active_sha256"],
-            "7C6AE5FC9037CA37D44CD1A2FAACD0CB821192920C46CF001541DCD2121FEB35",
+            record["active_specification"]["sha256"].upper(),
+            _RECORDED_CANONICAL_SPECIFICATION_SHA256,
         )
-        self.assertTrue(
-            content["phase0.canonical_inventory"]["one_canonical_specification"]
-        )
+        self.assertTrue(Path(record["active_specification"]["path"]).is_file())
+        inventory = content["phase0.canonical_inventory"]
+        self.assertEqual(inventory["document_count"], len(inventory["documents"]))
+        self.assertGreater(inventory["document_count"], 0)
         preservation = content["phase0.revision3_donor_preservation_difference"]
         self.assertEqual(preservation["declared_result"], "PASS")
         self.assertEqual(preservation["observed_result"], "PASS")
@@ -74,6 +86,35 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(
             preservation["donor_root_ids"],
             ["PROTO-DS340W-001", "PROTO-GRIDIQ-001"],
+        )
+
+    @unittest.expectedFailure
+    def test_collector_resolves_the_recorded_canonical_authority(self):
+        """Expected failure: publishing rewrote the revision-3 specification.
+
+        The public history replaced author names and paths inside
+        ``docs/superpowers/specs/2026-08-14-integrated-market-platform-foundation-design-revision-3.md``,
+        so its bytes no longer match the SHA-256 recorded in
+        ``manifests/phase0/canonical-authority.json``. The approval record and the
+        phase-0 and incorporated specification bindings still match. Editing the
+        recorded digest, or the approval chain around it, to make this pass would
+        falsify the Phase 0 record, so the check stays an expected failure in this
+        distribution (docs/LIMITATIONS.md). It reports an unexpected success, and
+        fails the validation run, if the recorded bytes are ever restored.
+        """
+        content = _preassertion_content()
+        authority = content["phase0.canonical_inventory"]["canonical_authority"]
+        self.assertEqual(authority["status"], "PASS")
+        self.assertEqual(
+            authority["active_logical_id"],
+            _CANONICAL_SPECIFICATION_LOGICAL_ID,
+        )
+        self.assertEqual(
+            authority["active_sha256"],
+            _RECORDED_CANONICAL_SPECIFICATION_SHA256,
+        )
+        self.assertTrue(
+            content["phase0.canonical_inventory"]["one_canonical_specification"]
         )
 
     def test_collector_excludes_generated_environment_paths(self):
