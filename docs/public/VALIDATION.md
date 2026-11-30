@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Known limitations](../LIMITATIONS.md) · [Release guide](RELEASES.md)
 
-The two application revisions below are both from November 29, 2026. The release tag points to `b2f6d65d`; the audited application revision is `fedad100`. The November 30 presentation merge (`1ea9c90a`) changes documentation, media, tests and workflows, not application code, and its hosted results follow the table. Results apply to the revision and scope shown.
+The two application revisions below are both from November 29, 2026. The release tag points to `b2f6d65d`; the audited application revision is `fedad100`. The November 30 presentation merge (`1ea9c90a`) changes documentation, media, tests and workflows, not application code, and its hosted results follow the table. The test-only revision `707af20e` follows it and makes the public-distribution outcomes explicit. Results apply to the revision and scope shown.
 
 | Check | Release tag `b2f6d65d` | Audited application revision `fedad100` |
 |---|---|---|
@@ -20,7 +20,7 @@ The two application revisions below are both from November 29, 2026. The release
 | IMP Validation: UI, documentation and workflow jobs | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032) |
 | IMP Validation: changed Python validation | Failed at **Run manifest validation**, as on `fedad100`. [Job details](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032/job/141913565156) |
 
-The later documentation update `19e6818d` passed Windows Clean Install and Public Guardrails. IMP Validation did not run for it because the workflow's path filter covers only the platform tree and its workflows. `1ea9c90a` remains the latest revision where every validation job ran.
+The later documentation update `19e6818d` passed Windows Clean Install and Public Guardrails. IMP Validation did not run for it because the workflow's path filter covers only the platform tree and its workflows. `1ea9c90a` is therefore the last revision of the presentation merge, and its changed Python job failed on the three checks below.
 
 A local rerun of the same changed-validation command at `1ea9c90a` (CPython 3.12 instead of the workflow's 3.11) selected 935 tests and reported one failure and two errors, all from the shape of the public distribution rather than the application paths used by the examples or the UI:
 
@@ -28,7 +28,23 @@ A local rerun of the same changed-validation command at `1ea9c90a` (CPython 3.12
 - `tests/providers/test_opend_hop_interpreter.py::OpenDHopInterpreterTests::test_cloud_and_default_bootstrap_do_not_install_vendor_sdk` reads `.cursor/install-cloud-deps.sh`, which is not part of the public tree.
 - `tests/validation/test_imp_cli.py::ImpCliTests::test_shell_policy_blocks_destructive_and_protected_branch_commands` reads `.cursor/hooks/policy.py`, which is also not part of the public tree.
 
-The [known limitations](../LIMITATIONS.md#what-has-been-verified-and-where) describe the related author-machine failures. For later revisions, use the GitHub workflow history. [Windows Clean Install](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml) · [IMP Validation](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml)
+The [known limitations](../LIMITATIONS.md#what-has-been-verified-and-where) describe the related author-machine failures.
+
+## Public-distribution validation fix, 2026-11-30
+
+`707af20e` changes only the three test files named below. Hosted IMP Validation passed on that revision, including the changed Python job that failed on `1ea9c90a`: [run 46455373605](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46455373605) · [changed job](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46455373605/job/141976792270). [Windows Clean Install](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46455373654) and [Public Guardrails](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46455373516) also passed.
+
+A local rerun of the same changed-validation command at `707af20e` (CPython 3.12; the workflow installs CPython 3.11 and checks out the admitted replay fixture) selected 869 tests and reported 866 passed, 2 skipped, 1 expected failure, 0 failures and 0 errors. The hosted job and the local rerun therefore agree on the three outcomes below.
+
+| Check | Public-distribution handling | Why |
+|---|---|---|
+| `tests/phase0/test_pipeline.py::EvidenceTests::test_collector_resolves_the_recorded_canonical_authority` | `@unittest.expectedFailure` | The public history rewrote the revision-3 specification, so its bytes cannot match the SHA-256 recorded in `manifests/phase0/canonical-authority.json`. The recorded hash, approval record and other bindings are unchanged. |
+| `tests/providers/test_opend_hop_interpreter.py::OpenDHopInterpreterTests::test_cloud_bootstrap_does_not_install_vendor_sdk` | Documented skip | `.cursor/install-cloud-deps.sh` is not published. The `tools/platform/bootstrap.py` check remains a passing test, `test_default_bootstrap_does_not_install_vendor_sdk`. |
+| `tests/validation/test_imp_cli.py::ImpCliTests::test_shell_policy_blocks_destructive_and_protected_branch_commands` | Documented skip | `.cursor/hooks/policy.py` is not published. |
+
+No assertion was deleted and no recorded hash was edited. The expected failure still runs and asserts; if the recorded bytes are restored it becomes an unexpected success, which fails the validation run and asks for the marker to be removed. The two skips name the missing file in their reason, and they run unchanged on a tree that contains the private `.cursor/` helpers. The [history limitations](../LIMITATIONS.md#history) record the same boundary.
+
+The results describe `707af20e`. This page and the README were updated in a documentation-only commit; IMP Validation does not trigger for paths outside the platform tree and its workflows, so use the workflow history for anything after `707af20e`. [Windows Clean Install](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml) · [IMP Validation](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml)
 
 ## What the results cover
 

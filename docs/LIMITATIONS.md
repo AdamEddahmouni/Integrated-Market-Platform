@@ -1,6 +1,6 @@
 # Known limitations
 
-IMP was published as the research snapshot from a one-semester internship. The [public validation status](public/VALIDATION.md) records GitHub Actions results by commit, including the failed changed Python validation on the audited application revision `fedad100` and again on the presentation merge `1ea9c90a`. This page records the earlier author-machine results and the constraints that affect reproduction.
+IMP was published as the research snapshot from a one-semester internship. The [public validation status](public/VALIDATION.md) records GitHub Actions results by commit, including the changed Python validation on the audited application revision `fedad100` and the presentation merge `1ea9c90a`, and the test-only revision `707af20e` that reports the three public-distribution cases as two documented skips and one expected failure. This page records the earlier author-machine results and the constraints that affect reproduction.
 
 ## What has been verified, and where
 
@@ -18,7 +18,7 @@ Most of the 89 skips are tests that need market data excluded from this distribu
 
 ### Six author-machine full-validation failures
 
-The six failures below come from the full local run. The hosted changed-validation failure is recorded separately in the [public validation status](public/VALIDATION.md). The examples and focused selection passed locally.
+The six failures below come from the full local run at `fedad100`. The hosted changed-validation results are recorded separately in the [public validation status](public/VALIDATION.md): after `707af20e` the Phase 0 collector check is an expected failure and the two `.cursor` checks skip, while the remaining publication failures described here are unchanged. The examples and focused selection passed locally.
 
 - **5 fail because of how this repository was published.** Removing names from the history changed one design
   document whose SHA-256 is recorded in `manifests/phase0/canonical-authority.json`, so
@@ -106,6 +106,10 @@ history before the market data was removed, so the removal did not cause them. N
   be published. See [development-history/PROVENANCE.md](development-history/PROVENANCE.md).
 - Evidence files that record a SHA-256 for another file may not match that file any more, because names, email
   addresses and paths inside it were replaced.
+- Tests that read the private `.cursor/` helpers skip with a documented `public-distribution` reason. The Phase 0
+  canonical-authority resolution is an expected failure because publishing rewrote the revision-3 specification. The
+  recorded hashes stay as they were recorded, and restoring the bytes turns the expected failure into an unexpected
+  success that fails validation. [Validation status](public/VALIDATION.md#public-distribution-validation-fix-2026-11-30)
 - Only `main` was published. Unfinished branches are not included.
 
 ## Dependencies

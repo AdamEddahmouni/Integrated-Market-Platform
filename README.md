@@ -58,7 +58,7 @@ The project began with a short-squeeze question. As the scope grew, the same pri
 
 [![Windows Clean Install workflow](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml/badge.svg?branch=main)](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml) [![IMP Validation workflow](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml/badge.svg?branch=main)](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml)
 
-IMP is a public research snapshot. The November 30 presentation merge `1ea9c90a` passed hosted Windows Clean Install and Public Guardrails. IMP Validation failed in its Python changed-validation job on the known public-distribution cases. The later documentation update `19e6818d` passed both workflows that cover it. See the [revision-specific validation matrix](docs/public/VALIDATION.md), [known limitations](docs/LIMITATIONS.md), and [public roadmap](docs/public/ROADMAP.md).
+IMP is a public research snapshot. The November 30 presentation merge `1ea9c90a` passed hosted Windows Clean Install and Public Guardrails, but its changed Python job failed on three checks that depend on material the public history does not contain. The test-only revision `707af20e` passes all three workflows: the Phase 0 authority assertion is an expected failure, the two unpublished `.cursor` checks are documented skips, and the assertions and recorded hashes are unchanged. See the [revision-specific validation matrix](docs/public/VALIDATION.md), [known limitations](docs/LIMITATIONS.md), and [public roadmap](docs/public/ROADMAP.md).
 
 ## Quick start
 
