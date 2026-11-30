@@ -2,16 +2,31 @@
 
 [Documentation](../README.md) · [Known limitations](../LIMITATIONS.md) · [Release guide](RELEASES.md)
 
-The two GitHub revisions below are both from November 29, 2026. The release tag points to `b2f6d65d`. The newer audited `main` commit is `fedad100`. Results apply to the revision and scope shown.
+The two application revisions below are both from November 29, 2026. The release tag points to `b2f6d65d`; the audited application revision is `fedad100`. The November 30 presentation merge (`1ea9c90a`) changes documentation, media, tests and workflows, not application code, and its hosted results follow the table. Results apply to the revision and scope shown.
 
-| Check | Release tag `b2f6d65d` | Audited `main` `fedad100` |
+| Check | Release tag `b2f6d65d` | Audited application revision `fedad100` |
 |---|---|---|
 | Windows Clean Install | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890563) | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46282370150) |
 | Public Guardrails | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890646) | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46282370191) |
 | IMP Validation | Passed for the workflow’s configured slices. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890673) | Failed in the changed Python validation job at **Run manifest validation**. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46282370282) · [Job details](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46282370282/job/141407225616) |
 | UI typecheck, Vitest and build | Passed in the hosted UI job. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46277890673) | Passed in the hosted UI job. [Job details](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46282370282/job/141407225491) |
 
-For subsequent revisions, use the GitHub workflow history. [Windows Clean Install](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml) · [IMP Validation](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml)
+## Presentation merge, 2026-11-30
+
+| Check on `1ea9c90a` | Result |
+|---|---|
+| Windows Clean Install | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566048) |
+| Public Guardrails | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566047) |
+| IMP Validation: UI, documentation and workflow jobs | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032) |
+| IMP Validation: changed Python validation | Failed at **Run manifest validation**, as on `fedad100`. [Job details](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032/job/141913565156) |
+
+A local rerun of the same changed-validation command at `1ea9c90a` selected 935 tests and reported one failure and two errors, all from the shape of the public distribution rather than the application paths used by the examples or the UI:
+
+- `tests/phase0/test_pipeline.py::EvidenceTests::test_collector_produces_required_step_10_11_ids` reports a failed authority hash because the public history rewrite changed a document whose SHA-256 is recorded in the Phase 0 authority manifest.
+- `tests/providers/test_opend_hop_interpreter.py::OpenDHopInterpreterTests::test_cloud_and_default_bootstrap_do_not_install_vendor_sdk` reads `.cursor/install-cloud-deps.sh`, which is not part of the public tree.
+- `tests/validation/test_imp_cli.py::ImpCliTests::test_shell_policy_blocks_destructive_and_protected_branch_commands` reads `.cursor/hooks/policy.py`, which is also not part of the public tree.
+
+The [known limitations](../LIMITATIONS.md#what-has-been-verified-and-where) describe the related author-machine failures. For later revisions, use the GitHub workflow history. [Windows Clean Install](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml) · [IMP Validation](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml)
 
 ## What the results cover
 

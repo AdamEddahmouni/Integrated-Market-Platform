@@ -28,7 +28,7 @@ Captured in Chromium on November 30 from the controlled demo at `fedad100`. The 
 | **Market microstructure** | Classify the aggressor side of trades, aggregate cumulative volume delta (CVD), and rebuild Level 2 depth. A sequence gap invalidates the order book until it can be rebuilt. |
 | **Short-squeeze research** | Follow the rules that lead to `BASELINE`, `ARMED`, `IGNITION_WATCH`, or `UNEVALUABLE`. Missing evidence remains visible at the point of evaluation. |
 | **Evidence-checked decisions** | Trace a model proposal to its cited inputs. The decision gate rejects unknown evidence, stale quotes, invented state, and model-supplied dollar amounts. |
-| **Simulated execution** | Follow a decision through risk checks, simulated fills, and a ledger that uses exact decimal accounting. The supplied scenario records three round trips and a stale-quote refusal. |
+| **Simulated execution** | Follow a decision through risk checks, simulated fills, and a ledger that uses exact decimal accounting. The supplied scenario records three round trips and a quote-freshness refusal. |
 
 ## Architecture
 
@@ -58,7 +58,7 @@ The project began with a short-squeeze question. As the scope grew, the same pri
 
 [![Windows Clean Install workflow](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml/badge.svg?branch=main)](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml) [![IMP Validation workflow](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml/badge.svg?branch=main)](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml)
 
-IMP is a public research snapshot. For source revision `fedad100`, hosted Windows Clean Install and Public Guardrails passed. IMP Validation failed in its Python changed-validation job. See the [revision-specific validation matrix](docs/public/VALIDATION.md), [known limitations](docs/LIMITATIONS.md), and [public roadmap](docs/public/ROADMAP.md).
+IMP is a public research snapshot. The November 30 presentation merge `1ea9c90a` passed hosted Windows Clean Install and Public Guardrails. IMP Validation failed in its Python changed-validation job on the known public-distribution cases. See the [revision-specific validation matrix](docs/public/VALIDATION.md), [known limitations](docs/LIMITATIONS.md), and [public roadmap](docs/public/ROADMAP.md).
 
 ## Quick start
 
