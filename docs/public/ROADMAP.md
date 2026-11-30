@@ -13,7 +13,7 @@ IMP completed its Penn State IST 495 research internship and published the initi
 ## Follow-on priorities
 
 - **Independent reproducibility.** Obtain a manual clean-install and browser walkthrough, and record results by operating system and source revision.
-- **Validation clarity.** Keep workflow status tied to the right commit, investigate the hosted changed-validation failure, and retain visibility into skips and history-dependent checks. [Validation evidence](VALIDATION.md)
+- **Validation clarity.** Keep workflow status tied to the right commit, and retain visibility into the documented skips and expected failures for history-dependent checks. The hosted changed-validation failure is resolved. [Validation evidence](VALIDATION.md)
 - **Research evidence.** Expand outcome coverage where point-in-time data and redistribution rights permit. Keep setup classification and predictive outcome studies distinct. [Research limits](RESEARCH.md#short-squeeze-methodology)
 - **Public usability.** Maintain the installation guide, capture version-matched demonstration evidence, and document externally configured providers and models against the checks actually performed. [Known limitations](../LIMITATIONS.md)
 
