@@ -1,6 +1,6 @@
 # Known limitations
 
-IMP was published as the research snapshot from a one-semester internship. The [public validation status](public/VALIDATION.md) records GitHub Actions results by commit, including the changed Python validation on the audited application revision `fedad100` and the presentation merge `1ea9c90a`, and the test-only revision `df415d0e` that reports the three public-distribution cases as two documented skips and one expected failure while verifying the rest of the recorded authority chain. This page records the earlier author-machine results and the constraints that affect reproduction.
+IMP was published as the research snapshot from a one-semester internship. The [public validation status](public/VALIDATION.md) records GitHub Actions results by commit, including the changed Python validation on the audited application revision `fedad100` and the presentation merge `1ea9c90a`, and the test-only revision `8c5b0f91` that reports the three public-distribution cases as two documented skips and one expected failure while verifying the rest of the recorded authority chain. This page records the earlier author-machine results and the constraints that affect reproduction.
 
 ## What has been verified, and where
 
@@ -18,12 +18,13 @@ Most of the 89 skips are tests that need market data excluded from this distribu
 
 ### Six author-machine full-validation failures
 
-The six failures below come from the full local run at `fedad100`. The hosted changed-validation results are recorded separately in the [public validation status](public/VALIDATION.md): after `df415d0e` the Phase 0 collector check is an expected failure and the two `.cursor` checks skip, while the remaining publication failures described here are unchanged. The examples and focused selection passed locally.
+The six failures below come from the full local run at `fedad100`. The hosted changed-validation results are recorded separately in the [public validation status](public/VALIDATION.md): after `8c5b0f91` the Phase 0 collector check is an expected failure and the two `.cursor` checks skip, while the remaining publication failures described here are unchanged. The examples and focused selection passed locally.
 
 - **5 fail because of how this repository was published.** Removing names from the history changed one design
   document whose SHA-256 is recorded in `manifests/phase0/canonical-authority.json`, so
-  `tests/phase0/test_pipeline.py::EvidenceTests::test_collector_produces_required_step_10_11_ids` (since split; its
-  authority assertions are now the expected-failure test) and
+  `tests/phase0/test_pipeline.py::EvidenceTests::test_collector_produces_required_step_10_11_ids` (that selector now
+  passes; the authority resolution is the expected-failure test
+  `test_collector_resolves_the_recorded_canonical_authority`) and
   `tests/phase8/test_end_to_end_acceptance.py::Phase8EndToEndTests::test_publication_verifier_passes` report a hash
   mismatch. Three tests in `tests/intelligence/test_release_governance.py` check that the code descends from a commit
   hard-coded in `release_governance/types.py` (`BUILD34_HEAD`); that commit has a different hash here. I left the
