@@ -20,7 +20,9 @@ The two application revisions below are both from November 29, 2026. The release
 | IMP Validation: UI, documentation and workflow jobs | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032) |
 | IMP Validation: changed Python validation | Failed at **Run manifest validation**, as on `fedad100`. [Job details](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032/job/141913565156) |
 
-A local rerun of the same changed-validation command at `1ea9c90a` selected 935 tests and reported one failure and two errors, all from the shape of the public distribution rather than the application paths used by the examples or the UI:
+The later documentation update `19e6818d` passed Windows Clean Install and Public Guardrails. IMP Validation did not run for it because the workflow's path filter covers only the platform tree and its workflows. `1ea9c90a` remains the latest revision with a complete validation run.
+
+A local rerun of the same changed-validation command at `1ea9c90a` (CPython 3.12 instead of the workflow's 3.11) selected 935 tests and reported one failure and two errors, all from the shape of the public distribution rather than the application paths used by the examples or the UI:
 
 - `tests/phase0/test_pipeline.py::EvidenceTests::test_collector_produces_required_step_10_11_ids` reports a failed authority hash because the public history rewrite changed a document whose SHA-256 is recorded in the Phase 0 authority manifest.
 - `tests/providers/test_opend_hop_interpreter.py::OpenDHopInterpreterTests::test_cloud_and_default_bootstrap_do_not_install_vendor_sdk` reads `.cursor/install-cloud-deps.sh`, which is not part of the public tree.

@@ -1,6 +1,6 @@
 # IMP documentation
 
-[Project overview](../README.md) · [One-page overview (PDF)](media/project-brief.pdf) · [Release guide](public/RELEASES.md) · [Public roadmap](public/ROADMAP.md)
+[Project overview](../README.md) · [Project website](https://adameddahmouni.github.io/Integrated-Market-Platform/) · [One-page overview (PDF)](media/project-brief.pdf) · [Release guide](public/RELEASES.md) · [Public roadmap](public/ROADMAP.md)
 
 ## Run it
 

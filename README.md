@@ -4,7 +4,7 @@
 
 Integrated Market Platform (IMP) is a local research workstation that connects market screening, order-flow analysis, and short-squeeze research to evidence-checked decisions and simulated execution. It records the inputs, checks, and fill assumptions behind each Paper decision so researchers can replay and inspect the result.
 
-[Demo](#product-showcase) · [Architecture](#architecture) · [Research](#research) · [Validation](#validation-and-status) · [Quick start](#quick-start) · [Documentation](docs/README.md)
+[Demo](#product-showcase) · [Website](https://adameddahmouni.github.io/Integrated-Market-Platform/) · [Architecture](#architecture) · [Research](#research) · [Validation](#validation-and-status) · [Quick start](#quick-start) · [Documentation](docs/README.md)
 
 **Research and simulation only.** Demo replays fixtures. Paper simulates orders and fills internally. Live mode is designed for observation. The public demo requires no API keys and uses controlled fixtures or labeled synthetic data.
 
@@ -58,7 +58,7 @@ The project began with a short-squeeze question. As the scope grew, the same pri
 
 [![Windows Clean Install workflow](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml/badge.svg?branch=main)](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/windows-clean-install.yml) [![IMP Validation workflow](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml/badge.svg?branch=main)](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/workflows/imp-validate.yml)
 
-IMP is a public research snapshot. The November 30 presentation merge `1ea9c90a` passed hosted Windows Clean Install and Public Guardrails. IMP Validation failed in its Python changed-validation job on the known public-distribution cases. See the [revision-specific validation matrix](docs/public/VALIDATION.md), [known limitations](docs/LIMITATIONS.md), and [public roadmap](docs/public/ROADMAP.md).
+IMP is a public research snapshot. The November 30 presentation merge `1ea9c90a` passed hosted Windows Clean Install and Public Guardrails. IMP Validation failed in its Python changed-validation job on the known public-distribution cases. The later documentation update `19e6818d` passed both workflows that cover it. See the [revision-specific validation matrix](docs/public/VALIDATION.md), [known limitations](docs/LIMITATIONS.md), and [public roadmap](docs/public/ROADMAP.md).
 
 ## Quick start
 
@@ -81,4 +81,4 @@ See the [install and run guide](docs/getting-started/INSTALL_AND_RUN.md) for clo
 
 [Adam Eddahmouni](https://github.com/AdamEddahmouni) developed IMP during a Penn State IST 495 research internship, extending the short-squeeze work into the integrated research and simulation platform. The [development history](docs/development-history/PROVENANCE.md) records how the public repository was assembled. Download the [one-page project brief](docs/media/project-brief.pdf), or use the [citation metadata](CITATION.cff) and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution.
 
-IMP is licensed under [Apache 2.0](LICENSE). The original short-squeeze project retains its MIT license. See [NOTICE](NOTICE).
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) IMP is licensed under [Apache 2.0](LICENSE). The original short-squeeze project retains its MIT license. See [NOTICE](NOTICE).
