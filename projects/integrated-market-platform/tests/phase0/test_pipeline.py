@@ -32,6 +32,17 @@ def _preassertion_content():
     )
 
 
+_PREASSERTION_CONTENT: dict[str, object] | None = None
+
+
+def _shared_preassertion_content():
+    """Build the collector content once; the repository walk takes several seconds."""
+    global _PREASSERTION_CONTENT
+    if _PREASSERTION_CONTENT is None:
+        _PREASSERTION_CONTENT = _preassertion_content()
+    return _PREASSERTION_CONTENT
+
+
 class EvidenceTests(unittest.TestCase):
     def test_repository_file_walk_prunes_generated_dependency_trees(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,21 +74,35 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(summary["internally_consistent"])
 
     def test_collector_produces_required_step_10_11_ids(self):
-        content = _preassertion_content()
+        content = _shared_preassertion_content()
         record = load_json_strict(_CANONICAL_AUTHORITY_MANIFEST)
         self.assertEqual(record["status"], "EFFECTIVE")
         self.assertEqual(record["phase0_status"], "PASS")
+        active = record["active_specification"]
+        self.assertEqual(active["logical_id"], _CANONICAL_SPECIFICATION_LOGICAL_ID)
         self.assertEqual(
-            record["active_specification"]["logical_id"],
-            _CANONICAL_SPECIFICATION_LOGICAL_ID,
-        )
-        self.assertEqual(
-            record["active_specification"]["sha256"].upper(),
+            active["sha256"].upper(),
             _RECORDED_CANONICAL_SPECIFICATION_SHA256,
         )
-        self.assertTrue(Path(record["active_specification"]["path"]).is_file())
+        self.assertTrue(Path(active["path"]).is_file())
+        # Only the active specification is the known public-rewrite mismatch. Every
+        # other recorded binding, including the approval record, must still match
+        # its digest; otherwise an unrelated authority break would ride through the
+        # expected failure below as if it were the documented one.
+        self.assertEqual(
+            sha256_bytes(Path(active["approval_path"]).read_bytes()).upper(),
+            active["approval_sha256"].upper(),
+        )
+        for binding in (record["phase0_authority"], *record["incorporated_specifications"]):
+            self.assertEqual(
+                sha256_bytes(Path(binding["path"]).read_bytes()).upper(),
+                binding["sha256"].upper(),
+            )
         inventory = content["phase0.canonical_inventory"]
-        self.assertEqual(inventory["document_count"], len(inventory["documents"]))
+        self.assertIn(
+            active["path"],
+            {entry["path"] for entry in inventory["documents"]},
+        )
         self.assertGreater(inventory["document_count"], 0)
         preservation = content["phase0.revision3_donor_preservation_difference"]
         self.assertEqual(preservation["declared_result"], "PASS")
@@ -102,7 +127,7 @@ class EvidenceTests(unittest.TestCase):
         distribution (docs/LIMITATIONS.md). It reports an unexpected success, and
         fails the validation run, if the recorded bytes are ever restored.
         """
-        content = _preassertion_content()
+        content = _shared_preassertion_content()
         authority = content["phase0.canonical_inventory"]["canonical_authority"]
         self.assertEqual(authority["status"], "PASS")
         self.assertEqual(
