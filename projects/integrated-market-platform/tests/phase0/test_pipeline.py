@@ -93,7 +93,15 @@ class EvidenceTests(unittest.TestCase):
             sha256_bytes(Path(active["approval_path"]).read_bytes()).upper(),
             active["approval_sha256"].upper(),
         )
-        for binding in (record["phase0_authority"], *record["incorporated_specifications"]):
+        bindings = record["incorporated_specifications"]
+        self.assertEqual(len(bindings), len({binding["logical_id"] for binding in bindings}))
+        phase0_binding = record["phase0_authority"]
+        self.assertIn(phase0_binding["logical_id"], {binding["logical_id"] for binding in bindings})
+        self.assertIn(
+            (phase0_binding["path"], phase0_binding["sha256"]),
+            {(binding["path"], binding["sha256"]) for binding in bindings},
+        )
+        for binding in bindings:
             self.assertEqual(
                 sha256_bytes(Path(binding["path"]).read_bytes()).upper(),
                 binding["sha256"].upper(),
@@ -104,6 +112,10 @@ class EvidenceTests(unittest.TestCase):
             {entry["path"] for entry in inventory["documents"]},
         )
         self.assertGreater(inventory["document_count"], 0)
+        authority = inventory["canonical_authority"]
+        self.assertEqual(authority["status"], "FAIL")
+        self.assertEqual(authority["reason_codes"], ["ACTIVE_SPECIFICATION_HASH_MISMATCH"])
+        self.assertFalse(inventory["one_canonical_specification"])
         preservation = content["phase0.revision3_donor_preservation_difference"]
         self.assertEqual(preservation["declared_result"], "PASS")
         self.assertEqual(preservation["observed_result"], "PASS")

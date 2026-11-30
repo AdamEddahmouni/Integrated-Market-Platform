@@ -29,12 +29,9 @@ from tools.moomoo.opend_hop_interpreter import (
 )
 from tools.moomoo.opend_quote_transport import MOOMOO_SDK_MISSING as TRANSPORT_SDK_MISSING
 from tools.moomoo.opend_quote_transport import fetch_snapshot, sdk_available
+from tests.support.public_distribution import requires_publication
 
 _CLOUD_DEPS_SCRIPT = _ROOT / ".cursor" / "install-cloud-deps.sh"
-_PUBLIC_DISTRIBUTION_SKIP_REASON = (
-    "public-distribution: .cursor/install-cloud-deps.sh is not published "
-    "(docs/LIMITATIONS.md), so the cloud bootstrap script cannot be inspected"
-)
 
 
 class OpenDHopInterpreterTests(unittest.TestCase):
@@ -49,7 +46,10 @@ class OpenDHopInterpreterTests(unittest.TestCase):
         bootstrap = (_ROOT / "tools" / "platform" / "bootstrap.py").read_text(encoding="utf-8")
         self.assertNotIn("moomoo-api", bootstrap)
 
-    @unittest.skipUnless(_CLOUD_DEPS_SCRIPT.is_file(), _PUBLIC_DISTRIBUTION_SKIP_REASON)
+    @requires_publication(
+        _CLOUD_DEPS_SCRIPT,
+        subject="the cloud bootstrap script cannot be inspected",
+    )
     def test_cloud_bootstrap_does_not_install_vendor_sdk(self) -> None:
         cloud = _CLOUD_DEPS_SCRIPT.read_text(encoding="utf-8")
         self.assertNotIn("moomoo-api", cloud)
