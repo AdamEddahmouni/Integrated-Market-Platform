@@ -20,7 +20,7 @@ The two application revisions below are both from November 29, 2026. The release
 | IMP Validation: UI, documentation and workflow jobs | Passed. [Hosted run](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032) |
 | IMP Validation: changed Python validation | Failed at **Run manifest validation**, as on `fedad100`. [Job details](https://github.com/AdamEddahmouni/Integrated-Market-Platform/actions/runs/46437566032/job/141913565156) |
 
-The later documentation update `19e6818d` passed Windows Clean Install and Public Guardrails. IMP Validation did not run for it because the workflow's path filter covers only the platform tree and its workflows. `1ea9c90a` remains the latest revision with a complete validation run.
+The later documentation update `19e6818d` passed Windows Clean Install and Public Guardrails. IMP Validation did not run for it because the workflow's path filter covers only the platform tree and its workflows. `1ea9c90a` remains the latest revision where every validation job ran.
 
 A local rerun of the same changed-validation command at `1ea9c90a` (CPython 3.12 instead of the workflow's 3.11) selected 935 tests and reported one failure and two errors, all from the shape of the public distribution rather than the application paths used by the examples or the UI:
 

@@ -1,6 +1,6 @@
 # Known limitations
 
-IMP was published as the research snapshot from a one-semester internship. The [public validation status](public/VALIDATION.md) records GitHub Actions results by commit, including the failed changed Python validation on the audited `main` revision. This page records the earlier author-machine results and the constraints that affect reproduction.
+IMP was published as the research snapshot from a one-semester internship. The [public validation status](public/VALIDATION.md) records GitHub Actions results by commit, including the failed changed Python validation on the audited application revision `fedad100` and again on the presentation merge `1ea9c90a`. This page records the earlier author-machine results and the constraints that affect reproduction.
 
 ## What has been verified, and where
 
